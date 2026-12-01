@@ -1,5 +1,6 @@
 'use client';
 import { Avatar } from '@/components/Avatar';
+import { TeamAvatars, TeamName } from '@/components/TeamAvatars';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
 import { getEventLeaderboard, type EventLeaderboard } from '@/actions/leaderboard';
@@ -57,23 +58,24 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
   const { rows, mode, roundNumbers } = board;
   const quota = board.scoring === 'quota';
   const sf = board.scoring === 'stableford' || quota;
+  const teams = board.scoring === 'best_ball';
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
   const show = (n: number) => (quota ? signed(n) : String(n));
   const th = 'px-1.5 py-2 text-right';
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds · updates live{stale ? ' · connection lost, retrying' : ''}
+        {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${teams ? 'best ball (teams)' : sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds · updates live{stale ? ' · connection lost, retrying' : ''}
       </p>
       {rows.length === 0 ? (
-        <p className="text-silver-300">No players yet.</p>
+        <p className="text-silver-300">{teams ? 'No teams yet.' : 'No players yet.'}</p>
       ) : (
         <div className="-mx-5 border-y border-white/10">
           <table className="w-full border-collapse text-base">
             <thead>
               <tr className="border-b-2 border-gold-400/70 bg-navy-950 text-left font-label text-xs font-semibold uppercase tracking-wider text-silver-300">
                 <th className="px-2 py-2">Pos</th>
-                <th className="px-2 py-2">Player</th>
+                <th className="px-2 py-2">{teams ? 'Team' : 'Player'}</th>
                 <th className={th}>Thru</th>
                 <th className={`${th} whitespace-nowrap`}>{quota ? '+/−' : sf ? 'Pts' : 'To par'}</th>
                 {roundNumbers.map((n) => (
@@ -92,10 +94,14 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
                   </td>
                   <td className="w-full max-w-0 px-2 py-2 font-semibold text-white">
                     <span className="flex min-w-0 items-center gap-2">
-                      <Avatar playerId={r.playerId} name={r.name} photoVersion={r.photoVersion} size={32} />
+                      {r.members ? <TeamAvatars members={r.members} /> : <Avatar playerId={r.playerId} name={r.name} photoVersion={r.photoVersion} size={32} />}
                       <span className="min-w-0">
-                        <span className="block truncate" title={r.name}>{shortName(r.name)}</span>
-                        {r.homeClub && <span className="block truncate text-xs font-normal text-silver-400">{r.homeClub}</span>}
+                        <span className={`block ${r.members ? 'break-words leading-tight' : 'truncate'}`} title={r.name}>{r.members ? <TeamName name={r.name} /> : shortName(r.name)}</span>
+                        {r.handicaps !== undefined ? (
+                          <span className="block truncate text-xs font-normal text-silver-400">Hcp {r.handicaps}</span>
+                        ) : (
+                          r.homeClub && <span className="block truncate text-xs font-normal text-silver-400">{r.homeClub}</span>
+                        )}
                       </span>
                     </span>
                   </td>
@@ -115,7 +121,7 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-silver-400">Round columns show {quota ? 'each round’s result against quota' : sf ? 'points' : `${mode === 'net' ? 'net' : 'gross'} strokes`} once a round is finished; Tot once every round is.</p>
+      <p className="mt-2 text-xs text-silver-400">Round columns show {quota ? 'each round’s result against quota' : sf ? 'points'   : `${mode === 'net' ? 'net' : 'gross'} ${teams ? 'team ' : ''}strokes`} once a round is finished; Tot once every round is.</p>
     </div>
   );
 }

@@ -1,3 +1,5 @@
+import type { TeamMemberView } from '@/lib/teamBoard';
+
 /** One player's line in one round, as the round leaderboard gives it. */
 export type RoundRow = {
   playerId: string;
@@ -11,6 +13,9 @@ export type RoundRow = {
   withdrawn: boolean;
   /** Stableford points (null in stroke play). */
   points?: number | null;
+  /** Best ball: the row is a team (playerId = team id). */
+  members?: TeamMemberView[];
+  handicaps?: string;
 };
 export type RoundRows = { roundNumber: number; rows: RoundRow[] };
 
@@ -35,6 +40,9 @@ export type EventRow = {
   /** 0 = no position (not started, or withdrawn). */
   position: number;
   tied: boolean;
+  /** Best ball: the team's players and playing handicaps (latest round). */
+  members?: TeamMemberView[];
+  handicaps?: string;
 };
 
 const HOLES = 18;
@@ -59,6 +67,10 @@ export function eventBoard(rounds: RoundRows[], mode: 'gross' | 'net', scoring: 
           started: false, withdrawn: false, position: 0, tied: false,
         };
         byPlayer.set(row.playerId, e);
+      }
+      if (row.members) {
+        e.members = row.members;
+        e.handicaps = row.handicaps;
       }
       if (row.withdrawn) e.withdrawn = true;
       if (row.thru === 0) continue;

@@ -28,3 +28,56 @@ test('best ball: choose it on the event form with 2 scores a hole and full team 
   await expect(page.getByLabel('Scores that count on each hole')).toHaveValue('2');
   await expect(page.getByLabel('Season points for each player')).toHaveValue('full');
 });
+
+test('best ball: round and Total boards list teams with both handicaps, ranked by the best score per hole', async ({ browser }) => {
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: tee } = await admin.from('tees').select('id, holes(number, par)').limit(1).single();
+  const pars = (tee!.holes as { number: number; par: number }[]).sort((a, b) => a.number - b.number).map((h) => h.par);
+  const { data: players } = await admin.from('players').select('id, name').order('email').limit(4);
+  const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name: 'Best Ball Open', event_type: 'regular', format: 'stroke', status: 'in_progress', handicap_mode: 'net', scoring: 'best_ball', scores_per_hole: 1 }).select('id').single();
+  const { data: rounds } = await admin.from('rounds').insert([1, 2].map((n) => ({ event_id: ev!.id, round_number: n, tee_id: tee!.id, play_date: `2027-05-1${n}`, kind: 'stroke' }))).select('id, round_number');
+  const r1 = rounds!.find((r) => r.round_number === 1)!.id;
+  await admin.from('registrations').insert(players!.map((p) => ({ event_id: ev!.id, player_id: p.id })));
+  const last = (n: string) => n.split(' ').pop();
+  const [a, b, c, d] = players!;
+  const { data: teams } = await admin.from('teams').insert([
+    { event_id: ev!.id, name: `${last(a!.name)}/${last(b!.name)}`, sort_order: 0 },
+    { event_id: ev!.id, name: `${last(c!.name)}/${last(d!.name)}`, sort_order: 1 },
+  ]).select('id, sort_order');
+  const t = (k: number) => teams!.find((x) => x.sort_order === k)!.id;
+  await admin.from('team_members').insert([[a, 0], [b, 0], [c, 1], [d, 1]].map(([p, k]) => ({ team_id: t(k as number), event_id: ev!.id, player_id: (p as { id: string }).id })));
+  // Two groups: the teams are split across them.
+  const { data: groups } = await admin.from('groups').insert([{ round_id: r1, code: 'BBA1' }, { round_id: r1, code: 'BBA2' }]).select('id, code');
+  const g = (code: string) => groups!.find((x) => x.code === code)!.id;
+  await admin.from('group_players').insert([
+    { group_id: g('BBA1'), player_id: a!.id, playing_handicap: 9 }, { group_id: g('BBA1'), player_id: c!.id, playing_handicap: 0 },
+    { group_id: g('BBA2'), player_id: b!.id, playing_handicap: 14 }, { group_id: g('BBA2'), player_id: d!.id, playing_handicap: 0 },
+  ]);
+  // 9 holes each. Team 1 takes the better of a and b on every hole (each pars half the holes gross, with
+  // strokes on top); team 2 (scratch) pars everything, so team 1 leads.
+  const rows = pars.slice(0, 9).flatMap((par, i) => [
+    { group_id: g('BBA1'), player_id: a!.id, hole: i + 1, gross: i % 2 === 0 ? par : par + 2 },
+    { group_id: g('BBA2'), player_id: b!.id, hole: i + 1, gross: i % 2 === 1 ? par : par + 2 },
+    { group_id: g('BBA1'), player_id: c!.id, hole: i + 1, gross: par },
+    { group_id: g('BBA2'), player_id: d!.id, hole: i + 1, gross: par },
+  ]);
+  await admin.from('scores').insert(rows);
+
+  const page = await (await phoneAs(browser, baseURL, 'player03@example.test')).newPage();
+  await page.goto(`/events/${ev!.id}/leaderboard?round=1`);
+  const body = page.locator('tbody tr');
+  await expect(body).toHaveCount(2);
+  await expect(body.nth(0)).toContainText(`${last(a!.name)}/${last(b!.name)}`);
+  await expect(body.nth(0)).toContainText('Hcp 9,14');
+  await expect(body.nth(1)).toContainText(`${last(c!.name)}/${last(d!.name)}`);
+  await expect(page.getByText('Net best ball (teams)')).toBeVisible();
+  const shoot = async (name: string) => {
+    if (!process.env.SHOT_DIR) return;
+    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true });
+  };
+  await shoot('best-ball-round');
+  await page.goto(`/events/${ev!.id}/leaderboard?round=total`);
+  await expect(page.locator('tbody tr').nth(0)).toContainText('Hcp 9,14');
+  await shoot('best-ball-total');
+});

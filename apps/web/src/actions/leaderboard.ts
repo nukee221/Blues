@@ -10,6 +10,7 @@ import { ACT } from '@/lib/actionCodes';
 import { playInBoard } from '@/lib/playIn';
 import { eventBoard, type EventRow, type RoundRows } from '@/lib/eventBoard';
 import { bracketRoundIds } from '@/lib/bracketRounds';
+import { teamBoardRows, type TeamMemberView } from '@/lib/teamBoard';
 
 export type BoardRow = LeaderboardRow & {
   name: string;
@@ -26,6 +27,10 @@ export type BoardRow = LeaderboardRow & {
   /** Quota events: the player's quota and points earned so far (null otherwise). */
   quota: number | null;
   quotaPoints: number | null;
+  /** Best ball: the row is a team (playerId = team id, name "Smith/Edwards"). */
+  members?: TeamMemberView[];
+  /** Best ball: the players' playing handicaps, "9,14". */
+  handicaps?: string;
 };
 export type RoundLeaderboard = {
   rows: BoardRow[];
@@ -34,8 +39,9 @@ export type RoundLeaderboard = {
   eventName: string;
   roundNumber: number;
   mode: 'gross' | 'net';
-  scoring: 'strokes' | 'stableford' | 'quota';
+  scoring: Scoring;
 };
+export type Scoring = 'strokes' | 'stableford' | 'quota' | 'best_ball';
 
 const uuid = z.string().uuid('Invalid id');
 const HOLES = 18;
@@ -62,7 +68,7 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
     if (!round) throw notFound;
     const { data: event, error: eErr } = await supabase
       .from('events')
-      .select('id, name, format, status, handicap_mode, scoring, stableford_points')
+      .select('id, name, format, status, handicap_mode, scoring, stableford_points, scores_per_hole')
       .eq('id', round.event_id)
       .maybeSingle();
     if (eErr) throw new Error(eErr.message);
@@ -95,8 +101,34 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
 
     const tee = await getTeeInfo(round.tee_id);
     const { board: strokeBoard, withdrawn } = playInBoard(members, scores, tee, mode);
-    const scoring: 'strokes' | 'stableford' | 'quota' =
-      event.format !== 'match_play' && (event.scoring === 'stableford' || event.scoring === 'quota') ? event.scoring : 'strokes';
+    const scoring: Scoring =
+      event.format !== 'match_play' && (event.scoring === 'stableford' || event.scoring === 'quota' || event.scoring === 'best_ball') ? event.scoring : 'strokes';
+    if (scoring === 'best_ball') {
+      // One row per team: the best scores on each hole of the team's players (any group) count.
+      const [tRes, tmRes] = await Promise.all([
+        supabase.from('teams').select('id, name, sort_order').eq('event_id', event.id),
+        supabase.from('team_members').select('team_id, player_id').eq('event_id', event.id),
+      ]);
+      if (tRes.error) throw new Error(tRes.error.message);
+      if (tmRes.error) throw new Error(tmRes.error.message);
+      const teams = ((tRes.data ?? []) as { id: string; name: string; sort_order: number }[])
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((t) => ({ teamId: t.id, name: t.name, playerIds: (tmRes.data ?? []).filter((m) => m.team_id === t.id).map((m) => m.player_id as string) }));
+      const people = members.map((m) => ({
+        playerId: m.player_id,
+        name: nameOf.get(m.player_id) ?? 'Unknown player',
+        homeClub: personOf.get(m.player_id)?.home_club ?? null,
+        photoVersion: Number(personOf.get(m.player_id)?.photo_version ?? 0),
+        playing: m.playing_handicap ?? 0,
+        withdrawn: m.withdrawn === true,
+        signed: lockedGroups.has(m.group_id),
+      }));
+      const perHole = event.scores_per_hole === 2 ? 2 : 1;
+      const rows: BoardRow[] = teamBoardRows(teams, people, playInCards(members, scores), tee, mode, perHole).map((t) => ({
+        ...t, advancing: false, points: null, quota: null, quotaPoints: null,
+      }));
+      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring };
+    }
     const pointsOf = new Map<string, number>();
     const quotaOf = new Map<string, { quota: number; points: number }>();
     let board = strokeBoard;
@@ -158,7 +190,7 @@ export type EventLeaderboard = {
   eventName: string;
   mode: 'gross' | 'net';
   roundNumbers: number[];
-  scoring: 'strokes' | 'stableford' | 'quota';
+  scoring: Scoring;
   rows: EventRow[];
 };
 
@@ -179,7 +211,7 @@ export async function getEventLeaderboard(eventId: string): Promise<ActionResult
     const matchRounds = await bracketRoundIds(supabase, id);
     const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
     const boards: RoundRows[] = [];
-    let scoring: 'strokes' | 'stableford' | 'quota' = 'strokes';
+    let scoring: Scoring = 'strokes';
     for (const r of rounds) {
       const res = await getRoundLeaderboard(r.id);
       if (!res.ok) throw new ActionError(res.code ?? ACT.notFound, res.error);
@@ -187,6 +219,6 @@ export async function getEventLeaderboard(eventId: string): Promise<ActionResult
       scoring = res.data.scoring;
     }
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
-    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring) };
+    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring) };
   });
 }

@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 5b, best ball on the leaderboards
+## Where Batch 2 is (2026-12-01) — next: step 6, shamble
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -127,9 +127,10 @@ migration 0018 (scoring 'best_ball', events.scores_per_hole 1|2, events.team_poi
 event form settings; finalize in `src/lib/pointsCore.ts` ranks teams over every stroke round (a team's
 players may be in different groups; a hole counts once every player still in has a score) and awards
 players. Tests: `test/teams.test.ts` (scoring), `test/integration/bestBall.int.test.ts`, `e2e/best-ball.spec.ts`.
-Until 5b the leaderboards still show players one by one for best-ball events.
-**Step 5b (next):** `src/actions/leaderboard.ts` + `Live.tsx`/`EventLive.tsx` show teams for 'best_ball' using
-`bestBallLeaderboard` (per round) and team totals (Total tab).
+**Step 5b done:** for 'best_ball' `getRoundLeaderboard` returns one row per team (`src/lib/teamBoard.ts`,
+playerId = team id, `members`, `handicaps` "9,14"); the Total tab reuses `eventBoard` with those rows.
+`TeamAvatars`/`TeamName` (`src/components/TeamAvatars.tsx`) on both boards. e2e: `e2e/best-ball.spec.ts`.
+**Step 6 (next), shamble:** reuse teams + `teamAwardPoints`; Stableford points from each counting score.
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration

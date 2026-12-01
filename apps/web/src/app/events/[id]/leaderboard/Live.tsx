@@ -1,5 +1,6 @@
 'use client';
 import { Avatar } from '@/components/Avatar';
+import { TeamAvatars, TeamName } from '@/components/TeamAvatars';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
 import { getRoundLeaderboard, type RoundLeaderboard } from '@/actions/leaderboard';
@@ -54,25 +55,26 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
   const net = mode === 'net';
   const quota = board.scoring === 'quota';
   const sf = board.scoring === 'stableford' || quota;
+  const teams = board.scoring === 'best_ball';
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}
+        {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}
       </p>
       {rows.length === 0 ? (
-        <p className="text-silver-300">No players in this round yet.</p>
+        <p className="text-silver-300">{teams ? 'No teams in this round yet.' : 'No players in this round yet.'}</p>
       ) : (
         <div className="-mx-5 border-y border-white/10">
         <table className="w-full border-collapse text-base">
           <thead>
             <tr className="border-b-2 border-gold-400/70 bg-navy-950 text-left font-label text-xs font-semibold uppercase tracking-wider text-silver-300">
               <th className="px-2 py-2">Pos</th>
-              <th className="px-2 py-2">Player</th>
+              <th className="px-2 py-2">{teams ? 'Team' : 'Player'}</th>
               <th className="px-1.5 py-2 text-right">Thru</th>
-              <th className="whitespace-nowrap px-1.5 py-2 text-right">{quota ? '+/−' : sf ? 'Pts' : net ? 'Net' : 'To par'}</th>
-              <th className="px-1.5 py-2 text-right">Gross</th>
+              <th className="whitespace-nowrap px-1.5 py-2 text-right">{quota ? '+/−' : sf ? 'Pts' : teams ? 'To par' : net ? 'Net' : 'To par'}</th>
+              <th className="px-1.5 py-2 text-right">{teams ? 'Score' : 'Gross'}</th>
               <th className="w-6 px-1 py-2 text-center"><span className="sr-only">Signed</span></th>
             </tr>
           </thead>
@@ -87,13 +89,15 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
                   </td>
                   <td className="w-full max-w-0 px-2 py-2 font-semibold text-white">
                     <span className="flex min-w-0 items-center gap-2">
-                      <Avatar playerId={r.playerId} name={r.name} photoVersion={r.photoVersion} size={32} />
+                      {r.members ? <TeamAvatars members={r.members} /> : <Avatar playerId={r.playerId} name={r.name} photoVersion={r.photoVersion} size={32} />}
                       <span className="min-w-0">
-                        <span className="block truncate">
-                          {r.name}
+                        <span className={`block ${r.members ? 'leading-tight' : 'truncate'}`}>
+                          {r.members ? <TeamName name={r.name} /> : r.name}
                           {r.advancing && <span className="ml-2 rounded bg-gold-400 px-1.5 py-0.5 font-label text-xs font-bold uppercase tracking-wider text-navy-950">Advancing</span>}
                         </span>
-                        {quota && r.quota !== null ? (
+                        {r.handicaps !== undefined ? (
+                          <span className="block truncate text-xs font-normal text-silver-400">Hcp {r.handicaps}</span>
+                        ) : quota && r.quota !== null ? (
                           <span className="block truncate text-xs font-normal text-silver-400">Quota {r.quota} · {r.quotaPoints ?? 0} pts</span>
                         ) : (
                           r.homeClub && <span className="block truncate text-xs font-normal text-silver-400">{r.homeClub}</span>
