@@ -1,5 +1,5 @@
 'use client';
-import { DEFAULT_STABLEFORD, type StablefordTable } from '@hgt/scoring';
+import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, type StablefordTable } from '@hgt/scoring';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -152,21 +152,29 @@ export default function EventForm({
           <label className="block">
             <span className="text-sm font-medium">Scoring</span>
             <select className={input} value={ev.scoring ?? 'strokes'}
-              onChange={(e) => set({ scoring: e.target.value as 'strokes' | 'stableford', stablefordPoints: e.target.value === 'stableford' ? (ev.stablefordPoints ?? DEFAULT_STABLEFORD) : null })}>
+              onChange={(e) => {
+                const scoring = e.target.value as 'strokes' | 'stableford' | 'quota';
+                set({ scoring, stablefordPoints: scoring === 'stableford' ? DEFAULT_STABLEFORD : scoring === 'quota' ? DEFAULT_QUOTA : null });
+              }}>
               <option value="strokes">Stroke play (fewest strokes)</option>
               <option value="stableford">Stableford (most points)</option>
+              <option value="quota">Quota (points vs 36 − handicap)</option>
             </select>
           </label>
-          {ev.scoring === 'stableford' && (
+          {(ev.scoring === 'stableford' || ev.scoring === 'quota') && (
             <div className="space-y-2">
-              <p className="text-sm text-gray-600">Points for each {ev.handicapMode === 'net' ? 'net' : 'gross'} result on a hole.</p>
+              <p className="text-sm text-gray-600">
+                {ev.scoring === 'quota'
+                  ? 'Points for each gross result on a hole. Each player’s quota is 36 minus their playing handicap (allowance % applies); the result is points minus quota.'
+                  : `Points for each ${ev.handicapMode === 'net' ? 'net' : 'gross'} result on a hole.`}
+              </p>
               <div className="divide-y rounded border">
                 {POINT_ROWS.map(({ key, label }) => (
                   <label key={key} className="flex min-h-[52px] items-center justify-between gap-3 px-3 text-sm">
                     <span>{label}</span>
                     <input className="min-h-[44px] w-20 shrink-0 rounded border px-3 text-right text-base" inputMode="numeric" aria-label={`${label} points`}
-                      value={Number.isNaN(ev.stablefordPoints?.[key]) ? '' : (ev.stablefordPoints?.[key] ?? DEFAULT_STABLEFORD[key])}
-                      onChange={(e) => set({ stablefordPoints: { ...(ev.stablefordPoints ?? DEFAULT_STABLEFORD), [key]: e.target.value.trim() === '' ? NaN : Number(e.target.value) } })} />
+                      value={Number.isNaN(ev.stablefordPoints?.[key]) ? '' : (ev.stablefordPoints?.[key] ?? (ev.scoring === 'quota' ? DEFAULT_QUOTA : DEFAULT_STABLEFORD)[key])}
+                      onChange={(e) => set({ stablefordPoints: { ...(ev.stablefordPoints ?? (ev.scoring === 'quota' ? DEFAULT_QUOTA : DEFAULT_STABLEFORD)), [key]: e.target.value.trim() === '' ? NaN : Number(e.target.value) } })} />
                   </label>
                 ))}
               </div>

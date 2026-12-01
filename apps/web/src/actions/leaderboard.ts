@@ -1,6 +1,6 @@
 'use server';
 import { z } from 'zod';
-import { DEFAULT_STABLEFORD, advanceCount, playInCut, stablefordLeaderboard, type LeaderboardRow, type StablefordTable } from '@hgt/scoring';
+import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, advanceCount, playInCut, quotaLeaderboard, stablefordLeaderboard, type LeaderboardRow, type StablefordTable } from '@hgt/scoring';
 import { playInCards } from '@/lib/playIn';
 import { requireUser } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
@@ -21,8 +21,11 @@ export type BoardRow = LeaderboardRow & {
   advancing: boolean;
   /** Withdrawn / no-show (WD): listed last, position 0 (none), never advancing. */
   withdrawn: boolean;
-  /** Stableford events: points so far (null in stroke play). */
+  /** Stableford: points so far. Quota: points minus quota (+ beats it). Null in stroke play. */
   points: number | null;
+  /** Quota events: the player's quota and points earned so far (null otherwise). */
+  quota: number | null;
+  quotaPoints: number | null;
 };
 export type RoundLeaderboard = {
   rows: BoardRow[];
@@ -31,7 +34,7 @@ export type RoundLeaderboard = {
   eventName: string;
   roundNumber: number;
   mode: 'gross' | 'net';
-  scoring: 'strokes' | 'stableford';
+  scoring: 'strokes' | 'stableford' | 'quota';
 };
 
 const uuid = z.string().uuid('Invalid id');
@@ -92,8 +95,10 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
 
     const tee = await getTeeInfo(round.tee_id);
     const { board: strokeBoard, withdrawn } = playInBoard(members, scores, tee, mode);
-    const scoring: 'strokes' | 'stableford' = event.format !== 'match_play' && event.scoring === 'stableford' ? 'stableford' : 'strokes';
+    const scoring: 'strokes' | 'stableford' | 'quota' =
+      event.format !== 'match_play' && (event.scoring === 'stableford' || event.scoring === 'quota') ? event.scoring : 'strokes';
     const pointsOf = new Map<string, number>();
+    const quotaOf = new Map<string, { quota: number; points: number }>();
     let board = strokeBoard;
     if (scoring === 'stableford') {
       // Most points first: re-rank the same rows by Stableford points.
@@ -104,6 +109,16 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
       board = sf.map((r) => ({ ...byId.get(r.playerId)!, position: r.position, tied: r.tied }));
       for (const r of sf) pointsOf.set(r.playerId, r.points);
       for (const r of stablefordLeaderboard(playInCards(members.filter((m) => m.withdrawn), scores), tee, mode, table)) pointsOf.set(r.playerId, r.points);
+    } else if (scoring === 'quota') {
+      // Best result (points − quota) first; points come from gross scores.
+      const table = (event.stableford_points as StablefordTable | null) ?? DEFAULT_QUOTA;
+      const q = quotaLeaderboard(playInCards(members.filter((m) => !m.withdrawn), scores), tee, table);
+      const byId = new Map(strokeBoard.map((r) => [r.playerId, r]));
+      board = q.map((r) => ({ ...byId.get(r.playerId)!, position: r.position, tied: r.tied }));
+      for (const r of [...q, ...quotaLeaderboard(playInCards(members.filter((m) => m.withdrawn), scores), tee, table)]) {
+        pointsOf.set(r.playerId, r.result);
+        quotaOf.set(r.playerId, { quota: r.quota, points: r.points });
+      }
     }
 
     let cutLine: number | null = null;
@@ -130,7 +145,9 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
       signed: lockedGroups.has(groupOf.get(r.playerId) ?? ''),
       advancing: !wd && advanced.has(r.playerId),
       withdrawn: wd,
-      points: scoring === 'stableford' ? (pointsOf.get(r.playerId) ?? 0) : null,
+      points: scoring !== 'strokes' ? (pointsOf.get(r.playerId) ?? 0) : null,
+      quota: quotaOf.get(r.playerId)?.quota ?? null,
+      quotaPoints: quotaOf.get(r.playerId)?.points ?? null,
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
     return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring };
@@ -141,7 +158,7 @@ export type EventLeaderboard = {
   eventName: string;
   mode: 'gross' | 'net';
   roundNumbers: number[];
-  scoring: 'strokes' | 'stableford';
+  scoring: 'strokes' | 'stableford' | 'quota';
   rows: EventRow[];
 };
 
@@ -162,7 +179,7 @@ export async function getEventLeaderboard(eventId: string): Promise<ActionResult
     const matchRounds = await bracketRoundIds(supabase, id);
     const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
     const boards: RoundRows[] = [];
-    let scoring: 'strokes' | 'stableford' = 'strokes';
+    let scoring: 'strokes' | 'stableford' | 'quota' = 'strokes';
     for (const r of rounds) {
       const res = await getRoundLeaderboard(r.id);
       if (!res.ok) throw new ActionError(res.code ?? ACT.notFound, res.error);

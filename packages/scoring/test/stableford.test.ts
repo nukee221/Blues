@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STABLEFORD, stablefordLeaderboard, stablefordPoints } from '../src/stableford';
+import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, quotaFor, quotaLeaderboard, stablefordLeaderboard, stablefordPoints } from '../src/stableford';
 import type { TeeInfo } from '../src/types';
 
 const tee: TeeInfo = {
@@ -33,5 +33,27 @@ describe('stableford leaderboard', () => {
   it('gross mode ignores strokes; not started goes last', () => {
     const rows = stablefordLeaderboard([card('b', 18, [5]), card('z', 0, [])], tee, 'gross', DEFAULT_STABLEFORD);
     expect(rows.map((r) => [r.playerId, r.points, r.thru])).toEqual([['b', 1, 1], ['z', 0, 0]]);
+  });
+});
+
+describe('quota', () => {
+  it('default table: bogey 1, par 2, birdie 4, eagle 8; quota = 36 − playing handicap', () => {
+    expect([1, 0, -1, -2, 2].map((d) => stablefordPoints(d, DEFAULT_QUOTA))).toEqual([1, 2, 4, 8, 0]);
+    expect(quotaFor(10)).toBe(26);
+    expect(quotaFor(-2)).toBe(38);
+  });
+  it('points on gross scores; ranked by points minus quota, best first', () => {
+    // a: scratch, all pars = 36 pts, quota 36 -> 0. b: hcp 18, all bogeys = 18 pts, quota 18 -> 0. c: hcp 10, all pars = 36, quota 26 -> +10
+    const pars = Array(18).fill(4);
+    const rows = quotaLeaderboard(
+      [card('a', 0, pars), card('b', 18, pars.map((p) => p + 1)), card('c', 10, pars)],
+      tee,
+      DEFAULT_QUOTA,
+    );
+    expect(rows.map((r) => [r.playerId, r.points, r.quota, r.result, r.position, r.tied])).toEqual([
+      ['c', 36, 26, 10, 1, false],
+      ['a', 36, 36, 0, 2, true],
+      ['b', 18, 18, 0, 2, true],
+    ]);
   });
 });

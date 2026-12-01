@@ -44,8 +44,9 @@ const HOLES = 18;
  * total to par over all holes played so far, ties sharing a position. Not started and withdrawn
  * players are listed after, without a position.
  */
-export function eventBoard(rounds: RoundRows[], mode: 'gross' | 'net', scoring: 'strokes' | 'stableford' = 'strokes'): EventRow[] {
-  const sf = scoring === 'stableford';
+export function eventBoard(rounds: RoundRows[], mode: 'gross' | 'net', scoring: 'strokes' | 'stableford' | 'quota' = 'strokes'): EventRow[] {
+  // Stableford points and quota results (points − quota) both rank highest first.
+  const sf = scoring !== 'strokes';
   const ordered = [...rounds].sort((a, b) => a.roundNumber - b.roundNumber);
   const byPlayer = new Map<string, EventRow>();
   ordered.forEach((round, i) => {

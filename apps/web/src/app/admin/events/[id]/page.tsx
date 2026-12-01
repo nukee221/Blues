@@ -137,7 +137,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     allowancePct: event.allowance_pct,
     handicapBasis: event.handicap_basis,
     matchStrokes: event.match_strokes,
-    scoring: event.scoring === 'stableford' ? 'stableford' : 'strokes',
+    scoring: event.scoring === 'stableford' || event.scoring === 'quota' ? event.scoring : 'strokes',
     stablefordPoints: (event.stableford_points as StablefordTable | null) ?? null,
     registrationDeadline: event.registration_deadline ?? '',
     rounds: [...formRounds]

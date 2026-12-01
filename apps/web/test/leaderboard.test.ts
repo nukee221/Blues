@@ -52,7 +52,7 @@ describe('getRoundLeaderboard', () => {
       gross: Array.from({ length: 18 }, (_, i) => g[i] ?? null),
     }));
     const expected = strokePlayLeaderboard(cards, tee, 'net');
-    expect(r.data.rows.map(({ name, signed, advancing, withdrawn, homeClub, photoVersion, points, ...row }) => row)).toEqual(expected);
+    expect(r.data.rows.map(({ name, signed, advancing, withdrawn, homeClub, photoVersion, points, quota, quotaPoints, ...row }) => row)).toEqual(expected);
     expect(r.data.rows[0]!.name).toBe(`Name ${expected[0]!.playerId}`);
     const p1 = r.data.rows.find((x) => x.playerId === 'p1')!;
     expect([p1.homeClub, p1.photoVersion]).toEqual(['Cherokee Ridge', 4]);

@@ -1,5 +1,5 @@
 -- Huntsville Golf Tour: the whole database setup in one file, for the Supabase SQL Editor.
--- Generated from supabase/migrations/0001 to 0014, in order (do not edit by hand; rebuild it
+-- Generated from supabase/migrations/0001 to 0015, in order (do not edit by hand; rebuild it
 -- after adding a migration). Paste all of it into SQL Editor > New query and press Run, once.
 
 -- ===================== 0001_core.sql =====================
@@ -1241,3 +1241,9 @@ grant all on public.pairing_rules to service_role;
 alter table public.events
   add column scoring text not null default 'strokes' check (scoring in ('strokes', 'stableford')),
   add column stableford_points jsonb null;
+
+-- ===================== 0015_quota.sql =====================
+-- Quota scoring (Batch 2 step 3): points from gross scores against each player's quota
+-- (36 − playing handicap). Uses the same per-event points table column as Stableford.
+alter table public.events drop constraint events_scoring_check;
+alter table public.events add constraint events_scoring_check check (scoring in ('strokes', 'stableford', 'quota'));

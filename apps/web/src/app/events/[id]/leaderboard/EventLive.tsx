@@ -55,12 +55,15 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
   }, [eventId]);
 
   const { rows, mode, roundNumbers } = board;
-  const sf = board.scoring === 'stableford';
+  const quota = board.scoring === 'quota';
+  const sf = board.scoring === 'stableford' || quota;
+  const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
+  const show = (n: number) => (quota ? signed(n) : String(n));
   const th = 'px-1.5 py-2 text-right';
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {mode === 'net' ? 'Net' : 'Gross'} {sf ? 'Stableford' : 'stroke play'} · {roundNumbers.length} rounds · updates live{stale ? ' · connection lost, retrying' : ''}
+        {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds · updates live{stale ? ' · connection lost, retrying' : ''}
       </p>
       {rows.length === 0 ? (
         <p className="text-silver-300">No players yet.</p>
@@ -72,7 +75,7 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
                 <th className="px-2 py-2">Pos</th>
                 <th className="px-2 py-2">Player</th>
                 <th className={th}>Thru</th>
-                <th className={`${th} whitespace-nowrap`}>{sf ? 'Pts' : 'To par'}</th>
+                <th className={`${th} whitespace-nowrap`}>{quota ? '+/−' : sf ? 'Pts' : 'To par'}</th>
                 {roundNumbers.map((n) => (
                   <th key={n} className={th}>R{n}</th>
                 ))}
@@ -100,19 +103,19 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
                     {r.started ? formatThru(r.thru) : '-'}
                   </td>
                   <td className={`px-1.5 py-3 text-right text-lg font-bold tabular-nums ${r.started && !sf && r.toPar < 0 ? 'text-gold-400' : 'text-white'}`}>
-                    {r.started ? (sf ? r.points : formatToPar(r.toPar)) : '-'}
+                    {r.started ? (sf ? show(r.points) : formatToPar(r.toPar)) : '-'}
                   </td>
                   {r.rounds.map((s, k) => (
-                    <td key={k} className="px-1.5 py-3 text-right tabular-nums text-silver-300">{s ?? '-'}</td>
+                    <td key={k} className="px-1.5 py-3 text-right tabular-nums text-silver-300">{s === null ? '-' : show(s)}</td>
                   ))}
-                  <td className="px-1.5 py-3 text-right font-semibold tabular-nums text-white">{r.rounds.every((x) => x !== null) ? r.total : '-'}</td>
+                  <td className="px-1.5 py-3 text-right font-semibold tabular-nums text-white">{r.rounds.every((x) => x !== null) ? show(r.total) : '-'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-silver-400">Round columns show {sf ? 'points' : `${mode === 'net' ? 'net' : 'gross'} strokes`} once a round is finished; Tot once every round is.</p>
+      <p className="mt-2 text-xs text-silver-400">Round columns show {quota ? 'each round’s result against quota' : sf ? 'points' : `${mode === 'net' ? 'net' : 'gross'} strokes`} once a round is finished; Tot once every round is.</p>
     </div>
   );
 }

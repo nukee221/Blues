@@ -20,7 +20,7 @@ export const eventSchema = z
     handicapBasis: z.enum(['index', 'course']).default('index'),
     matchStrokes: z.enum(['full', 'offLow']),
     /** Stroke-format events only: count strokes, or Stableford points (most wins). */
-    scoring: z.enum(['strokes', 'stableford']).default('strokes'),
+    scoring: z.enum(['strokes', 'stableford', 'quota']).default('strokes'),
     /** Stableford points table; null = the tour default (8/6/4/2/1/0/0). */
     stablefordPoints: z
       .object({

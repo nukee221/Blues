@@ -72,7 +72,7 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [x] 2a. Stableford (individual): event Scoring setting + editable points table (8/6/4/2/1/0/0), round and
       Total leaderboards rank by points, finalize places by most points (migration 0014)
 - [x] 2b. Stableford points per hole on the scorecard, and a points total for each player
-- [ ] 3. Quota: points vs quota (36 − course handicap), leaderboard by +/− quota
+- [x] 3. Quota: points on gross scores vs quota (36 − playing handicap), leaderboards by +/−, scorecard "points of quota", finalize by best +/− (migration 0015)
 - [ ] 4. Teams for an event: commissioner assigns or draws teams (2 or 4), team names
 - [ ] 5. Best ball (team): best N net/gross scores per hole count
 - [ ] 6. Shamble as the tour runs it (rules in `docs/formats/shamble.md`): teams of 2, net at a typed-in %

@@ -7,7 +7,9 @@ import {
   rankWithTies,
   strokePlayLeaderboard,
   stablefordLeaderboard,
+  quotaLeaderboard,
   DEFAULT_STABLEFORD,
+  DEFAULT_QUOTA,
   type StablefordTable,
   type Placing,
   type TeeInfo,
@@ -83,7 +85,7 @@ type Member = PlayInMember & { group_id: string };
  * Stroke play: every card (group) with a player still in must be locked ('cards_unsigned').
  * A player is placed only with a complete card (every hole of the tee) in every stroke round
  * and no withdrawal; placings rank the total over the rounds (net or gross, the event's
- * handicap mode), equal totals tied. Stableford events rank total points, most first.
+ * handicap mode), equal totals tied. Stableford events rank total points, most first; quota events the total of points − quota.
  */
 async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<Placing[]> {
   const { data: rounds, error: rErr } = await admin.from('rounds').select('id, tee_id, kind').eq('event_id', ev.id).eq('kind', 'stroke');
@@ -116,7 +118,8 @@ async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<P
 
   const mode: 'gross' | 'net' = ev.handicap_mode === 'net' ? 'net' : 'gross';
   const stableford = ev.scoring === 'stableford';
-  const table = (ev.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD;
+  const quota = ev.scoring === 'quota';
+  const table = (ev.stableford_points as StablefordTable | null) ?? (quota ? DEFAULT_QUOTA : DEFAULT_STABLEFORD);
   const tees = new Map<string, Promise<TeeInfo>>();
   const teeOf = (id: string) => {
     if (!tees.has(id)) tees.set(id, getTeeInfo(id, admin));
@@ -133,7 +136,12 @@ async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<P
       const ms = members.filter((m) => m.group_id === gid);
       for (const m of ms) if (m.withdrawn) out.add(m.player_id);
       const cards = playInCards(ms.filter((m) => !m.withdrawn), scoresOf.get(gid) ?? []);
-      if (stableford) {
+      if (quota) {
+        // Best result (points − quota) wins: negated for the lowest-first ranking.
+        for (const r of quotaLeaderboard(cards, tee, table)) {
+          if (r.thru === tee.holes.length) complete.set(r.playerId, -r.result);
+        }
+      } else if (stableford) {
         // Points are better when higher: store them negated so the same lowest-first ranking applies.
         for (const r of stablefordLeaderboard(cards, tee, mode, table)) {
           if (r.thru === tee.holes.length) complete.set(r.playerId, -r.points);

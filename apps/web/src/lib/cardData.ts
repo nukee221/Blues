@@ -1,5 +1,5 @@
 import 'server-only';
-import { DEFAULT_STABLEFORD, type StablefordTable } from '@hgt/scoring';
+import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, type StablefordTable } from '@hgt/scoring';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HoleInfo } from '@hgt/scoring';
 import { getTeeInfo } from '@/lib/courses';
@@ -11,7 +11,7 @@ export type CardSignature = { role: SignRole; playerId: string; name: string; si
 
 export type CardData = {
   round: CardRound;
-  event: { name: string; handicapMode: 'gross' | 'net'; matchStrokes: 'full' | 'offLow'; stableford: StablefordTable | null };
+  event: { name: string; handicapMode: 'gross' | 'net'; matchStrokes: 'full' | 'offLow'; stableford: StablefordTable | null; quota: boolean };
   /** Sorted by name. `withdrawn`: WD in the play-in (0007); ignored by completeness and signing. */
   players: { id: string; name: string; playingHandicap: number; withdrawn: boolean }[];
   holes: HoleInfo[];
@@ -93,7 +93,11 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
       name: ev.name,
       handicapMode: ev.handicap_mode ?? 'net',
       matchStrokes: ev.match_strokes,
-      stableford: ev.format !== 'match_play' && ev.scoring === 'stableford' ? (ev.stableford_points ?? DEFAULT_STABLEFORD) : null,
+      stableford:
+        ev.format === 'match_play' || (ev.scoring !== 'stableford' && ev.scoring !== 'quota')
+          ? null
+          : (ev.stableford_points ?? (ev.scoring === 'quota' ? DEFAULT_QUOTA : DEFAULT_STABLEFORD)),
+      quota: ev.format !== 'match_play' && ev.scoring === 'quota',
     },
     players,
     holes: tee.holes,

@@ -35,6 +35,7 @@ type EventRow = {
   allowance_pct: number;
   handicap_basis: HandicapBasis;
   handicap_mode: 'gross' | 'net' | null;
+  scoring?: string | null;
 };
 type GroupRow = {
   id: string;
@@ -64,7 +65,7 @@ async function loadRound(admin: Admin, roundId: string): Promise<{ round: RoundR
   if (!round) throw new ActionError(ACT.notFound, 'Round not found');
   const { data: event, error: eventError } = await admin
     .from('events')
-    .select('id, name, status, allowance_pct, handicap_basis, handicap_mode')
+    .select('id, name, status, allowance_pct, handicap_basis, handicap_mode, scoring')
     .eq('id', (round as RoundRow).event_id)
     .maybeSingle();
   if (eventError) throw new Error(eventError.message);
@@ -291,7 +292,8 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
     for (const m of members) if (!byId.has(m.player_id)) throw new ActionError(ACT.playerMissing, 'A grouped player no longer exists');
     for (const m of toSnapshot) {
       const p = byId.get(m.player_id)!;
-      if (p.handicap_index == null && event.handicap_mode !== 'gross') {
+      // Quota needs a handicap even in a gross event: the quota is 36 − playing handicap.
+      if (p.handicap_index == null && (event.handicap_mode !== 'gross' || event.scoring === 'quota')) {
         throw new ActionError(ACT.noHandicap, `${p.name} has no handicap index`);
       }
     }

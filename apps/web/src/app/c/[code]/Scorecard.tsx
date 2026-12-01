@@ -237,6 +237,9 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   const extraOffer = canEdit ? nextExtraHole(view, grid, extrasShown) : null;
   const net = view.handicapMode === 'net';
   const sf = view.stableford ?? null;
+  const quota = view.quota === true;
+  // Quota points always use gross scores (the handicap is in the quota).
+  const ptsMode: 'gross' | 'net' = quota ? 'gross' : view.handicapMode;
   const totals = (pid: string) => {
     let gross = 0;
     let nett = 0;
@@ -248,7 +251,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       if (g == null) return;
       gross += g;
       nett += netOnHole(g, ph, h, view.holes.length).net!;
-      if (sf) pts += holeStableford(g, ph, h, view.holes.length, view.handicapMode, sf) ?? 0;
+      if (sf) pts += holeStableford(g, ph, h, view.holes.length, ptsMode, sf) ?? 0;
       n += 1;
     });
     return { gross, net: nett, n, pts };
@@ -276,8 +279,8 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       <header className="space-y-2">
         <div>
           <p className="eyebrow text-gold-400">
-            Round {view.roundNumber} · {view.kind === 'match' ? 'Match play' : sf ? 'Stableford' : 'Stroke play'}
-            {net ? ' · net' : ' · gross'}
+            Round {view.roundNumber} · {view.kind === 'match' ? 'Match play' : quota ? 'Quota' : sf ? 'Stableford' : 'Stroke play'}
+            {quota ? '' : net ? ' · net' : ' · gross'}
           </p>
           <h1 className="display mt-1 text-3xl">{view.eventName}</h1>
         </div>
@@ -403,8 +406,16 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       {p.withdrawn && <span className="ml-2 rounded bg-silver-400 px-1.5 text-base text-navy-950">WD</span>}
                     </p>
                     <p className="text-sm font-semibold text-silver-300">
-                      {net ? `HCP ${formatHandicap(p.playingHandicap)}${strokes ? ` · ${strokes > 0 ? '+' : ''}${strokes} here` : ''} · ` : ''}
-                      {t.n ? (sf ? `${t.pts} pts · ${t.gross}` : `${t.gross}${net ? ` (net ${t.net})` : ''}`) + ` thru ${t.n}` : 'No scores yet'}
+                      {net || quota ? `HCP ${formatHandicap(p.playingHandicap)}${strokes && !quota ? ` · ${strokes > 0 ? '+' : ''}${strokes} here` : ''} · ` : ''}
+                      {t.n
+                        ? (quota
+                            ? `${t.pts} of ${36 - p.playingHandicap} pts`
+                            : sf
+                              ? `${t.pts} pts · ${t.gross}`
+                              : `${t.gross}${net ? ` (net ${t.net})` : ''}`) + ` thru ${t.n}`
+                        : quota
+                          ? `Quota ${36 - p.playingHandicap} pts`
+                          : 'No scores yet'}
                     </p>
                   </div>
                   <div className={`flex items-center gap-3 ${canEdit ? 'justify-between' : 'justify-end'}`}>
@@ -424,7 +435,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       </span>
                       {sf && gross != null ? (
                         <span className="text-sm font-bold text-gold-400">
-                          {holeStableford(gross, p.playingHandicap, hole, view.holes.length, view.handicapMode, sf)} pts
+                          {holeStableford(gross, p.playingHandicap, hole, view.holes.length, ptsMode, sf)} pts
                         </span>
                       ) : (
                         net && n != null && <span className="text-sm font-bold text-gold-400">net {n}</span>

@@ -45,6 +45,8 @@ export type GroupView = {
   matchStrokes: 'full' | 'offLow';
   /** Stableford events: the points table (null in stroke and match play). */
   stableford?: StablefordTable | null;
+  /** Quota event: points use gross scores, against 36 − playing handicap. */
+  quota?: boolean;
   startHole: number;
   eventName: string;
   roundNumber: number;
@@ -150,6 +152,7 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       handicapMode: card.event.handicapMode,
       matchStrokes: card.event.matchStrokes,
       stableford: card.event.stableford,
+      quota: card.event.quota,
       startHole: group.start_hole,
       eventName: card.event.name,
       roundNumber: card.round.round_number,
