@@ -184,6 +184,16 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         seasons={seasonOptions}
         tees={teeOptions}
       />
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold">Teams</h2>
+        <p className="text-sm text-gray-600">For team formats (best ball, shamble). Turn on partner picks before you publish so players can choose as they register.</p>
+        <Link
+          href={`/admin/events/${id}/teams`}
+          className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800"
+        >
+          Teams and partner picks
+        </Link>
+      </section>
       <ReminderAdmin
         eventId={id}
         mode={event.reminder_mode === 'manual' ? 'manual' : 'auto'}
@@ -203,12 +213,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       {event.status !== 'draft' && (
         <section id="event-groups" className="scroll-mt-20 space-y-2">
           <h2 className="text-lg font-semibold">Groups &amp; tee sheets</h2>
-          <Link
-            href={`/admin/events/${id}/teams`}
-            className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800"
-          >
-            Teams (for team formats)
-          </Link>
+
           {event.format === 'match_play' && (
             <Link
               href={`/admin/events/${id}/bracket`}

@@ -15,7 +15,7 @@ test('teams: draw balanced pairs, move a player, rename, save; saved teams come 
 
   const page = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   await page.goto(`/admin/events/${ev!.id}`);
-  await page.getByRole('link', { name: 'Teams (for team formats)' }).click();
+  await page.getByRole('link', { name: 'Teams and partner picks' }).click();
   await page.getByRole('button', { name: 'Draw teams (6 players)' }).click();
   await expect(page.getByLabel(/^Team \d name$/)).toHaveCount(3);
   // balanced: the lowest index is paired with the highest

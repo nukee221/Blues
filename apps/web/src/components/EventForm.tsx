@@ -88,6 +88,11 @@ export default function EventForm({
   return (
     <div id="event-form" className="space-y-6">
       <h1 className="text-2xl font-bold">{ev.id ? 'Edit event' : 'New event'}</h1>
+      {!ev.id && (
+        <p className="rounded bg-gray-50 p-3 text-sm text-gray-700">
+          Team event? Save it first, then open <strong>Teams and partner picks</strong> on the event&apos;s page.
+        </p>
+      )}
       {ev.id && status && (
         <section id="event-status" className="scroll-mt-20 space-y-2 rounded border p-3">
           <div className="text-sm">Status: <span className="font-semibold">{status.replace('_', ' ')}</span></div>
