@@ -11,10 +11,11 @@ export default async function TeamsPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const admin = createAdminClient();
-  const [{ data: event }, { data: regs }, { data: teams }] = await Promise.all([
-    admin.from('events').select('id, name, status, team_size').eq('id', id).maybeSingle(),
+  const [{ data: event }, { data: regs }, { data: teams }, { data: picks }] = await Promise.all([
+    admin.from('events').select('id, name, status, team_size, partner_choice').eq('id', id).maybeSingle(),
     admin.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered'),
     admin.from('teams').select('id, name, sort_order, team_members(player_id)').eq('event_id', id).order('sort_order'),
+    admin.from('partner_requests').select('player_id, partner_id').eq('event_id', id),
   ]);
   if (!event) notFound();
   const ids = (regs ?? []).map((r) => r.player_id as string);
@@ -30,6 +31,8 @@ export default async function TeamsPage({ params }: { params: Promise<{ id: stri
       <TeamsEditor
         eventId={id}
         locked={event.status === 'final'}
+        partnerChoice={event.partner_choice === true}
+        picks={(picks ?? []).map((p) => ({ player: p.player_id as string, partner: p.partner_id as string }))}
         initialSize={(event.team_size as 2 | 3 | 4 | null) ?? 2}
         players={(players ?? []).map((p) => ({ id: p.id, name: p.name, index: p.handicap_index === null ? null : Number(p.handicap_index) }))}
         initialTeams={((teams ?? []) as { name: string; team_members: { player_id: string }[] }[]).map((t) => ({

@@ -74,6 +74,8 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [x] 2b. Stableford points per hole on the scorecard, and a points total for each player
 - [x] 3. Quota: points on gross scores vs quota (36 − playing handicap), leaderboards by +/−, scorecard "points of quota", finalize by best +/− (migration 0015)
 - [x] 4. Teams for an event: Teams page (draw balanced or random, 2–4 per team, auto names like Smith/Edwards, rename, move players), migration 0016
+- [x] 4b. Partner picks: commissioner turns them on (Teams page); registered players choose a partner on the
+      event page; "Players' picks" draw keeps pairs together and reports picks it cannot meet (migration 0017)
 - [ ] 5. Best ball (team): best N net/gross scores per hole count
 - [ ] 6. Shamble as the tour runs it (rules in `docs/formats/shamble.md`): teams of 2, net at a typed-in %
       (or gross), 1 or 2 scores per hole, Stableford 8/6/4/2/1/0, counts toward FedExCup

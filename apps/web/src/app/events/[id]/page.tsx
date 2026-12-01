@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { advanceCount } from '@hgt/scoring';
 import RegisterButton from '@/components/RegisterButton';
+import PartnerPicker from '@/components/PartnerPicker';
 import { bracketRoundIds } from '@/lib/bracketRounds';
 
 export const dynamic = 'force-dynamic';
@@ -22,7 +23,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, status, registration_deadline, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
+    .select('id, name, format, status, registration_deadline, partner_choice, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -41,6 +42,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
   const deadlineMs = event.registration_deadline ? new Date(event.registration_deadline).getTime() : null;
   const open = event.status === 'published' && deadlineMs !== null && Date.now() < deadlineMs;
+  const canPick = open && isRegistered && event.partner_choice === true;
+  const { data: myPick } = canPick
+    ? await supabase.from('partner_requests').select('partner_id').eq('event_id', id).eq('player_id', player.id).maybeSingle()
+    : { data: null };
   // Per-match rounds (one per bracket match) are shown on the bracket page, not here.
   const matchRounds = event.format === 'match_play' ? await bracketRoundIds(supabase, id) : new Set<string>();
   const rounds = [...event.rounds].filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
@@ -138,6 +143,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           <RegisterButton eventId={event.id} registered={isRegistered} />
         ) : (
           <p className="eyebrow text-center text-silver-400">Registration is closed</p>
+        )}
+        {canPick && (
+          <PartnerPicker
+            eventId={event.id}
+            current={(myPick?.partner_id as string | undefined) ?? null}
+            options={field.filter((f) => f.id !== player.id).map((f) => ({ id: f.id, name: f.name }))}
+          />
         )}
         <div className="grid grid-cols-2 gap-3">
           <Link href={`/events/${event.id}/leaderboard`} className="btn-red">

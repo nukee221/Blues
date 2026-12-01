@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { drawTeams, teamName } from '@/lib/teams';
+import { drawTeams, drawWithPicks, teamName } from '@/lib/teams';
 
 const field = [
   { id: 'a', index: 2 }, { id: 'b', index: 5 }, { id: 'c', index: 9 },
@@ -26,5 +26,21 @@ describe('team names', () => {
     expect(teamName(['Tom Smith', 'Rick Edwards'])).toBe('Smith/Edwards');
     expect(teamName(['Cher'])).toBe('Cher');
     expect(teamName([])).toBe('Team');
+  });
+});
+
+describe("drawing with players' picks", () => {
+  it('keeps each pick together; everyone else is balanced', () => {
+    // a picked e (would normally be with f); c and d picked each other
+    const { teams, unmet } = drawWithPicks(field, 2, [{ player: 'a', partner: 'e' }, { player: 'c', partner: 'd' }, { player: 'd', partner: 'c' }]);
+    expect(unmet).toEqual([]);
+    const together = (x: string, y: string) => teams.some((t) => t.includes(x) && t.includes(y));
+    expect(together('a', 'e')).toBe(true);
+    expect(together('c', 'd')).toBe(true);
+    expect(teams.flat().sort()).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+  });
+  it('a pick that cannot be met is reported (two players picked the same partner)', () => {
+    const { unmet } = drawWithPicks(field, 2, [{ player: 'a', partner: 'f' }, { player: 'b', partner: 'f' }]);
+    expect(unmet).toHaveLength(1);
   });
 });
