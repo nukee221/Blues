@@ -121,6 +121,11 @@ Next:
 3. DONE 2026-12-01: reminder timer (pg_cron `hgt-reminders`, every 15 min) answering 200.
 4. Never ask for keys in chat; the commissioner types them into Vercel/Supabase.
 
+## Database changes on the live site
+Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
+is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
+0015 quota, 0016 teams. **Waiting:** 0017 partner picks. Update this line after each one.
+
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others
   use the flag). Past champions beyond 2026 go in `src/lib/champions.ts`.
