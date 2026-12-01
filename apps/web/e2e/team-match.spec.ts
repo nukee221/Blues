@@ -32,7 +32,7 @@ test('team match play: draw the bracket from the teams, enter a result; players 
   const page = await (await phoneAs(browser, baseURL, 'player03@example.test')).newPage();
   await page.goto(`/events/${ev!.id}/bracket`);
   await expect(page.getByTestId('match-status').first()).toHaveText('3&2');
-  await expect(page.getByText(`${players![2]!.name} & ${players![5]!.name}`)).toBeVisible();
+  await expect(page.getByText(`${players![2]!.name} & ${players![5]!.name}`).first()).toBeVisible(); // twice when the random draw lets this team win R1M1
   if (process.env.SHOT_DIR) {
     for (const [p, name] of [[boss, 'team-match-admin'], [page, 'team-match-bracket']] as const) {
       await p.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });

@@ -11,6 +11,7 @@ import { getMailer, type MailMessage, type Mailer } from '@/lib/mailer';
 import { formatRoundDate, formatTeeTime } from '@/lib/time';
 import { renderTeeSheetEmail, teeSheetSubject } from '@/emails/teeSheet';
 import { clubRule } from '@/lib/clubRule';
+import { withEventIndexes } from '@/lib/handicapOverrides';
 import { formatHandicap } from '@/lib/handicapFormat';
 
 const idSchema = z.string().uuid();
@@ -272,7 +273,8 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
         members.map((m) => m.player_id),
       );
     if (playersError) throw new Error(playersError.message);
-    const byId = new Map(((players ?? []) as PlayerRow[]).map((p) => [p.id, p]));
+    // The event's handicap overrides (0025) replace a player's own index.
+    const byId = new Map((await withEventIndexes(admin, event.id, (players ?? []) as PlayerRow[])).map((p) => [p.id, p]));
 
     // Validate everything before the first write.
     const { data: regs, error: regError } = await admin

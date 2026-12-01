@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 12, per-player handicap override
+## Where Batch 2 is (2026-12-01) — next: step 13, enter all groups' scores on one screen
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -179,6 +179,11 @@ promotion_emailed. Triggers do the rules: `registrations_capacity` (a signed-in 
 `notifyPromotions` (src/lib/waitlist.ts) emails moved-up players after withdraw / admin change / event save. Waitlisted
 rows are never 'registered', so every field count is unchanged. Tests: `supabase/tests/field_limit.test.sql`, `e2e/waitlist.spec.ts`.
 Note: run `supabase test db` on a freshly reset database (e2e leftovers can fail other db tests).
+**Step 12 done:** commissioner 2026-12-01: override is a handicap INDEX; unsigned cards update. 0025 handicap_overrides
+(service role only). `withEventIndexes` (src/lib/handicapOverrides.ts) swaps the index in sendTeeSheet, createMatchCard,
+createPodMatchCard; `setHandicapOverride` (src/actions/handicapOverrides.ts) saves/clears, recalculates unsigned locked-in
+cards, audits. `HandicapOverrides` box on the admin event page. Tests: handicapOverrides.int, `e2e/handicap-override.spec.ts`.
+Fixed a random-draw flake in `e2e/team-match.spec.ts` (team names can show twice); one later unexplained failure did not repeat in 11 runs.
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration
@@ -200,7 +205,7 @@ Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit. **Waiting: 0025 handicap overrides** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

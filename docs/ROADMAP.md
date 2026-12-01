@@ -100,7 +100,8 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
       courses; no dates, deadline, players, groups, teams, pods or results
 - [x] 11. Field limit with waitlist: event "Field limit"; full → "Join the waitlist" (in order); while registration is open a
       withdrawal (or a higher limit) moves #1 up with an email; after close the commissioner moves players (Move up); commissioner may add over the limit (migration 0024)
-- [ ] 12. Per-player handicap override for one event (logged)
+- [x] 12. Per-player handicap override for one event (logged): "Handicap overrides" on the admin event page (index + reason);
+      tee sheets and match cards use it, unsigned cards already out are recalculated, signed cards stay (migration 0025)
 - [ ] 13. Enter all groups' scores on one screen (commissioner)
 - [ ] 14. Printable tee sheets and scorecards; check-in list
 - [ ] 15. Phone-number login (text code) — ON HOLD (commissioner, 2026-12-01): not doing the text option yet

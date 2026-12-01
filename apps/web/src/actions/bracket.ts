@@ -14,6 +14,7 @@ import { BR, cryptoRng, isMatchKey, parseState } from '@/lib/bracketState';
 import { describeMatch, type MatchKind } from '@/lib/bracketView';
 import { liveMatch, type MatchSide } from '@/lib/scorecardView';
 import { loadCard } from '@/lib/cardData';
+import { withEventIndexes } from '@/lib/handicapOverrides';
 import {
   audit,
   drawnBracket,
@@ -347,7 +348,7 @@ export async function createMatchCard(
     const info = await getTeeInfo(teeRow.id, admin);
     const { data: people, error: pErr } = await admin.from('players').select('id, name, email, handicap_index').in('id', pair);
     if (pErr) throw new Error(pErr.message);
-    const byId = new Map(((people ?? []) as { id: string; name: string; email: string; handicap_index: number | string | null }[]).map((p) => [p.id, p]));
+    const byId = new Map((await withEventIndexes(admin, id, (people ?? []) as { id: string; name: string; email: string; handicap_index: number | string | null }[])).map((p) => [p.id, p]));
     for (const pid of pair) {
       const p = byId.get(pid);
       if (!p) throw new ActionError(BR.notFound, 'A player of this match no longer exists');
@@ -480,7 +481,7 @@ export async function createPodMatchCard(eventId: string, podMatchId: string, te
     const info = await getTeeInfo(teeRow.id, admin);
     const { data: people, error: pErr } = await admin.from('players').select('id, name, email, handicap_index').in('id', pair);
     if (pErr) throw new Error(pErr.message);
-    const byId = new Map(((people ?? []) as { id: string; name: string; email: string; handicap_index: number | string | null }[]).map((p) => [p.id, p]));
+    const byId = new Map((await withEventIndexes(admin, id, (people ?? []) as { id: string; name: string; email: string; handicap_index: number | string | null }[])).map((p) => [p.id, p]));
     for (const pid of pair) {
       const p = byId.get(pid);
       if (!p) throw new ActionError(BR.notFound, 'A player of this match no longer exists');

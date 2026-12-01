@@ -1,4 +1,5 @@
 import CopyEvent from '@/components/CopyEvent';
+import HandicapOverrides from '@/components/HandicapOverrides';
 import Link from 'next/link';
 import type { StablefordTable } from '@hgt/scoring';
 import { notFound } from 'next/navigation';
@@ -162,7 +163,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       .map((r) => ({ roundNumber: r.round_number, teeId: r.tee_id, playDate: r.play_date, kind: r.kind })),
   };
   const [{ data: roster }, { data: regs }, { data: roundGroups }, { data: bracket }] = await Promise.all([
-    supabase.from('players').select('id, name').order('name'),
+    supabase.from('players').select('id, name, handicap_index').order('name'),
     supabase.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered'),
     formRounds.length
       ? supabase.from('groups').select('round_id').in('round_id', formRounds.map((r) => r.id))
@@ -176,6 +177,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const allRounds = event.rounds as { id: string; play_date: string | null; reminder_sent_at: string | null }[];
   const matchReminders = event.format === 'match_play' ? await openMatchRounds(supabase, id) : [];
   const regIds = new Set((regs ?? []).map((r) => r.player_id));
+  // Overrides are service-role only (0025); this page is commissioner-only.
+  const { data: overrides } = await createAdminClient().from('handicap_overrides').select('player_id, handicap_index, reason').eq('event_id', id);
   const { data: waitRegs } = await supabase.from('registrations').select('player_id').eq('event_id', id).eq('status', 'waitlist').order('status_changed_at').order('id');
   const steps = eventSetupSteps({
     eventId: id,
@@ -288,6 +291,13 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       )}
       <AdminRegistrations eventId={id} registered={rosterList.filter((p) => regIds.has(p.id))} roster={rosterList} limit={event.field_limit ?? null}
         waitlist={(waitRegs ?? []).map((r) => rosterList.find((p) => p.id === r.player_id)).filter((p): p is (typeof rosterList)[number] => !!p)} />
+      <HandicapOverrides
+        eventId={id}
+        players={rosterList.filter((p) => regIds.has(p.id)).map((p) => ({ id: p.id, name: p.name, index: p.handicap_index == null ? null : Number(p.handicap_index) }))}
+        overrides={((overrides ?? []) as { player_id: string; handicap_index: number | string; reason: string }[]).map((o) => ({
+          playerId: o.player_id, name: rosterList.find((p) => p.id === o.player_id)?.name ?? 'Player', index: Number(o.handicap_index), reason: o.reason,
+        }))}
+      />
       <CopyEvent eventId={id} seasons={seasonOptions} current={event.season_id} />
     </div>
   );
