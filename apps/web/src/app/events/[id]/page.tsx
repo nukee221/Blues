@@ -24,7 +24,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, status, registration_deadline, partner_choice, club_limit, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
+    .select('id, name, format, status, registration_deadline, partner_choice, club_limit, bracket_type, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -161,6 +161,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           <Link href={`/events/${event.id}/tee-sheet`} className="btn-red">
             Tee sheet
           </Link>
+          {event.format === 'match_play' && event.bracket_type === 'pods' && (
+            <Link href={`/events/${event.id}/pods`} className="btn-red col-span-2">
+              Pods
+            </Link>
+          )}
           {event.format === 'match_play' && (
             <Link href={`/events/${event.id}/bracket`} className="btn-red col-span-2">
               Bracket

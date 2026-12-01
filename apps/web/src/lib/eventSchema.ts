@@ -36,6 +36,10 @@ export const eventSchema = z
       .default(null),
     /** Match play between the saved teams (no play-in): how a hole is played. Null = individual. */
     teamMatch: z.enum(['best_ball', 'scramble', 'alt_shot']).nullable().default(null),
+    /** Individual match play: a stroke play-in then a bracket ('single'), or round-robin pods then a knockout ('pods'). */
+    bracketType: z.enum(['single', 'pods']).default('single'),
+    /** Pods: how many players go on to the knockout (top seeds get the byes). */
+    podAdvance: z.number({ error: 'Players advancing must be a number' }).int('Players advancing must be a whole number').min(2, 'At least 2 must advance').max(64).nullable().default(null),
     /** Scramble / alternate-shot team handicap (null = the format's default rule). */
     teamHcp: z
       .object({

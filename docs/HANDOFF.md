@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 9, World Cup pods
+## Where Batch 2 is (2026-12-01) — next: step 9b, pods → seeded knockout
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -154,6 +154,14 @@ Match strokes, 2-person only). `teamHandicap` in `packages/scoring/src/teamHandi
 (0022, null = format default). `loadCard` sets `side.teamHandicap`; the team's score is on its FIRST player by name
 (`teamScorer`); `scoreRows` shows one row per team on the card; `liveTeamMatch` one-ball path uses `matchStrokes`
 between the team handicaps. Tests: `test/teamHandicap.test.ts`, scorecardView, teamBracket.int, `e2e/team-match.spec.ts`.
+**Step 9a done (pods):** commissioner 2026-12-01: pod sizes vary (4, 6, 8), ties go head to head, more than two is
+the commissioner's call (playoff or horse race), usually 7 advance NFL-style (1st seed bye); all customizable.
+events.bracket_type 'single'|'pods', events.pod_advance; tables pods, pod_members (tie_order), pod_matches
+(winner | halved, score, group_id for 9c) — 0023. `podStandings`/`roundRobin` in `packages/scoring/src/pods.ts`;
+`dealPods` in `src/lib/pods.ts`; actions `src/actions/pods.ts` (drawPods, setPodResult, setPodTieOrder, getPodsView);
+pages `/admin/events/[id]/pods` (PodsAdmin) and `/events/[id]/pods`. closePlayIn refuses pods events.
+**9b (next):** advance top `pod_advance` (seed order to decide with the commissioner: pod winners first?), a SEEDED
+bracket (drawBracket is random; add a seeded version where seed 1 gets the bye), points via bracketFinishPositions.
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration
@@ -175,7 +183,7 @@ Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap. **Waiting: 0023 pods** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

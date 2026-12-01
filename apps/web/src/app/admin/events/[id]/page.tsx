@@ -114,6 +114,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       clubLimit: null,
       teamMatch: null,
       teamHcp: null,
+      bracketType: 'single',
+      podAdvance: null,
       registrationDeadline: '',
       rounds: [{ roundNumber: 1, teeId: '', playDate: null, kind: 'stroke' }],
     };
@@ -147,6 +149,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     scoresPerHole: event.scores_per_hole === 2 ? 2 : 1,
     teamPoints: event.team_points === 'full' ? 'full' : 'average',
     clubLimit: event.club_limit ?? null,
+    bracketType: event.bracket_type === 'pods' ? 'pods' : 'single',
+    podAdvance: event.pod_advance ?? null,
     teamHcp: event.team_hcp_method ? { method: event.team_hcp_method, pct1: event.team_hcp_pct1 ?? 0, pct2: event.team_hcp_pct2 ?? 0 } : null,
     teamMatch: event.team_match === 'best_ball' || event.team_match === 'scramble' || event.team_match === 'alt_shot' ? event.team_match : null,
     registrationDeadline: event.registration_deadline ?? '',
@@ -183,6 +187,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     registeredCount: regIds.size,
     bracketDrawn: ((bracket as { bracket_matches?: unknown[] } | null)?.bracket_matches?.length ?? 0) > 0,
     teamMatch: event.format === 'match_play' && !!event.team_match,
+    pods: event.format === 'match_play' && event.bracket_type === 'pods',
+    podCount: event.format === 'match_play' && event.bracket_type === 'pods' ? ((await supabase.from('pods').select('id').eq('event_id', id)).data ?? []).length : 0,
     teamCount: event.format === 'match_play' && event.team_match ? ((await supabase.from('teams').select('id').eq('event_id', id)).data ?? []).length : 0,
   });
   const counts = event.status === 'in_progress' ? eventDayCounts(await dayGroups(formRounds)) : null;
@@ -199,6 +205,14 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Teams</h2>
         <p className="text-sm text-gray-600">For team formats (best ball, shamble, team match play). Turn on partner picks before you publish so players can choose as they register.</p>
+        {event.format === 'match_play' && event.bracket_type === 'pods' && (
+          <Link
+            href={`/admin/events/${id}/pods`}
+            className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800"
+          >
+            Pods and round-robin results
+          </Link>
+        )}
         <Link
           href={`/admin/events/${id}/teams`}
           className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800"

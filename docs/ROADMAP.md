@@ -90,7 +90,12 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [x] 8b. Team match scorecard, best ball: all four players score on one card; live "2 UP thru 12"; result from the signed card
 - [x] 8c. Team match scorecard, scramble and alternate shot: one score per team, team handicap chosen per event
       (lower % + higher %, average × %, added together × %, or gross; defaults scramble 35/15, alt shot 50%), migration 0022
-- [ ] 9. World Cup pods: round-robin pods, then knockout
+- [x] 9a. World Cup pods: event "Bracket: Pods, then knockout" + players advancing (e.g. 7); Pods page draws any
+      number of pods (mixed handicaps or random), round-robin matches, results (win 1, halve ½), standings; two tied
+      split by head to head, other ties ordered by the commissioner (migration 0023)
+- [ ] 9b. Pods → knockout: top N advance (seeded by pod finish, then points), seeded bracket, top seeds get byes
+      (e.g. 7 advance → 1st seed bye, NFL style); season points
+- [ ] 9c. Live scorecards for pod matches (start card from the Pods page; signed card fills in the result)
 - [ ] 10. Copy an event
 - [ ] 11. Field limit with waitlist
 - [ ] 12. Per-player handicap override for one event (logged)

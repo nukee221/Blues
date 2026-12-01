@@ -225,12 +225,31 @@ export default function EventForm({
               const teamMatch = e.target.value === '' ? null : (e.target.value as 'best_ball' | 'scramble' | 'alt_shot');
               set({ teamMatch, teamHcp: teamMatch === 'scramble' || teamMatch === 'alt_shot' ? DEFAULT_TEAM_HCP[teamMatch] : null });
             }}>
-              <option value="">Individual (play-in, then bracket)</option>
+              <option value="">Individual</option>
               <option value="best_ball">Teams: best ball</option>
               <option value="scramble">Teams: scramble</option>
               <option value="alt_shot">Teams: alternate shot</option>
             </select>
           </label>
+          {!ev.teamMatch && (
+            <>
+              <label className="block">
+                <span className="text-sm font-medium">Bracket</span>
+                <select className={input} value={ev.bracketType ?? 'single'} onChange={(e) => set({ bracketType: e.target.value === 'pods' ? 'pods' : 'single', podAdvance: e.target.value === 'pods' ? (ev.podAdvance ?? 7) : null })}>
+                  <option value="single">Stroke play-in, then bracket</option>
+                  <option value="pods">Pods (round robin), then knockout</option>
+                </select>
+              </label>
+              {ev.bracketType === 'pods' && (
+                <label className="block">
+                  <span className="text-sm font-medium">Players advancing to the knockout</span>
+                  <input className={input} inputMode="numeric" value={ev.podAdvance == null || Number.isNaN(ev.podAdvance) ? '' : ev.podAdvance}
+                    onChange={(e) => set({ podAdvance: e.target.value.trim() === '' ? NaN : Number(e.target.value) })} />
+                  <span className="mt-1 block text-sm text-gray-600">Pods are drawn on the event’s Pods page once registration closes (any number of pods, any size). Win 1, halve ½. Two tied players are split by their head-to-head match; other ties are the commissioner’s call. Top seeds get the byes.</span>
+                </label>
+              )}
+            </>
+          )}
           {ev.teamMatch && (
             <>
               <p className="text-sm text-gray-600">No play-in: make the teams on the event’s Teams page, then draw the bracket from them.</p>

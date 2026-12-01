@@ -62,6 +62,7 @@ export async function closePlayIn(eventId: string, tiebreakWinners?: string[]): 
     const ev = await loadMatchEvent(admin, id);
     requireInProgress(ev);
     if (ev.team_match) throw new ActionError(BR.teamEvent, 'A team event has no play-in: draw the bracket from the teams');
+    if (ev.bracket_type === 'pods') throw new ActionError(BR.teamEvent, 'A pods event has no play-in: the pods decide who advances');
     if (await findBracket(admin, id)) throw new ActionError(BR.alreadyClosed, 'The play-in is already closed');
 
     const { data: round, error: rErr } = await admin

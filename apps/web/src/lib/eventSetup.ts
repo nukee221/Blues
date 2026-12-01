@@ -13,6 +13,9 @@ export type SetupInput = {
   /** Team match play: no play-in groups; teams are made, then the bracket is drawn from them. */
   teamMatch?: boolean;
   teamCount?: number;
+  /** Pods event: no play-in groups; the pods are drawn, then the knockout. */
+  pods?: boolean;
+  podCount?: number;
 };
 
 export type SetupStep = {
@@ -67,7 +70,14 @@ export function eventSetupSteps(input: SetupInput): SetupStep[] {
       href: '#registrations',
     },
     { key: 'close', label: 'Close registration', detail: 'Locks the field', href: '#event-status' },
-    input.teamMatch
+    input.pods
+      ? {
+          key: 'groups' as const,
+          label: 'Draw the pods',
+          detail: (input.podCount ?? 0) > 0 ? `${input.podCount} pods` : 'Once registration closes',
+          href: `/admin/events/${eventId}/pods`,
+        }
+      : input.teamMatch
       ? {
           key: 'groups' as const,
           label: 'Make the teams',
@@ -85,9 +95,9 @@ export function eventSetupSteps(input: SetupInput): SetupStep[] {
       ? [
           {
             key: 'bracket' as const,
-            label: input.teamMatch ? 'Draw the bracket from the teams' : 'Close the play-in and draw the bracket',
-            detail: input.bracketDrawn ? 'Bracket drawn' : input.teamMatch ? 'Once the event has started' : 'After every play-in card is signed',
-            href: `/admin/events/${eventId}/bracket`,
+            label: input.pods ? 'Play the pods, then the knockout' : input.teamMatch ? 'Draw the bracket from the teams' : 'Close the play-in and draw the bracket',
+            detail: input.bracketDrawn ? 'Bracket drawn' : input.pods ? 'After every pod match is in' : input.teamMatch ? 'Once the event has started' : 'After every play-in card is signed',
+            href: input.pods ? `/admin/events/${eventId}/pods` : `/admin/events/${eventId}/bracket`,
           },
         ]
       : []),
@@ -100,7 +110,7 @@ export function eventSetupSteps(input: SetupInput): SetupStep[] {
     publish: reached(status, 'published'),
     players: registeredCount > 0,
     close: reached(status, 'registration_closed'),
-    groups: input.teamMatch ? (input.teamCount ?? 0) >= 2 : groupsDone,
+    groups: input.pods ? (input.podCount ?? 0) > 0 : input.teamMatch ? (input.teamCount ?? 0) >= 2 : groupsDone,
     start: reached(status, 'in_progress'),
     bracket: input.bracketDrawn,
     finalize: status === 'final',

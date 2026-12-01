@@ -112,3 +112,15 @@ describe('team match play setup', () => {
     expect([bracket.label, bracket.state]).toEqual(['Draw the bracket from the teams', 'current']);
   });
 });
+
+describe('pods setup', () => {
+  it('draw the pods instead of play-in groups', () => {
+    const steps = eventSetupSteps({
+      eventId: 'e', status: 'registration_closed', format: 'match_play', registeredCount: 12, bracketDrawn: false, pods: true, podCount: 0,
+      rounds: [{ id: 'r1', roundNumber: 1, hasCourse: true, hasDate: true, groupCount: 0 }],
+    });
+    const groups = steps.find((s) => s.key === 'groups')!;
+    expect([groups.label, groups.state, groups.href]).toEqual(['Draw the pods', 'current', '/admin/events/e/pods']);
+    expect(steps.find((s) => s.key === 'bracket')!.label).toBe('Play the pods, then the knockout');
+  });
+});
