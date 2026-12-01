@@ -68,12 +68,13 @@ Updated 2026-11-20. Read this first at the start of every work session.
 ## Batch 2 — ready to try at the Masters, April 2027
 Order: what the Masters needs first, then team formats, then admin helpers. One step per session.
 - [x] 0. Log out button on Me (2026-12-01); sign-in confirm page so email previews can't use up links (builder)
-- [ ] 1. 36-hole events: one event leaderboard with each round and the total (R1, R2, Total, To par)
+- [ ] 1. 36-hole events (the Masters is **net**): one event leaderboard with each round and the total (R1, R2, Total, To par)
 - [ ] 2. Stableford (individual): points per hole on the scorecard and leaderboard (standard table, editable)
 - [ ] 3. Quota: points vs quota (36 − course handicap), leaderboard by +/− quota
 - [ ] 4. Teams for an event: commissioner assigns or draws teams (2 or 4), team names
 - [ ] 5. Best ball (team): best N net/gross scores per hole count
-- [ ] 6. Shamble as the tour runs it: Stableford at a set handicap %, N scores per hole, rank by average points
+- [ ] 6. Shamble as the tour runs it (rules in `docs/formats/shamble.md`): teams of 2, net at a typed-in %
+      (or gross), 1 or 2 scores per hole, Stableford 8/6/4/2/1/0, counts toward FedExCup
 - [ ] 7. Forward tee and 4-club: tee choice and the 4-club rule shown on the tee sheet and scorecard
 - [ ] 8. Team match play
 - [ ] 9. World Cup pods: round-robin pods, then knockout
