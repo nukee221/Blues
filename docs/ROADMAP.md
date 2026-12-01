@@ -113,10 +113,17 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
       32-test phone rehearsal pass; contrast sweep now covers the Batch 2 pages; fix: no empty Leaderboard on pods / team match events; minor items in KNOWN-ISSUES
 
 ## Batch 3 — summer 2027, before the Ryder Cup
-- Ryder Cup 6-6-6: captains' draft, lineups, scoring, season points
-- League chat with automatic posts (registered, final results)
-- Following other players; "people you may know"
-- TV leaderboard that scrolls on its own
+Rules: `docs/formats/ryder-cup.md` (commissioner's answers 2026-12-01: Red v Blue, always even, gross, one round,
+commissioner picks captains and first pick, lineups in the app before the day, points per match point + bonus set per event).
+- [ ] 1. Ryder Cup setup: event type Ryder Cup on the form (Red/Blue, captains, first pick, points per match point, winner bonus)
+- [ ] 2. Captains' draft room: live snake draft in the app until every registered player is on Red or Blue (even teams)
+- [ ] 3. Lineups: turn-by-turn, hidden-until-submitted pairings for each tee time and the singles matchups; makes the groups
+- [ ] 4. The 6-6-6 card: best ball 1–6, modified alt shot 7–12, two singles 13–18; live segment results on the card
+- [ ] 5. Ryder Cup board: live "Red 22½ – Blue 17½" and every tee time's segments; finalize season points (per point + bonus)
+- [ ] 6. League chat with automatic posts (registered, final results)
+- [ ] 7. Following other players; "people you may know"
+- [ ] 8. TV leaderboard that scrolls on its own
+- [ ] 9. Batch 3 review + fixes
 
 ## Batch 4 — before the Season Championship, October 2027
 - 54-hole Championship; top-8 qualifying
