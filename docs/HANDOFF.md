@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 9b, pods → seeded knockout
+## Where Batch 2 is (2026-12-01) — next: step 9c, live scorecards for pod matches
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -160,8 +160,13 @@ events.bracket_type 'single'|'pods', events.pod_advance; tables pods, pod_member
 (winner | halved, score, group_id for 9c) — 0023. `podStandings`/`roundRobin` in `packages/scoring/src/pods.ts`;
 `dealPods` in `src/lib/pods.ts`; actions `src/actions/pods.ts` (drawPods, setPodResult, setPodTieOrder, getPodsView);
 pages `/admin/events/[id]/pods` (PodsAdmin) and `/events/[id]/pods`. closePlayIn refuses pods events.
-**9b (next):** advance top `pod_advance` (seed order to decide with the commissioner: pod winners first?), a SEEDED
-bracket (drawBracket is random; add a seeded version where seed 1 gets the bye), points via bracketFinishPositions.
+**Step 9b done:** seeding (commissioner 2026-12-01): pod winners by points, then runners-up by points, ...;
+editable by the commissioner before the draw. `podSeeds` (packages/scoring pods.ts) + `seededBracket` (bracket.ts;
+`drawBracket` = shuffle + seededBracket). `drawPodKnockout(eventId, seeds)` in `src/actions/bracket.ts` (all pod
+results in, exactly pod_advance seeds); pods lock once a bracket exists. `getBracketView` gives `pods`, `seeds`
+(seed numbers shown on the bracket). Season points: unchanged bracket finish (non-advancers 0).
+**9c (next):** pod match cards: pod_matches.group_id; reuse createMatchCard/liveMatch for two players; on lock,
+fill winner/halved (a halved pod match is a result, no extra holes, so liveMatch's allowExtraHoles must be off).
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration

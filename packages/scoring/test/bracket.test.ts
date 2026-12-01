@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { drawBracket, recordWinner, bracketFinishPositions } from '../src/bracket';
+import { drawBracket, recordWinner, bracketFinishPositions, seededBracket } from '../src/bracket';
 import type { Bracket } from '../src/bracket';
 
 function mulberry32(a: number) {
@@ -112,5 +112,15 @@ describe('bracketFinishPositions', () => {
   });
   it('throws when the final has no winner', () => {
     expect(() => bracketFinishPositions(drawBracket(ids(4), mulberry32(1)))).toThrow();
+  });
+});
+
+describe('seeded bracket', () => {
+  it('7 seeds: the 1st seed gets the bye; 2 v 7, 3 v 6, 4 v 5', () => {
+    const b = seededBracket(['s1', 's2', 's3', 's4', 's5', 's6', 's7']);
+    const r1 = b.matches.filter((m) => m.round === 1);
+    expect(r1.map((m) => [m.a, m.b])).toEqual([['s1', null], ['s4', 's5'], ['s2', 's7'], ['s3', 's6']]);
+    expect(r1[0]!.isBye).toBe(true);
+    expect(b.matches.find((m) => m.id === 'R2M1')!.a).toBe('s1');
   });
 });

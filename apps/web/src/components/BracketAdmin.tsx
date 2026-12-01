@@ -74,7 +74,17 @@ export default function BracketAdmin({ view }: { view: BracketView }) {
         </section>
       )}
 
-      {!view.teamMatch && !view.closed && (
+      {view.pods && !view.closed && (
+        <section className="space-y-2 rounded border p-3">
+          <h2 className="text-lg font-semibold">The knockout comes from the pods</h2>
+          <p className="text-sm text-gray-700">
+            Enter the pod results and draw the knockout on the{' '}
+            <Link href={`/admin/events/${view.eventId}/pods`} className="font-semibold text-green-800 underline">Pods page</Link>.
+          </p>
+        </section>
+      )}
+
+      {!view.teamMatch && !view.pods && !view.closed && (
         <section className="space-y-2 rounded border p-3">
           <h2 className="text-lg font-semibold">1. Close the play-in</h2>
           <p className="text-sm text-gray-700">Every play-in card must be signed (withdrawn players excepted). The top players advance.</p>
@@ -108,7 +118,7 @@ export default function BracketAdmin({ view }: { view: BracketView }) {
 
       {view.closed && (
         <section className="space-y-2 rounded border p-3">
-          <h2 className="text-lg font-semibold">{view.teamMatch ? 'Teams' : 'Advanced'} ({view.advanced.length})</h2>
+          <h2 className="text-lg font-semibold">{view.teamMatch ? 'Teams' : view.pods ? 'Seeds' : 'Advanced'} ({view.advanced.length})</h2>
           <ul className="flex flex-wrap gap-2">
             {view.advanced.map((p) => (
               <li key={p.id} className="rounded bg-gray-100 px-2 py-1">

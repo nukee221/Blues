@@ -28,6 +28,11 @@ export default async function PodsPage({ params }: { params: Promise<{ id: strin
         </p>
       </div>
       {v.pods.length === 0 && <p className="card-dark p-4 text-silver-300">The pods are not drawn yet.</p>}
+      {v.knockoutDrawn && (
+        <Link href={`/events/${id}/bracket`} className="btn-red w-full">
+          Knockout bracket
+        </Link>
+      )}
       {v.pods.map((p) => (
         <section key={p.id} aria-label={p.name} className="space-y-3">
           <h2 className="display border-b-2 border-gold-400/70 pb-2 text-3xl">{p.name}</h2>

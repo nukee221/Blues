@@ -47,3 +47,46 @@ test('pods: draw the pods, enter results; players see standings and matches', as
     await page.screenshot({ path: `${process.env.SHOT_DIR}/pods-player.png`, fullPage: true });
   }
 });
+
+test('pods knockout: suggested seeds, draw; the bracket shows seeds and the 1st seed’s bye', async ({ browser }) => {
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: tee } = await admin.from('tees').select('id').limit(1).single();
+  const { data: players } = await admin.from('players').select('id, name').order('email').limit(12);
+  const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name: 'World Cup Knockout', event_type: 'match_play', format: 'match_play', status: 'in_progress', handicap_mode: 'net', bracket_type: 'pods', pod_advance: 7 }).select('id').single();
+  await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-07-01', kind: 'stroke' });
+  await admin.from('registrations').insert(players!.map((p) => ({ event_id: ev!.id, player_id: p.id })));
+  // 3 pods of 4; in each pod the lower email beats the higher (so 1st 3 pts, 2nd 2, 3rd 1, 4th 0).
+  for (let k = 0; k < 3; k++) {
+    const members = players!.slice(k * 4, k * 4 + 4);
+    const { data: pod } = await admin.from('pods').insert({ event_id: ev!.id, name: `Pod ${'ABC'[k]}`, sort_order: k }).select('id').single();
+    await admin.from('pod_members').insert(members.map((p) => ({ pod_id: pod!.id, event_id: ev!.id, player_id: p.id })));
+    const rows = [];
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) rows.push({ pod_id: pod!.id, event_id: ev!.id, player_a: members[i]!.id, player_b: members[j]!.id, winner: members[i]!.id, score: '2&1' });
+    await admin.from('pod_matches').insert(rows);
+  }
+  const boss = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
+  boss.on('dialog', (d) => void d.accept());
+  await boss.goto(`/admin/events/${ev!.id}/pods`);
+  // Pod winners first (players 0, 4, 8), then runners-up (1, 5, 9), then a 3rd-place finisher.
+  await expect(boss.getByLabel('Seed 1')).toHaveValue(players![0]!.id);
+  await expect(boss.getByLabel('Seed 2')).toHaveValue(players![4]!.id);
+  await expect(boss.getByLabel('Seed 4')).toHaveValue(players![1]!.id);
+  await expect(boss.getByLabel('Seed 7')).toHaveValue(players![2]!.id);
+  if (process.env.SHOT_DIR) {
+    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.screenshot({ path: `${process.env.SHOT_DIR}/pods-seeds.png` });
+  }
+  await boss.getByRole('button', { name: 'Draw knockout' }).click();
+  await expect(boss.getByRole('status')).toHaveText('Knockout drawn');
+
+  const page = await (await phoneAs(browser, baseURL, 'player03@example.test')).newPage();
+  await page.goto(`/events/${ev!.id}/pods`);
+  await page.getByRole('link', { name: 'Knockout bracket' }).click();
+  const first = page.getByRole('article', { name: 'Match R1M1' });
+  await expect(first).toContainText(players![0]!.name);
+  await expect(page.getByTestId('match-status').first()).toHaveText('Bye');
+  if (process.env.SHOT_DIR) {
+    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/pods-knockout.png`, fullPage: true });
+  }
+});

@@ -74,3 +74,23 @@ export function podStandings(members: string[], results: PodResult[], order: Rec
   }
   return out;
 }
+
+/**
+ * Knockout seeds from the pods: every pod's winner first, ordered by points (most first), then
+ * every pod's runner-up by points, and so on until `advance` players. Equal points keep the pods'
+ * order. `blocked` is true while a tie the commissioner must order (needsDecision) sits in a
+ * finishing place the seeds reach.
+ */
+export function podSeeds(pods: PodRow[][], advance: number): { seeds: string[]; blocked: boolean } {
+  const seeds: string[] = [];
+  let deepest = 0;
+  for (let place = 1; seeds.length < advance; place++) {
+    const tier = pods.map((rows) => rows[place - 1]).filter((r): r is PodRow => !!r);
+    if (tier.length === 0) break;
+    deepest = place;
+    const ordered = tier.map((r, i) => ({ r, i })).sort((x, y) => y.r.points - x.r.points || x.i - y.i).map((x) => x.r.playerId);
+    seeds.push(...ordered.slice(0, advance - seeds.length));
+  }
+  const blocked = pods.some((rows) => rows.some((r) => r.needsDecision && r.position <= deepest));
+  return { seeds, blocked };
+}

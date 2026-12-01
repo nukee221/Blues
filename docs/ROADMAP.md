@@ -93,7 +93,7 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [x] 9a. World Cup pods: event "Bracket: Pods, then knockout" + players advancing (e.g. 7); Pods page draws any
       number of pods (mixed handicaps or random), round-robin matches, results (win 1, halve ½), standings; two tied
       split by head to head, other ties ordered by the commissioner (migration 0023)
-- [ ] 9b. Pods → knockout: top N advance (seeded by pod finish, then points), seeded bracket, top seeds get byes
+- [x] 9b. Pods → knockout: top N advance (seeded by pod finish, then points), seeded bracket, top seeds get byes
       (e.g. 7 advance → 1st seed bye, NFL style); season points
 - [ ] 9c. Live scorecards for pod matches (start card from the Pods page; signed card fills in the result)
 - [ ] 10. Copy an event

@@ -12,7 +12,7 @@ vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin }));
 vi.mock('@/lib/supabase/server', () => ({ createServerClient: async () => h.admin }));
 
 import { drawPods, getPodsView, setPodResult, setPodTieOrder } from '@/actions/pods';
-import { closePlayIn } from '@/actions/bracket';
+import { closePlayIn, drawPodKnockout, getBracketView } from '@/actions/bracket';
 import type { ActionResult } from '@/lib/actionResult';
 
 function data<T>(r: ActionResult<T>): T {
@@ -90,5 +90,29 @@ describe('pods', () => {
     data(await setPodTieOrder(eventId, pod.id, [m.b, m.a]));
     p = data(await getPodsView(eventId)).pods.find((x) => x.id === pod.id)!;
     expect(p.standings.map((r) => [r.playerId, r.position, r.needsDecision])).toEqual([[m.b, 1, false], [m.a, 2, false]]);
+  });
+
+  it('the knockout: suggested seeds (pod winners by points first), top seed gets the bye; the pods then lock', async () => {
+    let v = data(await getPodsView(eventId));
+    const early = await drawPodKnockout(eventId, v.seeds);
+    expect(early.ok ? null : early.code).toBe('not_playable'); // pod results missing
+    for (const p of v.pods) for (const m of p.matches) if (!m.winner && !m.halved) data(await setPodResult(eventId, m.id, m.a, '1 UP'));
+    v = data(await getPodsView(eventId));
+    expect(v.podsDone).toBe(true);
+    expect(v.seeds).toHaveLength(7);
+    // 5 pods of 2: the 5 winners are seeds 1-5 (each has 1 point; the halved pod's winner by tie order has ½)
+    const winners = v.pods.map((p) => p.standings[0]!.playerId);
+    expect(v.seeds.slice(0, 4).every((s) => winners.includes(s))).toBe(true);
+    const wrong = await drawPodKnockout(eventId, v.seeds.slice(0, 6));
+    expect(wrong.ok ? null : wrong.code).toBe('invalid');
+    const b = data(await drawPodKnockout(eventId, v.seeds));
+    expect(b.size).toBe(8);
+    const r1m1 = b.matches.find((m) => m.id === 'R1M1')!;
+    expect([r1m1.a, r1m1.isBye]).toEqual([v.seeds[0], true]);
+    const bv = data(await getBracketView(eventId));
+    expect(bv.pods).toBe(true);
+    expect(bv.seeds[v.seeds[0]!]).toBe(1);
+    const locked = await setPodResult(eventId, v.pods[0]!.matches[0]!.id, 'halved', null);
+    expect(locked.ok ? null : locked.code).toBe('wrong_status');
   });
 });

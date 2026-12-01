@@ -1,6 +1,6 @@
 'use server';
 import { z } from 'zod';
-import { advanceCount, drawBracket, playInCut, playingHandicap, recordWinner, type Bracket, type HoleInfo } from '@hgt/scoring';
+import { advanceCount, drawBracket, playInCut, playingHandicap, recordWinner, seededBracket, type Bracket, type HoleInfo } from '@hgt/scoring';
 import { requireCommissioner, requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerClient } from '@/lib/supabase/server';
@@ -200,6 +200,57 @@ export async function drawTeamBracket(eventId: string): Promise<ActionResult<Bra
       action: 'draw_teams',
       matches: bracket.matches.filter((m) => m.round === 1).map((m) => ({ id: m.id, a: m.a, b: m.b, bye: m.isBye })),
     });
+    return bracket;
+  });
+}
+
+/**
+ * Commissioner, pods event: put the knockout seeds (1st seed first; e.g. the suggestion from the Pods
+ * page, pod winners by points, then runners-up) into a seeded bracket: top seeds get the byes.
+ * Every pod match must have a result; the seeds must be pod players, exactly events.pod_advance of
+ * them. Once only; running it again repairs missing match rows.
+ */
+export async function drawPodKnockout(eventId: string, seeds: string[]): Promise<ActionResult<Bracket>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const id = uuid.parse(eventId);
+    const list = z.array(uuid).min(2).max(64).parse(seeds);
+    if (new Set(list).size !== list.length) throw new ActionError(BR.invalid, 'A player is seeded twice');
+    const admin = createAdminClient();
+    const ev = await loadMatchEvent(admin, id);
+    requireInProgress(ev);
+    if (ev.bracket_type !== 'pods') throw new ActionError(BR.teamEvent, 'This event does not use pods');
+    const existing = await findBracket(admin, id);
+    if (existing?.state.bracket) {
+      const added = await insertMatchRows(admin, existing.id, existing.state.bracket);
+      if (added === 0) throw new ActionError(BR.alreadyDrawn, 'The knockout has already been drawn');
+      await audit(admin, player.id, 'bracket', existing.id, null, { action: 'draw_repair', added });
+      return existing.state.bracket;
+    }
+    if (ev.pod_advance != null && list.length !== ev.pod_advance) {
+      throw new ActionError(BR.invalid, `Seed exactly ${ev.pod_advance} players (the event's players advancing)`);
+    }
+    const [{ data: members, error: mErr }, { data: open, error: oErr }] = await Promise.all([
+      admin.from('pod_members').select('player_id').eq('event_id', id).in('player_id', list),
+      admin.from('pod_matches').select('id').eq('event_id', id).is('winner', null).eq('halved', false).limit(1),
+    ]);
+    if (mErr) throw new Error(mErr.message);
+    if (oErr) throw new Error(oErr.message);
+    if ((members ?? []).length !== list.length) throw new ActionError(BR.notInMatch, 'Every seed must be a pod player');
+    if ((open ?? []).length) throw new ActionError(BR.notPlayable, 'Every pod match needs a result first');
+    const bracket = seededBracket(list);
+    const { data: created, error } = await admin
+      .from('brackets')
+      .insert({ event_id: id, size: bracket.size, rounds: bracket.rounds, version: 0, state: { advanced: list, bracket } })
+      .select('id')
+      .single();
+    if (error) {
+      if (error.code === '23505') throw new ActionError(BR.alreadyDrawn, 'The knockout has already been drawn');
+      throw new Error(error.message);
+    }
+    const bracketId = (created as { id: string }).id;
+    await insertMatchRows(admin, bracketId, bracket);
+    await audit(admin, player.id, 'bracket', bracketId, null, { action: 'draw_pod_knockout', seeds: list });
     return bracket;
   });
 }
@@ -546,6 +597,9 @@ export type BracketView = {
   teamMatch: string | null;
   /** Team match play: each team's players' names, in team order. */
   teamMembers: Record<string, string[]>;
+  /** Pods event: the knockout comes from the pods; `seeds` is each seeded player's seed (1 = top). */
+  pods: boolean;
+  seeds: Record<string, number>;
 };
 
 /**
@@ -559,7 +613,7 @@ export async function getBracketView(eventId: string): Promise<ActionResult<Brac
   return toResult(async () => {
     const id = uuid.parse(eventId);
     const supabase = await createServerClient();
-    const { data: ev, error: evErr } = await supabase.from('events').select('id, name, format, status, team_match').eq('id', id).maybeSingle();
+    const { data: ev, error: evErr } = await supabase.from('events').select('id, name, format, status, team_match, bracket_type').eq('id', id).maybeSingle();
     if (evErr) throw new Error(evErr.message);
     if (!ev || ev.status === 'draft') throw new ActionError(BR.notFound, 'Event not found');
     if (ev.format !== 'match_play') throw new ActionError(BR.notMatchPlay, 'This is not a match-play event');
@@ -690,6 +744,8 @@ export async function getBracketView(eventId: string): Promise<ActionResult<Brac
       playInTeeId: (r1 as { tee_id: string } | null)?.tee_id ?? null,
       teamMatch,
       teamMembers,
+      pods: ev.bracket_type === 'pods',
+      seeds: ev.bracket_type === 'pods' ? Object.fromEntries(state.advanced.map((p, i) => [p, i + 1])) : {},
     };
   });
 }

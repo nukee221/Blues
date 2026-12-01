@@ -1,6 +1,6 @@
 'use server';
 import { z } from 'zod';
-import { podStandings, type PodRow } from '@hgt/scoring';
+import { podSeeds, podStandings, type PodRow } from '@hgt/scoring';
 import { requireCommissioner, requireUser } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -27,6 +27,9 @@ async function podsEvent(admin: Admin, eventId: string) {
   if (!data) throw new ActionError(ACT.notFound, 'Event not found');
   if (data.format !== 'match_play' || data.bracket_type !== 'pods' || data.team_match) throw new ActionError(ACT.invalid, 'This event does not use pods');
   if (data.status === 'final') throw new ActionError(ACT.eventFinal, 'This event is final; reopen it to change the pods');
+  const { data: br, error: bErr } = await admin.from('brackets').select('id').eq('event_id', eventId).maybeSingle();
+  if (bErr) throw new Error(bErr.message);
+  if (br) throw new ActionError(ACT.wrongStatus, 'The knockout is drawn: the pods can no longer change');
   return data as { id: string; status: string };
 }
 
@@ -141,6 +144,12 @@ export type PodsView = {
   names: Record<string, string>;
   me: string;
   isCommissioner: boolean;
+  /** Every pod match has a result. */
+  podsDone: boolean;
+  /** Suggested knockout seeds (pod winners by points, then runners-up, ...), and whether an undecided tie blocks them. */
+  seeds: string[];
+  seedsBlocked: boolean;
+  knockoutDrawn: boolean;
 };
 
 /** Pods, their matches and standings, read with the signed-in user's client (drafts are not_found). */
@@ -181,7 +190,15 @@ export async function getPodsView(eventId: string): Promise<ActionResult<PodsVie
         );
         return { id: p.id, name: p.name, members: ms.map((m) => m.player_id), standings, matches: pm };
       });
+    const { data: br, error: bErr } = await supabase.from('brackets').select('id').eq('event_id', id).maybeSingle();
+    if (bErr) throw new Error(bErr.message);
+    const advance = (ev.pod_advance as number | null) ?? 0;
+    const { seeds, blocked } = podSeeds(view.map((p) => p.standings), advance);
     return {
+      podsDone: view.length > 0 && view.every((p) => p.matches.every((m) => m.winner || m.halved)),
+      seeds,
+      seedsBlocked: blocked,
+      knockoutDrawn: !!br,
       eventId: id,
       eventName: ev.name as string,
       eventStatus: ev.status as string,

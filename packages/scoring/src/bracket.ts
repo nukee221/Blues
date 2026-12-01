@@ -18,13 +18,22 @@ function seedOrder(size: number): number[] {
 }
 
 export function drawBracket(playerIds: string[], rng: () => number): Bracket {
-  if (playerIds.length < 2) throw new Error('A bracket needs at least 2 players');
-  if (new Set(playerIds).size !== playerIds.length) throw new Error('Duplicate player ids');
   const shuffled = [...playerIds];
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
   }
+  return seededBracket(shuffled);
+}
+
+/**
+ * A bracket in seed order: seeds[0] is the 1st seed. Standard placement (1 v 8, 4 v 5, ...), so the
+ * byes of a short field go to the top seeds (7 players: the 1st seed has the bye).
+ */
+export function seededBracket(seeds: string[]): Bracket {
+  if (seeds.length < 2) throw new Error('A bracket needs at least 2 players');
+  if (new Set(seeds).size !== seeds.length) throw new Error('Duplicate player ids');
+  const shuffled = seeds;
   let size = 2;
   while (size < shuffled.length) size *= 2;
   const rounds = Math.log2(size);

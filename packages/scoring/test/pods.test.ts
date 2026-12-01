@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { podStandings, roundRobin, type PodResult } from '../src/pods';
+import { podSeeds, podStandings, roundRobin, type PodResult } from '../src/pods';
 
 describe('round robin', () => {
   it('every pair plays once', () => {
@@ -42,5 +42,24 @@ describe('pod standings', () => {
   it('unplayed matches count for nothing; played counts what is in', () => {
     const rows = podStandings(['a', 'b'], [r('a', 'b', null)]);
     expect(rows.map((x) => x.played)).toEqual([0, 0]);
+  });
+});
+
+describe('knockout seeds from the pods', () => {
+  const row = (playerId: string, points: number, position: number, needsDecision = false) => ({ playerId, points, position, needsDecision, played: 0, won: 0, halved: 0, lost: 0 });
+  const pods = [
+    [row('a1', 3, 1), row('a2', 2, 2), row('a3', 1, 3)],
+    [row('b1', 2.5, 1), row('b2', 2.5, 2), row('b3', 0, 3)],
+    [row('c1', 3, 1), row('c2', 1, 2), row('c3', 0, 3)],
+  ];
+  it('pod winners first by points, then runners-up by points; 7 advance', () => {
+    // winners: a1 3, c1 3 (pod order breaks the level), b1 2.5; runners-up: b2 2.5, a2 2, c2 1; then a3 1
+    expect(podSeeds(pods, 7)).toEqual({ seeds: ['a1', 'c1', 'b1', 'b2', 'a2', 'c2', 'a3'], blocked: false });
+  });
+  it('an undecided tie in a place the seeds reach blocks; one below does not', () => {
+    const tied = [pods[0]!, [row('b1', 2, 1, true), row('b2', 2, 1, true), row('b3', 0, 3)], pods[2]!];
+    expect(podSeeds(tied, 3).blocked).toBe(true);
+    const low = [pods[0]!, pods[1]!, [row('c1', 3, 1), row('c2', 0, 2, true), row('c3', 0, 2, true)]];
+    expect(podSeeds(low, 3).blocked).toBe(false);
   });
 });
