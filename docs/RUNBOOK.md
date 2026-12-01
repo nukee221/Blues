@@ -80,7 +80,17 @@ A reminder goes to everyone playing that round (the grouped players with their t
 Deploy. Then in Supabase **Authentication > URL Configuration**:
 
 - **Site URL**: the same value as `APP_URL`.
-- **Redirect URLs**: add `APP_URL/auth/callback` (for example `https://golf.yourdomain.com/auth/callback`). Sign-in links fail without this.
+- **Redirect URLs**: add `APP_URL/auth/callback` and `APP_URL/auth/confirm` (for example `https://golf.yourdomain.com/auth/callback` and `https://golf.yourdomain.com/auth/confirm`). Sign-in links fail without these.
+
+Then in **Authentication > Email Templates > Magic link**, do not use `{{ .ConfirmationURL }}`. That address is a one-time GET which email apps often open on their own, using the link up before anyone taps it. Use this instead (only after `/auth/confirm` is deployed):
+
+```html
+<h2>Sign in to Huntsville Golf Tour</h2>
+<p>Tap the button below, then confirm on the next page. This extra step stops email apps from using up the link when they preview it.</p>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Sign in</a></p>
+```
+
+The person taps the email link, then taps **Sign in** on the site to finish.
 
 ## 4. Email: Resend domain and Supabase SMTP
 
@@ -93,7 +103,7 @@ Two kinds of email: the app's own (tee sheets, match cards, sent through Resend 
 
 ## 5. Checks after deploying
 
-- Open the site on a phone and enter your commissioner email. You get a sign-in link; tap it and you land on **Events**. Tap **Admin** at the bottom.
+- Open the site on a phone and enter your commissioner email. You get a sign-in link; tap it, then tap **Sign in** on the next page, and you land on **Events**. Tap **Admin** at the bottom.
 - Only emails on the players list can sign in. Anyone else is sent back to the sign-in page with "Ask a commissioner to add you."
 - Supabase's built-in email sender allows only a few emails per hour: finish part 4 before inviting everyone.
 
@@ -168,6 +178,10 @@ join public.seasons old on old.id = p.season_id and old.year = 2027;
   one under the project's **Domains** for `APP_URL` and the Supabase URL settings.
 - **Sign-in link never arrives for an email**: only emails on the players list get one (others get the
   same neutral message on purpose). Check the exact address under **Admin > Players**.
+- **Sign-in says the link is invalid or expired just after it arrived**: an email app or privacy
+  relay probably fetched `{{ .ConfirmationURL }}` (a one-time verify link) before anyone tapped it.
+  The Magic Link template must use `token_hash` and `/auth/confirm` as in part 3, and Redirect URLs
+  must include `/auth/confirm`. Discard that email and request a new link after the template is saved.
 
 ## Practical notes
 
