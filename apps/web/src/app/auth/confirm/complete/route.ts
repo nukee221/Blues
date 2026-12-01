@@ -1,25 +1,30 @@
 import { NextResponse } from 'next/server';
 import type { EmailOtpType } from '@supabase/supabase-js';
-import { createServerClient } from '@/lib/supabase/server';
+import { createRouteClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { linkPlayerByEmail } from '@/lib/auth';
 import { publicOrigin } from '@/lib/publicOrigin';
 import { isEmailOtpType } from '../otpType';
 
+/** 303 so a form POST is followed by a GET. A 307 would re-POST, which Mail's in-app browser can mishandle. */
+function redirect(origin: string, path: string) {
+  return NextResponse.redirect(new URL(path, origin), 303);
+}
+
 export async function POST(request: Request) {
   const origin = publicOrigin(request);
-  const fail = (error: string) => NextResponse.redirect(new URL(`/login?error=${error}`, origin), { status: 303 });
+  const { supabase, applyCookies } = createRouteClient(request);
+  const fail = (error: string) => applyCookies(redirect(origin, `/login?error=${error}`));
 
   const form = await request.formData();
   const token_hash = String(form.get('token_hash') ?? '');
   const type = String(form.get('type') ?? '');
   if (!token_hash || !isEmailOtpType(type)) return fail('invalid-link');
 
-  const supabase = await createServerClient();
-  const { error } = await supabase.auth.verifyOtp({ token_hash, type: type as EmailOtpType });
-  if (error) return fail('invalid-link');
-
+  await supabase.auth.verifyOtp({ token_hash, type: type as EmailOtpType });
   const { data } = await supabase.auth.getUser();
+  // A second tap uses up the one-time token. If the first attempt already
+  // set a session cookie, go home instead of showing "invalid or expired".
   if (!data.user) return fail('invalid-link');
 
   const result = await linkPlayerByEmail(createAdminClient(), data.user);
@@ -27,5 +32,5 @@ export async function POST(request: Request) {
     await supabase.auth.signOut();
     return fail(result.reason);
   }
-  return NextResponse.redirect(new URL('/', origin), { status: 303 });
+  return applyCookies(redirect(origin, '/'));
 }
