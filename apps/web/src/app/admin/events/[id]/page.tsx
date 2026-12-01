@@ -1,4 +1,7 @@
 import CopyEvent from '@/components/CopyEvent';
+import TvLink from '@/components/TvLink';
+import { headers } from 'next/headers';
+import { originFromHeaders } from '@/lib/publicOrigin';
 import HandicapOverrides from '@/components/HandicapOverrides';
 import Link from 'next/link';
 import type { StablefordTable } from '@hgt/scoring';
@@ -195,6 +198,10 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const allRounds = event.rounds as { id: string; play_date: string | null; reminder_sent_at: string | null }[];
   const matchReminders = event.format === 'match_play' ? await openMatchRounds(supabase, id) : [];
   const regIds = new Set((regs ?? []).map((r) => r.player_id));
+  // TV link token (0033, service role only) and this site's address for the link.
+  const { data: tvRow } = await createAdminClient().from('tv_links').select('token').eq('event_id', id).maybeSingle();
+  const tvToken = (tvRow?.token as string | undefined) ?? null;
+  const origin = originFromHeaders(await headers(), 'http://localhost:3000');
   // Overrides are service-role only (0025); this page is commissioner-only.
   const { data: overrides } = await createAdminClient().from('handicap_overrides').select('player_id, handicap_index, reason').eq('event_id', id);
   const { data: waitRegs } = await supabase.from('registrations').select('player_id').eq('event_id', id).eq('status', 'waitlist').order('status_changed_at').order('id');
@@ -328,6 +335,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           playerId: o.player_id, name: rosterList.find((p) => p.id === o.player_id)?.name ?? 'Player', index: Number(o.handicap_index), reason: o.reason,
         }))}
       />
+      {event.format !== 'match_play' && event.format !== 'ryder_cup' && <TvLink eventId={id} initialToken={tvToken} origin={origin} />}
       <CopyEvent eventId={id} seasons={seasonOptions} current={event.season_id} />
     </div>
   );

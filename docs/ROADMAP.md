@@ -133,7 +133,7 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [x] 7b. Followed players pinned at the top of every leaderboard ("Following" strip, round and Total) and a ★ by their names (teams too)
 - [x] 7c. Private chat notes about followed players (only the follower sees them): signed up, finished a round (gross, to par),
       won a match (bracket, pod, team), eagle or better — once each — migration 0032
-- [ ] 8. TV leaderboard that scrolls on its own
+- [x] 8. TV leaderboard that scrolls on its own (private link, no sign-in; admin event page)
 - [ ] 9. Batch 3 review + fixes
 
 ## Batch 4 — before the Season Championship, October 2027

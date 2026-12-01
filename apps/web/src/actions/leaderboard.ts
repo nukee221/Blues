@@ -4,6 +4,7 @@ import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, advanceCount, playInCut, quotaLeader
 import { playInCards } from '@/lib/playIn';
 import { requireUser } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { getTeeInfo } from '@/lib/courses';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
@@ -66,9 +67,15 @@ const HOLES = 18;
  */
 export async function getRoundLeaderboard(roundId: string): Promise<ActionResult<RoundLeaderboard>> {
   const { player: viewer } = await requireUser();
+  return roundBoard(await createServerClient(), roundId, viewer.id);
+}
+
+type Db = Awaited<ReturnType<typeof createServerClient>>;
+
+/** The round board read with `supabase` (the user's client, or the service role for the TV link). */
+async function roundBoard(supabase: Db, roundId: string, viewerId: string | null): Promise<ActionResult<RoundLeaderboard>> {
   return toResult(async () => {
     const id = uuid.parse(roundId);
-    const supabase = await createServerClient();
     const notFound = new ActionError(ACT.notFound, 'Round not found');
 
     const { data: round, error: rErr } = await supabase
@@ -111,7 +118,7 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
     const nameOf = new Map((names ?? []).map((p) => [p.id as string, p.name as string]));
     const personOf = new Map((names ?? []).map((p) => [p.id as string, p as { home_club: string | null; photo_version: number | null }]));
 
-    const tee = await getTeeInfo(round.tee_id);
+    const tee = await getTeeInfo(round.tee_id, supabase);
     const { board: strokeBoard, withdrawn } = playInBoard(members, scores, tee, mode);
     const scoring: Scoring =
       event.format !== 'match_play' && (event.scoring === 'stableford' || event.scoring === 'quota' || event.scoring === 'best_ball' || event.scoring === 'shamble') ? event.scoring : 'strokes';
@@ -141,7 +148,7 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
         ...t, advancing: false, quota: null, quotaPoints: null,
       }));
       const parPoints = scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD).par : null;
-      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: await followingOf(supabase, viewer.id) };
+      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [] };
     }
     const pointsOf = new Map<string, number>();
     const quotaOf = new Map<string, { quota: number; points: number }>();
@@ -205,7 +212,7 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
       ...(holesOf.has(r.playerId) ? { holePoints: holesOf.get(r.playerId) } : {}),
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
-    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: await followingOf(supabase, viewer.id) };
+    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [] };
   });
 }
 
@@ -224,9 +231,12 @@ export type EventLeaderboard = {
  */
 export async function getEventLeaderboard(eventId: string): Promise<ActionResult<EventLeaderboard>> {
   const { player: viewer } = await requireUser();
+  return eventBoardWith(await createServerClient(), eventId, viewer.id);
+}
+
+async function eventBoardWith(supabase: Db, eventId: string, viewerId: string | null): Promise<ActionResult<EventLeaderboard>> {
   return toResult(async () => {
     const id = uuid.parse(eventId);
-    const supabase = await createServerClient();
     const { data: event, error: eErr } = await supabase.from('events').select('id, name, status, handicap_mode').eq('id', id).maybeSingle();
     if (eErr) throw new Error(eErr.message);
     if (!event || event.status === 'draft') throw new ActionError(ACT.notFound, 'Event not found');
@@ -237,12 +247,46 @@ export async function getEventLeaderboard(eventId: string): Promise<ActionResult
     const boards: RoundRows[] = [];
     let scoring: Scoring = 'strokes';
     for (const r of rounds) {
-      const res = await getRoundLeaderboard(r.id);
+      const res = await roundBoard(supabase, r.id, viewerId);
       if (!res.ok) throw new ActionError(res.code ?? ACT.notFound, res.error);
       boards.push({ roundNumber: r.round_number, rows: res.data.rows });
       scoring = res.data.scoring;
     }
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
-    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring), following: await followingOf(supabase, viewer.id) };
+    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring), following: viewerId ? await followingOf(supabase, viewerId) : [] };
+  });
+}
+
+export type TvBoard =
+  | { kind: 'round'; eventName: string; board: RoundLeaderboard }
+  | { kind: 'total'; eventName: string; board: EventLeaderboard };
+
+/**
+ * The TV link (0033): no sign-in; the event's private tv_links token is the key. Multi-round events show the
+ * Total board, others the latest round with scores (else round 1). Read with the service role after the
+ * token check, so it shows exactly what a signed-in player sees (no codes or private columns).
+ */
+export async function getTvBoard(token: string): Promise<ActionResult<TvBoard>> {
+  return toResult(async () => {
+    const t = z.string().regex(/^[A-Za-z0-9_-]{20,64}$/, 'Invalid link').parse(token);
+    const admin = createAdminClient() as unknown as Db;
+    const { data: link, error: lErr } = await admin.from('tv_links').select('event_id').eq('token', t).maybeSingle();
+    if (lErr) throw new Error(lErr.message);
+    if (!link) throw new ActionError(ACT.notFound, 'This TV link is not active');
+    const { data: ev, error } = await admin.from('events').select('id, name, status, format').eq('id', link.event_id).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!ev || ev.status === 'draft') throw new ActionError(ACT.notFound, 'This TV link is not active');
+    const { data: roundRows } = await admin.from('rounds').select('id, round_number, kind').eq('event_id', ev.id).eq('kind', 'stroke');
+    const matchRounds = await bracketRoundIds(admin, ev.id as string);
+    const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id as string)).sort((a, b) => (a.round_number as number) - (b.round_number as number));
+    if (rounds.length === 0) throw new ActionError(ACT.notFound, 'This event has no leaderboard');
+    if (rounds.length > 1) {
+      const r = await eventBoardWith(admin, ev.id as string, null);
+      if (!r.ok) throw new ActionError(r.code ?? ACT.notFound, r.error);
+      return { kind: 'total', eventName: ev.name as string, board: r.data };
+    }
+    const r = await roundBoard(admin, rounds[0]!.id as string, null);
+    if (!r.ok) throw new ActionError(r.code ?? ACT.notFound, r.error);
+    return { kind: 'round', eventName: ev.name as string, board: r.data };
   });
 }

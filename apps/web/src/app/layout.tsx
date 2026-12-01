@@ -23,6 +23,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // signed-in tab bar (or anything else about the account). Middleware sets x-hgt-path on every request.
   const path = (await headers()).get('x-hgt-path') ?? '';
   const onScorecard = path.startsWith('/c/');
+  // The TV leaderboard draws the whole screen itself: no header, no tabs, no account.
+  if (path.startsWith('/tv/')) {
+    return (
+      <html lang="en">
+        <body className="bg-navy-950">{children}</body>
+      </html>
+    );
+  }
   const current = onScorecard ? null : await getCurrentPlayer();
   return (
     <html lang="en">

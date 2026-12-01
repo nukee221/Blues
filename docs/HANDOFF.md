@@ -250,6 +250,12 @@ noteFollowers (one row per follower, upsert ignore duplicates), noteRoundFinishe
 (registration.ts). Chat shows them as "Following · only you see this"; chatHasNew counts own notes. Tests:
 followNotes.int, teamBracket.int (match note), `e2e/chat.spec.ts`. Ryder Cup segment wins are not notes yet.
 
+**Step 8 done:** 0033 tv_links (event_id, token; service role only). `src/actions/tv.ts` setTvLink (commissioner; new
+token = old link stops). `TvLink` box on the admin event page (not match play / Ryder Cup). `/tv/[token]` is public
+(publicPaths) with no header (layout.tsx); `getTvBoard` in leaderboard.ts reads via the admin client: Total for 2+
+stroke rounds, else the round. TvBoardLive refreshes every 30 s and scrolls when the list is long. e2e `tv.spec.ts`.
+Waiting: 0033 TV link.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
