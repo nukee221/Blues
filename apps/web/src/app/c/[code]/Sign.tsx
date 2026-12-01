@@ -55,7 +55,9 @@ export default function Sign({
   }
   if (!signedBy('attest')) {
     const others = view.players.filter((p) => p.id !== view.scorerPlayerId && !p.withdrawn && !hasSigned(p.id));
-    const eligible = view.kind === 'match' ? (view.players.length === 2 ? others : []) : others;
+    // Match play: the opponent attests (team match: any player on the other side).
+    const otherSide = view.sides && view.sides.length === 2 ? view.sides.find((sd) => !sd.playerIds.includes(view.scorerPlayerId ?? ''))?.playerIds ?? [] : null;
+    const eligible = view.kind === 'match' ? (otherSide ? others.filter((p) => otherSide.includes(p.id)) : view.players.length === 2 ? others : []) : others;
     for (const p of eligible) choices.push({ id: p.id, role: 'attest' });
   }
 

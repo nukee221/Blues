@@ -12,8 +12,10 @@ vi.mock('@/lib/auth', () => ({
 }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin }));
 vi.mock('@/lib/supabase/server', () => ({ createServerClient: async () => h.admin }));
+vi.mock('@/lib/mailer', () => ({ getMailer: () => ({ send: async () => {}, sendBatch: async () => {} }) }));
 
 import { closePlayIn, createMatchCard, drawTeamBracket, enterMatchResult, getBracketView } from '@/actions/bracket';
+import { adminSignCard } from '@/actions/signing';
 import { computeAwards, loadPointsEvent } from '@/lib/pointsCore';
 import type { ActionResult } from '@/lib/actionResult';
 
@@ -31,6 +33,7 @@ let players: string[] = [];
 const teamIds: string[] = [];
 
 beforeAll(async () => {
+  process.env.APP_URL = 'https://tour.example.test';
   const { data: season } = await admin.from('seasons').select('id').limit(1).single();
   const { data: tee } = await admin.from('tees').select('id').limit(1).single();
   const { data: ev, error } = await admin
@@ -56,7 +59,7 @@ afterAll(async () => {
 });
 
 describe('team match play bracket', () => {
-  it('has no play-in and no match cards yet', async () => {
+  it('has no play-in', async () => {
     const close = await closePlayIn(eventId);
     expect(close.ok ? null : close.code).toBe('team_event');
   });
@@ -77,17 +80,38 @@ describe('team match play bracket', () => {
     expect(v.teamMembers[teamIds[0]!]).toHaveLength(2);
     const mine = v.matches.filter((m) => m.round === 1 && m.mine);
     expect(mine).toHaveLength(1);
-    const played = v.matches.find((m) => m.round === 1 && !m.isBye)!;
-    const card = await createMatchCard(eventId, played.key, null, null);
-    expect(card.ok ? null : card.code).toBe('team_event');
   });
 
-  it('entered results decide the bracket; average points: winners share 1st and 2nd', async () => {
-    let v = data(await getBracketView(eventId));
+  it('a best-ball match card holds both teams; signing it records the winning team', async () => {
+    const v = data(await getBracketView(eventId));
     const semi = v.matches.find((m) => m.round === 1 && !m.isBye)!;
-    data(await enterMatchResult(eventId, semi.key, semi.a!.id, '3&2'));
-    v = data(await getBracketView(eventId));
-    expect(v.matches.find((m) => m.key === semi.key)!.status).toBe('3&2');
+    const teamA = teamIds.indexOf(semi.a!.id);
+    const teamB = teamIds.indexOf(semi.b!.id);
+    const [a1, a2, b1, b2] = [players[teamA * 2]!, players[teamA * 2 + 1]!, players[teamB * 2]!, players[teamB * 2 + 1]!];
+    h.me = { id: a2, is_commissioner: false }; // any team member can start the card
+    data(await createMatchCard(eventId, semi.key, null, '2027-06-02'));
+    const { data: bm } = await admin.from('bracket_matches').select('group_id').eq('match_key', semi.key).eq('bracket_id', (await admin.from('brackets').select('id').eq('event_id', eventId).single()).data!.id).single();
+    const gid = bm!.group_id as string;
+    const { data: gps } = await admin.from('group_players').select('player_id').eq('group_id', gid);
+    expect(gps!.map((g) => g.player_id).sort()).toEqual([a1, a2, b1, b2].sort());
+    // Scratch: team A's a1 birdies holes 1-3, everyone else pars -> A wins 3&2 on the best ball.
+    await admin.from('group_players').update({ playing_handicap: 0 }).eq('group_id', gid);
+    const { data: tee } = await admin.from('rounds').select('tee_id').eq('event_id', eventId).eq('round_number', 1).single();
+    const { data: holes } = await admin.from('holes').select('number, par').eq('tee_id', tee!.tee_id);
+    const rows = (holes ?? []).flatMap((x) => [a1, a2, b1, b2].map((p) => ({ group_id: gid, player_id: p, hole: x.number, gross: x.par - (p === a1 && x.number <= 3 ? 1 : 0) })));
+    await admin.from('scores').insert(rows);
+    await admin.from('groups').update({ scorer_player_id: a1 }).eq('id', gid);
+    data(await adminSignCard(gid, a1, 'scorer'));
+    const teammate = await adminSignCard(gid, a2, 'attest');
+    expect(teammate.ok ? null : teammate.code).toBe('not_opponent');
+    expect(data(await adminSignCard(gid, b2, 'attest'))).toEqual({ locked: true });
+    const after = data(await getBracketView(eventId));
+    const decided = after.matches.find((m) => m.key === semi.key)!;
+    expect([decided.winnerId, decided.status]).toEqual([semi.a!.id, '3&2']);
+  });
+
+  it('an entered result decides the final; average points: winners share 1st and 2nd', async () => {
+    const v = data(await getBracketView(eventId));
     const final = v.matches.find((m) => m.round === 2)!;
     data(await enterMatchResult(eventId, final.key, final.b!.id, '1 UP'));
 

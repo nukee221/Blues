@@ -96,12 +96,12 @@ function MatchCard({ eventId, m, me, tees, defaultTee, onChange, teamMatch, team
           </a>
         </p>
       )}
-      {m.mine && !teamMatch && m.kind === 'not_scheduled' && m.a && m.b && <StartMatchCard eventId={eventId} matchKey={m.key} tees={tees} defaultTee={defaultTee} onDone={onChange} me={me} />}
+      {m.mine && (!teamMatch || teamMatch === 'best_ball') && m.kind === 'not_scheduled' && m.a && m.b && <StartMatchCard eventId={eventId} matchKey={m.key} tees={tees} defaultTee={defaultTee} onDone={onChange} me={me} team={!!teamMatch} />}
     </article>
   );
 }
 
-function StartMatchCard({ eventId, matchKey, tees, defaultTee, onDone }: { eventId: string; matchKey: string; tees: Tee[]; defaultTee: string | null; onDone: () => Promise<void>; me: string }) {
+function StartMatchCard({ eventId, matchKey, tees, defaultTee, onDone, team = false }: { eventId: string; matchKey: string; tees: Tee[]; defaultTee: string | null; onDone: () => Promise<void>; me: string; team?: boolean }) {
   const [open, setOpen] = useState(false);
   const [teeId, setTeeId] = useState(defaultTee ?? tees[0]?.id ?? '');
   const [date, setDate] = useState('');
@@ -163,7 +163,7 @@ function StartMatchCard({ eventId, matchKey, tees, defaultTee, onDone }: { event
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
       </label>
       <button type="submit" disabled={busy || !teeId} className="btn-red w-full disabled:opacity-50">
-        {busy ? 'Creating…' : 'Create card and email both players'}
+        {busy ? 'Creating…' : team ? 'Create card and email all players' : 'Create card and email both players'}
       </button>
       {error && (
         <p role="alert" className="text-brandred-500">

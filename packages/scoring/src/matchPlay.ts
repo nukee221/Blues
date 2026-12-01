@@ -88,3 +88,14 @@ export function matchStatus(
   else label = `${up > 0 ? 'A' : 'B'} ${Math.abs(up)} UP thru ${thru}`;
   return { up, thru, finished: false, winner: null, label };
 }
+
+/**
+ * Four-ball (team best ball) match handicaps for every player on the card, in order. 'full': each
+ * plays off their own playing handicap. 'offLow': the lowest of all the players gets 0 and the
+ * others the difference.
+ */
+export function fourBallStrokes(playing: number[], mode: 'full' | 'offLow'): number[] {
+  if (mode === 'full' || playing.length === 0) return [...playing];
+  const low = Math.min(...playing);
+  return playing.map((p) => p - low);
+}

@@ -1,5 +1,5 @@
 import type { HoleInfo } from '@hgt/scoring';
-import { liveMatch } from '@/lib/scorecardView';
+import { liveMatch, type MatchSide } from '@/lib/scorecardView';
 import { SG } from '@/lib/signingCodes';
 
 export type CardForCompletion = {
@@ -11,6 +11,8 @@ export type CardForCompletion = {
   scores: Record<string, (number | null)[]>;
   startHole: number;
   matchStrokes: 'full' | 'offLow';
+  /** Team match card: the two sides (any number of players). */
+  sides?: MatchSide[] | null;
 };
 
 export type Completion =
@@ -25,7 +27,7 @@ export type Completion =
  */
 export function cardCompletion(card: CardForCompletion): Completion {
   if (card.kind === 'match') {
-    if (card.players.length !== 2) {
+    if (card.players.length !== 2 && !(card.sides && card.sides.length === 2)) {
       return { complete: false, code: SG.incomplete, message: 'A match card needs exactly two players' };
     }
     const m = liveMatch(card, card.scores);

@@ -12,7 +12,7 @@ import { playInBoard } from '@/lib/playIn';
 import { centralInputToIso, formatRoundDate } from '@/lib/time';
 import { BR, cryptoRng, isMatchKey, parseState } from '@/lib/bracketState';
 import { describeMatch, type MatchKind } from '@/lib/bracketView';
-import { liveMatch } from '@/lib/scorecardView';
+import { liveMatch, type MatchSide } from '@/lib/scorecardView';
 import { loadCard } from '@/lib/cardData';
 import {
   audit,
@@ -271,18 +271,25 @@ export async function createMatchCard(
     const admin = createAdminClient();
     const ev = await loadMatchEvent(admin, id);
     requireInProgress(ev);
-    // Team match cards come in a later step; until then the commissioner enters team results.
-    if (ev.team_match) throw new ActionError(BR.teamEvent, 'Team match cards are not available yet: the commissioner enters the result');
+    // Team match: best-ball cards hold both teams' players; scramble and alternate shot come later.
+    if (ev.team_match && ev.team_match !== 'best_ball') {
+      throw new ActionError(BR.teamEvent, 'Scramble and alternate-shot match cards are not available yet: the commissioner enters the result');
+    }
     const b = await drawnBracket(admin, id);
     const m = matchIn(b.bracket, key);
-    if (player.id !== m.a && player.id !== m.b && !player.is_commissioner) {
-      throw new ActionError(BR.notParticipant, 'Only the two players in this match can start its card');
+    const teams = ev.team_match ? await matchTeams(admin, id, [m.a, m.b]) : null;
+    const inMatch = teams ? [...teams.values()].some((t) => t.playerIds.includes(player.id)) : player.id === m.a || player.id === m.b;
+    if (!inMatch && !player.is_commissioner) {
+      throw new ActionError(BR.notParticipant, teams ? 'Only the players in this match can start its card' : 'Only the two players in this match can start its card');
     }
     const bm = await matchRow(admin, b.id, key);
     if (bm.group_id) return { code: await assignCode(admin, bm.group_id), created: false, emailed: false };
     if (m.isBye || !m.a || !m.b) throw new ActionError(BR.notPlayable, 'Both players of this match are not known yet');
     if (m.winner) throw new ActionError(BR.alreadyDecided, 'This match already has a winner');
-    const pair = [m.a, m.b];
+    // Everyone on the card: the two players, or both teams' players (team order, a first).
+    const pair = teams ? [m.a, m.b].flatMap((t) => teams.get(t)?.playerIds ?? []) : [m.a, m.b];
+    if (teams && [m.a, m.b].some((t) => (teams.get(t)?.playerIds.length ?? 0) === 0)) throw new ActionError(BR.notPlayable, 'A team of this match has no players');
+    const sideOf = (pid: string) => (teams ? ([m.a, m.b].find((t) => teams.get(t!)?.playerIds.includes(pid)) ?? m.a) : pid);
 
     const appUrl = process.env.APP_URL?.replace(/\/+$/, '');
     if (!appUrl) throw new Error('APP_URL is not set');
@@ -346,13 +353,14 @@ export async function createMatchCard(
     const label = `Round ${m.round}, match ${m.slot}`;
     const messages: MailMessage[] = pair.map((pid) => {
       const me = byId.get(pid)!;
-      const opp = byId.get(pid === m.a ? m.b! : m.a!)!;
+      const oppSide = sideOf(pid) === m.a ? m.b! : m.a!;
+      const oppName = teams ? (teams.get(oppSide)?.name ?? 'Opponents') : byId.get(oppSide)!.name;
       return {
         to: me.email,
-        subject: matchCardSubject({ eventName: ev.name, opponentName: opp.name }),
+        subject: matchCardSubject({ eventName: ev.name, opponentName: oppName }),
         html: renderMatchCardEmail({
           playerName: me.name,
-          opponentName: opp.name,
+          opponentName: oppName,
           eventName: ev.name,
           matchLabel: label,
           playDate: formatRoundDate(date),
@@ -370,6 +378,23 @@ export async function createMatchCard(
     }
     return { code, created: true, emailed };
   });
+}
+
+/** The bracket's teams (entrants of a team event) with their players, by team id. */
+async function matchTeams(admin: Admin, eventId: string, teamIds: (string | null)[]): Promise<Map<string, { name: string; playerIds: string[] }>> {
+  const ids = teamIds.filter((t): t is string => !!t);
+  const out = new Map<string, { name: string; playerIds: string[] }>();
+  if (ids.length === 0) return out;
+  const [{ data: teams, error: tErr }, { data: tm, error: mErr }] = await Promise.all([
+    admin.from('teams').select('id, name').eq('event_id', eventId).in('id', ids),
+    admin.from('team_members').select('team_id, player_id').eq('event_id', eventId).in('team_id', ids),
+  ]);
+  if (tErr) throw new Error(tErr.message);
+  if (mErr) throw new Error(mErr.message);
+  for (const t of (teams ?? []) as { id: string; name: string }[]) {
+    out.set(t.id, { name: t.name, playerIds: ((tm ?? []) as { team_id: string; player_id: string }[]).filter((r) => r.team_id === t.id).map((r) => r.player_id) });
+  }
+  return out;
 }
 
 async function playInTee(admin: Admin, eventId: string): Promise<string> {
@@ -625,6 +650,7 @@ export async function getBracketView(eventId: string): Promise<ActionResult<Brac
                 holes: card.holes,
                 startHole: card.startHole,
                 matchStrokes: card.matchStrokes,
+                sides: card.sides,
               },
               card.scores,
             )
@@ -675,6 +701,7 @@ type CardInfo = {
   startHole: number;
   locked: boolean;
   matchStrokes: 'full' | 'offLow';
+  sides: MatchSide[] | null;
   players: { id: string; playingHandicap: number }[];
   holes: HoleInfo[];
   scores: Record<string, (number | null)[]>;
@@ -702,6 +729,7 @@ async function loadCards(supabase: Awaited<ReturnType<typeof createServerClient>
         startHole: g.start_hole,
         locked: g.locked,
         matchStrokes: card.event.matchStrokes,
+        sides: card.event.sides,
         players: card.players,
         holes: card.holes,
         scores: card.scores,

@@ -83,9 +83,12 @@ async function checkSignable(admin: Admin, group: Group, playerId: string, role:
     }
     if (card.round.kind === 'match') {
       if (!scorer) throw new ActionError(SG.noScorer, 'This group has no scorer yet, so there is no opponent to attest');
-      // Two-player match: the opponent is the other player. Otherwise there is no defined opponent.
-      const opponent = card.players.length === 2 ? card.players.find((p) => p.id !== scorer)?.id : undefined;
-      if (playerId !== opponent) throw new ActionError(SG.notOpponent, 'In match play the opponent attests the card');
+      // Two-player match: the opponent is the other player. Team match: any player on the other side.
+      const sides = card.event.sides;
+      const opponents = sides && sides.length === 2
+        ? (sides.find((s) => !s.playerIds.includes(scorer))?.playerIds ?? [])
+        : card.players.length === 2 ? card.players.filter((p) => p.id !== scorer).map((p) => p.id) : [];
+      if (!opponents.includes(playerId)) throw new ActionError(SG.notOpponent, 'In match play the opponent attests the card');
     }
   }
   const taken = card.signatures.find((s) => s.role === role);
@@ -97,6 +100,7 @@ async function checkSignable(admin: Admin, group: Group, playerId: string, role:
     scores: card.scores,
     startHole: group.start_hole,
     matchStrokes: card.event.matchStrokes,
+    sides: card.event.sides,
   });
   if (!done.complete) throw new ActionError(done.code, done.message);
   return card;

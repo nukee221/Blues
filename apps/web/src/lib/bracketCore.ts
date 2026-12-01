@@ -160,11 +160,13 @@ export async function finalizeMatchCore(
   if (!g.locked) throw new ActionError(BR.cardUnsigned, 'Both players must sign the match card first');
 
   const card = await loadCard(admin, g);
-  const live = liveMatch({ players: card.players, holes: card.holes, startHole: g.start_hole, matchStrokes: card.event.matchStrokes }, card.scores);
+  const live = liveMatch({ players: card.players, holes: card.holes, startHole: g.start_hole, matchStrokes: card.event.matchStrokes, sides: card.event.sides }, card.scores);
   if (!live || !live.state.finished || (live.state.winner !== 'A' && live.state.winner !== 'B')) {
     throw new ActionError(BR.undecided, 'The signed card does not decide the match');
   }
-  const winnerId = card.players[live.state.winner === 'A' ? 0 : 1]!.id;
+  // Team match: the winner is the winning side's team (the bracket's entrant).
+  const sides = card.event.sides;
+  const winnerId = sides && sides.length === 2 ? sides[live.state.winner === 'A' ? 0 : 1]!.teamId : card.players[live.state.winner === 'A' ? 0 : 1]!.id;
   if (winnerId !== m.a && winnerId !== m.b) throw new ActionError(BR.notInMatch, 'The card’s players are not this match’s players');
   if (m.winner && m.winner !== winnerId) throw new ActionError(BR.alreadyDecided, 'This match already has a winner');
   const result = resultLabel(live.state);

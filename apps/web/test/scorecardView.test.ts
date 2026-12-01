@@ -111,3 +111,38 @@ describe('Stableford points on the scorecard', () => {
     expect(holeStableford(null, 0, h, 18, 'net', DEFAULT_STABLEFORD)).toBeNull();
   });
 });
+
+describe('team (best ball) match', () => {
+  const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 }));
+  const players = [
+    { id: 'a1', name: 'Tom Smith', playingHandicap: 0 },
+    { id: 'a2', name: 'Rick Edwards', playingHandicap: 2 },
+    { id: 'b1', name: 'Al Wood', playingHandicap: 0 },
+    { id: 'b2', name: 'Bo King', playingHandicap: 0 },
+  ];
+  const sides = [
+    { teamId: 'A', name: 'Smith/Edwards', playerIds: ['a1', 'a2'] },
+    { teamId: 'B', name: 'Wood/King', playerIds: ['b1', 'b2'] },
+  ];
+  const row = (...g: number[]) => [...g, ...Array(18 - g.length).fill(null)];
+  const view = { players, holes, startHole: 1, matchStrokes: 'full' as const, sides };
+
+  it('each side’s best net counts; the label names the teams', () => {
+    // Hole 1: a2 gross 5 with a stroke (SI 1) = net 4 vs b's 4 -> halved. Hole 2: a1 3 beats 4 -> A 1 UP.
+    const m = liveMatch(view, { a1: row(5, 3), a2: row(5, 5), b1: row(4, 4), b2: row(6, 6) });
+    expect(m!.state.up).toBe(1);
+    expect(m!.label).toBe('Smith/Edwards 1 UP thru 2');
+  });
+  it('a hole counts once all four players have a score', () => {
+    const m = liveMatch(view, { a1: row(3, 3), a2: row(5), b1: row(4, 4), b2: row(4, 4) });
+    expect(m!.state.thru).toBe(1);
+  });
+  it('off the low across all four: the lowest plays off 0', () => {
+    // Playing 2, 4, 2, 2 -> off the low 0, 2, 0, 0. Hole 1 (SI 1): a2 gross 5 - 1 = 4 halves b's 4.
+    // Full, b1/b2 would get a stroke too (net 3) and win the hole.
+    const four = players.map((p, i) => ({ ...p, playingHandicap: [2, 4, 2, 2][i]! }));
+    const scores = { a1: row(6), a2: row(5), b1: row(4), b2: row(4) };
+    expect(liveMatch({ ...view, players: four, matchStrokes: 'offLow' }, scores)!.state.up).toBe(0);
+    expect(liveMatch({ ...view, players: four, matchStrokes: 'full' }, scores)!.state.up).toBe(-1);
+  });
+});

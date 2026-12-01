@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchStrokes, matchStatus } from '../src/matchPlay';
+import { matchStrokes, matchStatus, fourBallStrokes } from '../src/matchPlay';
 import type { HoleInfo } from '../src/types';
 
 const holes: HoleInfo[] = Array.from({ length: 18 }, (_, i) => ({
@@ -156,5 +156,14 @@ describe('matchStatus', () => {
     const a = [4, 4, null, 4];
     const b = [4, 4, 4, 4];
     expect(matchStatus(holes, a, b, 0, 0, noExtra)).toMatchObject({ thru: 2, label: 'AS thru 2' });
+  });
+});
+
+describe('four-ball match strokes', () => {
+  it('full: everyone plays off their own playing handicap', () => {
+    expect(fourBallStrokes([9, 14, 4, 20], 'full')).toEqual([9, 14, 4, 20]);
+  });
+  it('off the low: the lowest of all four plays off 0, the others the difference', () => {
+    expect(fourBallStrokes([9, 14, 4, 20], 'offLow')).toEqual([5, 10, 0, 16]);
   });
 });

@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 8b, team match scorecard (best ball)
+## Where Batch 2 is (2026-12-01) — next: step 8c, scramble and alternate-shot match cards
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -144,8 +144,11 @@ Bracket entrants are TEAM ids (`drawTeamBracket` in `src/actions/bracket.ts`); `
 share `manualResult`. `closePlayIn` and `createMatchCard` refuse team events ('team_event') until 8b.
 Finalize: `computeAwards` uses `teamAwardPoints` for team brackets. Setup checklist: "Make the teams", "Draw the
 bracket from the teams". Tests: `test/integration/teamBracket.int.test.ts`, `e2e/team-match.spec.ts`.
-**8b (next):** a match card holding both teams (4 players): liveMatch/finalizeMatchCore must map players to sides via
-team_members and compare each side's best net per hole (`matchStrokes` full/off-the-low across all four).
+**Step 8b done:** best-ball team match cards. `createMatchCard` puts both teams' players on one card (any
+member can start it; emails "all players"); `loadCard` gives `event.sides` (`matchSides` in `src/lib/cardData.ts`,
+players ordered by team); `liveMatch` with `sides` → `liveTeamMatch` (each side's best net, `fourBallStrokes`
+full/off-the-low across all four; a hole counts once all four scored); finalize records the winning TEAM id; attest
+= any player on the other side (signing.ts, Sign.tsx). 8c: scramble/alt-shot still refused ('team_event').
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration

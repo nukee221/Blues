@@ -408,6 +408,9 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       {p.name}
                       {p.withdrawn && <span className="ml-2 rounded bg-silver-400 px-1.5 text-base text-navy-950">WD</span>}
                     </p>
+                    {view.sides && (
+                      <p className="eyebrow text-xs text-gold-400">{view.sides.find((sd) => sd.playerIds.includes(p.id))?.name}</p>
+                    )}
                     <p className="text-sm font-semibold text-silver-300">
                       {net || quota ? `HCP ${formatHandicap(p.playingHandicap)}${strokes && !quota ? ` · ${strokes > 0 ? '+' : ''}${strokes} here` : ''} · ` : ''}
                       {t.n

@@ -1,4 +1,5 @@
 'use server';
+import type { MatchSide } from '@/lib/scorecardView';
 import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
@@ -50,6 +51,8 @@ export type GroupView = {
   /** Club-limit honor rule (e.g. 4) and the round's tees, for the header. */
   clubLimit?: number | null;
   teeLabel?: string | null;
+  /** Team match card: the two sides (liveMatch compares each side's best net). */
+  sides?: MatchSide[] | null;
   startHole: number;
   eventName: string;
   roundNumber: number;
@@ -158,6 +161,7 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       quota: card.event.quota,
       clubLimit: card.event.clubLimit,
       teeLabel: card.event.teeLabel,
+      sides: card.event.sides,
       startHole: group.start_hole,
       eventName: card.event.name,
       roundNumber: card.round.round_number,

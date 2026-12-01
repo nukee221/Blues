@@ -1,4 +1,4 @@
-import { matchStatus, matchStrokes, stablefordPoints, strokesOnHole, type HoleInfo, type MatchState, type StablefordTable } from '@hgt/scoring';
+import { fourBallStrokes, matchStatus, matchStrokes, stablefordPoints, strokesOnHole, type HoleInfo, type MatchState, type StablefordTable } from '@hgt/scoring';
 
 /** Hole indexes in playing order, starting from the group's start hole (shotgun starts). */
 export function playOrder(holes: HoleInfo[], startHole: number): number[] {
@@ -45,11 +45,16 @@ export function holeAt(holes: HoleInfo[], slot: number): HoleInfo {
   return { number, par: base.par, strokeIndex: base.strokeIndex };
 }
 
+/** One side of a team match card: the team and its players on the card. */
+export type MatchSide = { teamId: string; name: string; playerIds: string[] };
+
 type MatchInput = {
   players: { id: string; name: string; playingHandicap: number }[];
   holes: HoleInfo[];
   startHole: number;
   matchStrokes: 'full' | 'offLow';
+  /** Team (best ball) match: the two sides. Absent/null = a two-player match. */
+  sides?: MatchSide[] | null;
 };
 
 /** Number of extra-hole slots that hold any score. */
@@ -67,6 +72,7 @@ export function extraScored(holes: HoleInfo[], scores: Record<string, (number | 
  * (allowExtraHoles: all square after 18 continues instead of halving).
  */
 export function liveMatch(view: MatchInput, scores: Record<string, (number | null)[]>): { state: MatchState; label: string } | null {
+  if (view.sides && view.sides.length === 2) return liveTeamMatch(view, view.sides as [MatchSide, MatchSide], scores);
   if (view.players.length !== 2) return null;
   const [a, b] = view.players as [MatchInput['players'][number], MatchInput['players'][number]];
   const [aStrokes, bStrokes] = matchStrokes(a.playingHandicap, b.playingHandicap, view.matchStrokes);
@@ -84,6 +90,35 @@ export function liveMatch(view: MatchInput, scores: Record<string, (number | nul
     { allowExtraHoles: true, extraHoles: Array.from({ length: extras }, (_, k) => holeAt(view.holes, view.holes.length + k)) },
   );
   return { state, label: matchLabel(state, a.name, b.name) };
+}
+
+/**
+ * Team best-ball match: on each hole every player's net (four-ball strokes across all the card's
+ * players: full or off the low) is worked out, and each side's best net counts. A hole counts once
+ * every player on the card has a score. Same playing order and extra holes as a two-player match.
+ */
+function liveTeamMatch(view: MatchInput, sides: [MatchSide, MatchSide], scores: Record<string, (number | null)[]>): { state: MatchState; label: string } {
+  const strokes = fourBallStrokes(view.players.map((p) => p.playingHandicap), view.matchStrokes);
+  const strokesOf = new Map(view.players.map((p, i) => [p.id, strokes[i]!]));
+  const order = playOrder(view.holes, view.startHole);
+  const extras = extraScored(view.holes, scores);
+  const slots = [...order, ...Array.from({ length: extras }, (_, k) => view.holes.length + k)];
+  const everyone = sides.flatMap((s) => s.playerIds);
+  const best = (side: MatchSide) =>
+    slots.map((slot) => {
+      const hole = holeAt(view.holes, slot);
+      if (everyone.some((id) => scores[id]?.[slot] == null)) return null;
+      return Math.min(...side.playerIds.map((id) => scores[id]![slot]! - strokesOnHole(strokesOf.get(id) ?? 0, hole.strokeIndex, view.holes.length)));
+    });
+  const state = matchStatus(
+    order.map((i) => view.holes[i]!),
+    best(sides[0]),
+    best(sides[1]),
+    0,
+    0,
+    { allowExtraHoles: true, extraHoles: Array.from({ length: extras }, (_, k) => holeAt(view.holes, view.holes.length + k)) },
+  );
+  return { state, label: matchLabel(state, sides[0].name, sides[1].name) };
 }
 
 /** After 18 all square (and every extra so far halved): the next extra hole number to offer, else null. */
