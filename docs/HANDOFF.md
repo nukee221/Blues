@@ -112,7 +112,7 @@ Done:
   SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET, GOLFCOURSE_API_KEY (Secret). The sign-in page loads.
 - This workspace's network allows blues-web.vercel.app, so a session can curl/screenshot the live site.
 Next:
-1. Sign-in fails with "Could not send the link. Try again." (any server error in `src/actions/login.ts`).
+1. DONE 2026-12-01: sign-in works (was a settings fix). Was: "Could not send the link. Try again." (any server error in `src/actions/login.ts`).
    Get the newest red `/login` line from Vercel > Logs. Likely: SUPABASE_SERVICE_ROLE_KEY wrong value
    ("Invalid API key") or Supabase's email send ("[login] magic link send failed: …"). Also confirm
    Supabase Authentication > URL Configuration: Site URL https://blues-web.vercel.app and redirect

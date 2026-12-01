@@ -40,10 +40,11 @@ straight into the Vercel or Supabase settings pages by the owner.
     (Vercel refuses `NEXT_PUBLIC_` variables as "Secret")
   - `SUPABASE_SERVICE_ROLE_KEY`, `CRON_SECRET`, `GOLFCOURSE_API_KEY`, `APP_URL` = `https://blues-web.vercel.app`, type Secret
 - [x] Site loads: `/` redirects to `/login`, and the sign-in page renders.
+- [x] Sign-in works (email link lands in the app).
 
 ## 3. To do now, in order
 
-### Step A: fix sign-in (currently broken)
+### Step A: fix sign-in — DONE (2026-12-01, fixed in settings; no code change)
 
 **Symptom:** entering a commissioner email and tapping "Email me a sign-in link" shows
 "Could not send the link. Try again."
