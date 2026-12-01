@@ -184,6 +184,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           <Link href={`/events/${event.id}/tee-sheet`} className="btn-red">
             Tee sheet
           </Link>
+          {event.format === 'ryder_cup' && (
+            <Link href={`/events/${event.id}/draft`} className="btn-red col-span-2">
+              Draft room
+            </Link>
+          )}
           {event.format === 'match_play' && event.bracket_type === 'pods' && (
             <Link href={`/events/${event.id}/pods`} className="btn-red col-span-2">
               Pods

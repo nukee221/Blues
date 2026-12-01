@@ -228,6 +228,11 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         tees={teeOptions}
         players={rosterList.map((p) => ({ id: p.id, name: p.name }))}
       />
+      {event.format === 'ryder_cup' && (
+        <Link href={`/events/${id}/draft`} className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800">
+          Ryder Cup draft room
+        </Link>
+      )}
       {(initial.teamSize != null || (event.format === 'match_play' && event.bracket_type === 'pods')) && (
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">{initial.teamSize != null ? 'Teams' : 'Pods'}</h2>

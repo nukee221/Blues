@@ -35,3 +35,40 @@ test('Ryder Cup setup: format, Red and Blue captains, first pick and season poin
   await expect(boss.getByLabel('Format')).toHaveValue('ryder_cup');
   await expect(boss.getByLabel('Red captain')).toHaveValue(players![1]!.id);
 });
+
+test('Ryder Cup draft room: the commissioner starts it, the captain on the clock picks, everyone sees the board', async ({ browser }) => {
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: tee } = await admin.from('tees').select('id').limit(1).single();
+  const { data: players } = await admin.from('players').select('id, name, email').order('email').limit(8);
+  const byEmail = (e: string) => players!.find((p) => p.email === e)!;
+  // Players 1–3 are commissioners (they may pick for any team): the captains are regular players.
+  const red = byEmail('player04@example.test');
+  const blue = byEmail('player05@example.test');
+  const { data: ev } = await admin.from('events').insert({
+    season_id: season!.id, name: 'Ryder Cup Draft', event_type: 'ryder_cup', format: 'ryder_cup', status: 'registration_closed', handicap_mode: 'gross',
+    rc_red_captain: red.id, rc_blue_captain: blue.id, rc_first_pick: 'blue', rc_points_per_point: 25, rc_winner_bonus: 50,
+  }).select('id').single();
+  await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-08-14', kind: 'stroke' });
+  await admin.from('registrations').insert(players!.map((p) => ({ event_id: ev!.id, player_id: p.id })));
+
+  const boss = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
+  await boss.goto(`/events/${ev!.id}`);
+  await boss.getByRole('link', { name: 'Draft room' }).click();
+  await boss.getByRole('button', { name: 'Start draft' }).click();
+  await expect(boss.getByRole('status')).toContainText('Pick 1: Blue');
+
+  const captain = await (await phoneAs(browser, baseURL, 'player05@example.test')).newPage();
+  await captain.goto(`/events/${ev!.id}/draft`);
+  await expect(captain.getByRole('status')).toContainText('your pick');
+  await expect(captain.getByRole('region', { name: 'Red team' })).toContainText(red.name); // names readable by a regular player
+  const first = captain.getByRole('region', { name: 'Available players' }).getByRole('listitem').first();
+  const picked = (await first.locator('span.block').first().textContent())!.trim();
+  await first.getByRole('button', { name: 'Pick' }).click();
+  await expect(captain.getByRole('region', { name: 'Blue team' })).toContainText(picked);
+  await expect(captain.getByRole('status')).toContainText('Pick 2: Red');
+  await expect(captain.getByRole('button', { name: 'Pick' })).toHaveCount(0); // not Blue's turn now
+  if (process.env.SHOT_DIR) {
+    await captain.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await captain.screenshot({ path: `${process.env.SHOT_DIR}/ryder-draft.png`, fullPage: true });
+  }
+});

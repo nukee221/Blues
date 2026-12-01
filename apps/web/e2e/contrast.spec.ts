@@ -24,11 +24,14 @@ test('readable text: every page, reached by tapping in from a dark page, has no 
   const { data: pod } = await admin.from('pods').insert({ event_id: pd!.id, name: 'Pod A', sort_order: 0 }).select('id').single();
   await admin.from('pod_members').insert(players!.slice(0, 2).map((p) => ({ pod_id: pod!.id, event_id: pd!.id, player_id: p.id })));
   await admin.from('pod_matches').insert({ pod_id: pod!.id, event_id: pd!.id, player_a: players![0]!.id, player_b: players![1]!.id });
+  const { data: rc } = await admin.from('events').insert({ season_id: season!.id, name: 'Sweep Ryder', event_type: 'ryder_cup', format: 'ryder_cup', status: 'registration_closed', handicap_mode: 'gross', rc_red_captain: players![0]!.id, rc_blue_captain: players![1]!.id, rc_first_pick: 'red', rc_points_per_point: 25, rc_winner_bonus: 50 }).select('id').single();
+  await admin.from('registrations').insert(players!.map((p) => ({ event_id: rc!.id, player_id: p.id })));
+  await admin.from('ryder_picks').insert([{ event_id: rc!.id, player_id: players![0]!.id, team: 'red', pick_no: 0 }, { event_id: rc!.id, player_id: players![1]!.id, team: 'blue', pick_no: 0 }]);
   const urls = ['/', '/events', `/events/${ev!.id}`, `/events/${ev!.id}/leaderboard`, `/events/${ev!.id}/tee-sheet`, `/events/${mp!.id}/bracket`,
     '/standings', `/standings/${players![0]!.id}`, '/me', '/me/pin', '/enter-code', '/c', '/c/SWP234', '/forbidden',
     '/admin', '/admin/events', '/admin/events/new', `/admin/events/${ev!.id}`, `/admin/events/${mp!.id}/bracket`, `/admin/events/${ev!.id}/rounds/${rd!.id}`, `/admin/events/${ev!.id}/teams`,
     `/admin/cards/${g!.id}`, '/admin/players', '/admin/courses', `/admin/courses/${tee!.course_id}`, `/admin/seasons/${season!.id}/points`,
-    `/events/${pd!.id}/pods`, `/admin/events/${pd!.id}/pods`, `/admin/events/${ev!.id}/rounds/${rd!.id}/scores`, `/admin/events/${ev!.id}/rounds/${rd!.id}/print`];
+    `/events/${pd!.id}/pods`, `/admin/events/${pd!.id}/pods`, `/admin/events/${ev!.id}/rounds/${rd!.id}/scores`, `/admin/events/${ev!.id}/rounds/${rd!.id}/print`, `/events/${rc!.id}/draft`];
 
   const page = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   const check = () => page.evaluate(() => {

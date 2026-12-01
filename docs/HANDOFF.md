@@ -210,14 +210,18 @@ Fixed a random-draw flake in `e2e/team-match.spec.ts` (team names can show twice
 - Then step 6 (shamble) reuses this: Stableford points from each counting score, N scores per hole,
   4-club rule; the tour's settings and a real result to check against are in docs/formats/shamble.md.
 
-## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 2, captains' draft room
+## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 3, lineups
 **Step 1 done:** events.format may be 'ryder_cup' (schema enum; event_type set to 'ryder_cup', gross); 0026 adds
 rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus. Form: "Ryder Cup: Red v Blue" box
 (EventForm gets `players` = the roster). Code that branches on format === 'match_play' treats ryder_cup like stroke for
 now (leaderboards, rounds); steps 3–5 replace that. e2e `ryder-cup.spec.ts`.
-**Step 2 plan:** table for Red/Blue picks (event, player, team, pick number); snake order from rc_first_pick
-(first team 1, other 2–3, first 4–5, …); captains pick from registered players on their turn, live refresh;
-captains are on their team before pick 1; even teams required (commissioner adjusts the field first).
+**Step 2 done:** 0027 ryder_picks (event, player, team, pick_no; captains pick 0; unique pick numbers). `snakeTeam`,
+`draftState` in packages/scoring/src/ryderCup.ts; actions `src/actions/ryderDraft.ts` (startDraft: registration closed,
+captains registered, even field; makePick: captain on the clock or a commissioner; undoLastPick; getDraftView — names
+from public_players, index via service role). Page `/events/[id]/draft` (DraftRoom, polls 5 s). In seed data players 1–3
+are commissioners (can pick for any team). Tests: ryderDraft.int, `e2e/ryder-cup.spec.ts`.
+**Step 3 plan:** lineups by tee time: first-pick team sends a pairing, the other answers (hidden until submitted), then
+the second team sets the singles; then make the groups (one 2 v 2 group per tee time).
 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
