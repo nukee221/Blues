@@ -158,21 +158,22 @@ export default function EventForm({
             <span className="text-sm font-medium">Scoring</span>
             <select className={input} value={ev.scoring ?? 'strokes'}
               onChange={(e) => {
-                const scoring = e.target.value as 'strokes' | 'stableford' | 'quota' | 'best_ball';
-                set({ scoring, stablefordPoints: scoring === 'stableford' ? DEFAULT_STABLEFORD : scoring === 'quota' ? DEFAULT_QUOTA : null });
+                const scoring = e.target.value as 'strokes' | 'stableford' | 'quota' | 'best_ball' | 'shamble';
+                set({ scoring, stablefordPoints: scoring === 'stableford' || scoring === 'shamble' ? DEFAULT_STABLEFORD : scoring === 'quota' ? DEFAULT_QUOTA : null });
               }}>
               <option value="strokes">Stroke play (fewest strokes)</option>
               <option value="stableford">Stableford (most points)</option>
               <option value="quota">Quota (points vs 36 − handicap)</option>
               <option value="best_ball">Best ball (teams, fewest strokes)</option>
+              <option value="shamble">Shamble (teams, Stableford points)</option>
             </select>
           </label>
-          {(ev.scoring === 'stableford' || ev.scoring === 'quota') && (
+          {(ev.scoring === 'stableford' || ev.scoring === 'quota' || ev.scoring === 'shamble') && (
             <div className="space-y-2">
               <p className="text-sm text-gray-600">
                 {ev.scoring === 'quota'
                   ? 'Points for each gross result on a hole. Each player’s quota is 36 minus their playing handicap (allowance % applies); the result is points minus quota.'
-                  : `Points for each ${ev.handicapMode === 'net' ? 'net' : 'gross'} result on a hole.`}
+                  : `Points for each ${ev.handicapMode === 'net' ? `net (at ${Number.isNaN(ev.allowancePct) ? '' : ev.allowancePct}% of handicap)` : 'gross'} result on a hole.`}
               </p>
               <div className="divide-y rounded border">
                 {POINT_ROWS.map(({ key, label }) => (
@@ -186,10 +187,12 @@ export default function EventForm({
               </div>
             </div>
           )}
-          {ev.scoring === 'best_ball' && (
+          {(ev.scoring === 'best_ball' || ev.scoring === 'shamble') && (
             <div className="space-y-3">
               <p className="text-sm text-gray-600">
-                Teams come from the event’s Teams page. On each hole the team’s best {ev.handicapMode === 'net' ? 'net' : 'gross'} score{ev.scoresPerHole === 2 ? 's count' : ' counts'}.
+                Teams come from the event’s Teams page. {ev.scoring === 'shamble'
+                  ? `On each hole the team’s best ${ev.scoresPerHole === 2 ? 'two players’ points count' : 'player’s points count'}; most points wins.`
+                  : <>On each hole the team’s best {ev.handicapMode === 'net' ? 'net' : 'gross'} score{ev.scoresPerHole === 2 ? 's count' : ' counts'}.</>}
               </p>
               <label className="block">
                 <span className="text-sm font-medium">Scores that count on each hole</span>

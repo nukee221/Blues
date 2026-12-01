@@ -69,8 +69,8 @@ function resultsChanges(current: EventRow, rounds: RoundRow[], e: EventParsed): 
   if (current.match_strokes !== e.matchStrokes) out.push('match strokes');
   const scoring = e.format === 'match_play' ? 'strokes' : e.scoring;
   if ((current.scoring ?? 'strokes') !== scoring) out.push('scoring');
-  if (JSON.stringify(current.stableford_points ?? null) !== JSON.stringify(scoring === 'stableford' || scoring === 'quota' ? e.stablefordPoints : null)) out.push('Stableford points');
-  if (scoring === 'best_ball' && (current.scores_per_hole ?? 1) !== e.scoresPerHole) out.push('scores per hole');
+  if (JSON.stringify(current.stableford_points ?? null) !== JSON.stringify(scoring === 'stableford' || scoring === 'quota' || scoring === 'shamble' ? e.stablefordPoints : null)) out.push('Stableford points');
+  if ((scoring === 'best_ball' || scoring === 'shamble') && (current.scores_per_hole ?? 1) !== e.scoresPerHole) out.push('scores per hole');
   if ((current.team_points ?? 'average') !== e.teamPoints) out.push('team season points');
   for (const r of e.rounds) {
     const prev = rounds.find((x) => x.round_number === r.roundNumber);
@@ -109,7 +109,7 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       handicap_basis: e.handicapBasis,
       match_strokes: e.matchStrokes,
       scoring: e.format === 'match_play' ? 'strokes' : e.scoring,
-      stableford_points: e.format !== 'match_play' && (e.scoring === 'stableford' || e.scoring === 'quota') ? e.stablefordPoints : null,
+      stableford_points: e.format !== 'match_play' && (e.scoring === 'stableford' || e.scoring === 'quota' || e.scoring === 'shamble') ? e.stablefordPoints : null,
       scores_per_hole: e.scoresPerHole,
       team_points: e.teamPoints,
       registration_deadline: e.registrationDeadline,

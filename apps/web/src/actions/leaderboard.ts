@@ -41,7 +41,7 @@ export type RoundLeaderboard = {
   mode: 'gross' | 'net';
   scoring: Scoring;
 };
-export type Scoring = 'strokes' | 'stableford' | 'quota' | 'best_ball';
+export type Scoring = 'strokes' | 'stableford' | 'quota' | 'best_ball' | 'shamble';
 
 const uuid = z.string().uuid('Invalid id');
 const HOLES = 18;
@@ -102,9 +102,10 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
     const tee = await getTeeInfo(round.tee_id);
     const { board: strokeBoard, withdrawn } = playInBoard(members, scores, tee, mode);
     const scoring: Scoring =
-      event.format !== 'match_play' && (event.scoring === 'stableford' || event.scoring === 'quota' || event.scoring === 'best_ball') ? event.scoring : 'strokes';
-    if (scoring === 'best_ball') {
-      // One row per team: the best scores on each hole of the team's players (any group) count.
+      event.format !== 'match_play' && (event.scoring === 'stableford' || event.scoring === 'quota' || event.scoring === 'best_ball' || event.scoring === 'shamble') ? event.scoring : 'strokes';
+    if (scoring === 'best_ball' || scoring === 'shamble') {
+      // One row per team: the best scores (best ball) or best Stableford points (shamble) on each hole
+      // of the team's players (any group) count.
       const [tRes, tmRes] = await Promise.all([
         supabase.from('teams').select('id, name, sort_order').eq('event_id', event.id),
         supabase.from('team_members').select('team_id, player_id').eq('event_id', event.id),
@@ -124,8 +125,8 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
         signed: lockedGroups.has(m.group_id),
       }));
       const perHole = event.scores_per_hole === 2 ? 2 : 1;
-      const rows: BoardRow[] = teamBoardRows(teams, people, playInCards(members, scores), tee, mode, perHole).map((t) => ({
-        ...t, advancing: false, points: null, quota: null, quotaPoints: null,
+      const rows: BoardRow[] = teamBoardRows(teams, people, playInCards(members, scores), tee, mode, perHole, scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD) : null).map((t) => ({
+        ...t, advancing: false, quota: null, quotaPoints: null,
       }));
       return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring };
     }
@@ -219,6 +220,6 @@ export async function getEventLeaderboard(eventId: string): Promise<ActionResult
       scoring = res.data.scoring;
     }
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
-    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring) };
+    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring) };
   });
 }

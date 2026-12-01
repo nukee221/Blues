@@ -57,15 +57,16 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
 
   const { rows, mode, roundNumbers } = board;
   const quota = board.scoring === 'quota';
-  const sf = board.scoring === 'stableford' || quota;
-  const teams = board.scoring === 'best_ball';
+  const shamble = board.scoring === 'shamble';
+  const sf = board.scoring === 'stableford' || quota || shamble;
+  const teams = board.scoring === 'best_ball' || shamble;
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
   const show = (n: number) => (quota ? signed(n) : String(n));
   const th = 'px-1.5 py-2 text-right';
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${teams ? 'best ball (teams)' : sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds · updates live{stale ? ' · connection lost, retrying' : ''}
+        {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${shamble ? 'shamble' : teams ? 'best ball (teams)' : sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds · updates live{stale ? ' · connection lost, retrying' : ''}
       </p>
       {rows.length === 0 ? (
         <p className="text-silver-300">{teams ? 'No teams yet.' : 'No players yet.'}</p>
@@ -121,7 +122,7 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-silver-400">Round columns show {quota ? 'each round’s result against quota' : sf ? 'points'   : `${mode === 'net' ? 'net' : 'gross'} ${teams ? 'team ' : ''}strokes`} once a round is finished; Tot once every round is.</p>
+      <p className="mt-2 text-xs text-silver-400">Round columns show {quota ? 'each round’s result against quota' : sf ? `${shamble ? 'team ' : ''}points`   : `${mode === 'net' ? 'net' : 'gross'} ${teams ? 'team ' : ''}strokes`} once a round is finished; Tot once every round is.</p>
     </div>
   );
 }

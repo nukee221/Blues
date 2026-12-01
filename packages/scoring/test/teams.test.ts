@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestBallLeaderboard, teamAwardPoints } from '../src/teams';
+import { bestBallLeaderboard, shambleLeaderboard, teamAwardPoints } from '../src/teams';
 import type { TeeInfo } from '../src/types';
 
 const tee: TeeInfo = {
@@ -67,5 +67,31 @@ describe('team season points', () => {
     const placings = [{ teamId: 'A', position: 1 }, { teamId: 'S', position: 2 }, { teamId: 'B', position: 3 }];
     const p = pts(teamAwardPoints(placings, { ...members, S: ['s1'] }, table, 'average'));
     expect([p.a1, p.s1, p.b1]).toEqual([90, 60, 45]);
+  });
+});
+
+describe('shamble leaderboard', () => {
+  const T = { albatross: 8, eagle: 6, birdie: 4, par: 2, bogey: 1, double: 0, worse: 0 };
+  it('1 score per hole: the better Stableford points count; most points first', () => {
+    const teams = [{ teamId: 'A', playerIds: ['a1', 'a2'] }, { teamId: 'B', playerIds: ['b1', 'b2'] }];
+    // A: hole 1 birdie (4) + par, hole 2 bogey + par (2) -> 6. B: pars and doubles -> 2 + 2 = 4
+    const cards = [card('a1', 0, [3, 5]), card('a2', 0, [4, 4]), card('b1', 0, [4, 4]), card('b2', 0, [6, 6])];
+    const rows = shambleLeaderboard(teams, cards, tee, 'gross', 1, T);
+    expect(rows.map((r) => [r.teamId, r.thru, r.points, r.position])).toEqual([['A', 2, 6, 1], ['B', 2, 4, 2]]);
+    expect(rows[0]!.holePoints.slice(0, 3)).toEqual([4, 2, null]);
+  });
+  it('2 scores per hole: both players’ points add up', () => {
+    const [row] = shambleLeaderboard([{ teamId: 'A', playerIds: ['a1', 'a2'] }], [card('a1', 0, [3]), card('a2', 0, [5])], tee, 'gross', 2, T);
+    expect(row!.points).toBe(5);
+  });
+  it('net: points from each player’s net score', () => {
+    // a2 plays off 9: a stroke on hole 1, gross 5 -> net 4 = par, 2 points; a1 gross 6 = 0
+    const [row] = shambleLeaderboard([{ teamId: 'A', playerIds: ['a1', 'a2'] }], [card('a1', 0, [6]), card('a2', 9, [5])], tee, 'net', 1, T);
+    expect(row!.points).toBe(2);
+  });
+  it('ties share a position; a hole counts once both players have a score', () => {
+    const teams = [{ teamId: 'A', playerIds: ['a1', 'a2'] }, { teamId: 'B', playerIds: ['b1'] }];
+    const rows = shambleLeaderboard(teams, [card('a1', 0, [4, 4]), card('a2', 0, [4]), card('b1', 0, [4])], tee, 'gross', 1, T);
+    expect(rows.map((r) => [r.teamId, r.thru, r.points, r.position, r.tied])).toEqual([['A', 1, 2, 1, true], ['B', 1, 2, 1, true]]);
   });
 });

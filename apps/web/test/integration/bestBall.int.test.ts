@@ -69,4 +69,12 @@ describe('finalizing a best-ball event', () => {
     expect(awards.find((x) => x.playerId === players[1])!.points).toBe(table[0]);
     expect(awards.find((x) => x.playerId === players[2])!.points).toBe(table[1]);
   });
+  it('shamble: the same cards scored by Stableford points; the birdie pair still wins', async () => {
+    await admin.from('events').update({ scoring: 'shamble', team_points: 'average' }).eq('id', eventId);
+    const ev = await loadPointsEvent(admin, eventId);
+    const { awards, table } = await computeAwards(admin, ev);
+    const avg = (a: number, b: number) => Math.round(((a + b) / 2) * 100) / 100;
+    expect(awards.find((x) => x.playerId === players[0])!.points).toBe(avg(table[0]!, table[1]!));
+    expect(awards.find((x) => x.playerId === players[3])!.points).toBe(avg(table[2]!, table[3]!));
+  });
 });

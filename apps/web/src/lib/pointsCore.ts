@@ -9,6 +9,7 @@ import {
   stablefordLeaderboard,
   quotaLeaderboard,
   bestBallLeaderboard,
+  shambleLeaderboard,
   teamAwardPoints,
   type TeamPlacing,
   DEFAULT_STABLEFORD,
@@ -131,7 +132,9 @@ async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<P
     return tees.get(id)!;
   };
 
-  const bestBall = ev.scoring === 'best_ball';
+  // Team formats: best ball ranks teams (keyed by team id) by counting strokes, shamble by team points.
+  const shamble = ev.scoring === 'shamble';
+  const bestBall = ev.scoring === 'best_ball' || shamble;
   const teams = bestBall ? await eventTeams(admin, ev.id) : [];
   const totals = new Map<string, number>();
   const out = new Set<string>();
@@ -144,8 +147,15 @@ async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<P
       // Keys are team ids here; a team is placed with every hole finished in every round.
       const cards = [...inRound].flatMap((gid) => playInCards(members.filter((m) => m.group_id === gid && !m.withdrawn), scoresOf.get(gid) ?? []));
       const perHole = ev.scores_per_hole === 2 ? 2 : 1;
-      for (const r of bestBallLeaderboard(teams, cards, tee, mode, perHole)) {
-        if (r.thru === tee.holes.length) complete.set(r.teamId, r.strokes);
+      if (shamble) {
+        // Most points wins: negated for the lowest-first ranking.
+        for (const r of shambleLeaderboard(teams, cards, tee, mode, perHole, table)) {
+          if (r.thru === tee.holes.length) complete.set(r.teamId, -r.points);
+        }
+      } else {
+        for (const r of bestBallLeaderboard(teams, cards, tee, mode, perHole)) {
+          if (r.thru === tee.holes.length) complete.set(r.teamId, r.strokes);
+        }
       }
     }
     for (const gid of bestBall ? [] : inRound) {
@@ -196,7 +206,7 @@ export async function computeAwards(
 ): Promise<{ awards: Computed[]; table: number[]; source: 'season' | 'default' }> {
   const placings = ev.format === 'match_play' ? await bracketPlacings(admin, ev) : await strokePlacings(admin, ev);
   const { table, source } = await eventTable(admin, ev);
-  if (ev.format !== 'match_play' && ev.scoring === 'best_ball') {
+  if (ev.format !== 'match_play' && (ev.scoring === 'best_ball' || ev.scoring === 'shamble')) {
     // Placings are teams here (strokePlacings keys best ball by team id).
     const teams = await eventTeams(admin, ev.id);
     const teamPlacings: TeamPlacing[] = placings.map((p) => ({ teamId: p.playerId, position: p.position }));

@@ -94,7 +94,7 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
       handicapMode: ev.handicap_mode ?? 'net',
       matchStrokes: ev.match_strokes,
       stableford:
-        ev.format === 'match_play' || (ev.scoring !== 'stableford' && ev.scoring !== 'quota')
+        ev.format === 'match_play' || (ev.scoring !== 'stableford' && ev.scoring !== 'quota' && ev.scoring !== 'shamble')
           ? null
           : (ev.stableford_points ?? (ev.scoring === 'quota' ? DEFAULT_QUOTA : DEFAULT_STABLEFORD)),
       quota: ev.format !== 'match_play' && ev.scoring === 'quota',

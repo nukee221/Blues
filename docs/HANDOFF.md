@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 6, shamble
+## Where Batch 2 is (2026-12-01) — next: step 7, forward tee and 4-club
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -130,7 +130,10 @@ players. Tests: `test/teams.test.ts` (scoring), `test/integration/bestBall.int.t
 **Step 5b done:** for 'best_ball' `getRoundLeaderboard` returns one row per team (`src/lib/teamBoard.ts`,
 playerId = team id, `members`, `handicaps` "9,14"); the Total tab reuses `eventBoard` with those rows.
 `TeamAvatars`/`TeamName` (`src/components/TeamAvatars.tsx`) on both boards. e2e: `e2e/best-ball.spec.ts`.
-**Step 6 (next), shamble:** reuse teams + `teamAwardPoints`; Stableford points from each counting score.
+**Step 6 done, shamble:** scoring 'shamble' (migration 0019); `shambleLeaderboard` in `packages/scoring/src/teams.ts`
+(each player's Stableford points per hole, best N count, most points wins); same team board (Pts column),
+finalize and Average/Full as best ball; scorecard shows each player's own points. Net % = the event's Allowance %.
+Not built: the hole-by-hole points grid (1-9, OUT, 10-18, IN) from the other app; 4-club notice is step 7.
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration
@@ -152,7 +155,7 @@ Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball. Update this line after each one.
+0018 best ball. **Waiting: 0019 shamble** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

@@ -1,5 +1,6 @@
 import { netScore, strokesOnHole } from './handicap';
 import { round2 } from './points';
+import { stablefordPoints, type StablefordTable } from './stableford';
 import type { PlayerCard } from './strokePlay';
 import type { TeeInfo } from './types';
 
@@ -54,6 +55,67 @@ export function bestBallLeaderboard(teams: TeamEntry[], cards: PlayerCard[], tee
   started.forEach((r, i) => {
     const prev = started[i - 1];
     if (prev && prev.toPar === r.toPar) {
+      r.position = prev.position;
+      r.tied = prev.tied = true;
+    } else r.position = i + 1;
+  });
+  const rest = rows.filter((r) => r.thru === 0);
+  rest.forEach((r) => (r.position = started.length + 1));
+  return [...started, ...rest];
+}
+
+export type ShambleRow = {
+  teamId: string;
+  /** Holes where every player on the team has a score. */
+  thru: number;
+  points: number;
+  /** The team's counting points per hole (index = hole − 1); null where not finished. */
+  holePoints: (number | null)[];
+  position: number;
+  tied: boolean;
+};
+
+/**
+ * A round's shamble standings (Stableford by team): on each hole every player's Stableford points
+ * (net or gross) are worked out and the best `perHole` of them add up. A hole counts once every
+ * player on the team has a score there. Most points first, equal points tied, not started last.
+ */
+export function shambleLeaderboard(
+  teams: TeamEntry[],
+  cards: PlayerCard[],
+  tee: TeeInfo,
+  mode: 'gross' | 'net',
+  perHole: number,
+  table: StablefordTable,
+): ShambleRow[] {
+  const byId = new Map(cards.map((c) => [c.playerId, c]));
+  const rows: ShambleRow[] = teams.map((t) => {
+    const team = t.playerIds.map((id) => byId.get(id)).filter((c): c is PlayerCard => c !== undefined);
+    const holePoints: (number | null)[] = Array(18).fill(null);
+    let thru = 0;
+    let points = 0;
+    if (team.length >= perHole) {
+      for (const hole of tee.holes) {
+        const pts: number[] = [];
+        for (const c of team) {
+          const g = c.gross[hole.number - 1];
+          if (g === null || g === undefined) break;
+          const score = mode === 'net' ? netScore(g, strokesOnHole(c.playing, hole.strokeIndex, tee.holes.length)) : g;
+          pts.push(stablefordPoints(score - hole.par, table));
+        }
+        if (pts.length < team.length) continue;
+        const p = pts.sort((a, b) => b - a).slice(0, perHole).reduce((a, b) => a + b, 0);
+        holePoints[hole.number - 1] = p;
+        points += p;
+        thru += 1;
+      }
+    }
+    return { teamId: t.teamId, thru, points, holePoints, position: 0, tied: false };
+  });
+  const started = rows.filter((r) => r.thru > 0).sort((a, b) => b.points - a.points);
+  started.forEach((r, i) => {
+    const prev = started[i - 1];
+    if (prev && prev.points === r.points) {
       r.position = prev.position;
       r.tied = prev.tied = true;
     } else r.position = i + 1;

@@ -54,14 +54,15 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
   const lineAfter = cutLine !== null && active.length > cutLine ? cutLine : null;
   const net = mode === 'net';
   const quota = board.scoring === 'quota';
-  const sf = board.scoring === 'stableford' || quota;
-  const teams = board.scoring === 'best_ball';
+  const shamble = board.scoring === 'shamble';
+  const sf = board.scoring === 'stableford' || quota || shamble;
+  const teams = board.scoring === 'best_ball' || shamble;
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}
+        {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}
       </p>
       {rows.length === 0 ? (
         <p className="text-silver-300">{teams ? 'No teams in this round yet.' : 'No players in this round yet.'}</p>
@@ -74,7 +75,7 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
               <th className="px-2 py-2">{teams ? 'Team' : 'Player'}</th>
               <th className="px-1.5 py-2 text-right">Thru</th>
               <th className="whitespace-nowrap px-1.5 py-2 text-right">{quota ? '+/−' : sf ? 'Pts' : teams ? 'To par' : net ? 'Net' : 'To par'}</th>
-              <th className="px-1.5 py-2 text-right">{teams ? 'Score' : 'Gross'}</th>
+              {!shamble && <th className="px-1.5 py-2 text-right">{teams ? 'Score' : 'Gross'}</th>}
               <th className="w-6 px-1 py-2 text-center"><span className="sr-only">Signed</span></th>
             </tr>
           </thead>
@@ -107,7 +108,7 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
                   </td>
                   <td className="px-1.5 py-3 text-right tabular-nums text-silver-300">{formatThru(r.thru)}</td>
                   <td className={`px-1.5 py-3 text-right text-lg font-bold tabular-nums ${r.thru > 0 && !sf && r.toPar < 0 ? 'text-gold-400' : 'text-white'}`}>{r.thru === 0 ? '-' : quota ? signed(r.points ?? 0) : sf ? r.points : formatToPar(r.toPar)}</td>
-                  <td className="px-1.5 py-3 text-right tabular-nums text-silver-300">{r.thru === 0 ? '-' : r.gross}</td>
+                  {!shamble && <td className="px-1.5 py-3 text-right tabular-nums text-silver-300">{r.thru === 0 ? '-' : r.gross}</td>}
                   <td className="w-6 px-1 py-3 text-center font-bold text-gold-400" aria-label={r.signed ? 'Card signed' : undefined}>{r.signed ? '✓' : ''}</td>
                 </tr>
               </RowWithCut>

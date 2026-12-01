@@ -30,3 +30,14 @@ describe('best-ball team rows for the leaderboard', () => {
     expect(rows.map((r) => [r.playerId, r.thru, r.toPar, r.withdrawn])).toEqual([['T1', 1, 1, false], ['T2', 0, 0, true]]);
   });
 });
+
+describe('shamble team rows', () => {
+  it('ranked by most Stableford points, with the points on each row', () => {
+    const teams = [{ teamId: 'T1', name: 'Smith/Edwards', playerIds: ['s', 'e'] }, { teamId: 'T2', name: 'Wood/King', playerIds: ['w', 'k'] }];
+    const people = [person('s', 'Tom Smith', 0), person('e', 'Rick Edwards', 0), person('w', 'Al Wood', 0), person('k', 'Bo King', 0)];
+    const cards = [{ playerId: 's', playing: 0, gross: gross(5) }, { playerId: 'e', playing: 0, gross: gross(5) }, { playerId: 'w', playing: 0, gross: gross(3) }, { playerId: 'k', playing: 0, gross: gross(6) }];
+    const table = { albatross: 8, eagle: 6, birdie: 4, par: 2, bogey: 1, double: 0, worse: 0 };
+    const rows = teamBoardRows(teams, people, cards, tee, 'gross', 1, table);
+    expect(rows.map((r) => [r.playerId, r.points, r.position])).toEqual([['T2', 4, 1], ['T1', 1, 2]]);
+  });
+});

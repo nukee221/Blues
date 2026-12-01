@@ -139,7 +139,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     allowancePct: event.allowance_pct,
     handicapBasis: event.handicap_basis,
     matchStrokes: event.match_strokes,
-    scoring: event.scoring === 'stableford' || event.scoring === 'quota' || event.scoring === 'best_ball' ? event.scoring : 'strokes',
+    scoring: event.scoring === 'stableford' || event.scoring === 'quota' || event.scoring === 'best_ball' || event.scoring === 'shamble' ? event.scoring : 'strokes',
     stablefordPoints: (event.stableford_points as StablefordTable | null) ?? null,
     scoresPerHole: event.scores_per_hole === 2 ? 2 : 1,
     teamPoints: event.team_points === 'full' ? 'full' : 'average',
