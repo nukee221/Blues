@@ -203,6 +203,12 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       {event.status !== 'draft' && (
         <section id="event-groups" className="scroll-mt-20 space-y-2">
           <h2 className="text-lg font-semibold">Groups &amp; tee sheets</h2>
+          <Link
+            href={`/admin/events/${id}/teams`}
+            className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800"
+          >
+            Teams (for team formats)
+          </Link>
           {event.format === 'match_play' && (
             <Link
               href={`/admin/events/${id}/bracket`}

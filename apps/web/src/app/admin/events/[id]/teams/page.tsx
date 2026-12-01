@@ -1,0 +1,42 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { requireCommissioner } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
+import TeamsEditor from '@/components/TeamsEditor';
+
+export const dynamic = 'force-dynamic';
+
+export default async function TeamsPage({ params }: { params: Promise<{ id: string }> }) {
+  await requireCommissioner();
+  const { id } = await params;
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const admin = createAdminClient();
+  const [{ data: event }, { data: regs }, { data: teams }] = await Promise.all([
+    admin.from('events').select('id, name, status, team_size').eq('id', id).maybeSingle(),
+    admin.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered'),
+    admin.from('teams').select('id, name, sort_order, team_members(player_id)').eq('event_id', id).order('sort_order'),
+  ]);
+  if (!event) notFound();
+  const ids = (regs ?? []).map((r) => r.player_id as string);
+  const { data: players } = ids.length
+    ? await admin.from('players').select('id, name, handicap_index').in('id', ids).order('name')
+    : { data: [] as { id: string; name: string; handicap_index: number | null }[] };
+  return (
+    <div className="space-y-4">
+      <Link href={`/admin/events/${id}`} className="inline-flex min-h-[44px] items-center text-green-800">
+        ← {event.name}
+      </Link>
+      <h1 className="text-2xl font-bold">Teams</h1>
+      <TeamsEditor
+        eventId={id}
+        locked={event.status === 'final'}
+        initialSize={(event.team_size as 2 | 3 | 4 | null) ?? 2}
+        players={(players ?? []).map((p) => ({ id: p.id, name: p.name, index: p.handicap_index === null ? null : Number(p.handicap_index) }))}
+        initialTeams={((teams ?? []) as { name: string; team_members: { player_id: string }[] }[]).map((t) => ({
+          name: t.name,
+          playerIds: t.team_members.map((m) => m.player_id),
+        }))}
+      />
+    </div>
+  );
+}
