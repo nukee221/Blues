@@ -115,6 +115,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       teamPoints: 'average',
       clubLimit: null,
       fieldLimit: null,
+      teamSize: null,
+      partnerChoice: false,
       teamMatch: null,
       teamHcp: null,
       bracketType: 'single',
@@ -153,6 +155,11 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     teamPoints: event.team_points === 'full' ? 'full' : 'average',
     clubLimit: event.club_limit ?? null,
     fieldLimit: event.field_limit ?? null,
+    // Older team events saved before team size was on the form: a team format means teams of 2.
+    teamSize: event.team_size === 2 || event.team_size === 3 || event.team_size === 4
+      ? event.team_size
+      : event.scoring === 'best_ball' || event.scoring === 'shamble' || event.team_match ? 2 : null,
+    partnerChoice: event.partner_choice === true,
     bracketType: event.bracket_type === 'pods' ? 'pods' : 'single',
     podAdvance: event.pod_advance ?? null,
     teamHcp: event.team_hcp_method ? { method: event.team_hcp_method, pct1: event.team_hcp_pct1 ?? 0, pct2: event.team_hcp_pct2 ?? 0 } : null,
@@ -209,9 +216,12 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         seasons={seasonOptions}
         tees={teeOptions}
       />
+      {(initial.teamSize != null || (event.format === 'match_play' && event.bracket_type === 'pods')) && (
       <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Teams</h2>
-        <p className="text-sm text-gray-600">For team formats (best ball, shamble, team match play). Turn on partner picks before you publish so players can choose as they register.</p>
+        <h2 className="text-lg font-semibold">{initial.teamSize != null ? 'Teams' : 'Pods'}</h2>
+        {initial.teamSize != null && (
+          <p className="text-sm text-gray-600">Teams of {initial.teamSize}{initial.partnerChoice ? ', players pick partners' : ''} (set on the form above). Once players have signed up, make the teams here.</p>
+        )}
         {event.format === 'match_play' && event.bracket_type === 'pods' && (
           <Link
             href={`/admin/events/${id}/pods`}
@@ -220,13 +230,16 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
             Pods and round-robin results
           </Link>
         )}
-        <Link
-          href={`/admin/events/${id}/teams`}
-          className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800"
-        >
-          Teams and partner picks
-        </Link>
+        {initial.teamSize != null && (
+          <Link
+            href={`/admin/events/${id}/teams`}
+            className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800"
+          >
+            Make the teams
+          </Link>
+        )}
       </section>
+      )}
       <ReminderAdmin
         eventId={id}
         mode={event.reminder_mode === 'manual' ? 'manual' : 'auto'}

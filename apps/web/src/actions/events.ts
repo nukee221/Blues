@@ -34,10 +34,12 @@ type EventRow = {
   bracket_type: string;
   pod_advance: number | null;
   field_limit: number | null;
+  team_size: number | null;
+  partner_choice: boolean;
   registration_deadline: string | null;
 };
 const EVENT_COLS =
-  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, bracket_type, pod_advance, field_limit, registration_deadline';
+  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, bracket_type, pod_advance, field_limit, team_size, partner_choice, registration_deadline';
 
 const effectiveKind = (format: string, roundNumber: number, kind: 'stroke' | 'match') =>
   format === 'match_play' && roundNumber === 1 ? 'stroke' : kind;
@@ -63,6 +65,8 @@ function snapshot(ev: Omit<EventRow, 'id' | 'status'>, rounds: Omit<RoundRow, 'i
     bracket_type: ev.bracket_type,
     pod_advance: ev.pod_advance,
     field_limit: ev.field_limit,
+    team_size: ev.team_size,
+    partner_choice: ev.partner_choice,
     registration_deadline: ev.registration_deadline,
     rounds: [...rounds]
       .sort((a, b) => a.round_number - b.round_number)
@@ -137,6 +141,8 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       team_points: e.teamPoints,
       club_limit: e.clubLimit,
       field_limit: e.fieldLimit,
+      team_size: e.teamSize,
+      partner_choice: e.teamSize != null && e.partnerChoice,
       team_match: e.format === 'match_play' ? e.teamMatch : null,
       bracket_type: e.format === 'match_play' && !e.teamMatch ? e.bracketType : 'single',
       pod_advance: e.format === 'match_play' && !e.teamMatch && e.bracketType === 'pods' ? e.podAdvance : null,

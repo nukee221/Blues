@@ -183,6 +183,10 @@ Note: run `supabase test db` on a freshly reset database (e2e leftovers can fail
 (service role only). `withEventIndexes` (src/lib/handicapOverrides.ts) swaps the index in sendTeeSheet, createMatchCard,
 createPodMatchCard; `setHandicapOverride` (src/actions/handicapOverrides.ts) saves/clears, recalculates unsigned locked-in
 cards, audits. `HandicapOverrides` box on the admin event page. Tests: handicapOverrides.int, `e2e/handicap-override.spec.ts`.
+**Form change (commissioner 2026-12-01):** "Individual or teams" + "Players per team" + "Let players pick their partner"
+are on the event form (events.team_size, events.partner_choice; schema teamSize/partnerChoice). Teams → Scoring offers only
+best ball / shamble, match play shows "Team format"; Individual → only individual formats. A team format needs a team size.
+The Teams page (making the teams after sign-up) is reached by "Make the teams", shown only for team events.
 Fixed a random-draw flake in `e2e/team-match.spec.ts` (team names can show twice); one later unexplained failure did not repeat in 11 runs.
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:

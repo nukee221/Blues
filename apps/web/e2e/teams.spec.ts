@@ -9,13 +9,13 @@ test('teams: draw balanced pairs, move a player, rename, save; saved teams come 
   const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
   const { data: tee } = await admin.from('tees').select('id').limit(1).single();
   const { data: players } = await admin.from('players').select('id, name, handicap_index').order('email').limit(6);
-  const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name: 'Hackers Cup', event_type: 'regular', format: 'stroke', status: 'registration_closed', handicap_mode: 'net' }).select('id').single();
+  const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name: 'Hackers Cup', event_type: 'regular', format: 'stroke', status: 'registration_closed', handicap_mode: 'net', scoring: 'best_ball', team_size: 2 }).select('id').single();
   await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-05-15', kind: 'stroke' });
   await admin.from('registrations').insert(players!.map((p) => ({ event_id: ev!.id, player_id: p.id })));
 
   const page = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   await page.goto(`/admin/events/${ev!.id}`);
-  await page.getByRole('link', { name: 'Teams and partner picks' }).click();
+  await page.getByRole('link', { name: 'Make the teams' }).click();
   await page.getByRole('button', { name: 'Draw teams (6 players)' }).click();
   await expect(page.getByLabel(/^Team \d name$/)).toHaveCount(3);
   // balanced: the lowest index is paired with the highest

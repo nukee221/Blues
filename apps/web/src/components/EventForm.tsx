@@ -90,7 +90,7 @@ export default function EventForm({
       <h1 className="text-2xl font-bold">{ev.id ? 'Edit event' : 'New event'}</h1>
       {!ev.id && (
         <p className="rounded bg-gray-50 p-3 text-sm text-gray-700">
-          Team event? Save it first, then open <strong>Teams and partner picks</strong> on the event&apos;s page.
+          Team event? Choose <strong>Teams</strong> below. Once players have signed up, open <strong>Make the teams</strong> on the event&apos;s page.
         </p>
       )}
       {ev.id && status && (
@@ -120,11 +120,51 @@ export default function EventForm({
         </label>
         <label className="block">
           <span className="text-sm font-medium">Format</span>
-          <select className={input} value={ev.format} onChange={(e) => set({ format: e.target.value as EventFormValue['format'] })}>
+          <select className={input} value={ev.format} onChange={(e) => {
+            const format = e.target.value as EventFormValue['format'];
+            // Keep a team event a team event when the format changes.
+            const teams = ev.teamSize != null;
+            set({
+              format,
+              ...(teams && format === 'match_play' && !ev.teamMatch ? { teamMatch: 'best_ball' as const } : {}),
+              ...(teams && format === 'stroke' && ev.scoring !== 'best_ball' && ev.scoring !== 'shamble' ? { scoring: 'best_ball' as const, stablefordPoints: null } : {}),
+            });
+          }}>
             <option value="stroke">Stroke</option>
             <option value="match_play">Match play</option>
           </select>
         </label>
+        <label className="block">
+          <span className="text-sm font-medium">Individual or teams</span>
+          <select className={input} value={ev.teamSize == null ? 'individual' : 'teams'}
+            onChange={(e) => {
+              if (e.target.value === 'teams') {
+                set({
+                  teamSize: ev.teamSize ?? 2,
+                  ...(ev.format === 'stroke' && ev.scoring !== 'best_ball' && ev.scoring !== 'shamble' ? { scoring: 'best_ball' as const, stablefordPoints: null } : {}),
+                  ...(ev.format === 'match_play' && !ev.teamMatch ? { teamMatch: 'best_ball' as const, bracketType: 'single' as const, podAdvance: null } : {}),
+                });
+              } else {
+                set({
+                  teamSize: null, partnerChoice: false, teamMatch: null, teamHcp: null,
+                  ...(ev.scoring === 'best_ball' || ev.scoring === 'shamble' ? { scoring: 'strokes' as const, stablefordPoints: null } : {}),
+                });
+              }
+            }}>
+            <option value="individual">Individual</option>
+            <option value="teams">Teams</option>
+          </select>
+        </label>
+        {ev.teamSize != null && (
+          <label className="block">
+            <span className="text-sm font-medium">Players per team</span>
+            <select className={input} value={ev.teamSize} onChange={(e) => set({ teamSize: Number(e.target.value) as 2 | 3 | 4 })}>
+              <option value={2}>2</option>
+              <option value={3}>3</option>
+              <option value={4}>4</option>
+            </select>
+          </label>
+        )}
         <label className="block">
           <span className="text-sm font-medium">Handicap mode</span>
           <select className={input} value={ev.handicapMode} onChange={(e) => set({ handicapMode: e.target.value as EventFormValue['handicapMode'] })}>
@@ -152,6 +192,12 @@ export default function EventForm({
           </select>
         </label>
       </div>
+      {ev.teamSize != null && (
+        <label className="flex min-h-[44px] items-center gap-3 text-sm">
+          <input type="checkbox" className="h-5 w-5" checked={ev.partnerChoice ?? false} onChange={(e) => set({ partnerChoice: e.target.checked })} />
+          <span>Let players pick their partner when they sign up</span>
+        </label>
+      )}
       {ev.format === 'stroke' && (
         <section className="space-y-3 rounded border p-3">
           <label className="block">
@@ -161,11 +207,18 @@ export default function EventForm({
                 const scoring = e.target.value as 'strokes' | 'stableford' | 'quota' | 'best_ball' | 'shamble';
                 set({ scoring, stablefordPoints: scoring === 'stableford' || scoring === 'shamble' ? DEFAULT_STABLEFORD : scoring === 'quota' ? DEFAULT_QUOTA : null });
               }}>
-              <option value="strokes">Stroke play (fewest strokes)</option>
-              <option value="stableford">Stableford (most points)</option>
-              <option value="quota">Quota (points vs 36 − handicap)</option>
-              <option value="best_ball">Best ball (teams, fewest strokes)</option>
-              <option value="shamble">Shamble (teams, Stableford points)</option>
+              {ev.teamSize == null ? (
+                <>
+                  <option value="strokes">Stroke play (fewest strokes)</option>
+                  <option value="stableford">Stableford (most points)</option>
+                  <option value="quota">Quota (points vs 36 − handicap)</option>
+                </>
+              ) : (
+                <>
+                  <option value="best_ball">Best ball (fewest strokes)</option>
+                  <option value="shamble">Shamble (Stableford points)</option>
+                </>
+              )}
             </select>
           </label>
           {(ev.scoring === 'stableford' || ev.scoring === 'quota' || ev.scoring === 'shamble') && (
@@ -190,7 +243,7 @@ export default function EventForm({
           {(ev.scoring === 'best_ball' || ev.scoring === 'shamble') && (
             <div className="space-y-3">
               <p className="text-sm text-gray-600">
-                Teams come from the event’s Teams page. {ev.scoring === 'shamble'
+                Make the teams with “Make the teams” on the event’s page once players sign up. {ev.scoring === 'shamble'
                   ? `On each hole the team’s best ${ev.scoresPerHole === 2 ? 'two players’ points count' : 'player’s points count'}; most points wins.`
                   : <>On each hole the team’s best {ev.handicapMode === 'net' ? 'net' : 'gross'} score{ev.scoresPerHole === 2 ? 's count' : ' counts'}.</>}
               </p>
@@ -219,18 +272,19 @@ export default function EventForm({
       )}
       {ev.format === 'match_play' && (
         <section className="space-y-3 rounded border p-3">
-          <label className="block">
-            <span className="text-sm font-medium">Players</span>
-            <select className={input} value={ev.teamMatch ?? ''} onChange={(e) => {
-              const teamMatch = e.target.value === '' ? null : (e.target.value as 'best_ball' | 'scramble' | 'alt_shot');
-              set({ teamMatch, teamHcp: teamMatch === 'scramble' || teamMatch === 'alt_shot' ? DEFAULT_TEAM_HCP[teamMatch] : null });
-            }}>
-              <option value="">Individual</option>
-              <option value="best_ball">Teams: best ball</option>
-              <option value="scramble">Teams: scramble</option>
-              <option value="alt_shot">Teams: alternate shot</option>
-            </select>
-          </label>
+          {ev.teamSize != null && (
+            <label className="block">
+              <span className="text-sm font-medium">Team format</span>
+              <select className={input} value={ev.teamMatch ?? 'best_ball'} onChange={(e) => {
+                const teamMatch = e.target.value as 'best_ball' | 'scramble' | 'alt_shot';
+                set({ teamMatch, teamHcp: teamMatch === 'scramble' || teamMatch === 'alt_shot' ? DEFAULT_TEAM_HCP[teamMatch] : null });
+              }}>
+                <option value="best_ball">Best ball</option>
+                <option value="scramble">Scramble</option>
+                <option value="alt_shot">Alternate shot</option>
+              </select>
+            </label>
+          )}
           {!ev.teamMatch && (
             <>
               <label className="block">

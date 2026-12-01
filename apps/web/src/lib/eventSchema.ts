@@ -49,6 +49,10 @@ export const eventSchema = z
       })
       .nullable()
       .default(null),
+    /** Team event: players per team (2-4); null = individual. Making the teams happens after sign-up. */
+    teamSize: z.union([z.literal(2), z.literal(3), z.literal(4)]).nullable().default(null),
+    /** Team event: registered players may pick a partner. */
+    partnerChoice: z.boolean().default(false),
     /** Most players in the field; more sign-ups join the waitlist (null = no limit). */
     fieldLimit: z.number({ error: 'Field limit must be a number' }).int('Field limit must be a whole number').min(1, 'Field limit must be at least 1').max(500).nullable().default(null),
     /** Honor rule shown to players: carry at most this many clubs (null = no limit). */
@@ -62,6 +66,10 @@ export const eventSchema = z
     const nums = e.rounds.map((r) => r.roundNumber);
     if (new Set(nums).size !== nums.length) {
       ctx.addIssue({ code: 'custom', path: ['rounds'], message: 'Round numbers must be unique' });
+    }
+    const teamFormat = (e.format === 'stroke' && (e.scoring === 'best_ball' || e.scoring === 'shamble')) || (e.format === 'match_play' && e.teamMatch);
+    if (teamFormat && e.teamSize == null) {
+      ctx.addIssue({ code: 'custom', path: ['teamSize'], message: 'Choose Teams and a team size for a team format' });
     }
     if (Number.isNaN(Date.parse(e.registrationDeadline))) {
       ctx.addIssue({ code: 'custom', path: ['registrationDeadline'], message: 'Invalid registration deadline' });

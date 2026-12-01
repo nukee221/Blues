@@ -13,6 +13,14 @@ test('best ball: choose it on the event form with 2 scores a hole and full team 
 
   const page = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   await page.goto(`/admin/events/${ev!.id}`);
+  await page.getByLabel('Individual or teams').selectOption('teams');
+  await expect(page.getByLabel('Players per team')).toHaveValue('2');
+  await page.getByLabel('Let players pick their partner when they sign up').check();
+  if (process.env.SHOT_DIR) {
+    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.getByLabel('Individual or teams').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/teams-on-form.png` });
+  }
   await page.getByLabel('Scoring').selectOption('best_ball');
   await page.getByLabel('Scores that count on each hole').selectOption('2');
   await page.getByLabel('Season points for each player').selectOption('full');
@@ -24,6 +32,7 @@ test('best ball: choose it on the event form with 2 scores a hole and full team 
   }
   await page.getByRole('button', { name: 'Save event' }).click();
   await expect.poll(async () => (await admin.from('events').select('scoring, scores_per_hole, team_points').eq('id', ev!.id).single()).data).toEqual({ scoring: 'best_ball', scores_per_hole: 2, team_points: 'full' });
+  expect((await admin.from('events').select('team_size, partner_choice').eq('id', ev!.id).single()).data).toEqual({ team_size: 2, partner_choice: true });
   await page.reload();
   await expect(page.getByLabel('Scores that count on each hole')).toHaveValue('2');
   await expect(page.getByLabel('Season points for each player')).toHaveValue('full');

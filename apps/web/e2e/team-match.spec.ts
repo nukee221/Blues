@@ -106,7 +106,7 @@ test('scramble: team handicap setting; the match card has one row per team', asy
   await expect(boss.getByLabel('Higher handicap %')).toHaveValue('15');
   if (process.env.SHOT_DIR) {
     await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
-    await boss.getByLabel('Players').scrollIntoViewIfNeeded();
+    await boss.getByLabel('Team format').scrollIntoViewIfNeeded();
     await boss.screenshot({ path: `${process.env.SHOT_DIR}/scramble-setting.png` });
   }
   await boss.goto(`/admin/events/${ev!.id}/bracket`);
