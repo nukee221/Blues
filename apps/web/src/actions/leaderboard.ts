@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
-import { advanceCount, playInCut, type LeaderboardRow } from '@hgt/scoring';
+import { DEFAULT_STABLEFORD, advanceCount, playInCut, stablefordLeaderboard, type LeaderboardRow, type StablefordTable } from '@hgt/scoring';
+import { playInCards } from '@/lib/playIn';
 import { requireUser } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { getTeeInfo } from '@/lib/courses';
@@ -20,6 +21,8 @@ export type BoardRow = LeaderboardRow & {
   advancing: boolean;
   /** Withdrawn / no-show (WD): listed last, position 0 (none), never advancing. */
   withdrawn: boolean;
+  /** Stableford events: points so far (null in stroke play). */
+  points: number | null;
 };
 export type RoundLeaderboard = {
   rows: BoardRow[];
@@ -28,6 +31,7 @@ export type RoundLeaderboard = {
   eventName: string;
   roundNumber: number;
   mode: 'gross' | 'net';
+  scoring: 'strokes' | 'stableford';
 };
 
 const uuid = z.string().uuid('Invalid id');
@@ -55,7 +59,7 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
     if (!round) throw notFound;
     const { data: event, error: eErr } = await supabase
       .from('events')
-      .select('id, name, format, status, handicap_mode')
+      .select('id, name, format, status, handicap_mode, scoring, stableford_points')
       .eq('id', round.event_id)
       .maybeSingle();
     if (eErr) throw new Error(eErr.message);
@@ -87,7 +91,20 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
     const personOf = new Map((names ?? []).map((p) => [p.id as string, p as { home_club: string | null; photo_version: number | null }]));
 
     const tee = await getTeeInfo(round.tee_id);
-    const { board, withdrawn } = playInBoard(members, scores, tee, mode);
+    const { board: strokeBoard, withdrawn } = playInBoard(members, scores, tee, mode);
+    const scoring: 'strokes' | 'stableford' = event.format !== 'match_play' && event.scoring === 'stableford' ? 'stableford' : 'strokes';
+    const pointsOf = new Map<string, number>();
+    let board = strokeBoard;
+    if (scoring === 'stableford') {
+      // Most points first: re-rank the same rows by Stableford points.
+      const table = (event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD;
+      const cards = playInCards(members.filter((m) => !m.withdrawn), scores);
+      const sf = stablefordLeaderboard(cards, tee, mode, table);
+      const byId = new Map(strokeBoard.map((r) => [r.playerId, r]));
+      board = sf.map((r) => ({ ...byId.get(r.playerId)!, position: r.position, tied: r.tied }));
+      for (const r of sf) pointsOf.set(r.playerId, r.points);
+      for (const r of stablefordLeaderboard(playInCards(members.filter((m) => m.withdrawn), scores), tee, mode, table)) pointsOf.set(r.playerId, r.points);
+    }
 
     let cutLine: number | null = null;
     if (event.format === 'match_play' && round.round_number === 1) {
@@ -113,9 +130,10 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
       signed: lockedGroups.has(groupOf.get(r.playerId) ?? ''),
       advancing: !wd && advanced.has(r.playerId),
       withdrawn: wd,
+      points: scoring === 'stableford' ? (pointsOf.get(r.playerId) ?? 0) : null,
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
-    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode };
+    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring };
   });
 }
 
@@ -123,6 +141,7 @@ export type EventLeaderboard = {
   eventName: string;
   mode: 'gross' | 'net';
   roundNumbers: number[];
+  scoring: 'strokes' | 'stableford';
   rows: EventRow[];
 };
 
@@ -143,12 +162,14 @@ export async function getEventLeaderboard(eventId: string): Promise<ActionResult
     const matchRounds = await bracketRoundIds(supabase, id);
     const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
     const boards: RoundRows[] = [];
+    let scoring: 'strokes' | 'stableford' = 'strokes';
     for (const r of rounds) {
       const res = await getRoundLeaderboard(r.id);
       if (!res.ok) throw new ActionError(res.code ?? ACT.notFound, res.error);
       boards.push({ roundNumber: r.round_number, rows: res.data.rows });
+      scoring = res.data.scoring;
     }
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
-    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), rows: eventBoard(boards, mode) };
+    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring) };
   });
 }

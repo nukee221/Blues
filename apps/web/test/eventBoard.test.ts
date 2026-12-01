@@ -55,3 +55,18 @@ describe('event (36-hole) leaderboard', () => {
     expect(rows[0]!.rounds).toEqual([74]);
   });
 });
+
+describe('event board in Stableford', () => {
+  it('most total points first; round columns hold points', () => {
+    const p = (id: string, thru: number, points: number) => ({ ...r(id, thru, 0, 70), points });
+    const rows = eventBoard(
+      [{ roundNumber: 1, rows: [p('a', 18, 36), p('b', 18, 40)] }, { roundNumber: 2, rows: [p('a', 18, 38), p('b', 9, 15)] }],
+      'net',
+      'stableford',
+    );
+    expect(rows.map((x) => [x.playerId, x.points, x.position, x.rounds])).toEqual([
+      ['a', 74, 1, [36, 38]],
+      ['b', 55, 2, [40, null]],
+    ]);
+  });
+});

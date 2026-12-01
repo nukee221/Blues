@@ -19,6 +19,17 @@ export const eventSchema = z
     allowancePct: z.number().int().min(0, 'Allowance must be 0-100').max(100, 'Allowance must be 0-100'),
     handicapBasis: z.enum(['index', 'course']).default('index'),
     matchStrokes: z.enum(['full', 'offLow']),
+    /** Stroke-format events only: count strokes, or Stableford points (most wins). */
+    scoring: z.enum(['strokes', 'stableford']).default('strokes'),
+    /** Stableford points table; null = the tour default (8/6/4/2/1/0/0). */
+    stablefordPoints: z
+      .object({
+        albatross: z.number().int().min(-10).max(20), eagle: z.number().int().min(-10).max(20), birdie: z.number().int().min(-10).max(20),
+        par: z.number().int().min(-10).max(20), bogey: z.number().int().min(-10).max(20), double: z.number().int().min(-10).max(20),
+        worse: z.number().int().min(-10).max(20),
+      }, { error: 'Points must be whole numbers' })
+      .nullable()
+      .default(null),
     registrationDeadline: z.string().min(1, 'Registration deadline required'),
     /** Required (true) to save a results-affecting change on an in_progress or final event. */
     confirmResultsChange: z.boolean().optional(),

@@ -69,7 +69,9 @@ Updated 2026-11-20. Read this first at the start of every work session.
 Order: what the Masters needs first, then team formats, then admin helpers. One step per session.
 - [x] 0. Log out button on Me (2026-12-01); sign-in confirm page so email previews can't use up links (builder)
 - [x] 1. 36-hole events (the Masters is **net**): Total tab on the leaderboard (Pos, Thru, To par, R1, R2, Tot), default for 2+ rounds
-- [ ] 2. Stableford (individual): points per hole on the scorecard and leaderboard (standard table, editable)
+- [x] 2a. Stableford (individual): event Scoring setting + editable points table (8/6/4/2/1/0/0), round and
+      Total leaderboards rank by points, finalize places by most points (migration 0014)
+- [ ] 2b. Stableford points per hole on the scorecard
 - [ ] 3. Quota: points vs quota (36 − course handicap), leaderboard by +/− quota
 - [ ] 4. Teams for an event: commissioner assigns or draws teams (2 or 4), team names
 - [ ] 5. Best ball (team): best N net/gross scores per hole count

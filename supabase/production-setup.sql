@@ -1,5 +1,5 @@
 -- Huntsville Golf Tour: the whole database setup in one file, for the Supabase SQL Editor.
--- Generated from supabase/migrations/0001 to 0013, in order (do not edit by hand; rebuild it
+-- Generated from supabase/migrations/0001 to 0014, in order (do not edit by hand; rebuild it
 -- after adding a migration). Paste all of it into SQL Editor > New query and press Run, once.
 
 -- ===================== 0001_core.sql =====================
@@ -1234,3 +1234,10 @@ create table public.pairing_rules (
 alter table public.pairing_rules enable row level security;
 revoke all on public.pairing_rules from public, anon, authenticated;
 grant all on public.pairing_rules to service_role;
+
+-- ===================== 0014_stableford.sql =====================
+-- Stableford scoring (Batch 2 step 2): a stroke-format event can be scored by Stableford points
+-- instead of strokes. The points table is per event (null = the tour's default 8/6/4/2/1/0/0).
+alter table public.events
+  add column scoring text not null default 'strokes' check (scoring in ('strokes', 'stableford')),
+  add column stableford_points jsonb null;

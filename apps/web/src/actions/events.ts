@@ -20,10 +20,12 @@ type EventRow = {
   allowance_pct: number;
   handicap_basis: string;
   match_strokes: string;
+  scoring: string;
+  stableford_points: unknown;
   registration_deadline: string | null;
 };
 const EVENT_COLS =
-  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, registration_deadline';
+  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, registration_deadline';
 
 const effectiveKind = (format: string, roundNumber: number, kind: 'stroke' | 'match') =>
   format === 'match_play' && roundNumber === 1 ? 'stroke' : kind;
@@ -39,6 +41,8 @@ function snapshot(ev: Omit<EventRow, 'id' | 'status'>, rounds: Omit<RoundRow, 'i
     allowance_pct: ev.allowance_pct,
     handicap_basis: ev.handicap_basis,
     match_strokes: ev.match_strokes,
+    scoring: ev.scoring,
+    stableford_points: ev.stableford_points,
     registration_deadline: ev.registration_deadline,
     rounds: [...rounds]
       .sort((a, b) => a.round_number - b.round_number)
@@ -59,6 +63,9 @@ function resultsChanges(current: EventRow, rounds: RoundRow[], e: EventParsed): 
   if (current.allowance_pct !== e.allowancePct) out.push('allowance');
   if (current.handicap_basis !== e.handicapBasis) out.push('handicap basis');
   if (current.match_strokes !== e.matchStrokes) out.push('match strokes');
+  const scoring = e.format === 'match_play' ? 'strokes' : e.scoring;
+  if ((current.scoring ?? 'strokes') !== scoring) out.push('scoring');
+  if (JSON.stringify(current.stableford_points ?? null) !== JSON.stringify(scoring === 'stableford' ? e.stablefordPoints : null)) out.push('Stableford points');
   for (const r of e.rounds) {
     const prev = rounds.find((x) => x.round_number === r.roundNumber);
     if (!prev) continue; // a new round has no results yet
@@ -95,6 +102,8 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       allowance_pct: e.allowancePct,
       handicap_basis: e.handicapBasis,
       match_strokes: e.matchStrokes,
+      scoring: e.format === 'match_play' ? 'strokes' : e.scoring,
+      stableford_points: e.format === 'match_play' || e.scoring !== 'stableford' ? null : e.stablefordPoints,
       registration_deadline: e.registrationDeadline,
     };
     const roundRows = (eventId: string) =>

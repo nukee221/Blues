@@ -1,4 +1,5 @@
 'use client';
+import { DEFAULT_STABLEFORD, type StablefordTable } from '@hgt/scoring';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -10,6 +11,16 @@ import EventStatusButtons from '@/components/EventStatusButtons';
 import type { EventStatus } from '@/lib/eventStatus';
 
 export type EventFormValue = EventInput;
+
+const POINT_ROWS: { key: keyof StablefordTable; label: string }[] = [
+  { key: 'albatross', label: 'Albatross' },
+  { key: 'eagle', label: 'Eagle' },
+  { key: 'birdie', label: 'Birdie' },
+  { key: 'par', label: 'Par' },
+  { key: 'bogey', label: 'Bogey' },
+  { key: 'double', label: 'Double bogey' },
+  { key: 'worse', label: 'Triple or worse' },
+];
 export type SeasonOption = { id: string; year: number };
 export type TeeOption = { id: string; label: string };
 
@@ -136,6 +147,33 @@ export default function EventForm({
           </select>
         </label>
       </div>
+      {ev.format === 'stroke' && (
+        <section className="space-y-3 rounded border p-3">
+          <label className="block">
+            <span className="text-sm font-medium">Scoring</span>
+            <select className={input} value={ev.scoring ?? 'strokes'}
+              onChange={(e) => set({ scoring: e.target.value as 'strokes' | 'stableford', stablefordPoints: e.target.value === 'stableford' ? (ev.stablefordPoints ?? DEFAULT_STABLEFORD) : null })}>
+              <option value="strokes">Stroke play (fewest strokes)</option>
+              <option value="stableford">Stableford (most points)</option>
+            </select>
+          </label>
+          {ev.scoring === 'stableford' && (
+            <div className="space-y-2">
+              <p className="text-sm text-gray-600">Points for each {ev.handicapMode === 'net' ? 'net' : 'gross'} result on a hole.</p>
+              <div className="divide-y rounded border">
+                {POINT_ROWS.map(({ key, label }) => (
+                  <label key={key} className="flex min-h-[52px] items-center justify-between gap-3 px-3 text-sm">
+                    <span>{label}</span>
+                    <input className="min-h-[44px] w-20 shrink-0 rounded border px-3 text-right text-base" inputMode="numeric" aria-label={`${label} points`}
+                      value={Number.isNaN(ev.stablefordPoints?.[key]) ? '' : (ev.stablefordPoints?.[key] ?? DEFAULT_STABLEFORD[key])}
+                      onChange={(e) => set({ stablefordPoints: { ...(ev.stablefordPoints ?? DEFAULT_STABLEFORD), [key]: e.target.value.trim() === '' ? NaN : Number(e.target.value) } })} />
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
       <label className="block">
         <span className="text-sm font-medium">Registration deadline (Central time)</span>
         <input type="datetime-local" className={input}

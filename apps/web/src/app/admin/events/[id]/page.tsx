@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { StablefordTable } from '@hgt/scoring';
 import { notFound } from 'next/navigation';
 import { requireCommissioner } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
@@ -106,6 +107,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       allowancePct: 100,
       handicapBasis: 'index',
       matchStrokes: 'full',
+      scoring: 'strokes',
+      stablefordPoints: null,
       registrationDeadline: '',
       rounds: [{ roundNumber: 1, teeId: '', playDate: null, kind: 'stroke' }],
     };
@@ -134,6 +137,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     allowancePct: event.allowance_pct,
     handicapBasis: event.handicap_basis,
     matchStrokes: event.match_strokes,
+    scoring: event.scoring === 'stableford' ? 'stableford' : 'strokes',
+    stablefordPoints: (event.stableford_points as StablefordTable | null) ?? null,
     registrationDeadline: event.registration_deadline ?? '',
     rounds: [...formRounds]
       .sort((a, b) => a.round_number - b.round_number)

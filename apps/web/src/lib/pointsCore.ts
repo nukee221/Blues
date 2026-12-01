@@ -6,6 +6,9 @@ import {
   pointsTable,
   rankWithTies,
   strokePlayLeaderboard,
+  stablefordLeaderboard,
+  DEFAULT_STABLEFORD,
+  type StablefordTable,
   type Placing,
   type TeeInfo,
 } from '@hgt/scoring';
@@ -29,6 +32,8 @@ export type PointsEvent = {
   format: string | null;
   status: string;
   handicap_mode: 'gross' | 'net' | null;
+  scoring?: string | null;
+  stableford_points?: unknown;
 };
 export type Computed = { playerId: string; points: number };
 export type AwardRow = { player_id: string; points: number; override: boolean };
@@ -36,7 +41,7 @@ export type AwardRow = { player_id: string; points: number; override: boolean };
 export async function loadPointsEvent(admin: SupabaseClient, eventId: string): Promise<PointsEvent> {
   const { data, error } = await admin
     .from('events')
-    .select('id, season_id, name, event_type, format, status, handicap_mode')
+    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points')
     .eq('id', eventId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -78,7 +83,7 @@ type Member = PlayInMember & { group_id: string };
  * Stroke play: every card (group) with a player still in must be locked ('cards_unsigned').
  * A player is placed only with a complete card (every hole of the tee) in every stroke round
  * and no withdrawal; placings rank the total over the rounds (net or gross, the event's
- * handicap mode), equal totals tied.
+ * handicap mode), equal totals tied. Stableford events rank total points, most first.
  */
 async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<Placing[]> {
   const { data: rounds, error: rErr } = await admin.from('rounds').select('id, tee_id, kind').eq('event_id', ev.id).eq('kind', 'stroke');
@@ -110,6 +115,8 @@ async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<P
   const scoresOf = new Map(scoreLists);
 
   const mode: 'gross' | 'net' = ev.handicap_mode === 'net' ? 'net' : 'gross';
+  const stableford = ev.scoring === 'stableford';
+  const table = (ev.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD;
   const tees = new Map<string, Promise<TeeInfo>>();
   const teeOf = (id: string) => {
     if (!tees.has(id)) tees.set(id, getTeeInfo(id, admin));
@@ -126,8 +133,15 @@ async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<P
       const ms = members.filter((m) => m.group_id === gid);
       for (const m of ms) if (m.withdrawn) out.add(m.player_id);
       const cards = playInCards(ms.filter((m) => !m.withdrawn), scoresOf.get(gid) ?? []);
-      for (const r of strokePlayLeaderboard(cards, tee, mode)) {
-        if (r.thru === tee.holes.length) complete.set(r.playerId, mode === 'net' ? r.net : r.gross);
+      if (stableford) {
+        // Points are better when higher: store them negated so the same lowest-first ranking applies.
+        for (const r of stablefordLeaderboard(cards, tee, mode, table)) {
+          if (r.thru === tee.holes.length) complete.set(r.playerId, -r.points);
+        }
+      } else {
+        for (const r of strokePlayLeaderboard(cards, tee, mode)) {
+          if (r.thru === tee.holes.length) complete.set(r.playerId, mode === 'net' ? r.net : r.gross);
+        }
       }
     }
     if (k === 0) for (const [p, t] of complete) totals.set(p, t);
