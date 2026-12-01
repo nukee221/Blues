@@ -95,7 +95,13 @@ Original steps, for reference:
 5. Vercel **Redeploy**. **Done when:** a sign-in link arrives from the new address, and a tee sheet
    sent from Admin reaches a player who is not the owner.
 
-### Step C: the evening-before reminder timer (RUNBOOK part 3)
+### Step C: the evening-before reminder timer (RUNBOOK part 3) — DONE 2026-12-01
+pg_cron job `hgt-reminders` calls https://blues-web.vercel.app/api/cron/reminders every 15 minutes with
+a new CRON_SECRET (set in Vercel and the job only; nobody needs to keep it). First run answered
+`{"rounds":0,"emails":0}`. To change the secret or address later: `select cron.unschedule('hgt-reminders');`,
+set the new secret in Vercel and redeploy, then schedule again as below.
+
+Original steps, for reference:
 
 1. Supabase **Database > Extensions**: enable **pg_cron** and **pg_net**.
 2. SQL Editor, with the real `CRON_SECRET` typed in by the owner (never pasted into chat):

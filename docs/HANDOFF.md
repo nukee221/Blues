@@ -118,7 +118,7 @@ Next:
    Supabase Authentication > URL Configuration: Site URL https://blues-web.vercel.app and redirect
    https://blues-web.vercel.app/auth/callback.
 2. DONE 2026-12-01: email through Resend from noreply@golfformatclub.com (app + Supabase SMTP). Rotate the Resend key once (see DEPLOY-CHECKLIST step B).
-3. Reminder timer: pg_cron + pg_net with CRON_SECRET (RUNBOOK part 3).
+3. DONE 2026-12-01: reminder timer (pg_cron `hgt-reminders`, every 15 min) answering 200.
 4. Never ask for keys in chat; the commissioner types them into Vercel/Supabase.
 
 ## Waiting on the commissioners
