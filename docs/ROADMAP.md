@@ -106,8 +106,7 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [ ] 14. Printable tee sheets and scorecards; check-in list
 - [ ] 15. Phone-number login (text code) — ON HOLD (commissioner, 2026-12-01): not doing the text option yet
 - [ ] 15b. Shamble/Stableford hole-by-hole points grid on the leaderboard (1–9, OUT, 10–18, IN, coloured cells) — wanted, later
-- [ ] 16. Batch 2 review + fixes, then a test with real history: add the 2025 and 2026 seasons' events and
-      check the app's results and points against them (commissioner, 2026-12-01)
+- [ ] 16. Batch 2 review + fixes
 
 ## Batch 3 — summer 2027, before the Ryder Cup
 - Ryder Cup 6-6-6: captains' draft, lineups, scoring, season points
@@ -118,7 +117,9 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 ## Batch 4 — before the Season Championship, October 2027
 - 54-hole Championship; top-8 qualifying
 - Closest-to-the-pin side game; flights; spectators
-- Fixes from the trials; switch-over to official record
+- Fixes from the trials
+- Add the past seasons (2025 and 2026 events) and check the app's results and points against them (commissioner, 2026-12-01: do this at the end)
+- Switch-over to official record
 
 ## Later — other leagues (idea, 2028 or after; nothing decided)
 The commissioners may open the app to other leagues one day, so keep tour-specific things
