@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { notifyPromotions } from '@/lib/waitlist';
+import { postAuto } from '@/lib/chatPosts';
 
 const idSchema = z.string().uuid();
 const statusSchema = z.enum(['registered', 'withdrawn']);
@@ -61,7 +62,9 @@ async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<
       if (error) throw new Error(error.message);
       // Withdrawing from the field may have moved the next waitlisted player up: tell them.
       if (status === 'withdrawn') await notifyPromotions(createAdminClient(), eventId);
-      return stored();
+      const now = await stored();
+      if (status === 'registered' && now.status === 'registered') await postSignUp(eventId, player.name);
+      return now;
     }
     if (status === 'withdrawn') return { status: 'withdrawn' }; // nothing to withdraw
     const { error } = await supabase
@@ -69,8 +72,29 @@ async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<
       .insert({ event_id: eventId, player_id: player.id, status: 'registered' });
     // A concurrent double-click already inserted the row: still signed up.
     if (error && error.code !== '23505') throw new Error(error.message);
-    return stored();
+    const now = await stored();
+    if (!error && now.status === 'registered') await postSignUp(eventId, player.name);
+    return now;
   });
+}
+
+/** Tour news: "Alex Turner signed up for the Masters (14 of 16)". */
+async function postSignUp(eventId: string, name: string): Promise<void> {
+  try {
+    await signUpPost(eventId, name);
+  } catch {
+    // Best effort: the chat never fails a sign-up.
+  }
+}
+
+async function signUpPost(eventId: string, name: string): Promise<void> {
+  const admin = createAdminClient();
+  const [{ data: ev }, { count }] = await Promise.all([
+    admin.from('events').select('name, field_limit').eq('id', eventId).maybeSingle(),
+    admin.from('registrations').select('id', { count: 'exact', head: true }).eq('event_id', eventId).eq('status', 'registered'),
+  ]);
+  if (!ev) return;
+  await postAuto(admin, `${name} signed up for ${ev.name} (${count ?? 0}${ev.field_limit ? ` of ${ev.field_limit}` : ' in'}).`, eventId);
 }
 
 export async function register(eventId: string): Promise<ActionResult<OwnStatus>> {

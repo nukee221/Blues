@@ -1,4 +1,5 @@
 'use server';
+import { podium, postAuto } from '@/lib/chatPosts';
 import { z } from 'zod';
 import { round2, seasonStandings, type Award, type StandingsRow } from '@hgt/scoring';
 import { requireCommissioner, requireUser } from '@/lib/auth';
@@ -64,6 +65,12 @@ export async function finalizeEvent(eventId: string): Promise<ActionResult<Final
       table,
       awards: stored,
     });
+    // Tour news: the podium by points (first time only; a recompute stays quiet).
+    if (!recompute && stored.length) {
+      const { data: people } = await admin.from('players').select('id, name').in('id', stored.map((r) => r.player_id));
+      const nameOf = new Map(((people ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+      await postAuto(admin, `${ev.name} is final: ${podium(stored.map((r) => ({ name: nameOf.get(r.player_id) ?? 'Player', points: Number(r.points) })))}. FedExCup points are on the standings.`, id);
+    }
     return { awards: stored.map((r) => ({ playerId: r.player_id, points: r.points, override: r.override })) };
   });
 }

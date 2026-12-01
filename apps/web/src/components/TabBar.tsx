@@ -2,18 +2,36 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { chatHasNew } from '@/actions/chat';
 import { Icon, type IconName } from '@/components/Icons';
 
 const BASE_TABS: { href: string; label: string; icon: IconName }[] = [
   { href: '/events', label: 'Events', icon: 'events' },
   { href: '/standings', label: 'Standings', icon: 'standings' },
   { href: '/c', label: 'Code', icon: 'code' },
+  { href: '/chat', label: 'Chat', icon: 'chat' },
   { href: '/me', label: 'Me', icon: 'me' },
 ];
 
 /** Bottom tabs: an icon with a short label under it, equal widths, clear of the phone's home bar. */
 export function TabBar({ isCommissioner }: { isCommissioner: boolean }) {
   const pathname = usePathname();
+  // The chat dot: anything new from someone else since the player last opened the chat (checked every minute).
+  const [chatNew, setChatNew] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const check = () => {
+      if (pathname === '/chat') return setChatNew(false);
+      chatHasNew().then((r) => alive && r.ok && setChatNew(r.data)).catch(() => {});
+    };
+    check();
+    const t = setInterval(check, 60_000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [pathname]);
   const tabs = isCommissioner ? [...BASE_TABS, { href: '/admin', label: 'Admin', icon: 'admin' as IconName }] : BASE_TABS;
   return (
     <nav
@@ -32,7 +50,10 @@ export function TabBar({ isCommissioner }: { isCommissioner: boolean }) {
                   active ? '-mt-0.5 border-gold-400 text-gold-400' : 'border-transparent text-silver-300'
                 }`}
               >
-                <Icon name={t.icon} />
+                <span className="relative">
+                  <Icon name={t.icon} />
+                  {t.href === '/chat' && chatNew && <span data-testid="chat-dot" aria-label="New messages" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brandred-500 ring-2 ring-navy-950" />}
+                </span>
                 {t.label}
               </Link>
             </li>

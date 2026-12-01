@@ -12,6 +12,7 @@ import { formatRoundDate, formatTeeTime } from '@/lib/time';
 import { renderTeeSheetEmail, teeSheetSubject } from '@/emails/teeSheet';
 import { clubRule } from '@/lib/clubRule';
 import { withEventIndexes } from '@/lib/handicapOverrides';
+import { postAuto } from '@/lib/chatPosts';
 import { formatHandicap } from '@/lib/handicapFormat';
 
 const idSchema = z.string().uuid();
@@ -396,6 +397,7 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
     const sent = messages.length;
 
     await audit(admin, actor.id, 'round', roundId, null, { tee_sheet_sent: sent });
+    await postAuto(admin, `Tee sheet is out: ${event.name}, round ${round.round_number}${round.play_date ? ` (${roundDate})` : ''}. Check your email for your tee time.`, event.id);
     return { sent };
   });
 }
