@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftState, lineupState, snakeTeam } from '../src/ryderCup';
+import { draftState, lineupState, ryderSegments, snakeTeam } from '../src/ryderCup';
 
 describe('Ryder Cup snake draft', () => {
   it('first team picks 1st, the other 2nd and 3rd, then 4th and 5th back to the first …', () => {
@@ -37,5 +37,44 @@ describe('Ryder Cup lineups', () => {
       { slot: 2, firstA: 'f2', firstB: 'f4', secondA: 's1', secondB: 's3' },
     ]);
     expect([s.done, s.turn, s.slot]).toEqual([true, null, null]);
+  });
+});
+
+describe('6-6-6 segments', () => {
+  const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 }));
+  const row = (g: (number | null)[]) => [...g, ...Array(18 - g.length).fill(null)];
+  const lineup = { red: ['r1', 'r2'] as [string, string], blue: ['b1', 'b2'] as [string, string], singles: [['r1', 'b1'], ['r2', 'b2']] as [[string, string], [string, string]] };
+  it('best ball 1–6 and alt shot 7–12 take each team’s better ball; singles 13–18 one v one; level after 6 is halved', () => {
+    // r1 birdies hole 1 (Red 1 UP), everyone pars the rest of 1–6 -> Red wins best ball 1 UP.
+    // 7–12 all pars -> halved. Singles: r1 v b1 b1 birdies 13 -> Blue 1 UP; r2 v b2 all par -> halved.
+    const par = Array(18).fill(4);
+    const scores = {
+      r1: row(par.map((p, i) => (i === 0 ? 3 : p))),
+      r2: row(par),
+      b1: row(par.map((p, i) => (i === 12 ? 3 : p))),
+      b2: row(par),
+    };
+    const s = ryderSegments(holes, scores, lineup);
+    expect(s.segments.map((x) => [x.key, x.winner, x.label])).toEqual([
+      ['bestBall', 'red', 'Red wins 1 UP'],
+      ['altShot', 'halved', 'Halved'],
+      ['singles1', 'blue', 'Blue wins 1 UP'],
+      ['singles2', 'halved', 'Halved'],
+    ]);
+    expect([s.red, s.blue, s.complete]).toEqual([2, 2, true]); // Red 1 + ½ + 0 + ½, Blue 0 + ½ + 1 + ½
+  });
+  it('decided early (more up than holes left) and live labels', () => {
+    // Red wins holes 1-4 of the best ball -> 4&2 after 4 holes; singles not started.
+    const scores = { r1: row([3, 3, 3, 3]), r2: row([4, 4, 4, 4]), b1: row([4, 4, 4, 4]), b2: row([4, 4, 4, 4]) };
+    const s = ryderSegments(holes, scores, lineup);
+    expect([s.segments[0]!.winner, s.segments[0]!.label]).toEqual(['red', 'Red wins 4&2']);
+    expect(s.segments[1]!.label).toBe('Not started');
+    expect([s.red, s.blue, s.complete]).toEqual([1, 0, false]);
+    const live = ryderSegments(holes, { r1: row([3, 4]), r2: row([4, 4]), b1: row([4, 4]), b2: row([4, 4]) }, lineup);
+    expect(live.segments[0]!.label).toBe('Red 1 UP thru 2');
+  });
+  it('a best-ball hole counts once all four have a score; a singles hole once both have', () => {
+    const scores = { r1: row([3]), r2: row([]), b1: row([4]), b2: row([4]) };
+    expect(ryderSegments(holes, scores, lineup).segments[0]!.thru).toBe(0);
   });
 });

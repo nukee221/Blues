@@ -14,6 +14,8 @@ vi.mock('@/lib/supabase/server', () => ({ createServerClient: async () => h.admi
 import { getDraftView, makePick, startDraft, undoLastPick } from '@/actions/ryderDraft';
 import { getLineupView, makeRyderGroups, submitLineup, undoLineup } from '@/actions/ryderLineups';
 import type { ActionResult } from '@/lib/actionResult';
+import { loadCard } from '@/lib/cardData';
+import { cardCompletion } from '@/lib/cardCompletion';
 
 function data<T>(r: ActionResult<T>): T {
   if (!r.ok) throw new Error(`expected ok, got ${r.code}: ${r.error}`);
@@ -119,5 +121,23 @@ describe('Ryder Cup draft', () => {
     const { data: gp } = await admin.from('group_players').select('player_id').eq('group_id', lineups![0]!.group_id);
     expect(gp!.map((x) => x.player_id).sort()).toEqual([blue[0], blue[1], red[2], red[3]].sort());
     expect(code(await undoLineup(eventId))).toBe('wrong_status');
+  });
+
+  it('the 6-6-6 card: Red and Blue from the lineup; it can be signed once all four matches are decided', async () => {
+    const { data: lineups } = await admin.from('ryder_lineups').select('group_id, first_a, first_b, second_a, second_b').eq('event_id', eventId).eq('slot', 1).single();
+    const { data: group } = await admin.from('groups').select('id, round_id').eq('id', lineups!.group_id).single();
+    let card = await loadCard(admin, group!);
+    // Blue picked first: first_a/b are Blue, second_a/b Red; Red's pair is listed first on the card.
+    expect(card.event.ryder!.blue).toEqual([lineups!.first_a, lineups!.first_b]);
+    expect(card.event.ryder!.red).toEqual([lineups!.second_a, lineups!.second_b]);
+    expect(card.event.ryder!.singles[0]).toEqual([lineups!.second_a, lineups!.first_a]);
+    expect(card.players.slice(0, 2).map((p) => p.id)).toEqual([lineups!.second_a, lineups!.second_b]);
+    const { data: holes } = await admin.from('holes').select('number, par').eq('tee_id', (await admin.from('rounds').select('tee_id').eq('id', group!.round_id).single()).data!.tee_id);
+    // Every hole par except Red's second_a birdies 1–4 (best ball 4&2): holes 5–6 left blank on purpose.
+    const ids = [lineups!.first_a, lineups!.first_b, lineups!.second_a, lineups!.second_b] as string[];
+    const rows = (holes ?? []).filter((x) => x.number < 5 || x.number > 6).flatMap((x) => ids.map((pid) => ({ group_id: group!.id, player_id: pid, hole: x.number, gross: x.par - (pid === lineups!.second_a && x.number <= 4 ? 1 : 0) })));
+    await admin.from('scores').insert(rows);
+    card = await loadCard(admin, group!);
+    expect(cardCompletion({ kind: card.round.kind, players: card.players, holes: card.holes, scores: card.scores, startHole: 1, matchStrokes: 'full', ryder: card.event.ryder })).toEqual({ complete: true });
   });
 });

@@ -119,7 +119,8 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [x] 2. Captains' draft room: live snake draft in the app until every registered player is on Red or Blue (even teams) — migration 0027
 - [x] 3. Lineups: tee time by tee time (first-pick team sends a pair, the other answers with its pair and the singles); field must be a
       multiple of 4; "Make the groups" makes one 2 v 2 group per tee time in round 1 — migration 0028
-- [ ] 4. The 6-6-6 card: best ball 1–6, modified alt shot 7–12, two singles 13–18; live segment results on the card
+- [x] 4. The 6-6-6 card: best ball 1–6, modified alt shot 7–12 (each row = that player's ball), two singles 13–18; live segment results
+      and the tee time's points on the card; signable once all four matches are decided
 - [ ] 5. Ryder Cup board: live "Red 22½ – Blue 17½" and every tee time's segments; finalize season points (per point + bonus)
 - [ ] 6. League chat with automatic posts (registered, final results)
 - [ ] 7. Following other players; "people you may know"

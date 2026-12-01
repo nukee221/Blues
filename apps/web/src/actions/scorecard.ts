@@ -1,5 +1,6 @@
 'use server';
 import type { MatchSide } from '@/lib/scorecardView';
+import type { RyderLineup } from '@hgt/scoring';
 import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
@@ -55,6 +56,8 @@ export type GroupView = {
   sides?: MatchSide[] | null;
   /** Pod match card: halved after 18 is a result (no extra holes). */
   allowHalve?: boolean;
+  /** Ryder Cup 6-6-6 card: Red and Blue pairs and the singles. */
+  ryder?: RyderLineup | null;
   startHole: number;
   eventName: string;
   roundNumber: number;
@@ -165,6 +168,7 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       teeLabel: card.event.teeLabel,
       sides: card.event.sides,
       allowHalve: card.event.allowHalve,
+      ryder: card.event.ryder,
       startHole: group.start_hole,
       eventName: card.event.name,
       roundNumber: card.round.round_number,

@@ -64,3 +64,76 @@ export function lineupState(firstTeam: string[], secondTeam: string[], rows: Lin
   }
   return { slots, slot: null, turn: null, firstLeft, secondLeft, done: true };
 }
+
+/** A tee time: Red's pair, Blue's pair, and the two singles matchups (Red player, Blue player). */
+export type RyderLineup = { red: [string, string]; blue: [string, string]; singles: [[string, string], [string, string]] };
+export type SegmentKey = 'bestBall' | 'altShot' | 'singles1' | 'singles2';
+export type Segment = {
+  key: SegmentKey;
+  /** Holes (numbers) of the segment. */
+  holes: [number, number];
+  /** > 0 Red leads, < 0 Blue leads. */
+  up: number;
+  thru: number;
+  finished: boolean;
+  winner: RcTeam | 'halved' | null;
+  label: string;
+};
+
+/**
+ * The four 6-hole matches of a 6-6-6 tee time (gross): best ball 1–6 and modified alternate shot 7–12
+ * (each team's better ball; each player's row holds the ball they teed off with), then two singles 13–18.
+ * A hole counts once every ball in that match has a score. Won when one side leads by more than the holes
+ * left; level after 6 is halved. Points: 1 for a win, ½ each for a halve, once a segment is finished.
+ * `scores` is gross per player, index = position of the hole in `holes`.
+ */
+export function ryderSegments(
+  holes: { number: number }[],
+  scores: Record<string, (number | null)[]>,
+  lineup: RyderLineup,
+): { segments: Segment[]; red: number; blue: number; complete: boolean } {
+  const at = (pid: string, n: number) => {
+    const i = holes.findIndex((h) => h.number === n);
+    return i < 0 ? null : scores[pid]?.[i] ?? null;
+  };
+  const match = (key: SegmentKey, from: number, redIds: string[], blueIds: string[]): Segment => {
+    let up = 0;
+    let thru = 0;
+    for (let n = from; n < from + 6; n++) {
+      const r = redIds.map((id) => at(id, n));
+      const b = blueIds.map((id) => at(id, n));
+      if ([...r, ...b].some((x) => x == null)) break;
+      const rBest = Math.min(...(r as number[]));
+      const bBest = Math.min(...(b as number[]));
+      if (rBest < bBest) up += 1;
+      else if (bBest < rBest) up -= 1;
+      thru += 1;
+      const left = 6 - thru;
+      if (Math.abs(up) > left) {
+        const side: RcTeam = up > 0 ? 'red' : 'blue';
+        const name = side === 'red' ? 'Red' : 'Blue';
+        return { key, holes: [from, from + 5], up, thru, finished: true, winner: side, label: `${name} wins ${left === 0 ? `${Math.abs(up)} UP` : `${Math.abs(up)}&${left}`}` };
+      }
+    }
+    if (thru === 6) return { key, holes: [from, from + 5], up, thru, finished: true, winner: 'halved', label: 'Halved' };
+    const label = thru === 0 ? 'Not started' : up === 0 ? `AS thru ${thru}` : `${up > 0 ? 'Red' : 'Blue'} ${Math.abs(up)} UP thru ${thru}`;
+    return { key, holes: [from, from + 5], up, thru, finished: false, winner: null, label };
+  };
+  const segments = [
+    match('bestBall', 1, lineup.red, lineup.blue),
+    match('altShot', 7, lineup.red, lineup.blue),
+    match('singles1', 13, [lineup.singles[0][0]], [lineup.singles[0][1]]),
+    match('singles2', 13, [lineup.singles[1][0]], [lineup.singles[1][1]]),
+  ];
+  let red = 0;
+  let blue = 0;
+  for (const s of segments) {
+    if (s.winner === 'red') red += 1;
+    else if (s.winner === 'blue') blue += 1;
+    else if (s.winner === 'halved') {
+      red += 0.5;
+      blue += 0.5;
+    }
+  }
+  return { segments, red, blue, complete: segments.every((s) => s.finished) };
+}

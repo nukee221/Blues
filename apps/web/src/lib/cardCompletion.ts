@@ -1,4 +1,4 @@
-import type { HoleInfo } from '@hgt/scoring';
+import { ryderSegments, type HoleInfo, type RyderLineup } from '@hgt/scoring';
 import { liveMatch, type MatchSide } from '@/lib/scorecardView';
 import { SG } from '@/lib/signingCodes';
 
@@ -15,6 +15,8 @@ export type CardForCompletion = {
   sides?: MatchSide[] | null;
   /** Pod match: halved after 18 is a result. */
   allowHalve?: boolean;
+  /** Ryder Cup 6-6-6 card: complete once all four segments are decided. */
+  ryder?: RyderLineup | null;
 };
 
 export type Completion =
@@ -28,6 +30,11 @@ export type Completion =
  * is not complete (play extra holes).
  */
 export function cardCompletion(card: CardForCompletion): Completion {
+  if (card.ryder) {
+    return ryderSegments(card.holes, card.scores, card.ryder).complete
+      ? { complete: true }
+      : { complete: false, code: SG.incomplete, message: 'Every Ryder Cup match on this card must be decided first' };
+  }
   if (card.kind === 'match') {
     if (card.players.length !== 2 && !(card.sides && card.sides.length === 2)) {
       return { complete: false, code: SG.incomplete, message: 'A match card needs exactly two players' };

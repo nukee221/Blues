@@ -102,6 +102,7 @@ async function checkSignable(admin: Admin, group: Group, playerId: string, role:
     matchStrokes: card.event.matchStrokes,
     sides: card.event.sides,
     allowHalve: card.event.allowHalve,
+    ryder: card.event.ryder,
   });
   if (!done.complete) throw new ActionError(done.code, done.message);
   return card;

@@ -1,5 +1,6 @@
 'use client';
 import { ClubRuleNote } from '@/components/ClubRuleNote';
+import RyderPanel from '@/components/RyderPanel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { claimScorer, openGroup, saveScores, type GroupView } from '@/actions/scorecard';
 import { unwrap } from '@/lib/actionResult';
@@ -280,7 +281,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       <header className="space-y-2">
         <div>
           <p className="eyebrow text-gold-400">
-            Round {view.roundNumber} · {view.kind === 'match' ? 'Match play' : quota ? 'Quota' : sf ? 'Stableford' : 'Stroke play'}
+            Round {view.roundNumber} · {view.ryder ? 'Ryder Cup 6-6-6' : view.kind === 'match' ? 'Match play' : quota ? 'Quota' : sf ? 'Stableford' : 'Stroke play'}
             {quota ? '' : net ? ' · net' : ' · gross'}
           </p>
           <h1 className="display mt-1 text-3xl">{view.eventName}</h1>
@@ -408,6 +409,9 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       {p.name}
                       {p.withdrawn && <span className="ml-2 rounded bg-silver-400 px-1.5 text-base text-navy-950">WD</span>}
                     </p>
+                    {view.ryder && (
+                      <p className={`eyebrow text-xs ${view.ryder.red.includes(p.id) ? 'text-red-400' : 'text-sky-300'}`}>{view.ryder.red.includes(p.id) ? 'Red' : 'Blue'}</p>
+                    )}
                     {p.members ? (
                       <p className="text-sm text-silver-300">{p.members.join(' & ')} · team score</p>
                     ) : view.sides && (
@@ -466,6 +470,9 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
           })}
         </ul>
 
+        {view.ryder && (
+          <RyderPanel holes={view.holes} scores={grid} lineup={view.ryder} names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))} hole={hole.number} />
+        )}
         {match && (
           <p aria-live="polite" className="display rounded-xl bg-gold-400 px-4 py-3 text-center text-3xl text-navy-950">
             {match.label}

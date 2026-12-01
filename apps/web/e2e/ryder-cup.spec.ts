@@ -118,3 +118,38 @@ test('Ryder Cup lineups: Blue sends a pair; the Red captain sees it and answers 
   await expect(rc.getByRole('region', { name: 'Tee time 1' })).toContainText('Singles 13–18');
   await expect(rc.getByRole('status')).toContainText('Tee time 2: Blue sends a pair');
 });
+
+test('6-6-6 card: Red and Blue on the card, the four matches live, and the tee time points', async ({ browser }) => {
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: tee } = await admin.from('tees').select('id, holes(number, par)').limit(1).single();
+  const pars = (tee!.holes as { number: number; par: number }[]).sort((a, b) => a.number - b.number);
+  const { data: players } = await admin.from('players').select('id, name, email').order('email').limit(4);
+  const [r1, r2, b1, b2] = players!; // player01 (a commissioner) is r1
+  const { data: ev } = await admin.from('events').insert({
+    season_id: season!.id, name: 'Ryder Cup Card', event_type: 'ryder_cup', format: 'ryder_cup', status: 'in_progress', handicap_mode: 'gross',
+    rc_red_captain: r1!.id, rc_blue_captain: b1!.id, rc_first_pick: 'red', rc_points_per_point: 25, rc_winner_bonus: 50,
+  }).select('id').single();
+  const { data: round } = await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-08-14', kind: 'stroke' }).select('id').single();
+  await admin.from('registrations').insert(players!.map((p) => ({ event_id: ev!.id, player_id: p.id })));
+  await admin.from('ryder_picks').insert([
+    { event_id: ev!.id, player_id: r1!.id, team: 'red', pick_no: 0 }, { event_id: ev!.id, player_id: b1!.id, team: 'blue', pick_no: 0 },
+    { event_id: ev!.id, player_id: r2!.id, team: 'red', pick_no: 1 }, { event_id: ev!.id, player_id: b2!.id, team: 'blue', pick_no: 2 },
+  ]);
+  const { data: g } = await admin.from('groups').insert({ round_id: round!.id, code: 'RYDRA2', tee_time: '08:00' }).select('id').single();
+  await admin.from('group_players').insert(players!.map((p) => ({ group_id: g!.id, player_id: p.id })));
+  await admin.from('ryder_lineups').insert({ event_id: ev!.id, slot: 1, first_a: r1!.id, first_b: r2!.id, second_a: b1!.id, second_b: b2!.id, group_id: g!.id });
+  // Holes 1–6 played: r1 birdies 1 and 2, everyone else pars -> Red is 2 up after 5: wins the best ball 2&1.
+  await admin.from('scores').insert(pars.slice(0, 6).flatMap((h) => players!.map((p) => ({ group_id: g!.id, player_id: p.id, hole: h.number, gross: h.par - (p.id === r1!.id && h.number <= 2 ? 1 : 0) }))));
+
+  const page = await (await phoneAs(browser, baseURL, 'player03@example.test')).newPage();
+  await page.goto('/c/RYDRA2');
+  const panel = page.getByRole('region', { name: 'Ryder Cup matches' });
+  await expect(panel).toContainText('Red 1');
+  await expect(panel).toContainText('Red wins 2&1'); // 2 up with 1 to play
+  await expect(panel).toContainText('Not started');
+  await expect(page.getByText('Ryder Cup 6-6-6', { exact: false })).toBeVisible();
+  if (process.env.SHOT_DIR) {
+    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/ryder-card.png`, fullPage: true });
+  }
+});

@@ -1,6 +1,6 @@
 import type { MatchSide } from '@/lib/scorecardView';
 import 'server-only';
-import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, type StablefordTable, DEFAULT_TEAM_HCP, teamHandicap, type TeamHcpMethod, type TeamHcpRule } from '@hgt/scoring';
+import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, type StablefordTable, DEFAULT_TEAM_HCP, teamHandicap, type TeamHcpMethod, type TeamHcpRule, type RyderLineup } from '@hgt/scoring';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HoleInfo } from '@hgt/scoring';
 import { getTeeInfo } from '@/lib/courses';
@@ -12,7 +12,7 @@ export type CardSignature = { role: SignRole; playerId: string; name: string; si
 
 export type CardData = {
   round: CardRound;
-  event: { name: string; handicapMode: 'gross' | 'net'; matchStrokes: 'full' | 'offLow'; stableford: StablefordTable | null; quota: boolean; clubLimit: number | null; teeLabel: string | null; sides: MatchSide[] | null; allowHalve: boolean };
+  event: { name: string; handicapMode: 'gross' | 'net'; matchStrokes: 'full' | 'offLow'; stableford: StablefordTable | null; quota: boolean; clubLimit: number | null; teeLabel: string | null; sides: MatchSide[] | null; allowHalve: boolean; ryder: RyderLineup | null };
   /** Sorted by name (team match card: by team, then name). `withdrawn`: WD in the play-in (0007); ignored by completeness and signing. */
   players: { id: string; name: string; playingHandicap: number; withdrawn: boolean }[];
   holes: HoleInfo[];
@@ -55,6 +55,21 @@ async function matchSides(admin: SupabaseClient, eventId: string, playerIds: str
     .map((t) => ({ teamId: t.id, name: t.name, playerIds: rows.filter((r) => r.team_id === t.id).map((r) => r.player_id) }));
 }
 
+/** A Ryder Cup tee time's lineup (0028) by Red and Blue, or null if the group is not one. */
+async function ryderLineupOf(admin: SupabaseClient, groupId: string, first: 'red' | 'blue'): Promise<RyderLineup | null> {
+  const { data, error } = await admin.from('ryder_lineups').select('first_a, first_b, second_a, second_b').eq('group_id', groupId).maybeSingle();
+  if (error) throw new Error(error.message);
+  const r = data as { first_a: string | null; first_b: string | null; second_a: string | null; second_b: string | null } | null;
+  if (!r?.first_a || !r.first_b || !r.second_a || !r.second_b) return null;
+  const firstPair: [string, string] = [r.first_a, r.first_b];
+  const secondPair: [string, string] = [r.second_a, r.second_b];
+  const red = first === 'red' ? firstPair : secondPair;
+  const blue = first === 'red' ? secondPair : firstPair;
+  // Singles: first_a v second_a, first_b v second_b, written as (Red, Blue).
+  const pair = (x: string, y: string): [string, string] => (first === 'red' ? [x, y] : [y, x]);
+  return { red, blue, singles: [pair(r.first_a, r.second_a), pair(r.first_b, r.second_b)] };
+}
+
 /** Whether the group is a pod (round-robin) match card: halves stand, no extra holes. */
 async function isPodCard(admin: SupabaseClient, groupId: string): Promise<boolean> {
   const { data, error } = await admin.from('pod_matches').select('id').eq('group_id', groupId).maybeSingle();
@@ -75,7 +90,7 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
   const round = await roundOf(admin, group.round_id);
   const [{ data: event, error: eventError }, { data: members, error: memberError }, tee, { data: rows, error: scoreError }, { data: sigs, error: sigError }] =
     await Promise.all([
-      admin.from('events').select('name, format, handicap_mode, match_strokes, scoring, stableford_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2').eq('id', round.event_id).maybeSingle(),
+      admin.from('events').select('name, format, handicap_mode, match_strokes, scoring, stableford_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, rc_first_pick').eq('id', round.event_id).maybeSingle(),
       admin.from('group_players').select('player_id, playing_handicap, withdrawn').eq('group_id', group.id),
       getTeeInfo(round.tee_id, admin),
       admin.from('scores').select('player_id, hole, gross').eq('group_id', group.id),
@@ -86,7 +101,7 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
   if (scoreError) throw new Error(scoreError.message);
   if (sigError) throw new Error(sigError.message);
   if (!event) throw new ActionError(NOT_FOUND, 'Event not found');
-  const ev = event as { name: string; format: string | null; handicap_mode: 'gross' | 'net' | null; match_strokes: 'full' | 'offLow'; scoring: string | null; stableford_points: StablefordTable | null; club_limit: number | null; team_match: string | null; team_hcp_method: TeamHcpMethod | null; team_hcp_pct1: number | null; team_hcp_pct2: number | null };
+  const ev = event as { name: string; format: string | null; handicap_mode: 'gross' | 'net' | null; match_strokes: 'full' | 'offLow'; scoring: string | null; stableford_points: StablefordTable | null; club_limit: number | null; team_match: string | null; team_hcp_method: TeamHcpMethod | null; team_hcp_pct1: number | null; team_hcp_pct2: number | null; rc_first_pick: string | null };
 
   const memberList = (members ?? []) as { player_id: string; playing_handicap: number | null; withdrawn?: boolean | null }[];
   const sigList = (sigs ?? []) as { player_id: string; role: SignRole; signed_at: string }[];
@@ -104,6 +119,12 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
       withdrawn: m.withdrawn === true,
     }))
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  // Ryder Cup tee time: Red's pair, then Blue's.
+  const ryder = ev.format === 'ryder_cup' ? await ryderLineupOf(admin, group.id, ev.rc_first_pick === 'blue' ? 'blue' : 'red') : null;
+  if (ryder) {
+    const order = [...ryder.red, ...ryder.blue];
+    players.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }
   // Team match card: each team's players together, in team order (then by name).
   const sides = ev.format === 'match_play' && ev.team_match && round.kind === 'match' ? await matchSides(admin, round.event_id, memberList.map((m) => m.player_id)) : null;
   if (sides) {
@@ -152,6 +173,7 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
       teeLabel: await teeLabel(admin, round.tee_id),
       sides,
       allowHalve: round.kind === 'match' && (await isPodCard(admin, group.id)),
+      ryder,
     },
     players,
     holes: tee.holes,

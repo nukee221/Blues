@@ -210,7 +210,7 @@ Fixed a random-draw flake in `e2e/team-match.spec.ts` (team names can show twice
 - Then step 6 (shamble) reuses this: Stableford points from each counting score, N scores per hole,
   4-club rule; the tour's settings and a real result to check against are in docs/formats/shamble.md.
 
-## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 4, the 6-6-6 card
+## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 5, Ryder Cup board + season points
 **Step 1 done:** events.format may be 'ryder_cup' (schema enum; event_type set to 'ryder_cup', gross); 0026 adds
 rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus. Form: "Ryder Cup: Red v Blue" box
 (EventForm gets `players` = the roster). Code that branches on format === 'match_play' treats ryder_cup like stroke for
@@ -225,9 +225,13 @@ first_a/b = first-pick team, second_a/b = other team; second_a plays first_a in 
 ryderCup.ts; actions `src/actions/ryderLineups.ts` (submitLineup, undoLineup, makeRyderGroups → round 1 groups in slot
 order, players first_a, first_b, second_a, second_b; getLineupView). Page `/events/[id]/lineups`. The event page hides the
 stroke Leaderboard for Ryder Cups. Tests: ryderDraft.int (draft + lineups), `e2e/ryder-cup.spec.ts`.
-**Step 4 plan:** the card for a Ryder Cup group: sides Red/Blue from ryder_picks; holes 1–6 best ball (gross), 7–12 best of
-each team's two balls (each row = that player's ball), 13–18 two singles (from ryder_lineups); each segment a 6-hole match
-(holes won; level = ½). Signing as usual (attest = other team).
+**Step 4 done:** `ryderSegments(holes, scores, lineup)` (ryderCup.ts): four 6-hole gross matches, early wins ("4&2"), level = ½.
+`loadCard` sets `event.ryder` (red/blue pairs, singles as [red, blue]) from ryder_lineups by group_id and rc_first_pick;
+Red's pair first on the card. `cardCompletion` for ryder cards = all four segments decided. `RyderPanel` on the scorecard
+(team tag on each player). Tests: ryderCup.test (scoring), ryderDraft.int (card + completion), `e2e/ryder-cup.spec.ts`.
+**Step 5 plan:** Ryder Cup board page: total points Red v Blue over every tee time (live), each tee time's four segments;
+finalize: points per player = rc_points_per_point × match points they won (best ball/alt shot points to both partners,
+singles to the player) + rc_winner_bonus to each winner (tie: decide with the commissioner).
 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
