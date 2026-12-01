@@ -68,7 +68,7 @@ Updated 2026-11-20. Read this first at the start of every work session.
 ## Batch 2 — ready to try at the Masters, April 2027
 Order: what the Masters needs first, then team formats, then admin helpers. One step per session.
 - [x] 0. Log out button on Me (2026-12-01); sign-in confirm page so email previews can't use up links (builder)
-- [ ] 1. 36-hole events (the Masters is **net**): one event leaderboard with each round and the total (R1, R2, Total, To par)
+- [x] 1. 36-hole events (the Masters is **net**): Total tab on the leaderboard (Pos, Thru, To par, R1, R2, Tot), default for 2+ rounds
 - [ ] 2. Stableford (individual): points per hole on the scorecard and leaderboard (standard table, editable)
 - [ ] 3. Quota: points vs quota (36 − course handicap), leaderboard by +/− quota
 - [ ] 4. Teams for an event: commissioner assigns or draws teams (2 or 4), team names

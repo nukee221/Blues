@@ -7,6 +7,8 @@ import { getTeeInfo } from '@/lib/courses';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { playInBoard } from '@/lib/playIn';
+import { eventBoard, type EventRow, type RoundRows } from '@/lib/eventBoard';
+import { bracketRoundIds } from '@/lib/bracketRounds';
 
 export type BoardRow = LeaderboardRow & {
   name: string;
@@ -114,5 +116,39 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
     return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode };
+  });
+}
+
+export type EventLeaderboard = {
+  eventName: string;
+  mode: 'gross' | 'net';
+  roundNumbers: number[];
+  rows: EventRow[];
+};
+
+/**
+ * The whole-event leaderboard of a multi-round stroke event: each stroke round's board (same reads
+ * and RLS as getRoundLeaderboard) combined by eventBoard. Bracket match rounds are left out.
+ */
+export async function getEventLeaderboard(eventId: string): Promise<ActionResult<EventLeaderboard>> {
+  await requireUser();
+  return toResult(async () => {
+    const id = uuid.parse(eventId);
+    const supabase = await createServerClient();
+    const { data: event, error: eErr } = await supabase.from('events').select('id, name, status, handicap_mode').eq('id', id).maybeSingle();
+    if (eErr) throw new Error(eErr.message);
+    if (!event || event.status === 'draft') throw new ActionError(ACT.notFound, 'Event not found');
+    const { data: roundRows, error: rErr } = await supabase.from('rounds').select('id, round_number, kind').eq('event_id', id).eq('kind', 'stroke');
+    if (rErr) throw new Error(rErr.message);
+    const matchRounds = await bracketRoundIds(supabase, id);
+    const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
+    const boards: RoundRows[] = [];
+    for (const r of rounds) {
+      const res = await getRoundLeaderboard(r.id);
+      if (!res.ok) throw new ActionError(res.code ?? ACT.notFound, res.error);
+      boards.push({ roundNumber: r.round_number, rows: res.data.rows });
+    }
+    const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
+    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), rows: eventBoard(boards, mode) };
   });
 }

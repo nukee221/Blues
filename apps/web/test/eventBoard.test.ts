@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { eventBoard, type RoundRows } from '@/lib/eventBoard';
+
+const r = (playerId: string, thru: number, toPar: number, score: number, withdrawn = false) => ({
+  playerId, name: playerId.toUpperCase(), homeClub: null, photoVersion: 0, thru, toPar, gross: score, net: score, withdrawn,
+});
+
+describe('event (36-hole) leaderboard', () => {
+  const rounds: RoundRows[] = [
+    { roundNumber: 1, rows: [r('a', 18, -2, 70), r('b', 18, 1, 73), r('c', 18, 0, 72), r('d', 0, 0, 0)] },
+    { roundNumber: 2, rows: [r('a', 18, 3, 75), r('b', 9, -3, 33), r('c', 18, 0, 72), r('d', 0, 0, 0)] },
+  ];
+
+  it('ranks by total to par over every round, counting holes played so far', () => {
+    // a: -2 then +3 = +1; b: +1 then -3 thru 9 = -2; c: 0 then 0 = E; d: not started
+    const rows = eventBoard(rounds, 'net');
+    expect(rows.map((x) => [x.playerId, x.position, x.tied, x.toPar])).toEqual([
+      ['b', 1, false, -2],
+      ['c', 2, false, 0],
+      ['a', 3, false, 1],
+      ['d', 0, false, 0],
+    ]);
+  });
+
+  it('round columns: strokes when finished, null otherwise; thru follows the round in play', () => {
+    const rows = eventBoard(rounds, 'net');
+    const b = rows.find((x) => x.playerId === 'b')!;
+    expect(b.rounds).toEqual([73, null]);
+    expect(b.thru).toBe(9);
+    expect(b.currentRound).toBe(2);
+    const a = rows.find((x) => x.playerId === 'a')!;
+    expect(a.rounds).toEqual([70, 75]);
+    expect(a.total).toBe(145);
+    expect(a.thru).toBe(18);
+  });
+
+  it('ties share a position; not started goes last with no position', () => {
+    const rows = eventBoard(
+      [{ roundNumber: 1, rows: [r('a', 18, 1, 73), r('c', 18, 1, 73), r('d', 0, 0, 0)] }, { roundNumber: 2, rows: [] }],
+      'net',
+    );
+    expect(rows.map((x) => `${x.playerId}:${x.position}${x.tied ? 'T' : ''}`)).toEqual(['a:1T', 'c:1T', 'd:0']);
+  });
+
+  it('a withdrawal in any round puts the player last as WD', () => {
+    const rows = eventBoard(
+      [{ roundNumber: 1, rows: [r('a', 18, 5, 77), r('w', 18, -4, 68)] }, { roundNumber: 2, rows: [r('a', 4, 0, 16), r('w', 2, 0, 8, true)] }],
+      'net',
+    );
+    expect(rows.map((x) => [x.playerId, x.withdrawn, x.position])).toEqual([['a', false, 1], ['w', true, 0]]);
+  });
+
+  it('gross mode adds gross strokes', () => {
+    const rows = eventBoard([{ roundNumber: 1, rows: [{ ...r('a', 18, 2, 0), gross: 74, net: 66 }] }], 'gross');
+    expect(rows[0]!.rounds).toEqual([74]);
+  });
+});

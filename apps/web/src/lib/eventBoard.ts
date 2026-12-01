@@ -1,0 +1,82 @@
+/** One player's line in one round, as the round leaderboard gives it. */
+export type RoundRow = {
+  playerId: string;
+  name: string;
+  homeClub: string | null;
+  photoVersion: number;
+  thru: number;
+  toPar: number;
+  gross: number;
+  net: number;
+  withdrawn: boolean;
+};
+export type RoundRows = { roundNumber: number; rows: RoundRow[] };
+
+export type EventRow = {
+  playerId: string;
+  name: string;
+  homeClub: string | null;
+  photoVersion: number;
+  /** Strokes (net or gross, the event's mode) per round in round order; null until that round is finished. */
+  rounds: (number | null)[];
+  /** Strokes over the finished rounds. */
+  total: number;
+  /** To par over every hole played in the event. */
+  toPar: number;
+  /** Holes played in the round being played (the latest round the player has started). */
+  thru: number;
+  currentRound: number | null;
+  started: boolean;
+  withdrawn: boolean;
+  /** 0 = no position (not started, or withdrawn). */
+  position: number;
+  tied: boolean;
+};
+
+const HOLES = 18;
+
+/**
+ * The event leaderboard of a multi-round stroke event (e.g. the 36-hole Masters): everyone ranked by
+ * total to par over all holes played so far, ties sharing a position. Not started and withdrawn
+ * players are listed after, without a position.
+ */
+export function eventBoard(rounds: RoundRows[], mode: 'gross' | 'net'): EventRow[] {
+  const ordered = [...rounds].sort((a, b) => a.roundNumber - b.roundNumber);
+  const byPlayer = new Map<string, EventRow>();
+  ordered.forEach((round, i) => {
+    for (const row of round.rows) {
+      let e = byPlayer.get(row.playerId);
+      if (!e) {
+        e = {
+          playerId: row.playerId, name: row.name, homeClub: row.homeClub, photoVersion: row.photoVersion,
+          rounds: ordered.map(() => null), total: 0, toPar: 0, thru: 0, currentRound: null,
+          started: false, withdrawn: false, position: 0, tied: false,
+        };
+        byPlayer.set(row.playerId, e);
+      }
+      if (row.withdrawn) e.withdrawn = true;
+      if (row.thru === 0) continue;
+      e.started = true;
+      e.toPar += row.toPar;
+      e.thru = row.thru;
+      e.currentRound = round.roundNumber;
+      if (row.thru >= HOLES) {
+        const strokes = mode === 'net' ? row.net : row.gross;
+        e.rounds[i] = strokes;
+        e.total += strokes;
+      }
+    }
+  });
+  const all = [...byPlayer.values()];
+  const ranked = all.filter((e) => e.started && !e.withdrawn).sort((a, b) => a.toPar - b.toPar || a.name.localeCompare(b.name));
+  ranked.forEach((e, i) => {
+    const prev = ranked[i - 1];
+    if (prev && prev.toPar === e.toPar) {
+      e.position = prev.position;
+      e.tied = prev.tied = true;
+    } else e.position = i + 1;
+  });
+  const rest = all.filter((e) => !e.started && !e.withdrawn).sort((a, b) => a.name.localeCompare(b.name));
+  const wd = all.filter((e) => e.withdrawn).sort((a, b) => a.name.localeCompare(b.name));
+  return [...ranked, ...rest, ...wd];
+}
