@@ -44,10 +44,18 @@ export type RoundLeaderboard = {
   scoring: Scoring;
   /** Points formats: the points for a par (colours the hole-by-hole grid); null in stroke play. */
   parPoints: number | null;
+  /** Players the viewer follows (0031): pinned at the top and starred. */
+  following: string[];
 };
 export type Scoring = 'strokes' | 'stableford' | 'quota' | 'best_ball' | 'shamble';
 
 const uuid = z.string().uuid('Invalid id');
+
+/** Who the viewer follows (empty if the follows table is not there yet). */
+async function followingOf(supabase: Awaited<ReturnType<typeof createServerClient>>, me: string): Promise<string[]> {
+  const { data, error } = await supabase.from('follows').select('followee_id').eq('follower_id', me);
+  return error ? [] : ((data ?? []) as { followee_id: string }[]).map((f) => f.followee_id);
+}
 const HOLES = 18;
 
 /**
@@ -57,7 +65,7 @@ const HOLES = 18;
  * group_players.withdrawn) are listed after everyone else with no position.
  */
 export async function getRoundLeaderboard(roundId: string): Promise<ActionResult<RoundLeaderboard>> {
-  await requireUser();
+  const { player: viewer } = await requireUser();
   return toResult(async () => {
     const id = uuid.parse(roundId);
     const supabase = await createServerClient();
@@ -133,7 +141,7 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
         ...t, advancing: false, quota: null, quotaPoints: null,
       }));
       const parPoints = scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD).par : null;
-      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints };
+      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: await followingOf(supabase, viewer.id) };
     }
     const pointsOf = new Map<string, number>();
     const quotaOf = new Map<string, { quota: number; points: number }>();
@@ -197,7 +205,7 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
       ...(holesOf.has(r.playerId) ? { holePoints: holesOf.get(r.playerId) } : {}),
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
-    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints };
+    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: await followingOf(supabase, viewer.id) };
   });
 }
 
@@ -207,6 +215,7 @@ export type EventLeaderboard = {
   roundNumbers: number[];
   scoring: Scoring;
   rows: EventRow[];
+  following: string[];
 };
 
 /**
@@ -214,7 +223,7 @@ export type EventLeaderboard = {
  * and RLS as getRoundLeaderboard) combined by eventBoard. Bracket match rounds are left out.
  */
 export async function getEventLeaderboard(eventId: string): Promise<ActionResult<EventLeaderboard>> {
-  await requireUser();
+  const { player: viewer } = await requireUser();
   return toResult(async () => {
     const id = uuid.parse(eventId);
     const supabase = await createServerClient();
@@ -234,6 +243,6 @@ export async function getEventLeaderboard(eventId: string): Promise<ActionResult
       scoring = res.data.scoring;
     }
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
-    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring) };
+    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring), following: await followingOf(supabase, viewer.id) };
   });
 }

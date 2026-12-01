@@ -210,7 +210,7 @@ Fixed a random-draw flake in `e2e/team-match.spec.ts` (team names can show twice
 - Then step 6 (shamble) reuses this: Stableford points from each counting score, N scores per hole,
   4-club rule; the tour's settings and a real result to check against are in docs/formats/shamble.md.
 
-## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 7b, followed players pinned on leaderboards
+## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 7c, chat news about followed players
 **Step 1 done:** events.format may be 'ryder_cup' (schema enum; event_type set to 'ryder_cup', gross); 0026 adds
 rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus. Form: "Ryder Cup: Red v Blue" box
 (EventForm gets `players` = the roster). Code that branches on format === 'match_play' treats ryder_cup like stroke for
@@ -242,6 +242,8 @@ Automatic posts via `postAuto` (src/lib/chatPosts.ts, best effort): own sign-up 
 visible followers; suggestions from groups, home club, teams, events. 0031 follows (everyone reads; own writes via
 service role). `src/actions/follows.ts` (follow/unfollow, getFollowInfo, getMyFollows: standing + next event, suggestions
 via `suggestPeople` in src/lib/suggestions.ts). FollowButton on `/standings/[playerId]` and Me. e2e `follows.spec.ts`.
+**Step 7b done:** Round/Event leaderboards carry `following` (viewer's followees); `FollowingStrip` + ★ via `isFollowed`
+(src/lib/followStrip.ts; teams count when any member is followed) in Live.tsx and EventLive.tsx. No migration.
 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it

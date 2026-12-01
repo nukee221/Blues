@@ -2,6 +2,8 @@
 import { Avatar } from '@/components/Avatar';
 import { TeamAvatars, TeamName } from '@/components/TeamAvatars';
 import HolePointsGrid from '@/components/HolePointsGrid';
+import FollowingStrip from '@/components/FollowingStrip';
+import { isFollowed } from '@/lib/followStrip';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
 import { getRoundLeaderboard, type RoundLeaderboard } from '@/actions/leaderboard';
@@ -59,6 +61,9 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
   const quota = board.scoring === 'quota';
   const shamble = board.scoring === 'shamble';
   const sf = board.scoring === 'stableford' || quota || shamble;
+  const followSet = new Set(board.following ?? []);
+  const scoreText = (r: (typeof rows)[number]) => (r.thru === 0 ? '-' : quota ? signed(r.points ?? 0) : sf ? String(r.points) : formatToPar(r.toPar));
+  const followed = rows.filter((r) => !r.withdrawn && isFollowed(r, followSet));
   const tapHint = board.parPoints != null && rows.some((r) => r.holePoints && r.thru > 0);
   const teams = board.scoring === 'best_ball' || shamble;
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
@@ -68,6 +73,9 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
       <p className="mb-2 text-sm text-silver-300">
         {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}{tapHint ? ' · tap a name for points by hole' : ''}
       </p>
+      <div className="mb-3">
+        <FollowingStrip items={followed.map((r) => ({ key: r.playerId, pos: r.thru === 0 ? '-' : formatPos(r.position, r.tied), name: r.name, score: scoreText(r), thru: formatThru(r.thru) }))} />
+      </div>
       {rows.length === 0 ? (
         <p className="text-silver-300">{teams ? 'No teams in this round yet.' : 'No players in this round yet.'}</p>
       ) : (
@@ -115,6 +123,7 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
                       <span className="min-w-0">
                         <span className={`block ${r.members ? 'leading-tight' : 'truncate'}`}>
                           {r.members ? <TeamName name={r.name} /> : r.name}
+                          {isFollowed(r, followSet) && <span aria-label="Following" className="ml-1 text-gold-400">★</span>}
                           {r.advancing && <span className="ml-2 rounded bg-gold-400 px-1.5 py-0.5 font-label text-xs font-bold uppercase tracking-wider text-navy-950">Advancing</span>}
                         </span>
                         {r.handicaps !== undefined ? (

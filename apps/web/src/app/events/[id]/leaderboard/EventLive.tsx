@@ -1,6 +1,8 @@
 'use client';
 import { Avatar } from '@/components/Avatar';
 import { TeamAvatars, TeamName } from '@/components/TeamAvatars';
+import FollowingStrip from '@/components/FollowingStrip';
+import { isFollowed } from '@/lib/followStrip';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
 import { getEventLeaderboard, type EventLeaderboard } from '@/actions/leaderboard';
@@ -63,11 +65,16 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
   const show = (n: number) => (quota ? signed(n) : String(n));
   const th = 'px-1.5 py-2 text-right';
+  const followSet = new Set(board.following ?? []);
+  const followed = rows.filter((r) => !r.withdrawn && isFollowed(r, followSet));
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
         {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${shamble ? 'shamble' : teams ? 'best ball (teams)' : sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds · updates live{stale ? ' · connection lost, retrying' : ''}
       </p>
+      <div className="mb-3">
+        <FollowingStrip items={followed.map((r) => ({ key: r.playerId, pos: r.position === 0 ? '-' : formatPos(r.position, r.tied), name: r.name, score: r.started ? (sf ? show(r.points) : formatToPar(r.toPar)) : '-', thru: r.started ? formatThru(r.thru) : '-' }))} />
+      </div>
       {rows.length === 0 ? (
         <p className="text-silver-300">{teams ? 'No teams yet.' : 'No players yet.'}</p>
       ) : (
@@ -97,7 +104,7 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
                     <span className="flex min-w-0 items-center gap-2">
                       {r.members ? <TeamAvatars members={r.members} /> : <Avatar playerId={r.playerId} name={r.name} photoVersion={r.photoVersion} size={32} />}
                       <span className="min-w-0">
-                        <span className={`block ${r.members ? 'break-words leading-tight' : 'truncate'}`} title={r.name}>{r.members ? <TeamName name={r.name} /> : shortName(r.name)}</span>
+                        <span className={`block ${r.members ? 'break-words leading-tight' : 'truncate'}`} title={r.name}>{r.members ? <TeamName name={r.name} /> : shortName(r.name)}{isFollowed(r, followSet) && <span aria-label="Following" className="ml-1 text-gold-400">★</span>}</span>
                         {r.handicaps !== undefined ? (
                           <span className="block truncate text-xs font-normal text-silver-400">Hcp {r.handicaps}</span>
                         ) : (
