@@ -137,3 +137,53 @@ export function ryderSegments(
   }
   return { segments, red, blue, complete: segments.every((s) => s.finished) };
 }
+
+export type RyderTeeTime = { lineup: RyderLineup; segments: Segment[] };
+
+/** Red and Blue points over every tee time (finished segments: 1 a win, ½ each a halve). */
+export function ryderTotals(teeTimes: RyderTeeTime[]): { red: number; blue: number } {
+  let red = 0;
+  let blue = 0;
+  for (const t of teeTimes) {
+    for (const s of t.segments) {
+      if (s.winner === 'red') red += 1;
+      else if (s.winner === 'blue') blue += 1;
+      else if (s.winner === 'halved') {
+        red += 0.5;
+        blue += 0.5;
+      }
+    }
+  }
+  return { red, blue };
+}
+
+/**
+ * Season points: each player earns `perPoint` for every match point they won (best ball and alt shot
+ * points go to both partners, a singles point to that player; a halve is ½), plus `bonus` for each
+ * player on the winning team. Rounded to 2 decimals.
+ */
+export function ryderAwards(teeTimes: RyderTeeTime[], perPoint: number, bonus: number, winner: RcTeam): { playerId: string; points: number }[] {
+  const won = new Map<string, number>();
+  const team = new Map<string, RcTeam>();
+  const add = (id: string, n: number) => won.set(id, (won.get(id) ?? 0) + n);
+  for (const t of teeTimes) {
+    for (const id of t.lineup.red) team.set(id, 'red');
+    for (const id of t.lineup.blue) team.set(id, 'blue');
+    for (const s of t.segments) {
+      if (!s.winner) continue;
+      const share = (side: RcTeam) => (s.winner === side ? 1 : s.winner === 'halved' ? 0.5 : 0);
+      if (s.key === 'bestBall' || s.key === 'altShot') {
+        for (const id of t.lineup.red) add(id, share('red'));
+        for (const id of t.lineup.blue) add(id, share('blue'));
+      } else {
+        const [r, b] = t.lineup.singles[s.key === 'singles1' ? 0 : 1];
+        add(r, share('red'));
+        add(b, share('blue'));
+      }
+    }
+  }
+  return [...team.entries()].map(([playerId, side]) => ({
+    playerId,
+    points: Math.round(((won.get(playerId) ?? 0) * perPoint + (side === winner ? bonus : 0)) * 100) / 100,
+  }));
+}

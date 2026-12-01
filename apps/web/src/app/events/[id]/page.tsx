@@ -186,6 +186,9 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           </Link>
           {event.format === 'ryder_cup' && (
             <>
+              <Link href={`/events/${event.id}/ryder`} className="btn-red col-span-2">
+                Ryder Cup board
+              </Link>
               <Link href={`/events/${event.id}/draft`} className="btn-red">
                 Draft room
               </Link>

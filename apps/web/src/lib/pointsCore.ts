@@ -9,6 +9,7 @@ import {
   stablefordLeaderboard,
   quotaLeaderboard,
   bestBallLeaderboard,
+  ryderAwards,
   shambleLeaderboard,
   teamAwardPoints,
   type TeamPlacing,
@@ -23,6 +24,7 @@ import { ACT } from '@/lib/actionCodes';
 import { findBracket } from '@/lib/bracketCore';
 import { getTeeInfo } from '@/lib/courses';
 import { playInCards, type PlayInMember, type PlayInScore } from '@/lib/playIn';
+import { loadRyderBoard } from '@/lib/ryderBoard';
 
 /**
  * Event points with the service-role client (callers check the commissioner): the event's
@@ -43,6 +45,8 @@ export type PointsEvent = {
   scores_per_hole?: number | null;
   team_points?: string | null;
   team_match?: string | null;
+  rc_points_per_point?: number | string | null;
+  rc_winner_bonus?: number | string | null;
 };
 export type Computed = { playerId: string; points: number };
 export type AwardRow = { player_id: string; points: number; override: boolean };
@@ -50,7 +54,7 @@ export type AwardRow = { player_id: string; points: number; override: boolean };
 export async function loadPointsEvent(admin: SupabaseClient, eventId: string): Promise<PointsEvent> {
   const { data, error } = await admin
     .from('events')
-    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points, scores_per_hole, team_points, team_match')
+    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points, scores_per_hole, team_points, team_match, rc_points_per_point, rc_winner_bonus')
     .eq('id', eventId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -190,6 +194,19 @@ async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<P
   return rankWithTies([...totals.entries()], ([, t]) => t).map(({ item, position, tied }) => ({ playerId: item[0], position, tied }));
 }
 
+/**
+ * Ryder Cup: every card signed and every match decided ('cards_unsigned'); a tie needs the playoff
+ * winner. Each player: points per match point won + the bonus for the winning team.
+ */
+async function ryderAwardsFor(admin: SupabaseClient, ev: PointsEvent): Promise<{ awards: Computed[]; table: number[]; source: 'season' | 'default' }> {
+  const board = await loadRyderBoard(admin, ev.id);
+  if (board.teeTimes.length === 0) throw new ActionError(ACT.noGroups, 'The Ryder Cup has no tee times yet');
+  if (!board.signed || !board.complete) throw new ActionError(ACT.cardsUnsigned, 'Every Ryder Cup card must be finished and signed first');
+  if (!board.winner) throw new ActionError(ACT.invalid, 'The cup is tied: record the chipping playoff winner on the Ryder Cup board');
+  const awards = ryderAwards(board.teeTimes, Number(ev.rc_points_per_point ?? 0), Number(ev.rc_winner_bonus ?? 0), board.winner);
+  return { awards, table: [], source: 'default' };
+}
+
 /** The event's teams with their players (service role). */
 async function eventTeams(admin: SupabaseClient, eventId: string): Promise<{ teamId: string; playerIds: string[] }[]> {
   const { data, error } = await admin.from('team_members').select('team_id, player_id').eq('event_id', eventId);
@@ -205,6 +222,7 @@ export async function computeAwards(
   admin: SupabaseClient,
   ev: PointsEvent,
 ): Promise<{ awards: Computed[]; table: number[]; source: 'season' | 'default' }> {
+  if (ev.format === 'ryder_cup') return ryderAwardsFor(admin, ev);
   const placings = ev.format === 'match_play' ? await bracketPlacings(admin, ev) : await strokePlacings(admin, ev);
   const { table, source } = await eventTable(admin, ev);
   const teamBracket = ev.format === 'match_play' && !!ev.team_match;

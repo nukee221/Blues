@@ -121,7 +121,8 @@ commissioner picks captains and first pick, lineups in the app before the day, p
       multiple of 4; "Make the groups" makes one 2 v 2 group per tee time in round 1 — migration 0028
 - [x] 4. The 6-6-6 card: best ball 1–6, modified alt shot 7–12 (each row = that player's ball), two singles 13–18; live segment results
       and the tee time's points on the card; signable once all four matches are decided
-- [ ] 5. Ryder Cup board: live "Red 22½ – Blue 17½" and every tee time's segments; finalize season points (per point + bonus)
+- [x] 5. Ryder Cup board: live "Red 22½ – Blue 17½" and every tee time's matches; a tie goes to a chipping playoff on the green
+      (commissioner records the winner); finalize season points (per match point + winners' bonus) — migration 0029
 - [ ] 6. League chat with automatic posts (registered, final results)
 - [ ] 7. Following other players; "people you may know"
 - [ ] 8. TV leaderboard that scrolls on its own

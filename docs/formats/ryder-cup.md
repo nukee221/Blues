@@ -32,3 +32,8 @@ plus the commissioner's answers on 2026-12-01.
 - The commissioner types two numbers per event: **FedExCup points per match point earned** (each player
   gets this for every point they won: a segment won = 1, halved = ½) and a **bonus for each player on the
   winning team**.
+
+## A tie (commissioner, 2026-12-01)
+Level on points after every match: a **chipping playoff** on the green (players are selected, best chip wins, it keeps
+going until there is a winner; someone picks the spot and the hole). The commissioner records the winner on the
+Ryder Cup board; it decides the cup and the winning team's bonus.

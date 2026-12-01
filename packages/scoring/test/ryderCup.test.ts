@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftState, lineupState, ryderSegments, snakeTeam } from '../src/ryderCup';
+import { draftState, lineupState, ryderAwards, ryderSegments, ryderTotals, snakeTeam } from '../src/ryderCup';
 
 describe('Ryder Cup snake draft', () => {
   it('first team picks 1st, the other 2nd and 3rd, then 4th and 5th back to the first …', () => {
@@ -76,5 +76,21 @@ describe('6-6-6 segments', () => {
   it('a best-ball hole counts once all four have a score; a singles hole once both have', () => {
     const scores = { r1: row([3]), r2: row([]), b1: row([4]), b2: row([4]) };
     expect(ryderSegments(holes, scores, lineup).segments[0]!.thru).toBe(0);
+  });
+});
+
+describe('Ryder Cup season points', () => {
+  const lineup = { red: ['r1', 'r2'] as [string, string], blue: ['b1', 'b2'] as [string, string], singles: [['r1', 'b1'], ['r2', 'b2']] as [[string, string], [string, string]] };
+  const seg = (key: 'bestBall' | 'altShot' | 'singles1' | 'singles2', winner: 'red' | 'blue' | 'halved') => ({ key, holes: [1, 6] as [number, number], up: 0, thru: 6, finished: true, winner, label: '' });
+  it('pairs share their segment points; singles go to the player; per point plus the winners’ bonus', () => {
+    // Red: best ball (both r1, r2: 1 each), alt shot halved (½ each side), r1 wins singles 1, b2 wins singles 2.
+    const teeTimes = [{ lineup, segments: [seg('bestBall', 'red'), seg('altShot', 'halved'), seg('singles1', 'red'), seg('singles2', 'blue')] }];
+    const pts = Object.fromEntries(ryderAwards(teeTimes, 25, 50, 'red').map((a) => [a.playerId, a.points]));
+    // r1: 1 + ½ + 1 = 2.5 -> 62.5 + 50; r2: 1 + ½ = 1.5 -> 37.5 + 50; b1: ½ -> 12.5; b2: ½ + 1 = 1.5 -> 37.5
+    expect(pts).toEqual({ r1: 112.5, r2: 87.5, b1: 12.5, b2: 37.5 });
+  });
+  it('totals over every tee time', () => {
+    const teeTimes = [{ lineup, segments: [seg('bestBall', 'red'), seg('altShot', 'halved'), seg('singles1', 'red'), seg('singles2', 'blue')] }];
+    expect(ryderTotals(teeTimes)).toEqual({ red: 2.5, blue: 1.5 });
   });
 });

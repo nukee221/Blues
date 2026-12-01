@@ -210,7 +210,7 @@ Fixed a random-draw flake in `e2e/team-match.spec.ts` (team names can show twice
 - Then step 6 (shamble) reuses this: Stableford points from each counting score, N scores per hole,
   4-club rule; the tour's settings and a real result to check against are in docs/formats/shamble.md.
 
-## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 5, Ryder Cup board + season points
+## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 6, league chat (Ryder Cup steps 1–5 done)
 **Step 1 done:** events.format may be 'ryder_cup' (schema enum; event_type set to 'ryder_cup', gross); 0026 adds
 rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus. Form: "Ryder Cup: Red v Blue" box
 (EventForm gets `players` = the roster). Code that branches on format === 'match_play' treats ryder_cup like stroke for
@@ -229,16 +229,17 @@ stroke Leaderboard for Ryder Cups. Tests: ryderDraft.int (draft + lineups), `e2e
 `loadCard` sets `event.ryder` (red/blue pairs, singles as [red, blue]) from ryder_lineups by group_id and rc_first_pick;
 Red's pair first on the card. `cardCompletion` for ryder cards = all four segments decided. `RyderPanel` on the scorecard
 (team tag on each player). Tests: ryderCup.test (scoring), ryderDraft.int (card + completion), `e2e/ryder-cup.spec.ts`.
-**Step 5 plan:** Ryder Cup board page: total points Red v Blue over every tee time (live), each tee time's four segments;
-finalize: points per player = rc_points_per_point × match points they won (best ball/alt shot points to both partners,
-singles to the player) + rc_winner_bonus to each winner (tie: decide with the commissioner).
+**Step 5 done:** `ryderTotals`, `ryderAwards` (ryderCup.ts); `loadRyderBoard` (src/lib/ryderBoard.ts) builds every tee
+time's segments from ryder_lineups + scores; page `/events/[id]/ryder` (RyderBoardLive, 20 s). 0029 events.rc_playoff_winner
+(tie = chipping playoff, `setPlayoffWinner`). Finalize: `computeAwards` → `ryderAwardsFor` (all cards signed + decided; tie
+needs the playoff winner). Tests: ryderCup.test, ryderDraft.int (board + points), `e2e/ryder-cup.spec.ts`.
 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups. **Waiting: 0029 Ryder playoff** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

@@ -16,6 +16,8 @@ import { getLineupView, makeRyderGroups, submitLineup, undoLineup } from '@/acti
 import type { ActionResult } from '@/lib/actionResult';
 import { loadCard } from '@/lib/cardData';
 import { cardCompletion } from '@/lib/cardCompletion';
+import { computeAwards, loadPointsEvent } from '@/lib/pointsCore';
+import { getRyderBoardView, setPlayoffWinner } from '@/actions/ryderBoard';
 
 function data<T>(r: ActionResult<T>): T {
   if (!r.ok) throw new Error(`expected ok, got ${r.code}: ${r.error}`);
@@ -139,5 +141,30 @@ describe('Ryder Cup draft', () => {
     await admin.from('scores').insert(rows);
     card = await loadCard(admin, group!);
     expect(cardCompletion({ kind: card.round.kind, players: card.players, holes: card.holes, scores: card.scores, startHole: 1, matchStrokes: 'full', ryder: card.event.ryder })).toEqual({ complete: true });
+  });
+
+  it('the board totals every tee time; finalize gives points per match point plus the winners’ bonus', async () => {
+    // Tee time 1 (scored above): Red wins the best ball 4&2; alt shot and both singles all par = halved -> Red 2½, Blue 1½.
+    let v = data(await getRyderBoardView(eventId));
+    expect([v.red, v.blue, v.complete]).toEqual([2.5, 1.5, false]);
+    // Tee time 2: every hole par -> four halves.
+    const { data: l2 } = await admin.from('ryder_lineups').select('group_id, first_a, first_b, second_a, second_b').eq('event_id', eventId).eq('slot', 2).single();
+    const { data: g2 } = await admin.from('groups').select('round_id').eq('id', l2!.group_id).single();
+    const { data: holes } = await admin.from('holes').select('number, par').eq('tee_id', (await admin.from('rounds').select('tee_id').eq('id', g2!.round_id).single()).data!.tee_id);
+    const ids2 = [l2!.first_a, l2!.first_b, l2!.second_a, l2!.second_b] as string[];
+    await admin.from('scores').insert((holes ?? []).flatMap((x) => ids2.map((pid) => ({ group_id: l2!.group_id, player_id: pid, hole: x.number, gross: x.par }))));
+    v = data(await getRyderBoardView(eventId));
+    expect([v.red, v.blue, v.complete, v.winner, v.tied]).toEqual([4.5, 3.5, true, 'red', false]);
+    expect(code(await setPlayoffWinner(eventId, 'blue'))).toBe('invalid'); // not tied
+    const ev = await loadPointsEvent(admin, eventId);
+    await expect(computeAwards(admin, ev)).rejects.toThrow(/signed/); // cards not signed yet
+    await admin.from('groups').update({ locked: true, signed_at: new Date().toISOString() }).in('id', v.teeTimes.map((t) => t.groupId!));
+    const { awards } = await computeAwards(admin, ev);
+    const pts = (id: string) => awards.find((a) => a.playerId === id)!.points;
+    const { data: l1 } = await admin.from('ryder_lineups').select('first_a, second_a').eq('event_id', eventId).eq('slot', 1).single();
+    // second_a (Red): best ball 1 + alt ½ + singles ½ = 2 -> 2 × 25 + 50 bonus = 100. first_a (Blue): ½ + ½ = 1 -> 25.
+    expect(pts(l1!.second_a!)).toBe(100);
+    expect(pts(l1!.first_a!)).toBe(25);
+    expect(awards).toHaveLength(8);
   });
 });

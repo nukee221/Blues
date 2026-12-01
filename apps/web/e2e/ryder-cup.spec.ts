@@ -153,3 +153,45 @@ test('6-6-6 card: Red and Blue on the card, the four matches live, and the tee t
     await page.screenshot({ path: `${process.env.SHOT_DIR}/ryder-card.png`, fullPage: true });
   }
 });
+
+test('Ryder Cup board: live total; a tie goes to the chipping playoff and the commissioner records the winner', async ({ browser }) => {
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: tee } = await admin.from('tees').select('id, holes(number, par)').limit(1).single();
+  const pars = (tee!.holes as { number: number; par: number }[]).sort((a, b) => a.number - b.number);
+  const { data: players } = await admin.from('players').select('id, name').order('email').limit(8);
+  const p = players!;
+  const { data: ev } = await admin.from('events').insert({
+    season_id: season!.id, name: 'Ryder Cup Board', event_type: 'ryder_cup', format: 'ryder_cup', status: 'in_progress', handicap_mode: 'gross',
+    rc_red_captain: p[3]!.id, rc_blue_captain: p[4]!.id, rc_first_pick: 'red', rc_points_per_point: 25, rc_winner_bonus: 50,
+  }).select('id').single();
+  const { data: round } = await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-08-14', kind: 'stroke' }).select('id').single();
+  await admin.from('registrations').insert(p.map((x) => ({ event_id: ev!.id, player_id: x.id })));
+  // Red: p0, p1, p2, p3 · Blue: p4, p5, p6, p7. Tee time 1: p0 p1 v p4 p5; tee time 2: p2 p3 v p6 p7.
+  await admin.from('ryder_picks').insert(p.map((x, i) => ({ event_id: ev!.id, player_id: x.id, team: i < 4 ? 'red' : 'blue', pick_no: i === 3 || i === 4 ? 0 : i + 1 })));
+  const codes = ['RBRDA2', 'RBRDB3'];
+  for (let k = 0; k < 2; k++) {
+    const four = [p[k * 2]!, p[k * 2 + 1]!, p[4 + k * 2]!, p[5 + k * 2]!];
+    const { data: g } = await admin.from('groups').insert({ round_id: round!.id, code: codes[k], tee_time: k ? '08:10' : '08:00' }).select('id').single();
+    await admin.from('group_players').insert(four.map((x) => ({ group_id: g!.id, player_id: x.id })));
+    await admin.from('ryder_lineups').insert({ event_id: ev!.id, slot: k + 1, first_a: four[0]!.id, first_b: four[1]!.id, second_a: four[2]!.id, second_b: four[3]!.id, group_id: g!.id });
+    // Tee time 1: p0 birdies 1 and 2 (Red best ball 2&1 after 5? no: 2 up thru 5 -> 2&1); then all par.
+    // Tee time 2: Blue's p6 birdies 1 and 2 -> Blue best ball. Everything else halved -> 4 – 4.
+    const hot = k === 0 ? p[0]!.id : p[6]!.id;
+    await admin.from('scores').insert(pars.flatMap((h) => four.map((x) => ({ group_id: g!.id, player_id: x.id, hole: h.number, gross: h.par - (x.id === hot && h.number <= 2 ? 1 : 0) }))));
+  }
+
+  const boss = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
+  await boss.goto(`/events/${ev!.id}`);
+  await boss.getByRole('link', { name: 'Ryder Cup board' }).click();
+  await expect(boss.getByRole('region', { name: 'Total' })).toContainText('4 – 4');
+  await expect(boss.getByRole('status')).toHaveText('Tied: chipping playoff');
+  await expect(boss.getByRole('region', { name: 'Tee time 1' })).toContainText('Red wins 2&1');
+  await boss.getByRole('button', { name: 'Red won the playoff' }).click();
+  await expect(boss.getByRole('status')).toHaveText('Red wins the cup (chipping playoff)');
+  if (process.env.SHOT_DIR) {
+    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.screenshot({ path: `${process.env.SHOT_DIR}/ryder-board.png`, fullPage: true });
+  }
+  const { data: saved } = await admin.from('events').select('rc_playoff_winner').eq('id', ev!.id).single();
+  expect(saved!.rc_playoff_winner).toBe('red');
+});

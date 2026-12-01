@@ -31,7 +31,7 @@ test('readable text: every page, reached by tapping in from a dark page, has no 
     '/standings', `/standings/${players![0]!.id}`, '/me', '/me/pin', '/enter-code', '/c', '/c/SWP234', '/forbidden',
     '/admin', '/admin/events', '/admin/events/new', `/admin/events/${ev!.id}`, `/admin/events/${mp!.id}/bracket`, `/admin/events/${ev!.id}/rounds/${rd!.id}`, `/admin/events/${ev!.id}/teams`,
     `/admin/cards/${g!.id}`, '/admin/players', '/admin/courses', `/admin/courses/${tee!.course_id}`, `/admin/seasons/${season!.id}/points`,
-    `/events/${pd!.id}/pods`, `/admin/events/${pd!.id}/pods`, `/admin/events/${ev!.id}/rounds/${rd!.id}/scores`, `/admin/events/${ev!.id}/rounds/${rd!.id}/print`, `/events/${rc!.id}/draft`, `/events/${rc!.id}/lineups`];
+    `/events/${pd!.id}/pods`, `/admin/events/${pd!.id}/pods`, `/admin/events/${ev!.id}/rounds/${rd!.id}/scores`, `/admin/events/${ev!.id}/rounds/${rd!.id}/print`, `/events/${rc!.id}/draft`, `/events/${rc!.id}/lineups`, `/events/${rc!.id}/ryder`];
 
   const page = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   const check = () => page.evaluate(() => {
