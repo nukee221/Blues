@@ -100,7 +100,7 @@ no per-step reviewer (one review per batch).
   never run `playwright install`).
 - Some form tests are slow under load and can fail once; rerun before treating it as a bug.
 
-## Deploy in progress (step 15, started 2026-11-20) — resume here
+## Deploy in progress (step 15, started 2026-11-20) — resume here (full list: docs/DEPLOY-CHECKLIST.md)
 Done:
 - Domain `golfformatclub.com` bought at Cloudflare (product name "Golf Format Club"; not used yet).
 - Supabase project `golf-format-club` (East US, Free; Data API + auto grants + auto RLS ticked).
