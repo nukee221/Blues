@@ -213,6 +213,7 @@ async function matchOfGroup(admin: SupabaseClient, groupId: string): Promise<{ b
  */
 export async function finalizeForGroup(admin: SupabaseClient, groupId: string, actor: string | null): Promise<void> {
   try {
+    if (await finalizePodCard(admin, groupId, actor)) return;
     const hit = await matchOfGroup(admin, groupId);
     if (!hit) return;
     await finalizeMatchCore(admin, hit.eventId, hit.bm.match_key, actor);
@@ -221,11 +222,45 @@ export async function finalizeForGroup(admin: SupabaseClient, groupId: string, a
   }
 }
 
+type PodMatchRow = { id: string; event_id: string; player_a: string; player_b: string; winner: string | null; halved: boolean; score: string | null };
+
+async function podMatchOfGroup(admin: SupabaseClient, groupId: string): Promise<PodMatchRow | null> {
+  const { data, error } = await admin.from('pod_matches').select('id, event_id, player_a, player_b, winner, halved, score').eq('group_id', groupId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return (data as PodMatchRow | null) ?? null;
+}
+
+/**
+ * A signed pod match card: write the result (winner and "3&2" / "1 UP", or halved) to its pod
+ * match. Returns false when the group is not a pod card. Throws when the card does not decide it.
+ */
+export async function finalizePodCard(admin: SupabaseClient, groupId: string, actor: string | null): Promise<boolean> {
+  const pm = await podMatchOfGroup(admin, groupId);
+  if (!pm) return false;
+  const { data: group, error } = await admin.from('groups').select('id, round_id, start_hole, locked').eq('id', groupId).maybeSingle();
+  if (error) throw new Error(error.message);
+  const g = group as { id: string; round_id: string; start_hole: number; locked: boolean } | null;
+  if (!g?.locked) throw new ActionError(BR.cardUnsigned, 'Both players must sign the match card first');
+  const card = await loadCard(admin, g);
+  const live = liveMatch({ players: card.players, holes: card.holes, startHole: g.start_hole, matchStrokes: card.event.matchStrokes, allowHalve: true }, card.scores);
+  if (!live || !live.state.finished || !live.state.winner) throw new ActionError(BR.undecided, 'The signed card does not decide the match');
+  const halved = live.state.winner === 'halved';
+  const winner = halved ? null : card.players[live.state.winner === 'A' ? 0 : 1]!.id;
+  if (winner && winner !== pm.player_a && winner !== pm.player_b) throw new ActionError(BR.notInMatch, 'The card’s players are not this match’s players');
+  const next = { winner, halved, score: halved ? null : resultLabel(live.state) };
+  const { error: uErr } = await admin.from('pod_matches').update(next).eq('id', pm.id);
+  if (uErr) throw new Error(uErr.message);
+  await audit(admin, actor, 'pod_match', pm.id, { winner: pm.winner, halved: pm.halved, score: pm.score }, { action: 'finalize', ...next });
+  return true;
+}
+
 /**
  * Whether a group is the card of a bracket match decided from that card (winner or result
  * recorded, not a forfeit). Its scores then change only by reopening the card.
  */
 export async function cardDecidesMatch(admin: SupabaseClient, groupId: string): Promise<boolean> {
+  const pm = await podMatchOfGroup(admin, groupId);
+  if (pm) return pm.halved || pm.winner !== null;
   const hit = await matchOfGroup(admin, groupId);
   if (!hit || hit.bm.forfeit) return false;
   if (hit.bm.result !== null) return true;
@@ -242,6 +277,16 @@ export async function cardDecidesMatch(admin: SupabaseClient, groupId: string): 
  * finalized again, never an unlocked card with a stale winner.
  */
 export async function clearBracketForReopen(admin: SupabaseClient, groupId: string, actor: string): Promise<void> {
+  const pm = await podMatchOfGroup(admin, groupId);
+  if (pm) {
+    // A pod result can change only until the knockout is drawn from the pods.
+    if (pm.winner === null && !pm.halved) return;
+    if (await findBracket(admin, pm.event_id)) throw new ActionError(SG.nextMatchStarted, 'The knockout is drawn from the pods; this pod result can no longer change');
+    const { error } = await admin.from('pod_matches').update({ winner: null, halved: false, score: null }).eq('id', pm.id);
+    if (error) throw new Error(error.message);
+    await audit(admin, actor, 'pod_match', pm.id, { winner: pm.winner, halved: pm.halved, score: pm.score }, { action: 'reopen_clear' });
+    return;
+  }
   const hit = await matchOfGroup(admin, groupId);
   if (!hit || hit.bm.forfeit) return;
   const b = await findBracket(admin, hit.eventId);

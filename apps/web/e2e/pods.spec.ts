@@ -90,3 +90,43 @@ test('pods knockout: suggested seeds, draw; the bracket shows seeds and the 1st 
     await page.screenshot({ path: `${process.env.SHOT_DIR}/pods-knockout.png`, fullPage: true });
   }
 });
+
+test('pod match card: a player starts it from the Pods page; the live status shows there and on the card', async ({ browser }) => {
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: tee } = await admin.from('tees').select('id').limit(1).single();
+  const { data: players } = await admin.from('players').select('id, name, email').order('email').limit(4);
+  const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name: 'Pod Cards Cup', event_type: 'match_play', format: 'match_play', status: 'in_progress', handicap_mode: 'net', bracket_type: 'pods', pod_advance: 2 }).select('id').single();
+  await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-07-01', kind: 'stroke' });
+  await admin.from('registrations').insert(players!.map((p) => ({ event_id: ev!.id, player_id: p.id })));
+  const { data: pod } = await admin.from('pods').insert({ event_id: ev!.id, name: 'Pod A', sort_order: 0 }).select('id').single();
+  await admin.from('pod_members').insert(players!.map((p) => ({ pod_id: pod!.id, event_id: ev!.id, player_id: p.id })));
+  // player03 (players[2]) v players[3], plus one other match not involving them.
+  const { data: mine } = await admin.from('pod_matches').insert({ pod_id: pod!.id, event_id: ev!.id, player_a: players![2]!.id, player_b: players![3]!.id }).select('id').single();
+  await admin.from('pod_matches').insert({ pod_id: pod!.id, event_id: ev!.id, player_a: players![0]!.id, player_b: players![1]!.id });
+
+  const page = await (await phoneAs(browser, baseURL, 'player03@example.test')).newPage();
+  await page.goto(`/events/${ev!.id}/pods`);
+  const row = page.getByRole('listitem', { name: `${players![2]!.name} v ${players![3]!.name}` });
+  await row.getByRole('button', { name: 'Start match card' }).click();
+  await row.getByRole('button', { name: 'Create card and email both players' }).click();
+  await expect(row.getByText('Card code')).toBeVisible();
+  const { data: pm } = await admin.from('pod_matches').select('group_id').eq('id', mine!.id).single();
+  const { data: g } = await admin.from('groups').select('code').eq('id', pm!.group_id).single();
+  // Three holes in, scratch: player03 wins hole 1 -> 1 UP thru 3.
+  await admin.from('group_players').update({ playing_handicap: 0 }).eq('group_id', pm!.group_id);
+  const { data: holes } = await admin.from('holes').select('number, par').eq('tee_id', tee!.id).lte('number', 3);
+  await admin.from('scores').insert(holes!.flatMap((h) => [
+    { group_id: pm!.group_id, player_id: players![2]!.id, hole: h.number, gross: h.par - (h.number === 1 ? 1 : 0) },
+    { group_id: pm!.group_id, player_id: players![3]!.id, hole: h.number, gross: h.par },
+  ]));
+  await page.reload();
+  const first = players![2]!.name.split(' ')[0];
+  await expect(row.getByTestId('pod-match-status')).toContainText('1 UP thru 3');
+  if (process.env.SHOT_DIR) {
+    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/pod-card-live.png`, fullPage: true });
+  }
+  await page.goto(`/c/${g!.code}`);
+  await expect(page.getByText(/1 UP thru 3/)).toBeVisible();
+  expect(first).toBeTruthy();
+});

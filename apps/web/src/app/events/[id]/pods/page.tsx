@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { getPodsView } from '@/actions/pods';
 import { formatPodPoints } from '@/lib/pods';
+import PodStartCard from '@/components/PodStartCard';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,13 +68,24 @@ export default async function PodsPage({ params }: { params: Promise<{ id: strin
                 <span className={m.winner === pid ? 'font-bold text-white' : 'text-silver-300'}>{name(pid)}</span>
               );
               return (
-                <li key={m.id} className={`row-card flex min-h-[48px] items-center justify-between gap-2 px-3 py-2 ${mine ? 'ring-2 ring-gold-400' : ''}`}>
-                  <span className="min-w-0">
-                    {line(m.a)} <span className="text-silver-400">v</span> {line(m.b)}
-                  </span>
-                  <span className="shrink-0 font-label text-sm font-semibold uppercase tracking-wider text-gold-400">
-                    {m.halved ? `Halved${m.score ? ` ${m.score}` : ''}` : m.winner ? (m.score ?? 'Won') : 'To play'}
-                  </span>
+                <li key={m.id} aria-label={`${name(m.a)} v ${name(m.b)}`} className={`row-card space-y-2 px-3 py-2 ${mine ? 'ring-2 ring-gold-400' : ''}`}>
+                  <div className="flex min-h-[32px] items-center justify-between gap-2">
+                    <span className="min-w-0">
+                      {line(m.a)} <span className="text-silver-400">v</span> {line(m.b)}
+                    </span>
+                    <span data-testid="pod-match-status" className={`shrink-0 font-label text-sm font-semibold uppercase tracking-wider ${m.live ? 'text-white' : 'text-gold-400'}`}>
+                      {m.halved ? `Halved${m.score ? ` ${m.score}` : ''}` : m.winner ? (m.score ?? 'Won') : m.live ?? (m.hasCard ? 'Card started' : 'To play')}
+                    </span>
+                  </div>
+                  {m.code && !m.winner && !m.halved && (
+                    <p className="text-sm text-silver-300">
+                      Card code <strong className="tracking-widest text-white">{m.code}</strong> ·{' '}
+                      <a className="inline-flex min-h-[44px] items-center font-semibold text-gold-400 underline" href={`/c/${m.code}`}>Open scorecard</a>
+                    </p>
+                  )}
+                  {mine && !m.hasCard && !m.winner && !m.halved && !v.knockoutDrawn && v.eventStatus === 'in_progress' && (
+                    <PodStartCard eventId={v.eventId} matchId={m.id} />
+                  )}
                 </li>
               );
             })}

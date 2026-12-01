@@ -446,6 +446,96 @@ async function matchTeams(admin: Admin, eventId: string, teamIds: (string | null
   return out;
 }
 
+/**
+ * One of a pod match's two players (or a commissioner) starts its scorecard: a match round and
+ * group of the two players (handicaps as on a bracket match card), the code emailed to both. The
+ * card allows a halve after 18 (no extra holes); signing it fills in the pod result. Idempotent.
+ */
+export async function createPodMatchCard(eventId: string, podMatchId: string, teeId: string | null, playDate: string | null): Promise<ActionResult<MatchCardResult>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const id = uuid.parse(eventId);
+    const mid = uuid.parse(podMatchId);
+    const tee = teeId === null ? null : uuid.parse(teeId);
+    const date = dateSchema.parse(playDate);
+    const admin = createAdminClient();
+    const ev = await loadMatchEvent(admin, id);
+    requireInProgress(ev);
+    if (ev.bracket_type !== 'pods') throw new ActionError(BR.teamEvent, 'This event does not use pods');
+    if (await findBracket(admin, id)) throw new ActionError(BR.alreadyDecided, 'The knockout is drawn: the pods are over');
+    const { data: pm, error: pmErr } = await admin.from('pod_matches').select('id, player_a, player_b, winner, halved, group_id').eq('id', mid).eq('event_id', id).maybeSingle();
+    if (pmErr) throw new Error(pmErr.message);
+    if (!pm) throw new ActionError(BR.unknownMatch, 'No such pod match');
+    const m = pm as { id: string; player_a: string; player_b: string; winner: string | null; halved: boolean; group_id: string | null };
+    if (player.id !== m.player_a && player.id !== m.player_b && !player.is_commissioner) {
+      throw new ActionError(BR.notParticipant, 'Only the two players in this match can start its card');
+    }
+    if (m.group_id) return { code: await assignCode(admin, m.group_id), created: false, emailed: false };
+    if (m.winner || m.halved) throw new ActionError(BR.alreadyDecided, 'This match already has a result');
+    const pair = [m.player_a, m.player_b];
+    const appUrl = process.env.APP_URL?.replace(/\/+$/, '');
+    if (!appUrl) throw new Error('APP_URL is not set');
+
+    const teeRow = await teeOf(admin, tee ?? (await playInTee(admin, id)));
+    const info = await getTeeInfo(teeRow.id, admin);
+    const { data: people, error: pErr } = await admin.from('players').select('id, name, email, handicap_index').in('id', pair);
+    if (pErr) throw new Error(pErr.message);
+    const byId = new Map(((people ?? []) as { id: string; name: string; email: string; handicap_index: number | string | null }[]).map((p) => [p.id, p]));
+    for (const pid of pair) {
+      const p = byId.get(pid);
+      if (!p) throw new ActionError(BR.notFound, 'A player of this match no longer exists');
+      if (p.handicap_index == null && ev.handicap_mode !== 'gross') throw new ActionError(BR.noHandicap, `${p.name} has no handicap index`);
+    }
+    const roundId = await insertMatchRound(admin, id, teeRow.id, date);
+    let groupId: string;
+    let code: string;
+    try {
+      const { data: group, error: gErr } = await admin.from('groups').insert({ round_id: roundId, start_hole: 1 }).select('id').single();
+      if (gErr || !group) throw new Error(gErr?.message ?? 'Could not create the match group');
+      groupId = (group as { id: string }).id;
+      const { error: gpErr } = await admin.from('group_players').insert(
+        pair.map((pid) => {
+          const raw = byId.get(pid)!.handicap_index;
+          const index = raw == null ? null : Number(raw);
+          return { group_id: groupId, player_id: pid, index_snapshot: index, playing_handicap: index == null ? null : playingHandicap(index, info, ev.allowance_pct, ev.handicap_basis) };
+        }),
+      );
+      if (gpErr) throw new Error(gpErr.message);
+      code = await assignCode(admin, groupId);
+    } catch (e) {
+      await admin.from('rounds').delete().eq('id', roundId);
+      throw e;
+    }
+    const { data: linked, error: linkErr } = await admin.from('pod_matches').update({ group_id: groupId }).eq('id', m.id).is('group_id', null).select('id').maybeSingle();
+    if (linkErr) throw new Error(linkErr.message);
+    if (!linked) {
+      await admin.from('rounds').delete().eq('id', roundId);
+      const { data: again } = await admin.from('pod_matches').select('group_id').eq('id', m.id).maybeSingle();
+      const gid = (again as { group_id: string | null } | null)?.group_id;
+      if (!gid) throw new ActionError(BR.conflict, 'The match changed while saving; try again');
+      return { code: await assignCode(admin, gid), created: false, emailed: false };
+    }
+    await audit(admin, player.id, 'pod_match', m.id, { group_id: null }, { action: 'card_created', round_id: roundId, group_id: groupId, tee_id: teeRow.id, play_date: date });
+    const link = `${appUrl}/c/${code}`;
+    const messages: MailMessage[] = pair.map((pid) => {
+      const me = byId.get(pid)!;
+      const opp = byId.get(pid === m.player_a ? m.player_b : m.player_a)!;
+      return {
+        to: me.email,
+        subject: matchCardSubject({ eventName: ev.name, opponentName: opp.name }),
+        html: renderMatchCardEmail({ playerName: me.name, opponentName: opp.name, eventName: ev.name, matchLabel: 'Pod match', playDate: formatRoundDate(date), course: teeRow.label, code, link }),
+      };
+    });
+    let emailed = true;
+    try {
+      await getMailer().sendBatch(messages);
+    } catch {
+      emailed = false;
+    }
+    return { code, created: true, emailed };
+  });
+}
+
 async function playInTee(admin: Admin, eventId: string): Promise<string> {
   const { data, error } = await admin.from('rounds').select('tee_id').eq('event_id', eventId).eq('round_number', 1).maybeSingle();
   if (error) throw new Error(error.message);

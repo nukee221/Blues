@@ -95,7 +95,7 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
       split by head to head, other ties ordered by the commissioner (migration 0023)
 - [x] 9b. Pods → knockout: top N advance (seeded by pod finish, then points), seeded bracket, top seeds get byes
       (e.g. 7 advance → 1st seed bye, NFL style); season points
-- [ ] 9c. Live scorecards for pod matches (start card from the Pods page; signed card fills in the result)
+- [x] 9c. Live scorecards for pod matches (start card from the Pods page; signed card fills in the result)
 - [ ] 10. Copy an event
 - [ ] 11. Field limit with waitlist
 - [ ] 12. Per-player handicap override for one event (logged)

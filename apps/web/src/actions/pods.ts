@@ -9,6 +9,8 @@ import { ACT } from '@/lib/actionCodes';
 import { cryptoRng } from '@/lib/bracketState';
 import { dealPods, podName } from '@/lib/pods';
 import { roundRobin } from '@hgt/scoring';
+import { loadCard } from '@/lib/cardData';
+import { liveMatch } from '@/lib/scorecardView';
 
 /**
  * World Cup pods (Batch 2 step 9a): the commissioner draws the registered players into pods, every
@@ -132,7 +134,20 @@ export async function setPodTieOrder(eventId: string, podId: string, order: stri
   });
 }
 
-export type PodMatchView = { id: string; a: string; b: string; winner: string | null; halved: boolean; score: string | null };
+export type PodMatchView = {
+  id: string;
+  a: string;
+  b: string;
+  winner: string | null;
+  halved: boolean;
+  score: string | null;
+  /** A scorecard exists for the match. */
+  hasCard: boolean;
+  /** Live status from the card ("Alex 2 UP thru 12") while it has scores and no result. */
+  live: string | null;
+  /** The card's code: only for the match's two players and commissioners. */
+  code: string | null;
+};
 export type PodView = { id: string; name: string; members: string[]; standings: PodRow[]; matches: PodMatchView[] };
 export type PodsView = {
   eventId: string;
@@ -165,7 +180,7 @@ export async function getPodsView(eventId: string): Promise<ActionResult<PodsVie
     const [{ data: pods, error: pErr }, { data: members, error: mErr }, { data: matches, error: xErr }, { data: regs, error: rErr }] = await Promise.all([
       supabase.from('pods').select('id, name, sort_order').eq('event_id', id),
       supabase.from('pod_members').select('pod_id, player_id, tie_order').eq('event_id', id),
-      supabase.from('pod_matches').select('id, pod_id, player_a, player_b, winner, halved, score').eq('event_id', id),
+      supabase.from('pod_matches').select('id, pod_id, player_a, player_b, winner, halved, score, group_id').eq('event_id', id),
       supabase.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered'),
     ]);
     for (const e of [pErr, mErr, xErr, rErr]) if (e) throw new Error(e.message);
@@ -175,12 +190,38 @@ export async function getPodsView(eventId: string): Promise<ActionResult<PodsVie
     if (nErr) throw new Error(nErr.message);
     const names: Record<string, string> = {};
     for (const p of (people ?? []) as { id: string; name: string }[]) names[p.id] = p.name;
-    const matchRows = (matches ?? []) as { id: string; pod_id: string; player_a: string; player_b: string; winner: string | null; halved: boolean; score: string | null }[];
+    const matchRows = (matches ?? []) as { id: string; pod_id: string; player_a: string; player_b: string; winner: string | null; halved: boolean; score: string | null; group_id: string | null }[];
+    // Live labels from the cards of matches still being played; codes for the viewer's own matches.
+    const isCommissioner = player.is_commissioner === true;
+    const liveOf = new Map<string, string>();
+    const open = matchRows.filter((m) => m.group_id && !m.winner && !m.halved);
+    if (open.length) {
+      const { data: groups, error: gErr } = await supabase.from('groups').select('id, round_id, start_hole').in('id', open.map((m) => m.group_id!));
+      if (gErr) throw new Error(gErr.message);
+      await Promise.all(
+        ((groups ?? []) as { id: string; round_id: string; start_hole: number }[]).map(async (g) => {
+          const card = await loadCard(supabase, g);
+          if (!Object.values(card.scores).some((row) => row.some((x) => x != null))) return;
+          const m = liveMatch({ players: card.players.map((p) => ({ ...p, name: names[p.id] ?? p.name })), holes: card.holes, startHole: g.start_hole, matchStrokes: card.event.matchStrokes, allowHalve: true }, card.scores);
+          if (m) liveOf.set(g.id, m.label);
+        }),
+      );
+    }
+    const codeGroups = matchRows.filter((m) => m.group_id && (isCommissioner || m.player_a === player.id || m.player_b === player.id)).map((m) => m.group_id!);
+    const codeOf = new Map<string, string>();
+    if (codeGroups.length) {
+      const { data: codes, error: cErr } = await createAdminClient().from('groups').select('id, code').in('id', codeGroups);
+      if (cErr) throw new Error(cErr.message);
+      for (const c of (codes ?? []) as { id: string; code: string | null }[]) if (c.code) codeOf.set(c.id, c.code);
+    }
     const view: PodView[] = ((pods ?? []) as { id: string; name: string; sort_order: number }[])
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((p) => {
         const ms = memberRows.filter((m) => m.pod_id === p.id);
-        const pm = matchRows.filter((m) => m.pod_id === p.id).map((m) => ({ id: m.id, a: m.player_a, b: m.player_b, winner: m.winner, halved: m.halved, score: m.score }));
+        const pm = matchRows.filter((m) => m.pod_id === p.id).map((m) => ({
+          id: m.id, a: m.player_a, b: m.player_b, winner: m.winner, halved: m.halved, score: m.score,
+          hasCard: !!m.group_id, live: m.group_id ? liveOf.get(m.group_id) ?? null : null, code: m.group_id ? codeOf.get(m.group_id) ?? null : null,
+        }));
         const order: Record<string, number> = {};
         for (const m of ms) if (m.tie_order != null) order[m.player_id] = m.tie_order;
         const standings = podStandings(
@@ -207,7 +248,7 @@ export async function getPodsView(eventId: string): Promise<ActionResult<PodsVie
       pods: view,
       names,
       me: player.id,
-      isCommissioner: player.is_commissioner === true,
+      isCommissioner,
     };
   });
 }

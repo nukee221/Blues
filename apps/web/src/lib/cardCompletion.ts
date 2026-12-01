@@ -13,6 +13,8 @@ export type CardForCompletion = {
   matchStrokes: 'full' | 'offLow';
   /** Team match card: the two sides (any number of players). */
   sides?: MatchSide[] | null;
+  /** Pod match: halved after 18 is a result. */
+  allowHalve?: boolean;
 };
 
 export type Completion =
@@ -31,7 +33,7 @@ export function cardCompletion(card: CardForCompletion): Completion {
       return { complete: false, code: SG.incomplete, message: 'A match card needs exactly two players' };
     }
     const m = liveMatch(card, card.scores);
-    if (m && m.state.finished && (m.state.winner === 'A' || m.state.winner === 'B')) return { complete: true };
+    if (m && m.state.finished && (m.state.winner === 'A' || m.state.winner === 'B' || (card.allowHalve && m.state.winner === 'halved'))) return { complete: true };
     if (m && m.state.thru >= card.holes.length && m.state.up === 0) {
       return { complete: false, code: SG.allSquare, message: 'Match is all square — play extra holes' };
     }

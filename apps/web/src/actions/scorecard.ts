@@ -53,6 +53,8 @@ export type GroupView = {
   teeLabel?: string | null;
   /** Team match card: the two sides (liveMatch compares each side's best net). */
   sides?: MatchSide[] | null;
+  /** Pod match card: halved after 18 is a result (no extra holes). */
+  allowHalve?: boolean;
   startHole: number;
   eventName: string;
   roundNumber: number;
@@ -162,6 +164,7 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       clubLimit: card.event.clubLimit,
       teeLabel: card.event.teeLabel,
       sides: card.event.sides,
+      allowHalve: card.event.allowHalve,
       startHole: group.start_hole,
       eventName: card.event.name,
       roundNumber: card.round.round_number,

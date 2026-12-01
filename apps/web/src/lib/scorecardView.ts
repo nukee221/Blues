@@ -68,6 +68,8 @@ type MatchInput = {
   matchStrokes: 'full' | 'offLow';
   /** Team (best ball) match: the two sides. Absent/null = a two-player match. */
   sides?: MatchSide[] | null;
+  /** Pod (round-robin) match: all square after 18 is halved; no extra holes. */
+  allowHalve?: boolean;
 };
 
 /** Number of extra-hole slots that hold any score. */
@@ -100,7 +102,7 @@ export function liveMatch(view: MatchInput, scores: Record<string, (number | nul
     aStrokes,
     bStrokes,
     // Extra hole n is tee hole ((n - 1) % 18) + 1 whatever the start hole (as the server stores it).
-    { allowExtraHoles: true, extraHoles: Array.from({ length: extras }, (_, k) => holeAt(view.holes, view.holes.length + k)) },
+    { allowExtraHoles: !view.allowHalve, extraHoles: Array.from({ length: extras }, (_, k) => holeAt(view.holes, view.holes.length + k)) },
   );
   return { state, label: matchLabel(state, a.name, b.name) };
 }
@@ -119,7 +121,7 @@ function liveTeamMatch(view: MatchInput, sides: [MatchSide, MatchSide], scores: 
     const slots1 = [...order1, ...Array.from({ length: extras1 }, (_, k) => view.holes.length + k)];
     const pick = (side: MatchSide) => slots1.map((i) => scores[teamScorer(side)]?.[i] ?? null);
     const state1 = matchStatus(order1.map((i) => view.holes[i]!), pick(sides[0]), pick(sides[1]), aStrokes, bStrokes, {
-      allowExtraHoles: true,
+      allowExtraHoles: !view.allowHalve,
       extraHoles: Array.from({ length: extras1 }, (_, k) => holeAt(view.holes, view.holes.length + k)),
     });
     return { state: state1, label: matchLabel(state1, sides[0].name, sides[1].name) };
@@ -142,14 +144,14 @@ function liveTeamMatch(view: MatchInput, sides: [MatchSide, MatchSide], scores: 
     best(sides[1]),
     0,
     0,
-    { allowExtraHoles: true, extraHoles: Array.from({ length: extras }, (_, k) => holeAt(view.holes, view.holes.length + k)) },
+    { allowExtraHoles: !view.allowHalve, extraHoles: Array.from({ length: extras }, (_, k) => holeAt(view.holes, view.holes.length + k)) },
   );
   return { state, label: matchLabel(state, sides[0].name, sides[1].name) };
 }
 
 /** After 18 all square (and every extra so far halved): the next extra hole number to offer, else null. */
 export function nextExtraHole(view: MatchInput & { kind: 'stroke' | 'match' }, scores: Record<string, (number | null)[]>, shown: number): number | null {
-  if (view.kind !== 'match') return null;
+  if (view.kind !== 'match' || view.allowHalve) return null;
   const m = liveMatch(view, scores);
   if (!m || m.state.finished) return null;
   const extras = Math.max(shown, extraScored(view.holes, scores));

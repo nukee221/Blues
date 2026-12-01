@@ -101,6 +101,7 @@ async function checkSignable(admin: Admin, group: Group, playerId: string, role:
     startHole: group.start_hole,
     matchStrokes: card.event.matchStrokes,
     sides: card.event.sides,
+    allowHalve: card.event.allowHalve,
   });
   if (!done.complete) throw new ActionError(done.code, done.message);
   return card;

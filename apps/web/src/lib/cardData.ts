@@ -12,7 +12,7 @@ export type CardSignature = { role: SignRole; playerId: string; name: string; si
 
 export type CardData = {
   round: CardRound;
-  event: { name: string; handicapMode: 'gross' | 'net'; matchStrokes: 'full' | 'offLow'; stableford: StablefordTable | null; quota: boolean; clubLimit: number | null; teeLabel: string | null; sides: MatchSide[] | null };
+  event: { name: string; handicapMode: 'gross' | 'net'; matchStrokes: 'full' | 'offLow'; stableford: StablefordTable | null; quota: boolean; clubLimit: number | null; teeLabel: string | null; sides: MatchSide[] | null; allowHalve: boolean };
   /** Sorted by name (team match card: by team, then name). `withdrawn`: WD in the play-in (0007); ignored by completeness and signing. */
   players: { id: string; name: string; playingHandicap: number; withdrawn: boolean }[];
   holes: HoleInfo[];
@@ -53,6 +53,13 @@ async function matchSides(admin: SupabaseClient, eventId: string, playerIds: str
   return ((teams ?? []) as { id: string; name: string; sort_order: number }[])
     .sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id))
     .map((t) => ({ teamId: t.id, name: t.name, playerIds: rows.filter((r) => r.team_id === t.id).map((r) => r.player_id) }));
+}
+
+/** Whether the group is a pod (round-robin) match card: halves stand, no extra holes. */
+async function isPodCard(admin: SupabaseClient, groupId: string): Promise<boolean> {
+  const { data, error } = await admin.from('pod_matches').select('id').eq('group_id', groupId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return !!data;
 }
 
 /** "White tees · Cherokee Ridge" for the scorecard header (null if the tee is gone). */
@@ -144,6 +151,7 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
       clubLimit: ev.club_limit ?? null,
       teeLabel: await teeLabel(admin, round.tee_id),
       sides,
+      allowHalve: round.kind === 'match' && (await isPodCard(admin, group.id)),
     },
     players,
     holes: tee.holes,
