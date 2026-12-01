@@ -8,6 +8,7 @@ import { eventSchema, type EventInput, type EventParsed } from '@/lib/eventSchem
 import { loadEventRounds, RESULTS_STATUSES, type RoundRow } from '@/lib/editLocks';
 import { EVENT_STATUSES, type EventStatus } from '@/lib/eventStatus';
 import { transitionEventStatus } from '@/lib/eventTransition';
+import { eventCopy, type CopyRound, type CopySource } from '@/lib/eventCopy';
 
 type EventRow = {
   id: string;
@@ -256,5 +257,48 @@ export async function setEventStatus(eventId: string, to: EventStatus): Promise<
       if (to === 'final') throw new ActionError(ACT.useFinalize, `Finalize the event to award points (${from} -> final)`);
     });
     return null;
+  });
+}
+
+/**
+ * Commissioner: copy an event into a new draft in `seasonId` ("Masters (copy)"): its settings and
+ * its own rounds (tees, no dates); no registration deadline, players, groups, teams, pods or results.
+ * Returns the new event's id.
+ */
+export async function copyEvent(eventId: string, seasonId: string): Promise<ActionResult<{ id: string }>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const id = z.string().uuid('Invalid id').parse(eventId);
+    const season = z.string().uuid('Choose a season').parse(seasonId);
+    const admin = createAdminClient();
+    const { data: src, error } = await admin.from('events').select('*').eq('id', id).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!src) throw new ActionError(ACT.notFound, 'Event not found');
+    const { data: seasonRow, error: sErr } = await admin.from('seasons').select('id').eq('id', season).maybeSingle();
+    if (sErr) throw new Error(sErr.message);
+    if (!seasonRow) throw new ActionError(ACT.notFound, 'Season not found');
+    const { data: rounds, error: rErr } = await admin.from('rounds').select('round_number, tee_id, kind').eq('event_id', id);
+    if (rErr) throw new Error(rErr.message);
+    const copy = eventCopy(src as CopySource, (rounds ?? []) as CopyRound[], season);
+
+    const { data: created, error: iErr } = await admin.from('events').insert(copy.fields).select('id').single();
+    if (iErr || !created) throw new Error(iErr?.message ?? 'Could not copy the event');
+    const newId = (created as { id: string }).id;
+    if (copy.rounds.length) {
+      const { error: rrErr } = await admin.from('rounds').insert(copy.rounds.map((r) => ({ ...r, event_id: newId })));
+      if (rrErr) {
+        await admin.from('events').delete().eq('id', newId);
+        throw new Error(rrErr.message);
+      }
+    }
+    const { error: aErr } = await admin.from('audit_log').insert({
+      actor_player_id: player.id,
+      entity: 'event',
+      entity_id: newId,
+      before: null,
+      after: { action: 'copy', from: id, ...copy.fields, rounds: copy.rounds },
+    });
+    if (aErr) throw new Error(aErr.message);
+    return { id: newId };
   });
 }

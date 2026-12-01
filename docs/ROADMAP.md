@@ -96,7 +96,8 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [x] 9b. Pods → knockout: top N advance (seeded by pod finish, then points), seeded bracket, top seeds get byes
       (e.g. 7 advance → 1st seed bye, NFL style); season points
 - [x] 9c. Live scorecards for pod matches (start card from the Pods page; signed card fills in the result)
-- [ ] 10. Copy an event
+- [x] 10. Copy an event: "Copy event" on the admin event page (pick the season): a new draft with the same settings and
+      courses; no dates, deadline, players, groups, teams, pods or results
 - [ ] 11. Field limit with waitlist
 - [ ] 12. Per-player handicap override for one event (logged)
 - [ ] 13. Enter all groups' scores on one screen (commissioner)

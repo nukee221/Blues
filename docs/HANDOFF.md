@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 10, copy an event
+## Where Batch 2 is (2026-12-01) — next: step 11, field limit with waitlist
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -170,6 +170,8 @@ results in, exactly pod_advance seeds); pods lock once a bracket exists. `getBra
 `liveMatch` halves after 18 (no extra holes) and halved cards can be signed; `finalizeForGroup` → `finalizePodCard`
 writes winner/score or halved; reopening clears it (refused once the knockout is drawn). Pods page: Start match card
 (`PodStartCard`), code for the two players and commissioners, live "X 1 UP thru 3". Tests: pods.int, `e2e/pods.spec.ts`.
+**Step 10 done:** `copyEvent` (src/actions/events.ts) with `eventCopy`/`COPY_COLUMNS` in `src/lib/eventCopy.ts` — add any NEW
+event setting column to COPY_COLUMNS. `CopyEvent` box at the bottom of the admin event page. e2e `copy-event.spec.ts`.
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration

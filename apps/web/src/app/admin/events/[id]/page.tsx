@@ -1,3 +1,4 @@
+import CopyEvent from '@/components/CopyEvent';
 import Link from 'next/link';
 import type { StablefordTable } from '@hgt/scoring';
 import { notFound } from 'next/navigation';
@@ -283,6 +284,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         </section>
       )}
       <AdminRegistrations eventId={id} registered={rosterList.filter((p) => regIds.has(p.id))} roster={rosterList} />
+      <CopyEvent eventId={id} seasons={seasonOptions} current={event.season_id} />
     </div>
   );
 }
