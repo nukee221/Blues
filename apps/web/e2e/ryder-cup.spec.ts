@@ -72,3 +72,47 @@ test('Ryder Cup draft room: the commissioner starts it, the captain on the clock
     await captain.screenshot({ path: `${process.env.SHOT_DIR}/ryder-draft.png`, fullPage: true });
   }
 });
+
+test('Ryder Cup lineups: Blue sends a pair; the Red captain sees it and answers with the singles', async ({ browser }) => {
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: tee } = await admin.from('tees').select('id').limit(1).single();
+  const { data: players } = await admin.from('players').select('id, name, email').order('email').limit(8);
+  const byEmail = (e: string) => players!.find((p) => p.email === e)!;
+  const red = byEmail('player04@example.test');
+  const blue = byEmail('player05@example.test');
+  const { data: ev } = await admin.from('events').insert({
+    season_id: season!.id, name: 'Ryder Cup Lineups', event_type: 'ryder_cup', format: 'ryder_cup', status: 'registration_closed', handicap_mode: 'gross',
+    rc_red_captain: red.id, rc_blue_captain: blue.id, rc_first_pick: 'blue', rc_points_per_point: 25, rc_winner_bonus: 50,
+  }).select('id').single();
+  await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-08-14', kind: 'stroke' });
+  await admin.from('registrations').insert(players!.map((p) => ({ event_id: ev!.id, player_id: p.id })));
+  // A finished draft: 4 v 4.
+  const others = players!.filter((p) => p.id !== red.id && p.id !== blue.id);
+  await admin.from('ryder_picks').insert([
+    { event_id: ev!.id, player_id: red.id, team: 'red', pick_no: 0 }, { event_id: ev!.id, player_id: blue.id, team: 'blue', pick_no: 0 },
+    ...others.map((p, i) => ({ event_id: ev!.id, player_id: p.id, team: [1, 4, 5].includes(i + 1) ? 'blue' : 'red', pick_no: i + 1 })),
+  ]);
+
+  const bc = await (await phoneAs(browser, baseURL, 'player05@example.test')).newPage();
+  await bc.goto(`/events/${ev!.id}`);
+  await bc.getByRole('link', { name: 'Lineups' }).click();
+  await expect(bc.getByRole('status')).toContainText('Tee time 1: Blue sends a pair · your turn');
+  await bc.getByLabel('Player 1').selectOption({ index: 1 });
+  await bc.getByLabel('Player 2').selectOption({ index: 1 });
+  await bc.getByRole('button', { name: 'Send this pair' }).click();
+  await expect(bc.getByRole('status')).toContainText('Tee time 1: Red answers');
+
+  const rc = await (await phoneAs(browser, baseURL, 'player04@example.test')).newPage();
+  await rc.goto(`/events/${ev!.id}/lineups`);
+  await expect(rc.getByRole('region', { name: 'Tee time 1' })).toContainText('To answer');
+  await expect(rc.getByLabel('Singles v first player')).toBeVisible();
+  if (process.env.SHOT_DIR) {
+    await rc.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await rc.screenshot({ path: `${process.env.SHOT_DIR}/ryder-lineups.png`, fullPage: true });
+  }
+  await rc.getByLabel('Singles v first player').selectOption({ index: 1 });
+  await rc.getByLabel('Singles v second player').selectOption({ index: 1 });
+  await rc.getByRole('button', { name: 'Send the answer' }).click();
+  await expect(rc.getByRole('region', { name: 'Tee time 1' })).toContainText('Singles 13–18');
+  await expect(rc.getByRole('status')).toContainText('Tee time 2: Blue sends a pair');
+});

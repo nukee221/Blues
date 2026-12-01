@@ -32,3 +32,35 @@ export function draftState(field: string[], captains: { red: string; blue: strin
   const done = available.length === 0;
   return { red, blue, available, nextPick, onClock: done ? null : snakeTeam(nextPick, first), done };
 }
+
+/**
+ * One tee time's lineup: the first-pick team's pair (A, B), then the other team's answer: secondA plays
+ * the singles (13–18) against firstA, secondB against firstB. Null until submitted.
+ */
+export type LineupSlot = { slot: number; firstA: string | null; firstB: string | null; secondA: string | null; secondB: string | null };
+export type LineupState = {
+  /** Tee times: team size / 2. */
+  slots: number;
+  /** The tee time being set, or null when done. */
+  slot: number | null;
+  /** Whose turn: the first-pick team sends a pair, then the other team answers. */
+  turn: 'first' | 'second' | null;
+  firstLeft: string[];
+  secondLeft: string[];
+  done: boolean;
+};
+
+/** Where the lineups stand: tee times are set in order, first-pick team then the other team. */
+export function lineupState(firstTeam: string[], secondTeam: string[], rows: LineupSlot[]): LineupState {
+  const slots = Math.floor(Math.min(firstTeam.length, secondTeam.length) / 2);
+  const bySlot = new Map(rows.map((r) => [r.slot, r]));
+  const used = new Set(rows.flatMap((r) => [r.firstA, r.firstB, r.secondA, r.secondB]).filter((x): x is string => !!x));
+  const firstLeft = firstTeam.filter((p) => !used.has(p));
+  const secondLeft = secondTeam.filter((p) => !used.has(p));
+  for (let k = 1; k <= slots; k++) {
+    const r = bySlot.get(k);
+    if (!r || !r.firstA || !r.firstB) return { slots, slot: k, turn: 'first', firstLeft, secondLeft, done: false };
+    if (!r.secondA || !r.secondB) return { slots, slot: k, turn: 'second', firstLeft, secondLeft, done: false };
+  }
+  return { slots, slot: null, turn: null, firstLeft, secondLeft, done: true };
+}

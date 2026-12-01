@@ -117,7 +117,8 @@ Rules: `docs/formats/ryder-cup.md` (commissioner's answers 2026-12-01: Red v Blu
 commissioner picks captains and first pick, lineups in the app before the day, points per match point + bonus set per event).
 - [x] 1. Ryder Cup setup: Format "Ryder Cup 6-6-6" on the form (Red/Blue captains, first pick, points per match point, winner bonus; gross) — migration 0026
 - [x] 2. Captains' draft room: live snake draft in the app until every registered player is on Red or Blue (even teams) — migration 0027
-- [ ] 3. Lineups: turn-by-turn, hidden-until-submitted pairings for each tee time and the singles matchups; makes the groups
+- [x] 3. Lineups: tee time by tee time (first-pick team sends a pair, the other answers with its pair and the singles); field must be a
+      multiple of 4; "Make the groups" makes one 2 v 2 group per tee time in round 1 — migration 0028
 - [ ] 4. The 6-6-6 card: best ball 1–6, modified alt shot 7–12, two singles 13–18; live segment results on the card
 - [ ] 5. Ryder Cup board: live "Red 22½ – Blue 17½" and every tee time's segments; finalize season points (per point + bonus)
 - [ ] 6. League chat with automatic posts (registered, final results)

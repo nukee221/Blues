@@ -71,7 +71,10 @@ export default function DraftRoom({ initial }: { initial: DraftView }) {
           )}
         </div>
       ) : v.done ? (
-        <p role="status" className="ribbon text-center">Draft complete</p>
+        <div className="space-y-2">
+          <p role="status" className="ribbon text-center">Draft complete</p>
+          <a href={`/events/${v.eventId}/lineups`} className="btn-gold w-full">Go to the lineups</a>
+        </div>
       ) : (
         <p role="status" className={`rounded-lg px-3 py-3 text-center font-label text-lg font-semibold uppercase tracking-wider text-white ${TEAM[v.onClock!].bg}`}>
           Pick {v.nextPick}: {TEAM[v.onClock!].label} ({name(onClockCaptain ?? '')}) is on the clock

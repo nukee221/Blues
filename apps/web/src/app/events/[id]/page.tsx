@@ -176,7 +176,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         )}
         <div className="grid grid-cols-2 gap-3">
           {/* Pods and team match play have no stroke rounds: their standings are the Pods page and the bracket. */}
-          {!(event.format === 'match_play' && (event.bracket_type === 'pods' || event.team_match)) && (
+          {!(event.format === 'match_play' && (event.bracket_type === 'pods' || event.team_match)) && event.format !== 'ryder_cup' && (
             <Link href={`/events/${event.id}/leaderboard`} className="btn-red">
               Leaderboard
             </Link>
@@ -185,9 +185,14 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             Tee sheet
           </Link>
           {event.format === 'ryder_cup' && (
-            <Link href={`/events/${event.id}/draft`} className="btn-red col-span-2">
-              Draft room
-            </Link>
+            <>
+              <Link href={`/events/${event.id}/draft`} className="btn-red">
+                Draft room
+              </Link>
+              <Link href={`/events/${event.id}/lineups`} className="btn-red">
+                Lineups
+              </Link>
+            </>
           )}
           {event.format === 'match_play' && event.bracket_type === 'pods' && (
             <Link href={`/events/${event.id}/pods`} className="btn-red col-span-2">

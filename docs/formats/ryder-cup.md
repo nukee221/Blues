@@ -4,8 +4,8 @@ From the design doc (`docs/superpowers/specs/2026-11-15-huntsville-golf-tour-des
 plus the commissioner's answers on 2026-12-01.
 
 ## Teams
-- Two teams, **Red** and **Blue**. 20–28 players. **Always even** (the tour makes the field even; the app
-  requires equal teams).
+- Two teams, **Red** and **Blue**. The field is a **multiple of 4** (20, 24 or 28; teams of 10, 12 or 14) so every
+  tee time is 2 v 2 (commissioner, 2026-12-01); the app requires it before the draft.
 - The **commissioner names the two captains** (each on their team) and **which team picks first**.
 
 ## Captains' draft (in the app, live)

@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin }));
 vi.mock('@/lib/supabase/server', () => ({ createServerClient: async () => h.admin }));
 
 import { getDraftView, makePick, startDraft, undoLastPick } from '@/actions/ryderDraft';
+import { getLineupView, makeRyderGroups, submitLineup, undoLineup } from '@/actions/ryderLineups';
 import type { ActionResult } from '@/lib/actionResult';
 
 function data<T>(r: ActionResult<T>): T {
@@ -30,7 +31,7 @@ let p: string[] = [];
 beforeAll(async () => {
   const { data: season } = await admin.from('seasons').select('id').limit(1).single();
   const { data: ps } = await admin.from('players').select('id, is_commissioner').like('email', 'player%@example.test').order('email');
-  p = ps!.slice(1, 7).map((x) => x.id); // 6 players; p[0] Red captain, p[1] Blue captain
+  p = ps!.slice(1, 9).map((x) => x.id); // 8 players; p[0] Red captain, p[1] Blue captain
   h.commish = ps!.find((x) => x.is_commissioner)!.id;
   const { data: ev, error } = await admin.from('events').insert({
     season_id: season!.id, name: `INT ryder ${stamp}`, event_type: 'ryder_cup', format: 'ryder_cup', status: 'published', handicap_mode: 'gross',
@@ -38,7 +39,9 @@ beforeAll(async () => {
   }).select('id').single();
   if (error) throw error;
   eventId = ev!.id;
-  await admin.from('registrations').insert(p.slice(0, 5).map((player_id) => ({ event_id: eventId, player_id })));
+  const { data: tee } = await admin.from('tees').select('id').limit(1).single();
+  await admin.from('rounds').insert({ event_id: eventId, round_number: 1, tee_id: tee!.id, kind: 'stroke' });
+  await admin.from('registrations').insert(p.slice(0, 7).map((player_id) => ({ event_id: eventId, player_id })));
 });
 
 afterAll(async () => {
@@ -49,11 +52,11 @@ describe('Ryder Cup draft', () => {
   it('waits for registration to close and an even field', async () => {
     expect(code(await startDraft(eventId))).toBe('wrong_status');
     await admin.from('events').update({ status: 'registration_closed' }).eq('id', eventId);
-    expect(code(await startDraft(eventId))).toBe('invalid'); // 5 registered
-    await admin.from('registrations').insert({ event_id: eventId, player_id: p[5] });
+    expect(code(await startDraft(eventId))).toBe('invalid'); // 7 registered: not a multiple of 4
+    await admin.from('registrations').insert({ event_id: eventId, player_id: p[7] });
     data(await startDraft(eventId));
     const v = data(await getDraftView(eventId));
-    expect([v.red, v.blue, v.onClock, v.available.length]).toEqual([[p[0]], [p[1]], 'blue', 4]);
+    expect([v.red, v.blue, v.onClock, v.available.length]).toEqual([[p[0]], [p[1]], 'blue', 6]);
   });
 
   it('only the captain on the clock picks (or a commissioner); snake order Blue, Red, Red, Blue', async () => {
@@ -72,13 +75,49 @@ describe('Ryder Cup draft', () => {
   it('undo returns the last pick; the last pick finishes even teams', async () => {
     data(await undoLastPick(eventId));
     let v = data(await getDraftView(eventId));
-    expect(v.available.sort()).toEqual([p[4], p[5]].sort());
+    expect(v.available.sort()).toEqual([p[4], p[5], p[6], p[7]].sort());
     expect(v.onClock).toBe('red');
+    // Picks 3–6: Red, Blue, Blue, Red.
     h.me = { id: p[0]!, is_commissioner: false };
     data(await makePick(eventId, p[5]!));
     h.me = { id: p[1]!, is_commissioner: false };
     data(await makePick(eventId, p[4]!));
+    data(await makePick(eventId, p[6]!));
+    h.me = { id: p[0]!, is_commissioner: false };
+    data(await makePick(eventId, p[7]!));
     v = data(await getDraftView(eventId));
-    expect([v.done, v.red.length, v.blue.length, v.onClock]).toEqual([true, 3, 3, null]);
+    expect([v.done, v.red.length, v.blue.length, v.onClock]).toEqual([true, 4, 4, null]);
+  });
+
+  it('lineups: Blue (first pick) sends a pair, Red answers with the singles; then the groups are made', async () => {
+    let v = data(await getLineupView(eventId));
+    expect([v.state!.slots, v.state!.turn, v.first]).toEqual([2, 'first', 'blue']);
+    const blue = v.teams!.first;
+    const red = v.teams!.second;
+    h.me = { id: p[0]!, is_commissioner: false }; // Red captain: not Red's turn
+    expect(code(await submitLineup(eventId, red[0]!, red[1]!))).toBe('invalid');
+    h.me = { id: p[1]!, is_commissioner: false };
+    expect(code(await submitLineup(eventId, blue[0]!, blue[0]!))).toBe('same_player');
+    data(await submitLineup(eventId, blue[0]!, blue[1]!));
+    h.me = { id: p[0]!, is_commissioner: false };
+    data(await submitLineup(eventId, red[2]!, red[3]!));
+    h.me = { id: h.commish, is_commissioner: true };
+    data(await undoLineup(eventId)); // Red's answer taken back
+    v = data(await getLineupView(eventId));
+    expect([v.state!.slot, v.state!.turn]).toEqual([1, 'second']);
+    h.me = { id: p[0]!, is_commissioner: false };
+    data(await submitLineup(eventId, red[2]!, red[3]!));
+    h.me = { id: p[1]!, is_commissioner: false };
+    data(await submitLineup(eventId, blue[2]!, blue[3]!));
+    h.me = { id: p[0]!, is_commissioner: false };
+    expect(code(await submitLineup(eventId, red[2]!, red[3]!))).toBe('invalid'); // already out
+    data(await submitLineup(eventId, red[0]!, red[1]!));
+    v = data(await getLineupView(eventId));
+    expect(v.state!.done).toBe(true);
+    expect(data(await makeRyderGroups(eventId))).toEqual({ groups: 2 });
+    const { data: lineups } = await admin.from('ryder_lineups').select('slot, group_id').eq('event_id', eventId).order('slot');
+    const { data: gp } = await admin.from('group_players').select('player_id').eq('group_id', lineups![0]!.group_id);
+    expect(gp!.map((x) => x.player_id).sort()).toEqual([blue[0], blue[1], red[2], red[3]].sort());
+    expect(code(await undoLineup(eventId))).toBe('wrong_status');
   });
 });

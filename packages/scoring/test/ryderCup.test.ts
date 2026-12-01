@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftState, snakeTeam } from '../src/ryderCup';
+import { draftState, lineupState, snakeTeam } from '../src/ryderCup';
 
 describe('Ryder Cup snake draft', () => {
   it('first team picks 1st, the other 2nd and 3rd, then 4th and 5th back to the first …', () => {
@@ -19,5 +19,23 @@ describe('Ryder Cup snake draft', () => {
       { playerId: 'p3', team: 'blue', pickNo: 3 }, { playerId: 'p4', team: 'red', pickNo: 4 },
     ], 'red');
     expect([s.done, s.onClock, s.red, s.blue]).toEqual([true, null, ['rc', 'p1', 'p4'], ['bc', 'p2', 'p3']]);
+  });
+});
+
+describe('Ryder Cup lineups', () => {
+  const first = ['f1', 'f2', 'f3', 'f4'];
+  const second = ['s1', 's2', 's3', 's4'];
+  it('tee time 1: the first-pick team sends a pair, then the other team answers with singles; then tee time 2', () => {
+    let s = lineupState(first, second, []);
+    expect([s.slots, s.slot, s.turn, s.done]).toEqual([2, 1, 'first', false]);
+    s = lineupState(first, second, [{ slot: 1, firstA: 'f1', firstB: 'f3', secondA: null, secondB: null }]);
+    expect([s.slot, s.turn, s.firstLeft, s.secondLeft]).toEqual([1, 'second', ['f2', 'f4'], second]);
+    s = lineupState(first, second, [{ slot: 1, firstA: 'f1', firstB: 'f3', secondA: 's2', secondB: 's4' }]);
+    expect([s.slot, s.turn, s.secondLeft]).toEqual([2, 'first', ['s1', 's3']]);
+    s = lineupState(first, second, [
+      { slot: 1, firstA: 'f1', firstB: 'f3', secondA: 's2', secondB: 's4' },
+      { slot: 2, firstA: 'f2', firstB: 'f4', secondA: 's1', secondB: 's3' },
+    ]);
+    expect([s.done, s.turn, s.slot]).toEqual([true, null, null]);
   });
 });

@@ -57,7 +57,8 @@ export async function startDraft(eventId: string): Promise<ActionResult<null>> {
     const { field, started } = await load(admin, ev);
     if (started) return null;
     if (!field.includes(ev.rc_red_captain) || !field.includes(ev.rc_blue_captain)) throw new ActionError(ACT.notRegistered, 'Both captains must be registered for the event');
-    if (field.length % 2 !== 0) throw new ActionError(ACT.invalid, `The field must be even: ${field.length} registered`);
+    // Every tee time is 2 v 2, so each team needs an even number: the field is a multiple of 4 (20, 24, 28).
+    if (field.length % 4 !== 0) throw new ActionError(ACT.invalid, `The field must be a multiple of 4 (e.g. 20, 24 or 28): ${field.length} registered`);
     const { error } = await admin.from('ryder_picks').insert([
       { event_id: id, player_id: ev.rc_red_captain, team: 'red', pick_no: 0, picked_by: player.id },
       { event_id: id, player_id: ev.rc_blue_captain, team: 'blue', pick_no: 0, picked_by: player.id },

@@ -210,7 +210,7 @@ Fixed a random-draw flake in `e2e/team-match.spec.ts` (team names can show twice
 - Then step 6 (shamble) reuses this: Stableford points from each counting score, N scores per hole,
   4-club rule; the tour's settings and a real result to check against are in docs/formats/shamble.md.
 
-## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 3, lineups
+## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 4, the 6-6-6 card
 **Step 1 done:** events.format may be 'ryder_cup' (schema enum; event_type set to 'ryder_cup', gross); 0026 adds
 rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus. Form: "Ryder Cup: Red v Blue" box
 (EventForm gets `players` = the roster). Code that branches on format === 'match_play' treats ryder_cup like stroke for
@@ -220,8 +220,14 @@ now (leaderboards, rounds); steps 3–5 replace that. e2e `ryder-cup.spec.ts`.
 captains registered, even field; makePick: captain on the clock or a commissioner; undoLastPick; getDraftView — names
 from public_players, index via service role). Page `/events/[id]/draft` (DraftRoom, polls 5 s). In seed data players 1–3
 are commissioners (can pick for any team). Tests: ryderDraft.int, `e2e/ryder-cup.spec.ts`.
-**Step 3 plan:** lineups by tee time: first-pick team sends a pairing, the other answers (hidden until submitted), then
-the second team sets the singles; then make the groups (one 2 v 2 group per tee time).
+**Step 3 done:** commissioner 2026-12-01: the field is a multiple of 4 (startDraft enforces). 0028 ryder_lineups (slot,
+first_a/b = first-pick team, second_a/b = other team; second_a plays first_a in singles; group_id). `lineupState` in
+ryderCup.ts; actions `src/actions/ryderLineups.ts` (submitLineup, undoLineup, makeRyderGroups → round 1 groups in slot
+order, players first_a, first_b, second_a, second_b; getLineupView). Page `/events/[id]/lineups`. The event page hides the
+stroke Leaderboard for Ryder Cups. Tests: ryderDraft.int (draft + lineups), `e2e/ryder-cup.spec.ts`.
+**Step 4 plan:** the card for a Ryder Cup group: sides Red/Blue from ryder_picks; holes 1–6 best ball (gross), 7–12 best of
+each team's two balls (each row = that player's ball), 13–18 two singles (from ryder_lineups); each segment a 6-hole match
+(holes won; level = ½). Signing as usual (attest = other team).
 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
