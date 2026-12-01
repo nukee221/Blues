@@ -217,6 +217,31 @@ export default function EventForm({
           )}
         </section>
       )}
+      {ev.format === 'match_play' && (
+        <section className="space-y-3 rounded border p-3">
+          <label className="block">
+            <span className="text-sm font-medium">Players</span>
+            <select className={input} value={ev.teamMatch ?? ''} onChange={(e) => set({ teamMatch: e.target.value === '' ? null : (e.target.value as 'best_ball' | 'scramble' | 'alt_shot') })}>
+              <option value="">Individual (play-in, then bracket)</option>
+              <option value="best_ball">Teams: best ball</option>
+              <option value="scramble">Teams: scramble</option>
+              <option value="alt_shot">Teams: alternate shot</option>
+            </select>
+          </label>
+          {ev.teamMatch && (
+            <>
+              <p className="text-sm text-gray-600">No play-in: make the teams on the event’s Teams page, then draw the bracket from them.</p>
+              <label className="block">
+                <span className="text-sm font-medium">Season points for each player</span>
+                <select className={input} value={ev.teamPoints ?? 'average'} onChange={(e) => set({ teamPoints: e.target.value === 'full' ? 'full' : 'average' })}>
+                  <option value="average">Average of the places the team covers</option>
+                  <option value="full">The team place’s full points</option>
+                </select>
+              </label>
+            </>
+          )}
+        </section>
+      )}
       <label className="block">
         <span className="text-sm font-medium">Club limit</span>
         <select className={input} value={ev.clubLimit ?? ''} onChange={(e) => set({ clubLimit: e.target.value === '' ? null : Number(e.target.value) })}>

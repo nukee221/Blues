@@ -21,6 +21,8 @@ export type MatchEvent = {
   allowance_pct: number;
   handicap_basis: 'index' | 'course';
   match_strokes: 'full' | 'offLow';
+  /** Team match play (0021): 'best_ball' | 'scramble' | 'alt_shot'; null = individual. */
+  team_match?: string | null;
 };
 export type BracketRow = { id: string; event_id: string; size: number; rounds: number; version: number; state: BracketState };
 export type BracketMatchRow = {
@@ -39,7 +41,7 @@ export const BM_COLS = 'id, bracket_id, match_key, round, deadline, group_id, re
 export async function loadMatchEvent(admin: SupabaseClient, eventId: string): Promise<MatchEvent> {
   const { data, error } = await admin
     .from('events')
-    .select('id, name, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes')
+    .select('id, name, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, team_match')
     .eq('id', eventId)
     .maybeSingle();
   if (error) throw new Error(error.message);

@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 8, team match play
+## Where Batch 2 is (2026-12-01) — next: step 8b, team match scorecard (best ball)
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -137,6 +137,15 @@ Not built: the hole-by-hole points grid (1-9, OUT, 10-18, IN) from the other app
 **Step 7 done:** events.club_limit (0020); `src/lib/clubRule.ts` text, `ClubRuleNote` on the event page, tee sheet,
 scorecard (`/c/[code]`, which now also shows "Blue tees · Course"); tee-sheet email row. e2e `club-limit.spec.ts`
 (group codes use `CODE_ALPHABET`: no L, I, O, 0, 1).
+**Step 8a done (team match play):** commissioner's answers 2026-12-01: format changes per event, bracket only
+(no play-in), teams of 2 (sometimes 4), points like shamble. events.team_match (0021) 'best_ball'|'scramble'|'alt_shot'.
+Bracket entrants are TEAM ids (`drawTeamBracket` in `src/actions/bracket.ts`); `getBracketView` gives `teamMatch`,
+`teamMembers`, team names in `names`, `mine` = viewer's team. `enterMatchResult` (any match play) + `awardForfeit`
+share `manualResult`. `closePlayIn` and `createMatchCard` refuse team events ('team_event') until 8b.
+Finalize: `computeAwards` uses `teamAwardPoints` for team brackets. Setup checklist: "Make the teams", "Draw the
+bracket from the teams". Tests: `test/integration/teamBracket.int.test.ts`, `e2e/team-match.spec.ts`.
+**8b (next):** a match card holding both teams (4 players): liveMatch/finalizeMatchCore must map players to sides via
+team_members and compare each side's best net per hole (`matchStrokes` full/off-the-low across all four).
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration
@@ -158,7 +167,7 @@ Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble. **Waiting: 0020 club limit** (give it to Builder). Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit. **Waiting: 0021 team match** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

@@ -54,7 +54,7 @@ export default function BracketLive({ eventId, initial, tees }: { eventId: strin
               <h3 className="display text-2xl text-white">{roundName(r, view.rounds)}</h3>
               <p className="eyebrow text-silver-400">{deadline ? `Play by ${formatCentral(deadline)}` : 'No deadline set'}</p>
               {ms.map((m) => (
-                <MatchCard key={m.key} eventId={eventId} m={m} me={view.me} tees={tees} defaultTee={view.playInTeeId} onChange={refresh} />
+                <MatchCard key={m.key} eventId={eventId} m={m} me={view.me} tees={tees} defaultTee={view.playInTeeId} onChange={refresh} teamMatch={view.teamMatch} teamMembers={view.teamMembers} />
               ))}
             </section>
           );
@@ -64,24 +64,27 @@ export default function BracketLive({ eventId, initial, tees }: { eventId: strin
   );
 }
 
-function PlayerLine({ p, winner }: { p: MatchView['a']; winner: string | null }) {
+function PlayerLine({ p, winner, members }: { p: MatchView['a']; winner: string | null; members?: string[] }) {
   const won = !!p && p.id === winner;
   return (
     <p className={`flex min-h-[44px] items-center justify-between px-3 ${won ? 'font-bold text-white' : p ? 'text-silver-300' : 'italic text-silver-400'}`}>
-      <span>{p?.name ?? 'TBD'}</span>
+      <span className="py-1">
+        <span className="block">{p?.name ?? 'TBD'}</span>
+        {members && members.length > 0 && <span className="block text-xs font-normal text-silver-400">{members.join(' & ')}</span>}
+      </span>
       {won && <span className="rounded bg-gold-400 px-1.5 font-label text-xs font-bold uppercase tracking-wider text-navy-950">Won</span>}
     </p>
   );
 }
 
-function MatchCard({ eventId, m, me, tees, defaultTee, onChange }: { eventId: string; m: MatchView; me: string; tees: Tee[]; defaultTee: string | null; onChange: () => Promise<void> }) {
+function MatchCard({ eventId, m, me, tees, defaultTee, onChange, teamMatch, teamMembers }: { eventId: string; m: MatchView; me: string; tees: Tee[]; defaultTee: string | null; onChange: () => Promise<void>; teamMatch: string | null; teamMembers: Record<string, string[]> }) {
   const tone =
     m.kind === 'live' ? 'bg-brandred-600 text-white' : m.kind === 'final' || m.kind === 'forfeit' ? 'bg-navy-950 text-gold-400' : 'bg-navy-950 text-silver-300';
   return (
     <article className={`row-card overflow-hidden ${m.mine ? 'ring-2 ring-gold-400' : ''}`} aria-label={`Match ${m.key}`}>
-      <PlayerLine p={m.a} winner={m.winnerId} />
+      <PlayerLine p={m.a} winner={m.winnerId} members={m.a ? teamMembers[m.a.id] : undefined} />
       <div className="border-t border-white/10" />
-      <PlayerLine p={m.isBye ? null : m.b} winner={m.winnerId} />
+      <PlayerLine p={m.isBye ? null : m.b} winner={m.winnerId} members={m.b && !m.isBye ? teamMembers[m.b.id] : undefined} />
       <p className={`px-3 py-2 font-label text-sm font-semibold uppercase tracking-wider ${tone}`} data-testid="match-status">
         {m.status}
       </p>
@@ -93,7 +96,7 @@ function MatchCard({ eventId, m, me, tees, defaultTee, onChange }: { eventId: st
           </a>
         </p>
       )}
-      {m.mine && m.kind === 'not_scheduled' && m.a && m.b && <StartMatchCard eventId={eventId} matchKey={m.key} tees={tees} defaultTee={defaultTee} onDone={onChange} me={me} />}
+      {m.mine && !teamMatch && m.kind === 'not_scheduled' && m.a && m.b && <StartMatchCard eventId={eventId} matchKey={m.key} tees={tees} defaultTee={defaultTee} onDone={onChange} me={me} />}
     </article>
   );
 }

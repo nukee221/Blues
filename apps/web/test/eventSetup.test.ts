@@ -99,3 +99,16 @@ describe('guided event setup', () => {
     expect(steps.find((s) => s.key === 'groups')!.state).toBe('current');
   });
 });
+
+describe('team match play setup', () => {
+  it('teams instead of play-in groups; the bracket is drawn from the teams', () => {
+    const steps = eventSetupSteps({
+      eventId: 'e', status: 'in_progress', format: 'match_play', registeredCount: 6, bracketDrawn: false, teamMatch: true, teamCount: 3,
+      rounds: [{ id: 'r1', roundNumber: 1, hasCourse: true, hasDate: true, groupCount: 0 }],
+    });
+    const groups = steps.find((s) => s.key === 'groups')!;
+    expect([groups.label, groups.detail, groups.state, groups.href]).toEqual(['Make the teams', '3 teams', 'done', '/admin/events/e/teams']);
+    const bracket = steps.find((s) => s.key === 'bracket')!;
+    expect([bracket.label, bracket.state]).toEqual(['Draw the bracket from the teams', 'current']);
+  });
+});

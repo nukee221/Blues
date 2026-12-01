@@ -34,6 +34,9 @@ export const BR = {
   noHandicap: 'no_handicap',
   /** The bracket changed while saving (another result was recorded); retry. */
   conflict: 'conflict',
+  /** A team match-play event has no play-in (or an individual event has no teams to draw). */
+  teamEvent: 'team_event',
+  noTeams: 'no_teams',
 } as const;
 
 const MATCH_KEY = /^R\d{1,2}M\d{1,3}$/;

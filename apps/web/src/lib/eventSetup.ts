@@ -10,6 +10,9 @@ export type SetupInput = {
   rounds: SetupRound[];
   registeredCount: number;
   bracketDrawn: boolean;
+  /** Team match play: no play-in groups; teams are made, then the bracket is drawn from them. */
+  teamMatch?: boolean;
+  teamCount?: number;
 };
 
 export type SetupStep = {
@@ -64,19 +67,26 @@ export function eventSetupSteps(input: SetupInput): SetupStep[] {
       href: '#registrations',
     },
     { key: 'close', label: 'Close registration', detail: 'Locks the field', href: '#event-status' },
-    {
-      key: 'groups',
-      label: matchPlay ? 'Play-in groups' : 'Groups and tee times',
-      detail: noGroups ? `${roundName(noGroups.roundNumber)} has no groups yet` : matchPlay ? 'Groups made' : 'Every round has groups',
-      href: noGroups ? `/admin/events/${eventId}/rounds/${noGroups.id}` : '#event-groups',
-    },
+    input.teamMatch
+      ? {
+          key: 'groups' as const,
+          label: 'Make the teams',
+          detail: (input.teamCount ?? 0) >= 2 ? `${input.teamCount} teams` : 'At least two teams',
+          href: `/admin/events/${eventId}/teams`,
+        }
+      : {
+          key: 'groups' as const,
+          label: matchPlay ? 'Play-in groups' : 'Groups and tee times',
+          detail: noGroups ? `${roundName(noGroups.roundNumber)} has no groups yet` : matchPlay ? 'Groups made' : 'Every round has groups',
+          href: noGroups ? `/admin/events/${eventId}/rounds/${noGroups.id}` : '#event-groups',
+        },
     { key: 'start', label: 'Start the event', detail: 'Scoring opens', href: '#event-status' },
     ...(matchPlay
       ? [
           {
             key: 'bracket' as const,
-            label: 'Close the play-in and draw the bracket',
-            detail: input.bracketDrawn ? 'Bracket drawn' : 'After every play-in card is signed',
+            label: input.teamMatch ? 'Draw the bracket from the teams' : 'Close the play-in and draw the bracket',
+            detail: input.bracketDrawn ? 'Bracket drawn' : input.teamMatch ? 'Once the event has started' : 'After every play-in card is signed',
             href: `/admin/events/${eventId}/bracket`,
           },
         ]
@@ -90,7 +100,7 @@ export function eventSetupSteps(input: SetupInput): SetupStep[] {
     publish: reached(status, 'published'),
     players: registeredCount > 0,
     close: reached(status, 'registration_closed'),
-    groups: groupsDone,
+    groups: input.teamMatch ? (input.teamCount ?? 0) >= 2 : groupsDone,
     start: reached(status, 'in_progress'),
     bracket: input.bracketDrawn,
     finalize: status === 'final',

@@ -42,6 +42,7 @@ export type PointsEvent = {
   stableford_points?: unknown;
   scores_per_hole?: number | null;
   team_points?: string | null;
+  team_match?: string | null;
 };
 export type Computed = { playerId: string; points: number };
 export type AwardRow = { player_id: string; points: number; override: boolean };
@@ -49,7 +50,7 @@ export type AwardRow = { player_id: string; points: number; override: boolean };
 export async function loadPointsEvent(admin: SupabaseClient, eventId: string): Promise<PointsEvent> {
   const { data, error } = await admin
     .from('events')
-    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points, scores_per_hole, team_points')
+    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points, scores_per_hole, team_points, team_match')
     .eq('id', eventId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -206,8 +207,9 @@ export async function computeAwards(
 ): Promise<{ awards: Computed[]; table: number[]; source: 'season' | 'default' }> {
   const placings = ev.format === 'match_play' ? await bracketPlacings(admin, ev) : await strokePlacings(admin, ev);
   const { table, source } = await eventTable(admin, ev);
-  if (ev.format !== 'match_play' && (ev.scoring === 'best_ball' || ev.scoring === 'shamble')) {
-    // Placings are teams here (strokePlacings keys best ball by team id).
+  const teamBracket = ev.format === 'match_play' && !!ev.team_match;
+  if (teamBracket || (ev.format !== 'match_play' && (ev.scoring === 'best_ball' || ev.scoring === 'shamble'))) {
+    // Placings are teams here: team bracket entrants, or strokePlacings keyed by team id.
     const teams = await eventTeams(admin, ev.id);
     const teamPlacings: TeamPlacing[] = placings.map((p) => ({ teamId: p.playerId, position: p.position }));
     const members = Object.fromEntries(teams.map((t) => [t.teamId, t.playerIds]));

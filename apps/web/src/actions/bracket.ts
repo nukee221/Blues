@@ -61,6 +61,7 @@ export async function closePlayIn(eventId: string, tiebreakWinners?: string[]): 
     const admin = createAdminClient();
     const ev = await loadMatchEvent(admin, id);
     requireInProgress(ev);
+    if (ev.team_match) throw new ActionError(BR.teamEvent, 'A team event has no play-in: draw the bracket from the teams');
     if (await findBracket(admin, id)) throw new ActionError(BR.alreadyClosed, 'The play-in is already closed');
 
     const { data: round, error: rErr } = await admin
@@ -158,6 +159,50 @@ export async function drawEventBracket(eventId: string): Promise<ActionResult<Br
   });
 }
 
+/**
+ * Commissioner, team match play: random draw (Web Crypto) of the event's saved teams straight into
+ * the bracket (no play-in); byes come out pre-advanced. Creates the brackets row with the teams as
+ * the entrants (team ids). Once only; running it again repairs missing match rows.
+ */
+export async function drawTeamBracket(eventId: string): Promise<ActionResult<Bracket>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const id = uuid.parse(eventId);
+    const admin = createAdminClient();
+    const ev = await loadMatchEvent(admin, id);
+    requireInProgress(ev);
+    if (!ev.team_match) throw new ActionError(BR.teamEvent, 'This is not a team event');
+    const existing = await findBracket(admin, id);
+    if (existing?.state.bracket) {
+      const added = await insertMatchRows(admin, existing.id, existing.state.bracket);
+      if (added === 0) throw new ActionError(BR.alreadyDrawn, 'The bracket has already been drawn');
+      await audit(admin, player.id, 'bracket', existing.id, null, { action: 'draw_repair', added });
+      return existing.state.bracket;
+    }
+    const { data: teams, error: tErr } = await admin.from('teams').select('id').eq('event_id', id);
+    if (tErr) throw new Error(tErr.message);
+    const teamIds = ((teams ?? []) as { id: string }[]).map((t) => t.id);
+    if (teamIds.length < 2) throw new ActionError(BR.noTeams, 'Make at least two teams on the Teams page first');
+    const bracket = drawBracket(teamIds, cryptoRng);
+    const { data: created, error } = await admin
+      .from('brackets')
+      .insert({ event_id: id, size: bracket.size, rounds: bracket.rounds, version: 0, state: { advanced: teamIds, bracket } })
+      .select('id')
+      .single();
+    if (error) {
+      if (error.code === '23505') throw new ActionError(BR.alreadyDrawn, 'The bracket has already been drawn');
+      throw new Error(error.message);
+    }
+    const bracketId = (created as { id: string }).id;
+    await insertMatchRows(admin, bracketId, bracket);
+    await audit(admin, player.id, 'bracket', bracketId, null, {
+      action: 'draw_teams',
+      matches: bracket.matches.filter((m) => m.round === 1).map((m) => ({ id: m.id, a: m.a, b: m.b, bye: m.isBye })),
+    });
+    return bracket;
+  });
+}
+
 /** Insert the bracket_matches rows the bracket has and the table lacks; returns how many were added. */
 async function insertMatchRows(admin: Admin, bracketId: string, bracket: Bracket): Promise<number> {
   const { data: existing, error } = await admin.from('bracket_matches').select('match_key').eq('bracket_id', bracketId);
@@ -226,6 +271,8 @@ export async function createMatchCard(
     const admin = createAdminClient();
     const ev = await loadMatchEvent(admin, id);
     requireInProgress(ev);
+    // Team match cards come in a later step; until then the commissioner enters team results.
+    if (ev.team_match) throw new ActionError(BR.teamEvent, 'Team match cards are not available yet: the commissioner enters the result');
     const b = await drawnBracket(admin, id);
     const m = matchIn(b.bracket, key);
     if (player.id !== m.a && player.id !== m.b && !player.is_commissioner) {
@@ -378,11 +425,30 @@ export async function finalizeMatch(eventId: string, matchKey: string): Promise<
 
 /** Commissioner: award a match by forfeit (result "Forfeit"); the winner advances. Audited. */
 export async function awardForfeit(eventId: string, matchKey: string, winnerId: string): Promise<ActionResult<null>> {
+  return manualResult(eventId, matchKey, winnerId, null);
+}
+
+const resultSchema = z.string().trim().min(1, 'Enter the result, e.g. 3&2').max(20, 'Result is too long');
+
+/**
+ * Commissioner: record a match played off the app (e.g. a team match on a paper card): the
+ * winner and the result as written ("3&2", "1 UP", "wins on 19th"). Same guards as a forfeit.
+ */
+export async function enterMatchResult(eventId: string, matchKey: string, winnerId: string, result: string): Promise<ActionResult<null>> {
+  const parsed = resultSchema.safeParse(result);
+  if (!parsed.success) return { ok: false, code: BR.invalid, error: parsed.error.issues[0]!.message };
+  return manualResult(eventId, matchKey, winnerId, parsed.data);
+}
+
+/** A forfeit (result null) or an entered result: result row first, then the winner advances. */
+async function manualResult(eventId: string, matchKey: string, winnerId: string, entered: string | null): Promise<ActionResult<null>> {
   const { player } = await requireCommissioner();
   return toResult(async () => {
     const id = uuid.parse(eventId);
     const key = keySchema.parse(matchKey);
     const winner = uuid.parse(winnerId);
+    const forfeit = entered === null;
+    const resultText = entered ?? 'Forfeit';
     const admin = createAdminClient();
     const ev = await loadMatchEvent(admin, id);
     requireInProgress(ev);
@@ -393,7 +459,7 @@ export async function awardForfeit(eventId: string, matchKey: string, winnerId: 
     if (winner !== m.a && winner !== m.b) throw new ActionError(BR.notInMatch, 'The winner must be one of the match’s players');
     const bm = await matchRow(admin, b.id, key);
     // Result first (a winner never lacks one), then the winner, retried on a concurrent bracket write.
-    const { error } = await admin.from('bracket_matches').update({ result: 'Forfeit', forfeit: true }).eq('id', bm.id);
+    const { error } = await admin.from('bracket_matches').update({ result: resultText, forfeit }).eq('id', bm.id);
     if (error) throw new Error(error.message);
     try {
       await updateBracket(admin, id, (fresh) => {
@@ -405,7 +471,7 @@ export async function awardForfeit(eventId: string, matchKey: string, winnerId: 
       await admin.from('bracket_matches').update({ result: bm.result, forfeit: bm.forfeit }).eq('id', bm.id);
       throw e;
     }
-    await audit(admin, player.id, 'bracket_match', bm.id, { winner: null, result: bm.result }, { action: 'forfeit', match_key: key, winner, result: 'Forfeit' });
+    await audit(admin, player.id, 'bracket_match', bm.id, { winner: null, result: bm.result }, { action: forfeit ? 'forfeit' : 'enter_result', match_key: key, winner, result: resultText });
     return null;
   });
 }
@@ -453,6 +519,10 @@ export type BracketView = {
   names: Record<string, string>;
   /** Default tee for new match cards: the play-in tee. */
   playInTeeId: string | null;
+  /** Team match play: how a hole is played ('best_ball' | 'scramble' | 'alt_shot'); null = individual. Entrants are team ids. */
+  teamMatch: string | null;
+  /** Team match play: each team's players' names, in team order. */
+  teamMembers: Record<string, string[]>;
 };
 
 /**
@@ -466,7 +536,7 @@ export async function getBracketView(eventId: string): Promise<ActionResult<Brac
   return toResult(async () => {
     const id = uuid.parse(eventId);
     const supabase = await createServerClient();
-    const { data: ev, error: evErr } = await supabase.from('events').select('id, name, format, status').eq('id', id).maybeSingle();
+    const { data: ev, error: evErr } = await supabase.from('events').select('id, name, format, status, team_match').eq('id', id).maybeSingle();
     if (evErr) throw new Error(evErr.message);
     if (!ev || ev.status === 'draft') throw new ActionError(BR.notFound, 'Event not found');
     if (ev.format !== 'match_play') throw new ActionError(BR.notMatchPlay, 'This is not a match-play event');
@@ -502,11 +572,37 @@ export async function getBracketView(eventId: string): Promise<ActionResult<Brac
     if (pErr) throw new Error(pErr.message);
     const names: Record<string, string> = {};
     for (const p of (people ?? []) as { id: string; name: string }[]) names[p.id] = p.name;
+
+    // Team match play: entrants are teams ("Smith/Edwards"); a player's own matches are their team's.
+    const teamMatch = (ev.team_match as string | null) ?? null;
+    const teamMembers: Record<string, string[]> = {};
+    const myTeams = new Set<string>();
+    if (teamMatch) {
+      const [{ data: teams, error: tErr }, { data: tm, error: tmErr }] = await Promise.all([
+        supabase.from('teams').select('id, name').eq('event_id', id),
+        supabase.from('team_members').select('team_id, player_id').eq('event_id', id),
+      ]);
+      if (tErr) throw new Error(tErr.message);
+      if (tmErr) throw new Error(tmErr.message);
+      const memberRows = (tm ?? []) as { team_id: string; player_id: string }[];
+      const need = memberRows.map((m) => m.player_id).filter((p) => !names[p]);
+      if (need.length) {
+        const { data: more, error: mErr } = await supabase.from('public_players').select('id, name').in('id', need);
+        if (mErr) throw new Error(mErr.message);
+        for (const p of (more ?? []) as { id: string; name: string }[]) names[p.id] = p.name;
+      }
+      for (const t of (teams ?? []) as { id: string; name: string }[]) {
+        names[t.id] = t.name;
+        teamMembers[t.id] = memberRows.filter((m) => m.team_id === t.id).map((m) => names[m.player_id] ?? 'Player');
+      }
+      for (const m of memberRows) if (m.player_id === player.id) myTeams.add(m.team_id);
+    }
+    const isMine = (pid: string | null) => !!pid && (pid === player.id || myTeams.has(pid));
     const ref = (pid: string | null): PlayerRef | null => (pid ? { id: pid, name: names[pid] ?? 'Player' } : null);
 
     const isCommissioner = player.is_commissioner === true;
     const visibleCodes = (bracket?.matches ?? [])
-      .filter((m) => isCommissioner || m.a === player.id || m.b === player.id)
+      .filter((m) => isCommissioner || isMine(m.a) || isMine(m.b))
       .map((m) => rowOf.get(m.id)?.group_id)
       .filter((g): g is string => !!g);
     const codeOf = new Map<string, string>();
@@ -549,7 +645,7 @@ export async function getBracketView(eventId: string): Promise<ActionResult<Brac
         groupId: row.group_id,
         playDate: card?.playDate ?? null,
         cardLocked: card?.locked ?? false,
-        mine: m.a === player.id || m.b === player.id,
+        mine: isMine(m.a) || isMine(m.b),
         code: row.group_id ? codeOf.get(row.group_id) ?? null : null,
       };
     });
@@ -568,6 +664,8 @@ export async function getBracketView(eventId: string): Promise<ActionResult<Brac
       isCommissioner,
       names,
       playInTeeId: (r1 as { tee_id: string } | null)?.tee_id ?? null,
+      teamMatch,
+      teamMembers,
     };
   });
 }

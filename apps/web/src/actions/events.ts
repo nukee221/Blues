@@ -25,10 +25,11 @@ type EventRow = {
   scores_per_hole: number;
   team_points: string;
   club_limit: number | null;
+  team_match: string | null;
   registration_deadline: string | null;
 };
 const EVENT_COLS =
-  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, registration_deadline';
+  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, registration_deadline';
 
 const effectiveKind = (format: string, roundNumber: number, kind: 'stroke' | 'match') =>
   format === 'match_play' && roundNumber === 1 ? 'stroke' : kind;
@@ -49,6 +50,7 @@ function snapshot(ev: Omit<EventRow, 'id' | 'status'>, rounds: Omit<RoundRow, 'i
     scores_per_hole: ev.scores_per_hole,
     team_points: ev.team_points,
     club_limit: ev.club_limit,
+    team_match: ev.team_match,
     registration_deadline: ev.registration_deadline,
     rounds: [...rounds]
       .sort((a, b) => a.round_number - b.round_number)
@@ -74,6 +76,7 @@ function resultsChanges(current: EventRow, rounds: RoundRow[], e: EventParsed): 
   if (JSON.stringify(current.stableford_points ?? null) !== JSON.stringify(scoring === 'stableford' || scoring === 'quota' || scoring === 'shamble' ? e.stablefordPoints : null)) out.push('Stableford points');
   if ((scoring === 'best_ball' || scoring === 'shamble') && (current.scores_per_hole ?? 1) !== e.scoresPerHole) out.push('scores per hole');
   if ((current.team_points ?? 'average') !== e.teamPoints) out.push('team season points');
+  if ((current.team_match ?? null) !== (e.format === 'match_play' ? e.teamMatch : null)) out.push('teams or individual');
   for (const r of e.rounds) {
     const prev = rounds.find((x) => x.round_number === r.roundNumber);
     if (!prev) continue; // a new round has no results yet
@@ -115,6 +118,7 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       scores_per_hole: e.scoresPerHole,
       team_points: e.teamPoints,
       club_limit: e.clubLimit,
+      team_match: e.format === 'match_play' ? e.teamMatch : null,
       registration_deadline: e.registrationDeadline,
     };
     const roundRows = (eventId: string) =>

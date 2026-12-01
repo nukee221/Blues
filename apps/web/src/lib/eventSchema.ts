@@ -34,6 +34,8 @@ export const eventSchema = z
       }, { error: 'Points must be whole numbers' })
       .nullable()
       .default(null),
+    /** Match play between the saved teams (no play-in): how a hole is played. Null = individual. */
+    teamMatch: z.enum(['best_ball', 'scramble', 'alt_shot']).nullable().default(null),
     /** Honor rule shown to players: carry at most this many clubs (null = no limit). */
     clubLimit: z.number().int().min(1).max(13).nullable().default(null),
     registrationDeadline: z.string().min(1, 'Registration deadline required'),

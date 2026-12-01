@@ -185,6 +185,8 @@ describe('BracketAdmin repair', () => {
     isCommissioner: true,
     names: {},
     playInTeeId: null,
+    teamMatch: null,
+    teamMembers: {},
   });
   it('"Repair bracket" shows only when a drawn bracket is missing match rows, and calls drawEventBracket', async () => {
     const { unmount } = render(<BracketAdmin view={view(0)} />);

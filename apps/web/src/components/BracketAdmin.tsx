@@ -2,7 +2,7 @@
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { awardForfeit, closePlayIn, drawEventBracket, finalizeMatch, setRoundDeadline, type BracketView, type MatchView } from '@/actions/bracket';
+import { awardForfeit, closePlayIn, drawEventBracket, drawTeamBracket, enterMatchResult, finalizeMatch, setRoundDeadline, type BracketView, type MatchView } from '@/actions/bracket';
 import type { ActionResult } from '@/lib/actionResult';
 import { roundName } from '@/lib/bracketView';
 import { formatCentral, isoToCentralInput } from '@/lib/time';
@@ -54,7 +54,27 @@ export default function BracketAdmin({ view }: { view: BracketView }) {
 
   return (
     <div className="space-y-6">
-      {!view.closed && (
+      {view.teamMatch && !view.drawn && (
+        <section className="space-y-2 rounded border p-3">
+          <h2 className="text-lg font-semibold">Draw the bracket from the teams</h2>
+          <p className="text-sm text-gray-700">
+            Team match play has no play-in. Make the teams on the{' '}
+            <Link href={`/admin/events/${view.eventId}/teams`} className="font-semibold text-green-800 underline">Teams page</Link>, start the event, then draw.
+          </p>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              if (window.confirm('Draw the bracket from the teams now? The draw is random and cannot be redone.')) run('Bracket drawn', () => drawTeamBracket(view.eventId));
+            }}
+            className={`${btn} bg-green-700 text-white`}
+          >
+            Draw bracket from teams
+          </button>
+        </section>
+      )}
+
+      {!view.teamMatch && !view.closed && (
         <section className="space-y-2 rounded border p-3">
           <h2 className="text-lg font-semibold">1. Close the play-in</h2>
           <p className="text-sm text-gray-700">Every play-in card must be signed (withdrawn players excepted). The top players advance.</p>
@@ -88,7 +108,7 @@ export default function BracketAdmin({ view }: { view: BracketView }) {
 
       {view.closed && (
         <section className="space-y-2 rounded border p-3">
-          <h2 className="text-lg font-semibold">Advanced ({view.advanced.length})</h2>
+          <h2 className="text-lg font-semibold">{view.teamMatch ? 'Teams' : 'Advanced'} ({view.advanced.length})</h2>
           <ul className="flex flex-wrap gap-2">
             {view.advanced.map((p) => (
               <li key={p.id} className="rounded bg-gray-100 px-2 py-1">
@@ -113,7 +133,7 @@ export default function BracketAdmin({ view }: { view: BracketView }) {
               <p role="alert" className="font-semibold text-red-800">
                 The draw did not finish saving: {view.missingMatchRows} match{view.missingMatchRows === 1 ? '' : 'es'} missing.
               </p>
-              <button type="button" disabled={pending} onClick={() => run('Bracket repaired', () => drawEventBracket(view.eventId))} className={`${btn} bg-red-700 text-white`}>
+              <button type="button" disabled={pending} onClick={() => run('Bracket repaired', () => (view.teamMatch ? drawTeamBracket(view.eventId) : drawEventBracket(view.eventId)))} className={`${btn} bg-red-700 text-white`}>
                 Repair bracket
               </button>
             </div>
@@ -193,12 +213,20 @@ function RoundAdmin({ view, round, pending, run }: { view: BracketView; round: n
 
 function MatchAdmin({ view, m, pending, run }: { view: BracketView; m: MatchView; pending: boolean; run: Run }) {
   const [winner, setWinner] = useState('');
+  const [resultWinner, setResultWinner] = useState('');
+  const [result, setResult] = useState('');
   const open = !m.winnerId && !m.isBye && !!m.a && !!m.b;
+  const members = (id: string | undefined) => (id && view.teamMembers[id] ? view.teamMembers[id].join(' & ') : null);
   return (
     <li className={`space-y-2 rounded border-2 p-2 ${m.pastDeadline ? 'border-red-700' : 'border-gray-300'}`}>
       <p className="font-semibold">
         {m.key}: {m.a?.name ?? 'TBD'} vs {m.isBye ? 'bye' : m.b?.name ?? 'TBD'}
       </p>
+      {view.teamMatch && (members(m.a?.id) || members(m.b?.id)) && (
+        <p className="text-sm text-gray-700">
+          {members(m.a?.id) ?? 'TBD'} vs {m.isBye ? 'bye' : members(m.b?.id) ?? 'TBD'}
+        </p>
+      )}
       <p className="text-sm">
         {m.status}
         {m.winnerId ? ` · winner ${view.names[m.winnerId] ?? 'Player'}` : ''}
@@ -220,6 +248,30 @@ function MatchAdmin({ view, m, pending, run }: { view: BracketView; m: MatchView
         <button type="button" disabled={pending} onClick={() => run('Result recorded', () => finalizeMatch(view.eventId, m.key))} className={`${btn} border border-green-700 text-green-800`}>
           Record result from card
         </button>
+      )}
+      {open && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm">
+            Result: winner
+            <select value={resultWinner} onChange={(e) => setResultWinner(e.target.value)} className={field} aria-label={`${m.key} result winner`}>
+              <option value="">Choose</option>
+              <option value={m.a!.id}>{m.a!.name}</option>
+              <option value={m.b!.id}>{m.b!.name}</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            Score
+            <input value={result} onChange={(e) => setResult(e.target.value)} placeholder="3&2" className={`${field} w-28`} aria-label={`${m.key} result score`} />
+          </label>
+          <button
+            type="button"
+            disabled={pending || !resultWinner || !result.trim()}
+            onClick={() => run('Result saved', () => enterMatchResult(view.eventId, m.key, resultWinner, result))}
+            className={`${btn} bg-green-700 text-white`}
+          >
+            Save result
+          </button>
+        </div>
       )}
       {open && (
         <div className="flex flex-wrap items-end gap-2">

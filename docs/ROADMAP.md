@@ -84,7 +84,11 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
       (each player gets the average of the places the team covers, or the team place's full points)
 - [x] 7. Forward tee and 4-club: event "Club limit" (3–7 clubs, honor rule) shown on the event page, tee sheet, tee-sheet
       email and scorecard; forward tee = the round's tee, now also named on the scorecard (migration 0020)
-- [ ] 8. Team match play
+- [x] 8a. Team match play: event "Players: Teams" (best ball, scramble or alternate shot, per event; teams of 2 or 4),
+      no play-in, bracket drawn from the saved teams, commissioner enters results ("3&2") or forfeits, season points
+      Average/Full like shamble (migration 0021). "Save result" also works for individual brackets.
+- [ ] 8b. Team match scorecard, best ball: all four players score on one card; live "2 UP thru 12"; result from the signed card
+- [ ] 8c. Team match scorecard, scramble and alternate shot: one score per team (ask the commissioner for the team handicap rule)
 - [ ] 9. World Cup pods: round-robin pods, then knockout
 - [ ] 10. Copy an event
 - [ ] 11. Field limit with waitlist

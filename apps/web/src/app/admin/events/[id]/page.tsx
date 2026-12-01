@@ -112,6 +112,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       scoresPerHole: 1,
       teamPoints: 'average',
       clubLimit: null,
+      teamMatch: null,
       registrationDeadline: '',
       rounds: [{ roundNumber: 1, teeId: '', playDate: null, kind: 'stroke' }],
     };
@@ -145,6 +146,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     scoresPerHole: event.scores_per_hole === 2 ? 2 : 1,
     teamPoints: event.team_points === 'full' ? 'full' : 'average',
     clubLimit: event.club_limit ?? null,
+    teamMatch: event.team_match === 'best_ball' || event.team_match === 'scramble' || event.team_match === 'alt_shot' ? event.team_match : null,
     registrationDeadline: event.registration_deadline ?? '',
     rounds: [...formRounds]
       .sort((a, b) => a.round_number - b.round_number)
@@ -178,6 +180,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     })),
     registeredCount: regIds.size,
     bracketDrawn: ((bracket as { bracket_matches?: unknown[] } | null)?.bracket_matches?.length ?? 0) > 0,
+    teamMatch: event.format === 'match_play' && !!event.team_match,
+    teamCount: event.format === 'match_play' && event.team_match ? ((await supabase.from('teams').select('id').eq('event_id', id)).data ?? []).length : 0,
   });
   const counts = event.status === 'in_progress' ? eventDayCounts(await dayGroups(formRounds)) : null;
   return (
@@ -192,7 +196,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       />
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Teams</h2>
-        <p className="text-sm text-gray-600">For team formats (best ball, shamble). Turn on partner picks before you publish so players can choose as they register.</p>
+        <p className="text-sm text-gray-600">For team formats (best ball, shamble, team match play). Turn on partner picks before you publish so players can choose as they register.</p>
         <Link
           href={`/admin/events/${id}/teams`}
           className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800"
