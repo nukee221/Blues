@@ -8,7 +8,7 @@ import { isEmailOtpType } from '../otpType';
 
 export async function POST(request: Request) {
   const origin = publicOrigin(request);
-  const fail = (error: string) => NextResponse.redirect(new URL(`/login?error=${error}`, origin));
+  const fail = (error: string) => NextResponse.redirect(new URL(`/login?error=${error}`, origin), { status: 303 });
 
   const form = await request.formData();
   const token_hash = String(form.get('token_hash') ?? '');
@@ -27,5 +27,5 @@ export async function POST(request: Request) {
     await supabase.auth.signOut();
     return fail(result.reason);
   }
-  return NextResponse.redirect(new URL('/', origin));
+  return NextResponse.redirect(new URL('/', origin), { status: 303 });
 }
