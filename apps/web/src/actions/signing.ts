@@ -262,3 +262,43 @@ export async function setGroupPlayerWithdrawn(groupId: string, playerId: string,
     return null;
   });
 }
+
+const sheetEntry = z.object({
+  playerId: z.string().uuid(),
+  hole: z.number().int().min(1).max(18),
+  gross: z.number().int('Gross must be a whole number').min(1, 'Gross must be 1–15').max(15, 'Gross must be 1–15'),
+});
+
+/**
+ * Commissioner score sheet: save many grosses of one card at once (e.g. a paper card typed in).
+ * Each changed score goes through admin_edit_score, so every change is audited like a single edit.
+ * Holes 1–18 only; match cards whose result is recorded are refused (reopen first).
+ */
+export async function adminSaveCardScores(groupId: string, entries: { playerId: string; hole: number; gross: number }[]): Promise<ActionResult<{ saved: number }>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const gid = uuid.parse(groupId);
+    const list = z.array(sheetEntry).max(200).parse(entries);
+    const admin = createAdminClient();
+    const group = await groupBy(admin, 'id', gid);
+    const card = await loadCard(admin, group);
+    const inGroup = new Set(card.players.map((p) => p.id));
+    const holes = new Set(card.holes.map((h) => h.number));
+    for (const e of list) {
+      if (!inGroup.has(e.playerId)) throw new ActionError(SG.notInGroup, 'That player is not in this group');
+      if (!holes.has(e.hole)) throw new ActionError(SG.invalid, `Hole ${e.hole} is not on this tee`);
+    }
+    if (card.round.kind === 'match' && (await cardDecidesMatch(admin, gid))) {
+      throw new ActionError(SG.matchDecided, 'This match’s result is recorded in the bracket; reopen the card to change a score');
+    }
+    let saved = 0;
+    for (const e of list) {
+      const current = card.scores[e.playerId]?.[card.holes.findIndex((h) => h.number === e.hole)] ?? null;
+      if (current === e.gross) continue;
+      const { error } = await admin.rpc('admin_edit_score', { p_group: gid, p_player: e.playerId, p_hole: e.hole, p_gross: e.gross, p_actor: player.id });
+      if (error) throw rpcError(error);
+      saved += 1;
+    }
+    return { saved };
+  });
+}

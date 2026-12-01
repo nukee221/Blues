@@ -78,6 +78,11 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
       </Link>
       <h1 className="text-2xl font-bold">Round {round.round_number} groups</h1>
       <p className="text-gray-600">{formatRoundDate(round.play_date)} · times are Central</p>
+      {(groups ?? []).length > 0 && (
+        <Link href={`/admin/events/${id}/rounds/${roundId}/scores`} className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800">
+          Enter scores for every group
+        </Link>
+      )}
       <TeeSheetEditor
         roundId={roundId}
         eventStatus={event.status}

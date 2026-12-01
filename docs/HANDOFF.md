@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 13, enter all groups' scores on one screen
+## Where Batch 2 is (2026-12-01) — next: step 14, printable tee sheets and scorecards; check-in list
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -183,6 +183,8 @@ Note: run `supabase test db` on a freshly reset database (e2e leftovers can fail
 (service role only). `withEventIndexes` (src/lib/handicapOverrides.ts) swaps the index in sendTeeSheet, createMatchCard,
 createPodMatchCard; `setHandicapOverride` (src/actions/handicapOverrides.ts) saves/clears, recalculates unsigned locked-in
 cards, audits. `HandicapOverrides` box on the admin event page. Tests: handicapOverrides.int, `e2e/handicap-override.spec.ts`.
+**Step 13 done:** page `/admin/events/[id]/rounds/[roundId]/scores` (ScoreSheet); `adminSaveCardScores` (signing.ts) saves only
+changed boxes through admin_edit_score (audit entity 'score', after.group_id). e2e `score-sheet.spec.ts`. No migration.
 **Form change (commissioner 2026-12-01):** "Individual or teams" + "Players per team" + "Let players pick their partner"
 are on the event form (events.team_size, events.partner_choice; schema teamSize/partnerChoice). Teams → Scoring offers only
 best ball / shamble, match play shows "Team format"; Individual → only individual formats. A team format needs a team size.
