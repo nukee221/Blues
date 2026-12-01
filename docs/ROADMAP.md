@@ -115,7 +115,7 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 ## Batch 3 — summer 2027, before the Ryder Cup
 Rules: `docs/formats/ryder-cup.md` (commissioner's answers 2026-12-01: Red v Blue, always even, gross, one round,
 commissioner picks captains and first pick, lineups in the app before the day, points per match point + bonus set per event).
-- [ ] 1. Ryder Cup setup: event type Ryder Cup on the form (Red/Blue, captains, first pick, points per match point, winner bonus)
+- [x] 1. Ryder Cup setup: Format "Ryder Cup 6-6-6" on the form (Red/Blue captains, first pick, points per match point, winner bonus; gross) — migration 0026
 - [ ] 2. Captains' draft room: live snake draft in the app until every registered player is on Red or Blue (even teams)
 - [ ] 3. Lineups: turn-by-turn, hidden-until-submitted pairings for each tee time and the singles matchups; makes the groups
 - [ ] 4. The 6-6-6 card: best ball 1–6, modified alt shot 7–12, two singles 13–18; live segment results on the card

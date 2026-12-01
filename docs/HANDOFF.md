@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — DONE (review 2026-12-01); next: Batch 3 (Ryder Cup first)
+## Where Batch 2 is (2026-12-01) — DONE (review 2026-12-01)
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -210,12 +210,21 @@ Fixed a random-draw flake in `e2e/team-match.spec.ts` (team names can show twice
 - Then step 6 (shamble) reuses this: Stableford points from each counting score, N scores per hole,
   4-club rule; the tour's settings and a real result to check against are in docs/formats/shamble.md.
 
+## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 2, captains' draft room
+**Step 1 done:** events.format may be 'ryder_cup' (schema enum; event_type set to 'ryder_cup', gross); 0026 adds
+rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus. Form: "Ryder Cup: Red v Blue" box
+(EventForm gets `players` = the roster). Code that branches on format === 'match_play' treats ryder_cup like stroke for
+now (leaderboards, rounds); steps 3–5 replace that. e2e `ryder-cup.spec.ts`.
+**Step 2 plan:** table for Red/Blue picks (event, player, team, pick number); snake order from rc_first_pick
+(first team 1, other 2–3, first 4–5, …); captains pick from registered players on their turn, live refresh;
+captains are on their team before pick 1; even teams required (commissioner adjusts the field first).
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides. **Waiting: 0026 Ryder Cup** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

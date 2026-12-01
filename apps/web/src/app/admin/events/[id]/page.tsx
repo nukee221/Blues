@@ -117,6 +117,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       fieldLimit: null,
       teamSize: null,
       partnerChoice: false,
+      ryderCup: null,
       teamMatch: null,
       teamHcp: null,
       bracketType: 'single',
@@ -124,7 +125,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       registrationDeadline: '',
       rounds: [{ roundNumber: 1, teeId: '', playDate: null, kind: 'stroke' }],
     };
-    return <EventForm initial={initial} seasons={seasonOptions} tees={teeOptions} />;
+    const { data: everyone } = await supabase.from('players').select('id, name').order('name');
+    return <EventForm initial={initial} seasons={seasonOptions} tees={teeOptions} players={everyone ?? []} />;
   }
 
   const { data: event } = await supabase
@@ -144,7 +146,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     seasonId: event.season_id,
     name: event.name,
     eventType: event.event_type,
-    format: event.format === 'match_play' ? 'match_play' : 'stroke',
+    format: event.format === 'match_play' ? 'match_play' : event.format === 'ryder_cup' ? 'ryder_cup' : 'stroke',
     handicapMode: event.handicap_mode === 'gross' ? 'gross' : 'net',
     allowancePct: event.allowance_pct,
     handicapBasis: event.handicap_basis,
@@ -160,6 +162,15 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       ? event.team_size
       : event.scoring === 'best_ball' || event.scoring === 'shamble' || event.team_match ? 2 : null,
     partnerChoice: event.partner_choice === true,
+    ryderCup: event.format === 'ryder_cup'
+      ? {
+          redCaptain: event.rc_red_captain ?? null,
+          blueCaptain: event.rc_blue_captain ?? null,
+          firstPick: event.rc_first_pick === 'blue' ? 'blue' : 'red',
+          pointsPerPoint: event.rc_points_per_point == null ? 0 : Number(event.rc_points_per_point),
+          winnerBonus: event.rc_winner_bonus == null ? 0 : Number(event.rc_winner_bonus),
+        }
+      : null,
     bracketType: event.bracket_type === 'pods' ? 'pods' : 'single',
     podAdvance: event.pod_advance ?? null,
     teamHcp: event.team_hcp_method ? { method: event.team_hcp_method, pct1: event.team_hcp_pct1 ?? 0, pct2: event.team_hcp_pct2 ?? 0 } : null,
@@ -215,6 +226,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         status={event.status as EventStatus}
         seasons={seasonOptions}
         tees={teeOptions}
+        players={rosterList.map((p) => ({ id: p.id, name: p.name }))}
       />
       {(initial.teamSize != null || (event.format === 'match_play' && event.bracket_type === 'pods')) && (
       <section className="space-y-2">

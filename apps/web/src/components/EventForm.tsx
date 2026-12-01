@@ -31,11 +31,14 @@ export default function EventForm({
   status,
   seasons,
   tees,
+  players = [],
 }: {
   initial: EventFormValue;
   status?: EventStatus;
   seasons: SeasonOption[];
   tees: TeeOption[];
+  /** The roster (Ryder Cup captains). */
+  players?: { id: string; name: string }[];
 }) {
   const router = useRouter();
   const [ev, setEv] = useState<EventFormValue>(initial);
@@ -122,18 +125,31 @@ export default function EventForm({
           <span className="text-sm font-medium">Format</span>
           <select className={input} value={ev.format} onChange={(e) => {
             const format = e.target.value as EventFormValue['format'];
+            if (format === 'ryder_cup') {
+              // Red v Blue, gross, one round: the other team and scoring settings do not apply.
+              set({
+                format, eventType: 'ryder_cup', handicapMode: 'gross', teamSize: null, partnerChoice: false, teamMatch: null, teamHcp: null,
+                scoring: 'strokes', stablefordPoints: null, bracketType: 'single', podAdvance: null,
+                ryderCup: ev.ryderCup ?? { redCaptain: null, blueCaptain: null, firstPick: 'red', pointsPerPoint: NaN, winnerBonus: NaN },
+              });
+              return;
+            }
             // Keep a team event a team event when the format changes.
             const teams = ev.teamSize != null;
             set({
               format,
+              ryderCup: null,
+              ...(ev.format === 'ryder_cup' ? { eventType: 'regular' as const } : {}),
               ...(teams && format === 'match_play' && !ev.teamMatch ? { teamMatch: 'best_ball' as const } : {}),
               ...(teams && format === 'stroke' && ev.scoring !== 'best_ball' && ev.scoring !== 'shamble' ? { scoring: 'best_ball' as const, stablefordPoints: null } : {}),
             });
           }}>
             <option value="stroke">Stroke</option>
             <option value="match_play">Match play</option>
+            <option value="ryder_cup">Ryder Cup 6-6-6</option>
           </select>
         </label>
+        {ev.format !== 'ryder_cup' && (
         <label className="block">
           <span className="text-sm font-medium">Individual or teams</span>
           <select className={input} value={ev.teamSize == null ? 'individual' : 'teams'}
@@ -155,6 +171,7 @@ export default function EventForm({
             <option value="teams">Teams</option>
           </select>
         </label>
+        )}
         {ev.teamSize != null && (
           <label className="block">
             <span className="text-sm font-medium">Players per team</span>
@@ -192,6 +209,48 @@ export default function EventForm({
           </select>
         </label>
       </div>
+      {ev.format === 'ryder_cup' && ev.ryderCup && (() => {
+        const rc = ev.ryderCup!;
+        const setRc = (patch: Partial<typeof rc>) => set({ ryderCup: { ...rc, ...patch } });
+        const num = (v: number) => (Number.isNaN(v) ? '' : v);
+        const captain = (key: 'redCaptain' | 'blueCaptain', label: string) => (
+          <label className="block">
+            <span className="text-sm font-medium">{label}</span>
+            <select className={input} value={rc[key] ?? ''} onChange={(e) => setRc({ [key]: e.target.value || null })}>
+              <option value="">Choose…</option>
+              {players.map((p) => (
+                <option key={p.id} value={p.id} disabled={(key === 'redCaptain' ? rc.blueCaptain : rc.redCaptain) === p.id}>{p.name}</option>
+              ))}
+            </select>
+          </label>
+        );
+        return (
+          <section className="space-y-3 rounded border p-3" aria-labelledby="ryder-cup">
+            <h2 id="ryder-cup" className="font-semibold">Ryder Cup: Red v Blue</h2>
+            <p className="text-sm text-gray-600">Gross, one round. Each tee time is 2 v 2 for 4 points: best ball 1–6, modified alternate shot 7–12, two singles 13–18. The captains draft their teams in the app (snake order), then set lineups.</p>
+            {captain('redCaptain', 'Red captain')}
+            {captain('blueCaptain', 'Blue captain')}
+            <label className="block">
+              <span className="text-sm font-medium">First pick in the draft</span>
+              <select className={input} value={rc.firstPick} onChange={(e) => setRc({ firstPick: e.target.value === 'blue' ? 'blue' : 'red' })}>
+                <option value="red">Red</option>
+                <option value="blue">Blue</option>
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="text-sm font-medium">Season points per match point</span>
+                <input className={input} inputMode="decimal" placeholder="e.g. 25" value={num(rc.pointsPerPoint)} onChange={(e) => setRc({ pointsPerPoint: e.target.value.trim() === '' ? NaN : Number(e.target.value) })} />
+              </label>
+              <label className="block">
+                <span className="text-sm font-medium">Bonus for each winner</span>
+                <input className={input} inputMode="decimal" placeholder="e.g. 50" value={num(rc.winnerBonus)} onChange={(e) => setRc({ winnerBonus: e.target.value.trim() === '' ? NaN : Number(e.target.value) })} />
+              </label>
+            </div>
+            <p className="text-sm text-gray-600">Each player gets the per-point amount for every point they win (a halved segment is ½), plus the bonus if their team wins the cup.</p>
+          </section>
+        );
+      })()}
       {ev.teamSize != null && (
         <label className="flex min-h-[44px] items-center gap-3 text-sm">
           <input type="checkbox" className="h-5 w-5" checked={ev.partnerChoice ?? false} onChange={(e) => set({ partnerChoice: e.target.checked })} />

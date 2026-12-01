@@ -14,7 +14,7 @@ export const eventSchema = z
     seasonId: z.string().uuid('Choose a season'),
     name: z.string().trim().min(1, 'Event name required'),
     eventType: z.enum(EVENT_TYPES),
-    format: z.enum(['stroke', 'match_play']),
+    format: z.enum(['stroke', 'match_play', 'ryder_cup']),
     handicapMode: z.enum(['gross', 'net']),
     allowancePct: z.number().int().min(0, 'Allowance must be 0-100').max(100, 'Allowance must be 0-100'),
     handicapBasis: z.enum(['index', 'course']).default('index'),
@@ -53,6 +53,17 @@ export const eventSchema = z
     teamSize: z.union([z.literal(2), z.literal(3), z.literal(4)]).nullable().default(null),
     /** Team event: registered players may pick a partner. */
     partnerChoice: z.boolean().default(false),
+    /** Ryder Cup 6-6-6 (format 'ryder_cup'): captains, first pick, season points. */
+    ryderCup: z
+      .object({
+        redCaptain: z.string().uuid().nullable(),
+        blueCaptain: z.string().uuid().nullable(),
+        firstPick: z.enum(['red', 'blue']),
+        pointsPerPoint: z.number({ error: 'Points per match point must be a number' }).min(0, 'Points cannot be negative').max(9999),
+        winnerBonus: z.number({ error: 'Winner bonus must be a number' }).min(0, 'Points cannot be negative').max(9999),
+      })
+      .nullable()
+      .default(null),
     /** Most players in the field; more sign-ups join the waitlist (null = no limit). */
     fieldLimit: z.number({ error: 'Field limit must be a number' }).int('Field limit must be a whole number').min(1, 'Field limit must be at least 1').max(500).nullable().default(null),
     /** Honor rule shown to players: carry at most this many clubs (null = no limit). */
@@ -66,6 +77,12 @@ export const eventSchema = z
     const nums = e.rounds.map((r) => r.roundNumber);
     if (new Set(nums).size !== nums.length) {
       ctx.addIssue({ code: 'custom', path: ['rounds'], message: 'Round numbers must be unique' });
+    }
+    if (e.format === 'ryder_cup') {
+      if (!e.ryderCup) ctx.addIssue({ code: 'custom', path: ['ryderCup'], message: 'Set up the Ryder Cup (captains, first pick, points)' });
+      else if (e.ryderCup.redCaptain && e.ryderCup.redCaptain === e.ryderCup.blueCaptain) {
+        ctx.addIssue({ code: 'custom', path: ['ryderCup'], message: 'The two captains must be different players' });
+      }
     }
     const teamFormat = (e.format === 'stroke' && (e.scoring === 'best_ball' || e.scoring === 'shamble')) || (e.format === 'match_play' && e.teamMatch);
     if (teamFormat && e.teamSize == null) {

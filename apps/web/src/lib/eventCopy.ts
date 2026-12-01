@@ -4,6 +4,7 @@ export const COPY_COLUMNS = [
   'scoring', 'stableford_points', 'scores_per_hole', 'team_points', 'club_limit', 'team_match',
   'team_hcp_method', 'team_hcp_pct1', 'team_hcp_pct2', 'bracket_type', 'pod_advance', 'team_size',
   'partner_choice', 'reminder_mode', 'reminder_time', 'field_limit',
+  'rc_first_pick', 'rc_points_per_point', 'rc_winner_bonus',
 ] as const;
 
 export type CopySource = Record<string, unknown> & { name: string };

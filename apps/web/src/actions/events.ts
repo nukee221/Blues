@@ -36,10 +36,15 @@ type EventRow = {
   field_limit: number | null;
   team_size: number | null;
   partner_choice: boolean;
+  rc_red_captain: string | null;
+  rc_blue_captain: string | null;
+  rc_first_pick: string | null;
+  rc_points_per_point: number | string | null;
+  rc_winner_bonus: number | string | null;
   registration_deadline: string | null;
 };
 const EVENT_COLS =
-  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, bracket_type, pod_advance, field_limit, team_size, partner_choice, registration_deadline';
+  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, bracket_type, pod_advance, field_limit, team_size, partner_choice, rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus, registration_deadline';
 
 const effectiveKind = (format: string, roundNumber: number, kind: 'stroke' | 'match') =>
   format === 'match_play' && roundNumber === 1 ? 'stroke' : kind;
@@ -67,6 +72,7 @@ function snapshot(ev: Omit<EventRow, 'id' | 'status'>, rounds: Omit<RoundRow, 'i
     field_limit: ev.field_limit,
     team_size: ev.team_size,
     partner_choice: ev.partner_choice,
+    ryder_cup: [ev.rc_red_captain, ev.rc_blue_captain, ev.rc_first_pick, ev.rc_points_per_point, ev.rc_winner_bonus],
     registration_deadline: ev.registration_deadline,
     rounds: [...rounds]
       .sort((a, b) => a.round_number - b.round_number)
@@ -82,7 +88,8 @@ function resultsChanges(current: EventRow, rounds: RoundRow[], e: EventParsed): 
   const out: string[] = [];
   if (current.season_id !== e.seasonId) out.push('season');
   if (current.event_type !== e.eventType) out.push('event type');
-  if ((current.format === 'match_play' ? 'match_play' : 'stroke') !== e.format) out.push('format');
+  if ((current.format === 'match_play' || current.format === 'ryder_cup' ? current.format : 'stroke') !== e.format) out.push('format');
+  if (JSON.stringify([current.rc_red_captain, current.rc_blue_captain, current.rc_first_pick, current.rc_points_per_point == null ? null : Number(current.rc_points_per_point), current.rc_winner_bonus == null ? null : Number(current.rc_winner_bonus)]) !== JSON.stringify(e.format === 'ryder_cup' && e.ryderCup ? [e.ryderCup.redCaptain, e.ryderCup.blueCaptain, e.ryderCup.firstPick, e.ryderCup.pointsPerPoint, e.ryderCup.winnerBonus] : [null, null, null, null, null])) out.push('Ryder Cup settings');
   if ((current.handicap_mode === 'gross' ? 'gross' : 'net') !== e.handicapMode) out.push('handicap mode');
   if (current.allowance_pct !== e.allowancePct) out.push('allowance');
   if (current.handicap_basis !== e.handicapBasis) out.push('handicap basis');
@@ -143,6 +150,16 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       field_limit: e.fieldLimit,
       team_size: e.teamSize,
       partner_choice: e.teamSize != null && e.partnerChoice,
+      ...(() => {
+        const rc = e.format === 'ryder_cup' ? e.ryderCup : null;
+        return {
+          rc_red_captain: rc?.redCaptain ?? null,
+          rc_blue_captain: rc?.blueCaptain ?? null,
+          rc_first_pick: rc?.firstPick ?? null,
+          rc_points_per_point: rc?.pointsPerPoint ?? null,
+          rc_winner_bonus: rc?.winnerBonus ?? null,
+        };
+      })(),
       team_match: e.format === 'match_play' ? e.teamMatch : null,
       bracket_type: e.format === 'match_play' && !e.teamMatch ? e.bracketType : 'single',
       pod_advance: e.format === 'match_play' && !e.teamMatch && e.bracketType === 'pods' ? e.podAdvance : null,
