@@ -63,7 +63,7 @@ Updated 2026-11-20. Read this first at the start of every work session.
 - [x] 13a. Restyle leaderboard and bracket to the poster look
 - [x] 13b. Restyle the scorecard (`/c/[code]`: Scorecard, Sign, TakeOver) to the poster look
 - [x] 14. Batch review + fixes (2026-11-20): every suite green, incl. the full rehearsal; fixes listed in KNOWN-ISSUES
-- [ ] 15. Deploy for the trial (January): RUNBOOK walkthrough, real roster
+- [x] 15. Deploy for the trial: live at https://blues-web.vercel.app since 2026-12-01 (3 commissioners; rest of the roster later)
 
 ## Batch 2 — ready to try at the Masters, April 2027
 Order: what the Masters needs first, then team formats, then admin helpers. One step per session.

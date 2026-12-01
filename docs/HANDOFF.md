@@ -100,26 +100,42 @@ no per-step reviewer (one review per batch).
   never run `playwright install`).
 - Some form tests are slow under load and can fail once; rerun before treating it as a bug.
 
-## Deploy in progress (step 15, started 2026-11-20) — resume here (full list: docs/DEPLOY-CHECKLIST.md)
-Done:
-- Domain `golfformatclub.com` bought at Cloudflare (product name "Golf Format Club"; not used yet).
-- Supabase project `golf-format-club` (East US, Free; Data API + auto grants + auto RLS ticked).
-  `supabase/production-setup.sql` and `supabase/seed-production.sql` run; the three commissioners
-  added to `public.players` by SQL.
-- Vercel project `blues-web`, live at **https://blues-web.vercel.app**, deploying branch
-  `claude/golf-league-app-jftcbi`. Env vars set: APP_URL (= that address), NEXT_PUBLIC_SUPABASE_URL and
-  NEXT_PUBLIC_SUPABASE_ANON_KEY (type **Config**, not Secret: Vercel refuses NEXT_PUBLIC_ as Secret),
-  SUPABASE_SERVICE_ROLE_KEY, CRON_SECRET, GOLFCOURSE_API_KEY (Secret). The sign-in page loads.
-- This workspace's network allows blues-web.vercel.app, so a session can curl/screenshot the live site.
-Next:
-1. DONE 2026-12-01: sign-in works (was a settings fix). Was: "Could not send the link. Try again." (any server error in `src/actions/login.ts`).
-   Get the newest red `/login` line from Vercel > Logs. Likely: SUPABASE_SERVICE_ROLE_KEY wrong value
-   ("Invalid API key") or Supabase's email send ("[login] magic link send failed: …"). Also confirm
-   Supabase Authentication > URL Configuration: Site URL https://blues-web.vercel.app and redirect
-   https://blues-web.vercel.app/auth/callback.
-2. DONE 2026-12-01: email through Resend from noreply@golfformatclub.com (app + Supabase SMTP). Rotate the Resend key once (see DEPLOY-CHECKLIST step B).
-3. DONE 2026-12-01: reminder timer (pg_cron `hgt-reminders`, every 15 min) answering 200.
-4. Never ask for keys in chat; the commissioner types them into Vercel/Supabase.
+## Live site (deployed 2026-12-01) — see docs/DEPLOY-CHECKLIST.md
+- **https://blues-web.vercel.app** (Vercel project `blues-web`, deploys `claude/golf-league-app-jftcbi`
+  on every push). Supabase project `golf-format-club` (East US, Free). Email from
+  noreply@golfformatclub.com via Resend (app + Supabase SMTP). Reminder timer pg_cron `hgt-reminders`.
+- Domain `golfformatclub.com` (Cloudflare); product name "Golf Format Club" (not used in the app yet).
+- The workspace network allows blues-web.vercel.app: a session can curl/screenshot the live site.
+- A second helper, the commissioner's "Builder" bot, has access to Vercel and Supabase and runs the
+  live database changes. It also pushes to the same branch: always `git pull` before starting.
+- Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
+- Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
+
+## Where Batch 2 is (2026-12-01) — next: step 5, best ball
+Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
+white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
+leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
+(`packages/scoring/src/stableford.ts`; events.scoring 'strokes'|'stableford'|'quota' and
+events.stableford_points = the points table for both; round/Total boards, scorecard points,
+finalize in `src/lib/pointsCore.ts`); step 4 Teams (`teams`, `team_members`, events.team_size;
+`src/lib/teams.ts`, `src/actions/teams.ts`, `TeamsEditor`, page `/admin/events/[id]/teams`) and 4b
+partner picks (`partner_requests`, events.partner_choice; `PartnerPicker` on the event page;
+"Players' picks" draw).
+
+**Step 5, best ball (next):** a team format using the event's saved teams. Plan:
+- Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration
+  0018; keep Stableford/quota as is). Setting: scores that count per hole, 1 or 2
+  (new column, e.g. events.scores_per_hole int default 1). Net or gross from the event's handicap
+  mode and allowance %.
+- Team score per hole = sum of the best N net (or gross) scores of the team's players on that hole;
+  rank teams by total to par (fewest strokes). Pure function in packages/scoring (with tests),
+  then the round and Total leaderboards show teams ("Smith/Edwards", both handicaps "9,14"),
+  and finalize awards season points to each player using the team rule in
+  `docs/formats/shamble.md` (Average = the average of the places the team covers; Full = the
+  team place's points; ties as written there). Add the Average/Full choice to the event.
+- Players still score on their own cards (groups); a team's players may be in the same group.
+- Then step 6 (shamble) reuses this: Stableford points from each counting score, N scores per hole,
+  4-club rule; the tour's settings and a real result to check against are in docs/formats/shamble.md.
 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
