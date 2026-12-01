@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 const h = vi.hoisted(() => ({ path: '/events', getCurrentPlayer: vi.fn() }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-hgt-path': h.path }) }));
+vi.mock('next/navigation', () => ({ usePathname: () => h.path }));
 vi.mock('@/lib/auth', () => ({ getCurrentPlayer: h.getCurrentPlayer }));
 vi.mock('@/components/TabBar', () => ({ TabBar: () => <nav aria-label="Primary">tabs</nav> }));
 vi.mock('../src/app/globals.css', () => ({}));

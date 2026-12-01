@@ -5,7 +5,7 @@ import './globals.css';
 import { TabBar } from '@/components/TabBar';
 import { Icon } from '@/components/Icons';
 import { getCurrentPlayer } from '@/lib/auth';
-import { isDarkPage } from '@/lib/darkPages';
+import { PageFrame } from '@/components/PageFrame';
 import '@fontsource-variable/inter';
 import '@fontsource/anton/400.css';
 import '@fontsource/oswald/500.css';
@@ -23,7 +23,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // signed-in tab bar (or anything else about the account). Middleware sets x-hgt-path on every request.
   const path = (await headers()).get('x-hgt-path') ?? '';
   const onScorecard = path.startsWith('/c/');
-  const dark = isDarkPage(path);
   const current = onScorecard ? null : await getCurrentPlayer();
   return (
     <html lang="en">
@@ -46,7 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </div>
         </header>
         <main className="relative z-[1] mx-auto max-w-xl px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4">
-          {dark ? <div className="text-white">{children}</div> : <div className="card p-4">{children}</div>}
+          <PageFrame initialPath={path}>{children}</PageFrame>
         </main>
         {current?.player && <TabBar isCommissioner={current.player.is_commissioner} />}
       </body>

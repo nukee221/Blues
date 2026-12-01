@@ -44,5 +44,8 @@ event by the commissioner:
   player gets the average of those places' points. 1st team → average of 1st and 2nd; 2nd team →
   average of 3rd and 4th; and so on. Tied teams share the places they cover (T2 with two teams =
   places 3–6, each player gets the average of 3rd–6th).
-- **Full:** both players get the team's place's points (1st team → both get 1st-place points;
-  T2 → both get 2nd-place points, ties as in individual events).
+- **Full:** both players get the team's place's points (1st team → both get 1st-place points).
+  Tied teams share the team places they cover: two teams tied 2nd cover team places 2 and 3, so
+  each of those four players gets the average of 2nd- and 3rd-place points (confirmed 2026-12-01).
+- Confirmed: with **Average**, two teams tied 2nd (four players, places 3–6) each get the average of
+  3rd- to 6th-place points.
