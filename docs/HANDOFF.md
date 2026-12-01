@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 11, field limit with waitlist
+## Where Batch 2 is (2026-12-01) — next: step 12, per-player handicap override
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -172,6 +172,13 @@ writes winner/score or halved; reopening clears it (refused once the knockout is
 (`PodStartCard`), code for the two players and commissioners, live "X 1 UP thru 3". Tests: pods.int, `e2e/pods.spec.ts`.
 **Step 10 done:** `copyEvent` (src/actions/events.ts) with `eventCopy`/`COPY_COLUMNS` in `src/lib/eventCopy.ts` — add any NEW
 event setting column to COPY_COLUMNS. `CopyEvent` box at the bottom of the admin event page. e2e `copy-event.spec.ts`.
+**Step 11 done (waitlist):** commissioner 2026-12-01: auto move-up first in line, only until registration closes, commissioner
+may go over. 0024: events.field_limit; registrations.status adds 'waitlist', status_changed_at (order), promoted_at,
+promotion_emailed. Triggers do the rules: `registrations_capacity` (a signed-in player's own 'registered' becomes
+'waitlist' when full; service role is not limited), `promote_waitlist` on a drop-out or higher limit while published.
+`notifyPromotions` (src/lib/waitlist.ts) emails moved-up players after withdraw / admin change / event save. Waitlisted
+rows are never 'registered', so every field count is unchanged. Tests: `supabase/tests/field_limit.test.sql`, `e2e/waitlist.spec.ts`.
+Note: run `supabase test db` on a freshly reset database (e2e leftovers can fail other db tests).
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration
@@ -193,7 +200,7 @@ Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods. **Waiting: 0024 field limit** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

@@ -24,7 +24,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, status, registration_deadline, partner_choice, club_limit, bracket_type, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
+    .select('id, name, format, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -39,6 +39,22 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     ? await supabase.from('public_players').select('id, name, home_club, photo_version').in('id', ids)
     : { data: [] as { id: string; name: string; home_club: string | null; photo_version: number | null }[] };
   const isRegistered = ids.includes(player.id);
+  // Waitlist (0024): in the order players joined it.
+  const { data: waitRows } = await supabase
+    .from('registrations')
+    .select('player_id, status_changed_at')
+    .eq('event_id', id)
+    .eq('status', 'waitlist')
+    .order('status_changed_at')
+    .order('id');
+  const waitIds = (waitRows ?? []).map((r) => r.player_id as string);
+  const { data: waitPeople } = waitIds.length
+    ? await supabase.from('public_players').select('id, name').in('id', waitIds)
+    : { data: [] as { id: string; name: string }[] };
+  const waitName = new Map((waitPeople ?? []).map((p) => [p.id as string, p.name as string]));
+  const myWait = waitIds.indexOf(player.id) + 1;
+  const limit = (event.field_limit as number | null) ?? null;
+  const full = limit !== null && ids.length >= limit;
   const field = [...(players ?? [])].sort((a, b) => a.name.localeCompare(b.name));
 
   const deadlineMs = event.registration_deadline ? new Date(event.registration_deadline).getTime() : null;
@@ -143,7 +159,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
       <div className="space-y-3">
         {open ? (
-          <RegisterButton eventId={event.id} registered={isRegistered} />
+          <>
+            {myWait > 0 && <p className="text-center font-semibold text-gold-400">You’re #{myWait} on the waitlist</p>}
+            {!isRegistered && myWait === 0 && full && <p className="text-center text-sm text-silver-300">The field is full: sign up to join the waitlist.</p>}
+            <RegisterButton eventId={event.id} state={isRegistered ? 'registered' : myWait > 0 ? 'waitlist' : 'none'} full={full} />
+          </>
         ) : (
           <p className="eyebrow text-center text-silver-400">Registration is closed</p>
         )}
@@ -177,7 +197,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       <section aria-labelledby="field">
         <h2 id="field" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">
           <span>Registered</span>
-          <span className="display text-2xl tracking-normal text-white">{field.length}</span>
+          <span className="display text-2xl tracking-normal text-white">{field.length}{limit !== null && <span className="text-silver-400"> / {limit}</span>}</span>
         </h2>
         {field.length === 0 ? (
           <p className="mt-3 text-sm text-silver-300">Nobody yet.</p>
@@ -196,6 +216,24 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           </ul>
         )}
       </section>
+
+      {waitIds.length > 0 && (
+        <section aria-labelledby="waitlist">
+          <h2 id="waitlist" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">
+            <span>Waitlist</span>
+            <span className="display text-2xl tracking-normal text-white">{waitIds.length}</span>
+          </h2>
+          <ol className="divide-y divide-white/10">
+            {waitIds.map((pid, i) => (
+              <li key={pid} className="flex min-h-[48px] items-center gap-3 py-2">
+                <span className="display w-8 text-xl text-gold-400">{i + 1}</span>
+                <span className="font-semibold">{waitName.get(pid) ?? 'Player'}</span>
+                {pid === player.id && <span className="ml-auto rounded bg-gold-400 px-1.5 text-xs font-bold text-navy-950">You</span>}
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
     </div>
   );
 }

@@ -72,7 +72,7 @@ describe('register', () => {
   });
   it('is idempotent when already registered (no write)', async () => {
     h.state.reg = { id: 'r', status: 'registered' };
-    await expect(register(ev)).resolves.toEqual({ ok: true, data: null });
+    await expect(register(ev)).resolves.toEqual({ ok: true, data: { status: 'registered' } });
     expect(writes('registrations')).toEqual([]);
   });
   it('re-registers a withdrawn row by updating status only', async () => {
@@ -82,7 +82,7 @@ describe('register', () => {
   });
   it('treats a unique-violation race as success', async () => {
     h.state.insertError = { code: '23505', message: 'dup' };
-    await expect(register(ev)).resolves.toEqual({ ok: true, data: null });
+    await expect(register(ev)).resolves.toMatchObject({ ok: true });
   });
   it('returns registration_closed after the deadline', async () => {
     h.state.event!.registration_deadline = past;

@@ -304,6 +304,12 @@ export default function EventForm({
         </section>
       )}
       <label className="block">
+        <span className="text-sm font-medium">Field limit</span>
+        <input className={input} inputMode="numeric" placeholder="No limit" value={ev.fieldLimit == null || Number.isNaN(ev.fieldLimit) ? '' : ev.fieldLimit}
+          onChange={(e) => set({ fieldLimit: e.target.value.trim() === '' ? null : Number(e.target.value) })} />
+        <span className="mt-1 block text-sm text-gray-600">Once the field is full, players join the waitlist. While registration is open, when someone withdraws the first on the waitlist moves up and gets an email. Leave blank for no limit.</span>
+      </label>
+      <label className="block">
         <span className="text-sm font-medium">Club limit</span>
         <select className={input} value={ev.clubLimit ?? ''} onChange={(e) => set({ clubLimit: e.target.value === '' ? null : Number(e.target.value) })}>
           <option value="">No limit</option>

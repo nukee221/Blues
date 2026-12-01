@@ -5,13 +5,16 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
+import { notifyPromotions } from '@/lib/waitlist';
 
 const idSchema = z.string().uuid();
 const statusSchema = z.enum(['registered', 'withdrawn']);
 type RegStatus = z.infer<typeof statusSchema>;
 
 type EventRow = { id: string; status: string; registration_deadline: string | null };
-type RegRow = { id: string; status: RegStatus };
+type RegRow = { id: string; status: RegStatus | 'waitlist' };
+/** After a player's own change: in the field, on the waitlist (the event was full), or out. */
+export type OwnStatus = { status: 'registered' | 'waitlist' | 'withdrawn' };
 
 /**
  * Self-service change as the signed-in player. The player's own client is used so RLS
@@ -19,7 +22,7 @@ type RegRow = { id: string; status: RegStatus };
  * here just give clear errors. Update-or-insert (no upsert): the column grant only
  * allows updating `status`.
  */
-async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<null>> {
+async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<OwnStatus>> {
   const { player } = await requireUser();
   return toResult(async () => {
     idSchema.parse(eventId);
@@ -46,31 +49,42 @@ async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<
     if (readError) throw new Error(readError.message);
     const reg = existing as RegRow | null;
 
+    // A full event turns 'registered' into 'waitlist' (0024 trigger); read back what was stored.
+    const stored = async (): Promise<OwnStatus> => {
+      const { data, error } = await supabase.from('registrations').select('status').eq('event_id', eventId).eq('player_id', player.id).maybeSingle();
+      if (error) throw new Error(error.message);
+      return { status: ((data as { status: OwnStatus['status'] } | null)?.status ?? 'withdrawn') };
+    };
     if (reg) {
-      if (reg.status === status) return null;
+      if (reg.status === status || (status === 'registered' && reg.status === 'waitlist')) return stored();
       const { error } = await supabase.from('registrations').update({ status }).eq('id', reg.id);
       if (error) throw new Error(error.message);
-      return null;
+      // Withdrawing from the field may have moved the next waitlisted player up: tell them.
+      if (status === 'withdrawn') await notifyPromotions(createAdminClient(), eventId);
+      return stored();
     }
-    if (status === 'withdrawn') return null; // nothing to withdraw
+    if (status === 'withdrawn') return { status: 'withdrawn' }; // nothing to withdraw
     const { error } = await supabase
       .from('registrations')
       .insert({ event_id: eventId, player_id: player.id, status: 'registered' });
-    // A concurrent double-click already inserted the row: still registered.
+    // A concurrent double-click already inserted the row: still signed up.
     if (error && error.code !== '23505') throw new Error(error.message);
-      return null;
+    return stored();
   });
 }
 
-export async function register(eventId: string): Promise<ActionResult<null>> {
+export async function register(eventId: string): Promise<ActionResult<OwnStatus>> {
   return setOwn(eventId, 'registered');
 }
 
-export async function withdraw(eventId: string): Promise<ActionResult<null>> {
+export async function withdraw(eventId: string): Promise<ActionResult<OwnStatus>> {
   return setOwn(eventId, 'withdrawn');
 }
 
-/** Commissioner adds/removes a player in any non-final status, even after close. Audited. */
+/**
+ * Commissioner adds/removes a player in any non-final status, even after close, and over the field
+ * limit (e.g. moving a waitlisted player up after registration closes). Audited.
+ */
 export async function adminSetRegistration(eventId: string, playerId: string, status: RegStatus): Promise<ActionResult<null>> {
   const { player } = await requireCommissioner();
   return toResult(async () => {
@@ -122,6 +136,7 @@ export async function adminSetRegistration(eventId: string, playerId: string, st
       after: { event_id: eventId, player_id: playerId, status },
     });
     if (auditError) throw new Error(auditError.message);
+    await notifyPromotions(admin, eventId);
     return null;
   });
 }

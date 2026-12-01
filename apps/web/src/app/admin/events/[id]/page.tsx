@@ -113,6 +113,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       scoresPerHole: 1,
       teamPoints: 'average',
       clubLimit: null,
+      fieldLimit: null,
       teamMatch: null,
       teamHcp: null,
       bracketType: 'single',
@@ -150,6 +151,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     scoresPerHole: event.scores_per_hole === 2 ? 2 : 1,
     teamPoints: event.team_points === 'full' ? 'full' : 'average',
     clubLimit: event.club_limit ?? null,
+    fieldLimit: event.field_limit ?? null,
     bracketType: event.bracket_type === 'pods' ? 'pods' : 'single',
     podAdvance: event.pod_advance ?? null,
     teamHcp: event.team_hcp_method ? { method: event.team_hcp_method, pct1: event.team_hcp_pct1 ?? 0, pct2: event.team_hcp_pct2 ?? 0 } : null,
@@ -174,6 +176,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const allRounds = event.rounds as { id: string; play_date: string | null; reminder_sent_at: string | null }[];
   const matchReminders = event.format === 'match_play' ? await openMatchRounds(supabase, id) : [];
   const regIds = new Set((regs ?? []).map((r) => r.player_id));
+  const { data: waitRegs } = await supabase.from('registrations').select('player_id').eq('event_id', id).eq('status', 'waitlist').order('status_changed_at').order('id');
   const steps = eventSetupSteps({
     eventId: id,
     status: event.status as EventStatus,
@@ -283,7 +286,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           )}
         </section>
       )}
-      <AdminRegistrations eventId={id} registered={rosterList.filter((p) => regIds.has(p.id))} roster={rosterList} />
+      <AdminRegistrations eventId={id} registered={rosterList.filter((p) => regIds.has(p.id))} roster={rosterList} limit={event.field_limit ?? null}
+        waitlist={(waitRegs ?? []).map((r) => rosterList.find((p) => p.id === r.player_id)).filter((p): p is (typeof rosterList)[number] => !!p)} />
       <CopyEvent eventId={id} seasons={seasonOptions} current={event.season_id} />
     </div>
   );

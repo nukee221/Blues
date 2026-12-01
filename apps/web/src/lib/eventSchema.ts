@@ -49,6 +49,8 @@ export const eventSchema = z
       })
       .nullable()
       .default(null),
+    /** Most players in the field; more sign-ups join the waitlist (null = no limit). */
+    fieldLimit: z.number({ error: 'Field limit must be a number' }).int('Field limit must be a whole number').min(1, 'Field limit must be at least 1').max(500).nullable().default(null),
     /** Honor rule shown to players: carry at most this many clubs (null = no limit). */
     clubLimit: z.number().int().min(1).max(13).nullable().default(null),
     registrationDeadline: z.string().min(1, 'Registration deadline required'),

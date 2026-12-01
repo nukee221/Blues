@@ -9,16 +9,21 @@ export default function AdminRegistrations({
   eventId,
   registered,
   roster,
+  waitlist = [],
+  limit = null,
 }: {
   eventId: string;
   registered: RosterPlayer[];
   roster: RosterPlayer[];
+  /** In waitlist order. */
+  waitlist?: RosterPlayer[];
+  limit?: number | null;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [pick, setPick] = useState('');
-  const inField = new Set(registered.map((p) => p.id));
+  const inField = new Set([...registered, ...waitlist].map((p) => p.id));
   const available = roster.filter((p) => !inField.has(p.id));
 
   function set(playerId: string, status: 'registered' | 'withdrawn') {
@@ -40,7 +45,8 @@ export default function AdminRegistrations({
 
   return (
     <section id="registrations" className="scroll-mt-20 space-y-3">
-      <h2 className="text-lg font-semibold">Registered ({registered.length})</h2>
+      <h2 className="text-lg font-semibold">Registered ({registered.length}{limit !== null ? ` of ${limit}` : ''})</h2>
+      {limit !== null && registered.length > limit && <p className="text-sm text-amber-800">Over the field limit (added by a commissioner).</p>}
       <ul className="space-y-1">
         {registered.map((p) => (
           <li key={p.id} className="flex min-h-[44px] items-center justify-between rounded border px-3">
@@ -56,6 +62,26 @@ export default function AdminRegistrations({
           </li>
         ))}
       </ul>
+      {waitlist.length > 0 && (
+        <div className="space-y-1">
+          <h3 className="font-semibold">Waitlist ({waitlist.length})</h3>
+          <ol className="space-y-1">
+            {waitlist.map((p, i) => (
+              <li key={p.id} className="flex min-h-[44px] items-center justify-between gap-2 rounded border px-3">
+                <span>{i + 1}. {p.name}</span>
+                <span className="flex">
+                  <button type="button" disabled={pending} onClick={() => set(p.id, 'registered')} className="min-h-[44px] px-3 font-semibold text-green-800 disabled:opacity-50">
+                    Move up
+                  </button>
+                  <button type="button" disabled={pending} onClick={() => set(p.id, 'withdrawn')} className="min-h-[44px] px-3 text-red-700 disabled:opacity-50">
+                    Remove
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
       <div className="flex gap-2">
         <select
           aria-label="Player to add"

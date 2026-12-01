@@ -9,6 +9,7 @@ import { loadEventRounds, RESULTS_STATUSES, type RoundRow } from '@/lib/editLock
 import { EVENT_STATUSES, type EventStatus } from '@/lib/eventStatus';
 import { transitionEventStatus } from '@/lib/eventTransition';
 import { eventCopy, type CopyRound, type CopySource } from '@/lib/eventCopy';
+import { notifyPromotions } from '@/lib/waitlist';
 
 type EventRow = {
   id: string;
@@ -32,10 +33,11 @@ type EventRow = {
   team_hcp_pct2: number | null;
   bracket_type: string;
   pod_advance: number | null;
+  field_limit: number | null;
   registration_deadline: string | null;
 };
 const EVENT_COLS =
-  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, bracket_type, pod_advance, registration_deadline';
+  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, bracket_type, pod_advance, field_limit, registration_deadline';
 
 const effectiveKind = (format: string, roundNumber: number, kind: 'stroke' | 'match') =>
   format === 'match_play' && roundNumber === 1 ? 'stroke' : kind;
@@ -60,6 +62,7 @@ function snapshot(ev: Omit<EventRow, 'id' | 'status'>, rounds: Omit<RoundRow, 'i
     team_hcp: [ev.team_hcp_method, ev.team_hcp_pct1, ev.team_hcp_pct2],
     bracket_type: ev.bracket_type,
     pod_advance: ev.pod_advance,
+    field_limit: ev.field_limit,
     registration_deadline: ev.registration_deadline,
     rounds: [...rounds]
       .sort((a, b) => a.round_number - b.round_number)
@@ -133,6 +136,7 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       scores_per_hole: e.scoresPerHole,
       team_points: e.teamPoints,
       club_limit: e.clubLimit,
+      field_limit: e.fieldLimit,
       team_match: e.format === 'match_play' ? e.teamMatch : null,
       bracket_type: e.format === 'match_play' && !e.teamMatch ? e.bracketType : 'single',
       pod_advance: e.format === 'match_play' && !e.teamMatch && e.bracketType === 'pods' ? e.podAdvance : null,
@@ -239,6 +243,8 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       });
       if (aErr) throw new Error(aErr.message);
     }
+    // A higher field limit may have moved waitlisted players up (0024): tell them.
+    await notifyPromotions(admin, eventId);
     return { id: eventId };
   });
 }
