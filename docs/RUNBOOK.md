@@ -156,6 +156,19 @@ join public.seasons old on old.id = p.season_id and old.year = 2027;
 - **Do not deploy during a live round.** Open scorecards hold queued scores in the phone until they can send, and a new deploy changes the server action ids, so open pages must reload before their next save. Deploy before the first tee time or after the last card is signed.
 - **Do not regroup after scoring starts.** Moving players between groups after scores exist is refused or leaves cards that do not match the people who played; fix a wrong group before sending the tee sheet, and use **WD** or the commissioner's score edit afterwards.
 
+## Troubleshooting the deploy (seen on the first deploy, 2026-12)
+
+- **Every page gives a 500 and Vercel's log says "Invalid supabaseUrl"**: `NEXT_PUBLIC_SUPABASE_URL` is wrong.
+  It must be exactly `https://<project-id>.supabase.co` (nothing after `.co`, not `/rest/v1/`). The two
+  `NEXT_PUBLIC_` variables must be type **Config** (Vercel refuses them as Secret). Redeploy after changing.
+- **Sign-in says "Could not send the link" and the log says "Invalid API key"**: `SUPABASE_SERVICE_ROLE_KEY`
+  is wrong or was **cut short when pasted**. Copy the whole service_role (or `sb_secret_…`) key again
+  from Supabase **Project Settings > API Keys**, replace it in Vercel, redeploy.
+- **"Deployment not found" at the address you expected**: Vercel picked a different address; use the
+  one under the project's **Domains** for `APP_URL` and the Supabase URL settings.
+- **Sign-in link never arrives for an email**: only emails on the players list get one (others get the
+  same neutral message on purpose). Check the exact address under **Admin > Players**.
+
 ## Practical notes
 
 - All dates and times are US Central.

@@ -44,7 +44,7 @@ straight into the Vercel or Supabase settings pages by the owner.
 
 ## 3. To do now, in order
 
-### Step A: fix sign-in — DONE (2026-12-01, fixed in settings; no code change)
+### Step A: fix sign-in — DONE (2026-12-01: the service-role key in Vercel had been cut short when pasted; replaced it and redeployed)
 
 **Symptom:** entering a commissioner email and tapping "Email me a sign-in link" shows
 "Could not send the link. Try again."
