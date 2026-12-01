@@ -1,5 +1,6 @@
 'use server';
 import type { MatchSide } from '@/lib/scorecardView';
+import { bigHole, noteFollowers } from '@/lib/followNotes';
 import type { RyderLineup } from '@hgt/scoring';
 import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
@@ -356,7 +357,8 @@ export async function saveScores(code: string, entries: ScoreInput[]): Promise<A
 
     const members = new Set((await membersOf(admin, group.id)).map((m) => m.player_id));
     const round = await roundOf(admin, group.round_id);
-    const holeNumbers = new Set((await getTeeInfo(round.tee_id, admin)).holes.map((h) => h.number));
+    const teeHoles = (await getTeeInfo(round.tee_id, admin)).holes;
+    const holeNumbers = new Set(teeHoles.map((h) => h.number));
 
     const rejected: RejectedScore[] = [];
     const valid: ScoreInput[] = [];
@@ -422,6 +424,14 @@ export async function saveScores(code: string, entries: ScoreInput[]): Promise<A
         throw dbError(insError);
       }
       accepted += inserts.length;
+    }
+    // Eagles or better (gross) -> private notes for the player's followers (once per hole of this card).
+    for (const e of newest.values()) {
+      const hole = teeHoles.find((h) => h.number === e.hole);
+      const what = hole && e.hole <= 18 ? bigHole(e.gross, hole.par) : null;
+      if (!what) continue;
+      const { data: evRow } = await admin.from('events').select('id, name').eq('id', round.event_id).maybeSingle();
+      await noteFollowers(admin, [e.playerId], (n) => `${n} made ${what} on hole ${e.hole} at ${(evRow?.name as string) ?? 'the event'}!`, round.event_id, `big:${group.id}:${e.playerId}:${e.hole}`);
     }
     return { accepted, rejected };
   });

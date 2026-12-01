@@ -72,19 +72,19 @@ export default function ChatRoom({ initial }: { initial: ChatView }) {
       {all.length === 0 && <p className="card-dark p-4 text-silver-300">No messages yet. Say hello!</p>}
       <ol className="space-y-2" aria-label="Messages">
         {all.map((m) => (
-          <li key={m.id} aria-label={m.auto ? 'Tour news' : `${m.authorName}`} className={m.auto ? 'rounded-lg border-l-4 border-gold-400 bg-navy-800 px-3 py-2' : 'row-card px-3 py-2'}>
+          <li key={m.id} aria-label={m.follow ? 'Following' : m.auto ? 'Tour news' : `${m.authorName}`} className={m.follow ? 'rounded-lg border-l-4 border-sky-400 bg-navy-800 px-3 py-2' : m.auto ? 'rounded-lg border-l-4 border-gold-400 bg-navy-800 px-3 py-2' : 'row-card px-3 py-2'}>
             <div className="flex items-start gap-2">
               {m.auto ? (
-                <span aria-hidden="true" className="mt-0.5 text-lg">⛳</span>
+                <span aria-hidden="true" className="mt-0.5 text-lg">{m.follow ? '★' : '⛳'}</span>
               ) : (
                 <Avatar playerId={m.authorId!} name={m.authorName ?? 'Player'} photoVersion={m.photoVersion} size={32} />
               )}
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-baseline gap-x-2">
-                  <span className={`font-semibold ${m.auto ? 'text-gold-400' : 'text-white'}`}>{m.auto ? 'Tour news' : m.authorName}</span>
+                  <span className={`font-semibold ${m.follow ? 'text-sky-300' : m.auto ? 'text-gold-400' : 'text-white'}`}>{m.follow ? 'Following · only you see this' : m.auto ? 'Tour news' : m.authorName}</span>
                   <span className="text-xs text-silver-400">{when(m.createdAt)}</span>
                 </p>
-                <p className="whitespace-pre-wrap break-words text-white">{m.body}</p>
+                <p className="whitespace-pre-wrap break-words text-white">{m.follow ? m.body.replace(/^★ /, '') : m.body}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-1">
                   {EMOJIS.map((e) => {
                     const r = m.reactions.find((x) => x.emoji === e);

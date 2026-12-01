@@ -113,7 +113,16 @@ describe('team match play bracket', () => {
   it('an entered result decides the final; average points: winners share 1st and 2nd', async () => {
     const v = data(await getBracketView(eventId));
     const final = v.matches.find((m) => m.round === 2)!;
+    // Someone outside the event follows a player on the team about to win.
+    const winTeam = teamIds.indexOf(final.b!.id);
+    const { data: outsiders } = await admin.from('players').select('id').like('email', 'player%@example.test').order('email').range(10, 10);
+    const fan = outsiders![0]!.id; // not in this event (players 1–6 are), so never the winner themself
+    await admin.from('follows').upsert({ follower_id: fan, followee_id: players[winTeam * 2]! });
     data(await enterMatchResult(eventId, final.key, final.b!.id, '1 UP'));
+    const { data: note } = await admin.from('chat_messages').select('body').eq('kind', 'follow').eq('for_player_id', fan).eq('event_id', eventId);
+    expect(note!.map((n) => n.body)).toEqual([expect.stringMatching(/won with their team 1 UP/)]);
+    await admin.from('follows').delete().eq('follower_id', fan).eq('followee_id', players[winTeam * 2]!);
+    await admin.from('chat_messages').delete().eq('event_id', eventId);
 
     const ev = await loadPointsEvent(admin, eventId);
     const { awards, table } = await computeAwards(admin, ev);

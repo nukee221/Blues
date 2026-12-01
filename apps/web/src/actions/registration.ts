@@ -7,6 +7,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { notifyPromotions } from '@/lib/waitlist';
 import { postAuto } from '@/lib/chatPosts';
+import { noteFollowers } from '@/lib/followNotes';
 
 const idSchema = z.string().uuid();
 const statusSchema = z.enum(['registered', 'withdrawn']);
@@ -63,7 +64,7 @@ async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<
       // Withdrawing from the field may have moved the next waitlisted player up: tell them.
       if (status === 'withdrawn') await notifyPromotions(createAdminClient(), eventId);
       const now = await stored();
-      if (status === 'registered' && now.status === 'registered') await postSignUp(eventId, player.name);
+      if (status === 'registered' && now.status === 'registered') await postSignUp(eventId, player.name, player.id);
       return now;
     }
     if (status === 'withdrawn') return { status: 'withdrawn' }; // nothing to withdraw
@@ -73,15 +74,19 @@ async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<
     // A concurrent double-click already inserted the row: still signed up.
     if (error && error.code !== '23505') throw new Error(error.message);
     const now = await stored();
-    if (!error && now.status === 'registered') await postSignUp(eventId, player.name);
+    if (!error && now.status === 'registered') await postSignUp(eventId, player.name, player.id);
     return now;
   });
 }
 
 /** Tour news: "Alex Turner signed up for the Masters (14 of 16)". */
-async function postSignUp(eventId: string, name: string): Promise<void> {
+async function postSignUp(eventId: string, name: string, playerId?: string): Promise<void> {
   try {
     await signUpPost(eventId, name);
+    if (playerId) {
+      const { data: ev } = await createAdminClient().from('events').select('name').eq('id', eventId).maybeSingle();
+      await noteFollowers(createAdminClient(), [playerId], (n) => `${n} signed up for ${(ev?.name as string) ?? 'an event'}.`, eventId, `signup:${eventId}:${playerId}`);
+    }
   } catch {
     // Best effort: the chat never fails a sign-up.
   }

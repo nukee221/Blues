@@ -5,6 +5,7 @@ import { ActionError } from '@/lib/actionResult';
 import { loadCard } from '@/lib/cardData';
 import { liveMatch } from '@/lib/scorecardView';
 import { SG } from '@/lib/signingCodes';
+import { noteMatchWon } from '@/lib/followNotes';
 import { BR, clearWinner, nextMatchOf, parseState, resultLabel, type BracketState } from '@/lib/bracketState';
 
 /**
@@ -191,6 +192,7 @@ export async function finalizeMatchCore(
     }
   }
   await audit(admin, actor, 'bracket_match', bm.id, { winner: m.winner, result: bm.result }, { action: m.winner ? 'finalize_repair' : 'finalize', match_key: matchKey, winner: winnerId, result });
+  await noteMatchWon(admin, eventId, winnerId, result, `match:${bm.id}`);
   return { winnerId, result };
 }
 
@@ -251,6 +253,7 @@ export async function finalizePodCard(admin: SupabaseClient, groupId: string, ac
   const { error: uErr } = await admin.from('pod_matches').update(next).eq('id', pm.id);
   if (uErr) throw new Error(uErr.message);
   await audit(admin, actor, 'pod_match', pm.id, { winner: pm.winner, halved: pm.halved, score: pm.score }, { action: 'finalize', ...next });
+  if (winner) await noteMatchWon(admin, pm.event_id, winner, next.score ?? '', `pod:${pm.id}`);
   return true;
 }
 

@@ -47,3 +47,20 @@ test('league chat: a sign-up posts tour news; players post, react and delete; th
   await me.getByRole('listitem').filter({ hasText: 'Who’s in for the Open?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(me.getByRole('list', { name: 'Messages' })).not.toContainText('Who’s in for the Open?');
 });
+
+test('private follow notes: only the follower sees them, marked "only you see this"', async ({ browser }) => {
+  const { data: fan } = await admin.from('players').select('id').eq('email', 'player03@example.test').single();
+  await admin.from('chat_messages').insert({ kind: 'follow', author_id: null, for_player_id: fan!.id, body: '★ Hunter Lane finished round 1 of the Masters: 74 (+2).', dedupe_key: `e2e:${Date.now()}` });
+  const me = await (await phoneAs(browser, baseURL, 'player03@example.test')).newPage();
+  await me.goto('/chat');
+  const note = me.getByRole('listitem', { name: 'Following' }).last();
+  await expect(note).toContainText('Hunter Lane finished round 1 of the Masters: 74 (+2).');
+  await expect(note).toContainText('only you see this');
+  if (process.env.SHOT_DIR) {
+    await me.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await me.screenshot({ path: `${process.env.SHOT_DIR}/follow-note.png`, fullPage: true });
+  }
+  const other = await (await phoneAs(browser, baseURL, 'player04@example.test')).newPage();
+  await other.goto('/chat');
+  await expect(other.getByText('Hunter Lane finished round 1 of the Masters')).toHaveCount(0);
+});

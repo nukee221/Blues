@@ -19,6 +19,8 @@ export type ChatMessage = {
   authorName: string | null;
   photoVersion: number;
   auto: boolean;
+  /** A private note about a player you follow (only you see it). */
+  follow: boolean;
   body: string;
   eventId: string | null;
   reactions: { emoji: ChatEmoji; count: number; mine: boolean }[];
@@ -51,7 +53,8 @@ export async function getChat(before?: string): Promise<ActionResult<ChatView>> 
       authorId: r.author_id,
       authorName: r.author_id ? personOf.get(r.author_id)?.name ?? 'Player' : null,
       photoVersion: Number(personOf.get(r.author_id ?? '')?.photo_version ?? 0),
-      auto: r.kind === 'auto',
+      auto: r.kind === 'auto' || r.kind === 'follow',
+      follow: r.kind === 'follow',
       body: r.body,
       eventId: r.event_id,
       reactions: EMOJIS.map((emoji) => {
@@ -131,7 +134,8 @@ export async function chatHasNew(): Promise<ActionResult<boolean>> {
   return toResult(async () => {
     const admin = createAdminClient();
     const { data: read } = await admin.from('chat_reads').select('last_read_at').eq('player_id', player.id).maybeSingle();
-    let q = admin.from('chat_messages').select('id', { count: 'exact', head: true }).is('deleted_at', null).or(`author_id.is.null,author_id.neq.${player.id}`);
+    // Everyone's messages and my own private notes (0032), not my own posts.
+    let q = admin.from('chat_messages').select('id', { count: 'exact', head: true }).is('deleted_at', null).or(`author_id.is.null,author_id.neq.${player.id}`).or(`for_player_id.is.null,for_player_id.eq.${player.id}`);
     if (read?.last_read_at) q = q.gt('created_at', read.last_read_at as string);
     const { count, error } = await q;
     if (error) throw new Error(error.message);

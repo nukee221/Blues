@@ -15,6 +15,7 @@ import { describeMatch, type MatchKind } from '@/lib/bracketView';
 import { liveMatch, type MatchSide } from '@/lib/scorecardView';
 import { loadCard } from '@/lib/cardData';
 import { withEventIndexes } from '@/lib/handicapOverrides';
+import { noteMatchWon } from '@/lib/followNotes';
 import {
   audit,
   drawnBracket,
@@ -637,6 +638,7 @@ async function manualResult(eventId: string, matchKey: string, winnerId: string,
       throw e;
     }
     await audit(admin, player.id, 'bracket_match', bm.id, { winner: null, result: bm.result }, { action: forfeit ? 'forfeit' : 'enter_result', match_key: key, winner, result: resultText });
+    await noteMatchWon(admin, id, winner, resultText, `match:${bm.id}`);
     return null;
   });
 }

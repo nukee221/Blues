@@ -11,6 +11,7 @@ import { cardCompletion } from '@/lib/cardCompletion';
 import { verifyPlayerPin } from '@/lib/pinCheck';
 import { SG, type SignRole } from '@/lib/signingCodes';
 import { cardDecidesMatch, clearBracketForReopen, finalizeForGroup } from '@/lib/bracketCore';
+import { noteRoundFinished } from '@/lib/followNotes';
 
 /**
  * Two-person card signing. The scorer (groups.scorer_player_id) and an attester (another
@@ -144,7 +145,10 @@ export async function signCard(code: string, playerId: string, pin: string, role
     const { data: locked, error } = await admin.rpc('sign_card', { p_group: group.id, p_player: pid, p_role: r });
     if (error) throw rpcError(error);
     // A locked bracket match card records the winner (best effort; never fails the signature).
-    if (locked === true) await finalizeForGroup(admin, group.id, null);
+    if (locked === true) {
+      await finalizeForGroup(admin, group.id, null);
+      await noteRoundFinished(admin, group.id);
+    }
     return { locked: locked === true };
   });
 }
@@ -161,7 +165,10 @@ export async function adminSignCard(groupId: string, playerId: string, role: Sig
     await checkSignable(admin, group, pid, r);
     const { data: locked, error } = await admin.rpc('admin_sign_card', { p_group: gid, p_player: pid, p_role: r, p_actor: player.id });
     if (error) throw rpcError(error);
-    if (locked === true) await finalizeForGroup(admin, gid, player.id);
+    if (locked === true) {
+      await finalizeForGroup(admin, gid, player.id);
+      await noteRoundFinished(admin, gid);
+    }
     return { locked: locked === true };
   });
 }

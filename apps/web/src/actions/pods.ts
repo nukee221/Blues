@@ -10,6 +10,7 @@ import { cryptoRng } from '@/lib/bracketState';
 import { dealPods, podName } from '@/lib/pods';
 import { roundRobin } from '@hgt/scoring';
 import { loadCard } from '@/lib/cardData';
+import { noteMatchWon } from '@/lib/followNotes';
 import { liveMatch } from '@/lib/scorecardView';
 
 /**
@@ -102,6 +103,7 @@ export async function setPodResult(eventId: string, matchId: string, outcome: st
     const { error: uErr } = await admin.from('pod_matches').update(next).eq('id', mid);
     if (uErr) throw new Error(uErr.message);
     await audit(admin, player.id, id, { match: mid, winner: m.winner, halved: m.halved, score: m.score }, { match: mid, ...next });
+    if (next.winner) await noteMatchWon(admin, id, next.winner, next.score ?? 'their match', `pod:${mid}`);
     return null;
   });
 }

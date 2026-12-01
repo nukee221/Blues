@@ -131,7 +131,8 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [x] 7a. Following: Follow button and follower counts on each player's page; "Following" on Me (standing, next event);
       "People you may know" on Me (played in your group, teammates, same home club, same upcoming event) — migration 0031
 - [x] 7b. Followed players pinned at the top of every leaderboard ("Following" strip, round and Total) and a ★ by their names (teams too)
-- [ ] 7c. Private chat news about followed players (e.g. "Smith finished: 71 (−1)")
+- [x] 7c. Private chat notes about followed players (only the follower sees them): signed up, finished a round (gross, to par),
+      won a match (bracket, pod, team), eagle or better — once each — migration 0032
 - [ ] 8. TV leaderboard that scrolls on its own
 - [ ] 9. Batch 3 review + fixes
 
