@@ -18,6 +18,7 @@ vi.mock('@/lib/mailer', () => ({ getMailer: () => ({ send: async () => {}, sendB
 import { adminSignCard, reopenCard } from '@/actions/signing';
 import { saveScores } from '@/actions/scorecard';
 import { register } from '@/actions/registration';
+import { toggleReaction } from '@/actions/chat';
 import type { ActionResult } from '@/lib/actionResult';
 
 function data<T>(r: ActionResult<T>): T {
@@ -92,5 +93,14 @@ describe('private notes about players you follow', () => {
     expect((await notes(fan)).filter((b) => b.includes('finished round 1'))).toHaveLength(1);
     // Someone who does not follow gets nothing.
     expect(await notes(other)).toEqual([]);
+  });
+
+  it('only the follower can react to a private note', async () => {
+    const { data: note } = await admin.from('chat_messages').select('id').eq('kind', 'follow').eq('for_player_id', fan).eq('event_id', eventId).limit(1).single();
+    h.me = { id: other, name: 'Other', is_commissioner: false };
+    const r = await toggleReaction(note!.id, '🔥');
+    expect(r.ok).toBe(false);
+    h.me = { id: fan, name: 'Fan', is_commissioner: false };
+    expect((await toggleReaction(note!.id, '🔥')).ok).toBe(true);
   });
 });

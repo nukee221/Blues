@@ -56,6 +56,15 @@ Minor, can wait:
 - Any new link to a signed-in page shown on login or the scorecard will raise the same
   127.0.0.1 → localhost browser error in the rehearsal unless it has `prefetch={false}`.
 
+## From the Batch 3 review (2026-12-01, all minor)
+- The TV link is only offered on stroke-style events (not match play or Ryder Cup, which have their own boards).
+  Anyone with the link sees names, home clubs and (best ball) playing handicaps; "New link" ends an old one.
+- Ryder Cup lineups: if a captain and a commissioner submit the same pair turn at the same moment, the later one wins.
+- Ryder Cup segment wins are not private follow notes yet (matches, rounds, sign-ups and eagles are).
+- Reaction rows are readable by any signed-in player (emoji and who reacted only; private notes' text stays private).
+- Seen once in the phone rehearsal, passed on three reruns: a React "page didn't match" warning (418) on `/events`
+  in `e2e/opener.spec.ts` (no visible effect). Watch for it in Batch 4.
+
 ## From the Batch 2 review (2026-12-01, all minor)
 - Changing "Players per team" or partner picks on an event already in progress is saved without the
   "this changes results" confirm (team size only matters when the teams are made, so low risk).

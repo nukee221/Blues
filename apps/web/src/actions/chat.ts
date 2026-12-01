@@ -109,6 +109,10 @@ export async function toggleReaction(messageId: string, emoji: string): Promise<
     const id = z.string().uuid().parse(messageId);
     const e = z.enum(EMOJIS).parse(emoji);
     const admin = createAdminClient();
+    // Only on a message the player can see: not deleted, and not someone else's private note.
+    const { data: m, error: mErr } = await admin.from('chat_messages').select('id, deleted_at, for_player_id').eq('id', id).maybeSingle();
+    if (mErr) throw new Error(mErr.message);
+    if (!m || m.deleted_at || (m.for_player_id && m.for_player_id !== player.id)) throw new ActionError(ACT.notFound, 'Message not found');
     const { data: had } = await admin.from('chat_reactions').select('message_id').eq('message_id', id).eq('player_id', player.id).eq('emoji', e).maybeSingle();
     const { error } = had
       ? await admin.from('chat_reactions').delete().eq('message_id', id).eq('player_id', player.id).eq('emoji', e)

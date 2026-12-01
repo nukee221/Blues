@@ -256,6 +256,10 @@ token = old link stops). `TvLink` box on the admin event page (not match play / 
 stroke rounds, else the round. TvBoardLive refreshes every 30 s and scrolls when the list is long. e2e `tv.spec.ts`.
 Waiting: 0033 TV link.
 
+**Step 9 (Batch 3 review) done:** all suites pass (typecheck, build, unit 742, integration, database 12 files incl. new
+`supabase/tests/batch3_privacy.test.sql`, phone rehearsal 43). Fix: `toggleReaction` only on a message the player can
+see (not deleted, not someone else's private note) — test in followNotes.int. Minor items in KNOWN-ISSUES. No migration.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
