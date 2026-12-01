@@ -140,6 +140,10 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - 54-hole Championship; top-8 qualifying
 - Closest-to-the-pin side game; flights; spectators
 - Fixes from the trials
+- Players without an email (commissioner, 2026-12-01: needed before the past seasons): the commissioner adds a player by
+  name only (handicap optional); they show in results, standings and past events. When that person joins the app
+  later, the commissioner adds their email to the same player (or links the new sign-up to them), so their history
+  stays theirs. Players without an email cannot sign in or get emails until then
 - Add the past seasons (2025 and 2026 events) and check the app's results and points against them (commissioner, 2026-12-01: do this at the end)
 - Switch-over to official record
 
