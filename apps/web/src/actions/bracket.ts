@@ -271,10 +271,7 @@ export async function createMatchCard(
     const admin = createAdminClient();
     const ev = await loadMatchEvent(admin, id);
     requireInProgress(ev);
-    // Team match: best-ball cards hold both teams' players; scramble and alternate shot come later.
-    if (ev.team_match && ev.team_match !== 'best_ball') {
-      throw new ActionError(BR.teamEvent, 'Scramble and alternate-shot match cards are not available yet: the commissioner enters the result');
-    }
+    // Team match: the card holds both teams' players (scramble / alternate shot: one score per team).
     const b = await drawnBracket(admin, id);
     const m = matchIn(b.bracket, key);
     const teams = ev.team_match ? await matchTeams(admin, id, [m.a, m.b]) : null;

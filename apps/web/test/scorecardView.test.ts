@@ -146,3 +146,23 @@ describe('team (best ball) match', () => {
     expect(liveMatch({ ...view, players: four, matchStrokes: 'full' }, scores)!.state.up).toBe(-1);
   });
 });
+
+describe('one-ball team match (scramble / alternate shot)', () => {
+  const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 }));
+  const players = ['a1', 'a2', 'b1', 'b2'].map((id) => ({ id, name: id, playingHandicap: 10 }));
+  const row = (...g: number[]) => [...g, ...Array(18 - g.length).fill(null)];
+  const sides = (ha: number, hb: number) => [
+    { teamId: 'A', name: 'Smith/Edwards', playerIds: ['a1', 'a2'], teamHandicap: ha },
+    { teamId: 'B', name: 'Wood/King', playerIds: ['b1', 'b2'], teamHandicap: hb },
+  ];
+  it('the team score sits on its first player; team handicaps off the low', () => {
+    // Team A 4, team B 3 on hole 1 (SI 1). Off the low: A 1 stroke (5 vs 4) -> net 3 halves B's 3.
+    const v = { players, holes, startHole: 1, matchStrokes: 'offLow' as const, sides: sides(5, 4) };
+    expect(liveMatch(v, { a1: row(4), b1: row(3) })!.state).toMatchObject({ up: 0, thru: 1 });
+  });
+  it('full: each team plays off its own team handicap', () => {
+    // A 5 strokes, B 4: on SI 1 both get one -> A net 3, B net 2 -> B 1 UP.
+    const v = { players, holes, startHole: 1, matchStrokes: 'full' as const, sides: sides(5, 4) };
+    expect(liveMatch(v, { a1: row(4), b1: row(3) })!.label).toBe('Wood/King 1 UP thru 1');
+  });
+});

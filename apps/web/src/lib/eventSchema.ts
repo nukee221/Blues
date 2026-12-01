@@ -36,6 +36,15 @@ export const eventSchema = z
       .default(null),
     /** Match play between the saved teams (no play-in): how a hole is played. Null = individual. */
     teamMatch: z.enum(['best_ball', 'scramble', 'alt_shot']).nullable().default(null),
+    /** Scramble / alternate-shot team handicap (null = the format's default rule). */
+    teamHcp: z
+      .object({
+        method: z.enum(['low_high', 'average', 'combined', 'gross']),
+        pct1: z.number({ error: 'Percent must be a number' }).int('Percent must be a whole number').min(0, 'Percent must be 0-100').max(100, 'Percent must be 0-100'),
+        pct2: z.number({ error: 'Percent must be a number' }).int('Percent must be a whole number').min(0, 'Percent must be 0-100').max(100, 'Percent must be 0-100'),
+      })
+      .nullable()
+      .default(null),
     /** Honor rule shown to players: carry at most this many clubs (null = no limit). */
     clubLimit: z.number().int().min(1).max(13).nullable().default(null),
     registrationDeadline: z.string().min(1, 'Registration deadline required'),

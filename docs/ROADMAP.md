@@ -88,7 +88,8 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
       no play-in, bracket drawn from the saved teams, commissioner enters results ("3&2") or forfeits, season points
       Average/Full like shamble (migration 0021). "Save result" also works for individual brackets.
 - [x] 8b. Team match scorecard, best ball: all four players score on one card; live "2 UP thru 12"; result from the signed card
-- [ ] 8c. Team match scorecard, scramble and alternate shot: one score per team (ask the commissioner for the team handicap rule)
+- [x] 8c. Team match scorecard, scramble and alternate shot: one score per team, team handicap chosen per event
+      (lower % + higher %, average × %, added together × %, or gross; defaults scramble 35/15, alt shot 50%), migration 0022
 - [ ] 9. World Cup pods: round-robin pods, then knockout
 - [ ] 10. Copy an event
 - [ ] 11. Field limit with waitlist

@@ -96,7 +96,7 @@ function MatchCard({ eventId, m, me, tees, defaultTee, onChange, teamMatch, team
           </a>
         </p>
       )}
-      {m.mine && (!teamMatch || teamMatch === 'best_ball') && m.kind === 'not_scheduled' && m.a && m.b && <StartMatchCard eventId={eventId} matchKey={m.key} tees={tees} defaultTee={defaultTee} onDone={onChange} me={me} team={!!teamMatch} />}
+      {m.mine && m.kind === 'not_scheduled' && m.a && m.b && <StartMatchCard eventId={eventId} matchKey={m.key} tees={tees} defaultTee={defaultTee} onDone={onChange} me={me} team={!!teamMatch} />}
     </article>
   );
 }

@@ -1,5 +1,5 @@
 'use client';
-import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, type StablefordTable } from '@hgt/scoring';
+import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, DEFAULT_TEAM_HCP, type StablefordTable } from '@hgt/scoring';
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -221,7 +221,10 @@ export default function EventForm({
         <section className="space-y-3 rounded border p-3">
           <label className="block">
             <span className="text-sm font-medium">Players</span>
-            <select className={input} value={ev.teamMatch ?? ''} onChange={(e) => set({ teamMatch: e.target.value === '' ? null : (e.target.value as 'best_ball' | 'scramble' | 'alt_shot') })}>
+            <select className={input} value={ev.teamMatch ?? ''} onChange={(e) => {
+              const teamMatch = e.target.value === '' ? null : (e.target.value as 'best_ball' | 'scramble' | 'alt_shot');
+              set({ teamMatch, teamHcp: teamMatch === 'scramble' || teamMatch === 'alt_shot' ? DEFAULT_TEAM_HCP[teamMatch] : null });
+            }}>
               <option value="">Individual (play-in, then bracket)</option>
               <option value="best_ball">Teams: best ball</option>
               <option value="scramble">Teams: scramble</option>
@@ -231,6 +234,45 @@ export default function EventForm({
           {ev.teamMatch && (
             <>
               <p className="text-sm text-gray-600">No play-in: make the teams on the event’s Teams page, then draw the bracket from them.</p>
+              {(ev.teamMatch === 'scramble' || ev.teamMatch === 'alt_shot') && (() => {
+                const rule = ev.teamHcp ?? DEFAULT_TEAM_HCP[ev.teamMatch];
+                const pct = (key: 'pct1' | 'pct2', label: string) => (
+                  <label className="block">
+                    <span className="text-sm font-medium">{label}</span>
+                    <input className={input} inputMode="numeric" value={Number.isNaN(rule[key]) ? '' : rule[key]}
+                      onChange={(e) => set({ teamHcp: { ...rule, [key]: e.target.value.trim() === '' ? NaN : Number(e.target.value) } })} />
+                  </label>
+                );
+                return (
+                  <div className="space-y-3">
+                    <label className="block">
+                      <span className="text-sm font-medium">Team handicap</span>
+                      <select className={input} value={rule.method}
+                        onChange={(e) => {
+                          const method = e.target.value as 'low_high' | 'average' | 'combined' | 'gross';
+                          const d = { low_high: { pct1: 35, pct2: 15 }, average: { pct1: 50, pct2: 0 }, combined: { pct1: 50, pct2: 0 }, gross: { pct1: 0, pct2: 0 } }[method];
+                          set({ teamHcp: { method, ...d } });
+                        }}>
+                        <option value="low_high">Lower % + higher %</option>
+                        <option value="average">Average × %</option>
+                        <option value="combined">Added together × %</option>
+                        <option value="gross">Gross (no strokes)</option>
+                      </select>
+                    </label>
+                    {rule.method === 'low_high' && (
+                      <div className="grid grid-cols-2 gap-3">
+                        {pct('pct1', 'Lower handicap %')}
+                        {pct('pct2', 'Higher handicap %')}
+                      </div>
+                    )}
+                    {(rule.method === 'average' || rule.method === 'combined') && pct('pct1', 'Percent')}
+                    <p className="text-sm text-gray-600">
+                      One score per team on each hole. Works from each player’s playing handicap (the Allowance % above applies first, so 100% is usual).
+                      Strokes between the teams follow Match strokes (Full or Off the low).
+                    </p>
+                  </div>
+                );
+              })()}
               <label className="block">
                 <span className="text-sm font-medium">Season points for each player</span>
                 <select className={input} value={ev.teamPoints ?? 'average'} onChange={(e) => set({ teamPoints: e.target.value === 'full' ? 'full' : 'average' })}>

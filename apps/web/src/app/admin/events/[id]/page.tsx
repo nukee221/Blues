@@ -113,6 +113,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       teamPoints: 'average',
       clubLimit: null,
       teamMatch: null,
+      teamHcp: null,
       registrationDeadline: '',
       rounds: [{ roundNumber: 1, teeId: '', playDate: null, kind: 'stroke' }],
     };
@@ -146,6 +147,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     scoresPerHole: event.scores_per_hole === 2 ? 2 : 1,
     teamPoints: event.team_points === 'full' ? 'full' : 'average',
     clubLimit: event.club_limit ?? null,
+    teamHcp: event.team_hcp_method ? { method: event.team_hcp_method, pct1: event.team_hcp_pct1 ?? 0, pct2: event.team_hcp_pct2 ?? 0 } : null,
     teamMatch: event.team_match === 'best_ball' || event.team_match === 'scramble' || event.team_match === 'alt_shot' ? event.team_match : null,
     registrationDeadline: event.registration_deadline ?? '',
     rounds: [...formRounds]

@@ -5,7 +5,7 @@ import { claimScorer, openGroup, saveScores, type GroupView } from '@/actions/sc
 import { unwrap } from '@/lib/actionResult';
 import { SC } from '@/lib/scorecardCodes';
 import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
-import { extraScored, holeAt, holeStableford, liveMatch, netOnHole, nextExtraHole, playOrder } from '@/lib/scorecardView';
+import { extraScored, holeAt, holeStableford, liveMatch, netOnHole, nextExtraHole, playOrder, scoreRows } from '@/lib/scorecardView';
 import { cardCompletion } from '@/lib/cardCompletion';
 import { formatHandicap } from '@/lib/handicapFormat';
 import Sign, { SignedBanner } from './Sign';
@@ -61,7 +61,7 @@ function withPending(view: GroupView, queue: ScoreQueue | null): Grid {
 
 function firstOpenHole(view: GroupView, grid: Grid): number {
   const order = playOrder(view.holes, view.startHole);
-  return order.find((i) => view.players.some((p) => !p.withdrawn && grid[p.id]?.[i] == null)) ?? order[0] ?? 0;
+  return order.find((i) => scoreRows(view).some((p) => !p.withdrawn && grid[p.id]?.[i] == null)) ?? order[0] ?? 0;
 }
 
 export default function Scorecard({ code, initial }: { code: string; initial: GroupView }) {
@@ -246,7 +246,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     let nett = 0;
     let n = 0;
     let pts = 0;
-    const ph = view.players.find((p) => p.id === pid)!.playingHandicap;
+    const ph = scoreRows(view).find((p) => p.id === pid)!.playingHandicap;
     view.holes.forEach((h, i) => {
       const g = grid[pid]?.[i];
       if (g == null) return;
@@ -396,7 +396,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
         {hole.number > 18 && <p className="text-base font-semibold">Extra hole: played as hole {((hole.number - 1) % 18) + 1}.</p>}
 
         <ul className="space-y-3">
-          {view.players.map((p) => {
+          {scoreRows(view).map((p) => {
             const gross = grid[p.id]?.[idx] ?? null;
             const { strokes, net: n } = netOnHole(gross, p.playingHandicap, hole, view.holes.length);
             const t = totals(p.id);
@@ -408,7 +408,9 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       {p.name}
                       {p.withdrawn && <span className="ml-2 rounded bg-silver-400 px-1.5 text-base text-navy-950">WD</span>}
                     </p>
-                    {view.sides && (
+                    {p.members ? (
+                      <p className="text-sm text-silver-300">{p.members.join(' & ')} · team score</p>
+                    ) : view.sides && (
                       <p className="eyebrow text-xs text-gold-400">{view.sides.find((sd) => sd.playerIds.includes(p.id))?.name}</p>
                     )}
                     <p className="text-sm font-semibold text-silver-300">
@@ -490,7 +492,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
           <div className="grid grid-cols-6 gap-2 p-2">
             {slots.map((i) => {
               const h = holeAt(view.holes, i);
-              const active = view.players.filter((p) => !p.withdrawn);
+              const active = scoreRows(view).filter((p) => !p.withdrawn);
               const done = active.length > 0 && active.every((p) => grid[p.id]?.[i] != null);
               const current = i === idx;
               return (

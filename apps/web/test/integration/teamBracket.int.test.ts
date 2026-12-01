@@ -129,3 +129,56 @@ describe('team match play bracket', () => {
     expect(r.ok ? null : r.code).toBe('invalid');
   });
 });
+
+describe('scramble team match card', () => {
+  let ev2: string;
+  const teams2: string[] = [];
+  beforeAll(async () => {
+    const { data: season } = await admin.from('seasons').select('id').limit(1).single();
+    const { data: tee } = await admin.from('tees').select('id').limit(1).single();
+    const { data: ev } = await admin
+      .from('events')
+      .insert({ season_id: season!.id, name: `INT scramble ${stamp}`, event_type: 'match_play', format: 'match_play', status: 'in_progress', handicap_mode: 'net', match_strokes: 'offLow', team_match: 'scramble' })
+      .select('id')
+      .single();
+    ev2 = ev!.id;
+    await admin.from('rounds').insert({ event_id: ev2, round_number: 1, tee_id: tee!.id, kind: 'stroke' });
+    for (let t = 0; t < 2; t++) {
+      const { data: team } = await admin.from('teams').insert({ event_id: ev2, name: `Scr ${t + 1}`, sort_order: t }).select('id').single();
+      teams2.push(team!.id);
+      await admin.from('team_members').insert([0, 1].map((k) => ({ team_id: team!.id, event_id: ev2, player_id: players[t * 2 + k] })));
+    }
+  });
+  afterAll(async () => {
+    await admin.from('events').delete().eq('id', ev2);
+  });
+
+  it('one score per team off the team handicap; signing records the winning team', async () => {
+    data(await drawTeamBracket(ev2));
+    h.me = { id: players[0]!, is_commissioner: false };
+    const final = data(await getBracketView(ev2)).matches.find((m) => m.round === 1)!;
+    data(await createMatchCard(ev2, final.key, null, null));
+    const { data: br } = await admin.from('brackets').select('id').eq('event_id', ev2).single();
+    const { data: bm } = await admin.from('bracket_matches').select('group_id').eq('bracket_id', br!.id).eq('match_key', final.key).single();
+    const gid = bm!.group_id as string;
+    // Team handicaps: 35% low + 15% high. Team A (10, 20) -> 3.5 + 3 = 6.5 -> 7. Team B (0, 0) -> 0.
+    const hcp = new Map([[players[0], 10], [players[1], 20], [players[2], 0], [players[3], 0]]);
+    for (const [pid, ph] of hcp) await admin.from('group_players').update({ playing_handicap: ph }).eq('group_id', gid).eq('player_id', pid);
+    const { data: card } = await admin.from('group_players').select('player_id').eq('group_id', gid);
+    expect(card).toHaveLength(4);
+    // Scores go on each team's first player (by name). Both teams make par everywhere: team A's 7 strokes
+    // (off the low: 7 vs 0) win the 7 hardest holes -> A wins.
+    const { data: names } = await admin.from('players').select('id, name').in('id', players.slice(0, 4));
+    const first = (ids: string[]) => [...ids].sort((x, y) => names!.find((n) => n.id === x)!.name.localeCompare(names!.find((n) => n.id === y)!.name))[0]!;
+    const aRow = first(players.slice(0, 2));
+    const bRow = first(players.slice(2, 4));
+    const { data: tee } = await admin.from('rounds').select('tee_id').eq('event_id', ev2).eq('round_number', 1).single();
+    const { data: holes } = await admin.from('holes').select('number, par').eq('tee_id', tee!.tee_id);
+    await admin.from('scores').insert((holes ?? []).flatMap((x) => [aRow, bRow].map((p) => ({ group_id: gid, player_id: p, hole: x.number, gross: x.par }))));
+    await admin.from('groups').update({ scorer_player_id: aRow }).eq('id', gid);
+    data(await adminSignCard(gid, aRow, 'scorer'));
+    expect(data(await adminSignCard(gid, bRow, 'attest'))).toEqual({ locked: true });
+    const decided = data(await getBracketView(ev2)).matches.find((m) => m.key === final.key)!;
+    expect(decided.winnerId).toBe(teams2[0]);
+  });
+});

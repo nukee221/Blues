@@ -46,7 +46,20 @@ export function holeAt(holes: HoleInfo[], slot: number): HoleInfo {
 }
 
 /** One side of a team match card: the team and its players on the card. */
-export type MatchSide = { teamId: string; name: string; playerIds: string[] };
+export type MatchSide = {
+  teamId: string;
+  name: string;
+  playerIds: string[];
+  /**
+   * Scramble / alternate shot: one ball per team. The team's score is entered on its first player
+   * (playerIds[0]) and plays off this team handicap. Absent = best ball (each player scores).
+   */
+  teamHandicap?: number;
+};
+
+/** The player whose row holds a one-ball team's score. */
+export const teamScorer = (side: MatchSide) => side.playerIds[0]!;
+export const oneBall = (sides: MatchSide[] | null | undefined) => !!sides && sides.length === 2 && sides.every((s) => s.teamHandicap !== undefined);
 
 type MatchInput = {
   players: { id: string; name: string; playingHandicap: number }[];
@@ -98,6 +111,19 @@ export function liveMatch(view: MatchInput, scores: Record<string, (number | nul
  * every player on the card has a score. Same playing order and extra holes as a two-player match.
  */
 function liveTeamMatch(view: MatchInput, sides: [MatchSide, MatchSide], scores: Record<string, (number | null)[]>): { state: MatchState; label: string } {
+  if (oneBall(sides)) {
+    // One ball per team: the teams' scores, team handicaps (full or off the low between the two teams).
+    const [aStrokes, bStrokes] = matchStrokes(sides[0].teamHandicap!, sides[1].teamHandicap!, view.matchStrokes);
+    const order1 = playOrder(view.holes, view.startHole);
+    const extras1 = extraScored(view.holes, scores);
+    const slots1 = [...order1, ...Array.from({ length: extras1 }, (_, k) => view.holes.length + k)];
+    const pick = (side: MatchSide) => slots1.map((i) => scores[teamScorer(side)]?.[i] ?? null);
+    const state1 = matchStatus(order1.map((i) => view.holes[i]!), pick(sides[0]), pick(sides[1]), aStrokes, bStrokes, {
+      allowExtraHoles: true,
+      extraHoles: Array.from({ length: extras1 }, (_, k) => holeAt(view.holes, view.holes.length + k)),
+    });
+    return { state: state1, label: matchLabel(state1, sides[0].name, sides[1].name) };
+  }
   const strokes = fourBallStrokes(view.players.map((p) => p.playingHandicap), view.matchStrokes);
   const strokesOf = new Map(view.players.map((p, i) => [p.id, strokes[i]!]));
   const order = playOrder(view.holes, view.startHole);
@@ -129,4 +155,21 @@ export function nextExtraHole(view: MatchInput & { kind: 'stroke' | 'match' }, s
   const extras = Math.max(shown, extraScored(view.holes, scores));
   if (m.state.thru !== view.holes.length + extras || extras >= 18) return null;
   return 19 + extras;
+}
+
+type RowPlayer = { id: string; name: string; playingHandicap: number; withdrawn?: boolean };
+
+/**
+ * The rows a scorecard enters scores on: every player, or for a one-ball team match (scramble,
+ * alternate shot) one row per team, held by the team's first player, named for the team and
+ * playing off the team handicap. `members` lists the team's players' names.
+ */
+export function scoreRows<P extends RowPlayer>(view: { players: P[]; sides?: MatchSide[] | null }): (P & { members?: string[] })[] {
+  if (!oneBall(view.sides)) return view.players;
+  const nameOf = new Map(view.players.map((p) => [p.id, p.name]));
+  return view.sides!.flatMap((s) => {
+    const p = view.players.find((x) => x.id === teamScorer(s));
+    if (!p) return [];
+    return [{ ...p, name: s.name, playingHandicap: s.teamHandicap!, withdrawn: false, members: s.playerIds.map((id) => nameOf.get(id) ?? 'Player') }];
+  });
 }

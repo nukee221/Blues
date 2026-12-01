@@ -9,3 +9,4 @@ export * from './points';
 export * from './standings';
 export * from './stableford';
 export * from './teams';
+export * from './teamHandicap';

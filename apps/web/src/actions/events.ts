@@ -26,10 +26,13 @@ type EventRow = {
   team_points: string;
   club_limit: number | null;
   team_match: string | null;
+  team_hcp_method: string | null;
+  team_hcp_pct1: number | null;
+  team_hcp_pct2: number | null;
   registration_deadline: string | null;
 };
 const EVENT_COLS =
-  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, registration_deadline';
+  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, registration_deadline';
 
 const effectiveKind = (format: string, roundNumber: number, kind: 'stroke' | 'match') =>
   format === 'match_play' && roundNumber === 1 ? 'stroke' : kind;
@@ -51,6 +54,7 @@ function snapshot(ev: Omit<EventRow, 'id' | 'status'>, rounds: Omit<RoundRow, 'i
     team_points: ev.team_points,
     club_limit: ev.club_limit,
     team_match: ev.team_match,
+    team_hcp: [ev.team_hcp_method, ev.team_hcp_pct1, ev.team_hcp_pct2],
     registration_deadline: ev.registration_deadline,
     rounds: [...rounds]
       .sort((a, b) => a.round_number - b.round_number)
@@ -77,6 +81,10 @@ function resultsChanges(current: EventRow, rounds: RoundRow[], e: EventParsed): 
   if ((scoring === 'best_ball' || scoring === 'shamble') && (current.scores_per_hole ?? 1) !== e.scoresPerHole) out.push('scores per hole');
   if ((current.team_points ?? 'average') !== e.teamPoints) out.push('team season points');
   if ((current.team_match ?? null) !== (e.format === 'match_play' ? e.teamMatch : null)) out.push('teams or individual');
+  {
+    const rule = e.format === 'match_play' && (e.teamMatch === 'scramble' || e.teamMatch === 'alt_shot') ? e.teamHcp : null;
+    if (JSON.stringify([current.team_hcp_method ?? null, current.team_hcp_pct1 ?? null, current.team_hcp_pct2 ?? null]) !== JSON.stringify([rule?.method ?? null, rule?.pct1 ?? null, rule?.pct2 ?? null])) out.push('team handicap');
+  }
   for (const r of e.rounds) {
     const prev = rounds.find((x) => x.round_number === r.roundNumber);
     if (!prev) continue; // a new round has no results yet
@@ -119,6 +127,10 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       team_points: e.teamPoints,
       club_limit: e.clubLimit,
       team_match: e.format === 'match_play' ? e.teamMatch : null,
+      ...(() => {
+        const rule = e.format === 'match_play' && (e.teamMatch === 'scramble' || e.teamMatch === 'alt_shot') ? e.teamHcp : null;
+        return { team_hcp_method: rule?.method ?? null, team_hcp_pct1: rule?.pct1 ?? null, team_hcp_pct2: rule?.pct2 ?? null };
+      })(),
       registration_deadline: e.registrationDeadline,
     };
     const roundRows = (eventId: string) =>

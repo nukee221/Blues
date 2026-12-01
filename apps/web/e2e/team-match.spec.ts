@@ -85,3 +85,49 @@ test('team best-ball match card: a team member starts it; the card shows the liv
   await page.goto(`/events/${ev!.id}/bracket`);
   await expect(page.getByTestId('match-status').first()).toHaveText(`${team1} 1 UP thru 2`);
 });
+
+test('scramble: team handicap setting; the match card has one row per team', async ({ browser }) => {
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: tee } = await admin.from('tees').select('id').limit(1).single();
+  const { data: players } = await admin.from('players').select('id, name').order('email').limit(4);
+  const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name: 'Scramble Match Play', event_type: 'match_play', format: 'match_play', status: 'in_progress', handicap_mode: 'net', match_strokes: 'offLow', team_match: 'scramble', registration_deadline: '2027-05-01T17:00:00Z' }).select('id').single();
+  await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-06-01', kind: 'stroke' });
+  const last = (n: string) => n.split(' ').pop();
+  const pairs = [[players![0]!, players![3]!], [players![1]!, players![2]!]];
+  for (const [t, pair] of pairs.entries()) {
+    const { data: team } = await admin.from('teams').insert({ event_id: ev!.id, name: pair.map((p) => last(p.name)).join('/'), sort_order: t }).select('id').single();
+    await admin.from('team_members').insert(pair.map((p) => ({ team_id: team!.id, event_id: ev!.id, player_id: p.id })));
+  }
+  const boss = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
+  boss.on('dialog', (d) => void d.accept());
+  await boss.goto(`/admin/events/${ev!.id}`);
+  await expect(boss.getByLabel('Team handicap')).toHaveValue('low_high');
+  await expect(boss.getByLabel('Lower handicap %')).toHaveValue('35');
+  await expect(boss.getByLabel('Higher handicap %')).toHaveValue('15');
+  if (process.env.SHOT_DIR) {
+    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.getByLabel('Players').scrollIntoViewIfNeeded();
+    await boss.screenshot({ path: `${process.env.SHOT_DIR}/scramble-setting.png` });
+  }
+  await boss.goto(`/admin/events/${ev!.id}/bracket`);
+  await boss.getByRole('button', { name: 'Draw bracket from teams' }).click();
+  await expect(boss.getByRole('status')).toHaveText('Bracket drawn');
+
+  const page = await (await phoneAs(browser, baseURL, 'player03@example.test')).newPage();
+  await page.goto(`/events/${ev!.id}/bracket`);
+  await page.getByRole('button', { name: 'Start match card' }).click();
+  await page.getByRole('button', { name: 'Create card and email all players' }).click();
+  await expect(page.getByText('Card created.')).toBeVisible();
+  const { data: rounds } = await admin.from('rounds').select('id').eq('event_id', ev!.id).eq('kind', 'match');
+  const { data: g } = await admin.from('groups').select('id, code').eq('round_id', rounds![0]!.id).single();
+  await page.goto(`/c/${g!.code}`);
+  const team1 = pairs[0]!.map((p) => last(p.name)).join('/');
+  const team2 = pairs[1]!.map((p) => last(p.name)).join('/');
+  await expect(page.getByText(team1, { exact: true })).toBeVisible();
+  await expect(page.getByText(team2, { exact: true })).toBeVisible();
+  await expect(page.getByText(`${pairs[0]![0]!.name} & ${pairs[0]![1]!.name} · team score`)).toBeVisible();
+  if (process.env.SHOT_DIR) {
+    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/scramble-card.png`, fullPage: true });
+  }
+});

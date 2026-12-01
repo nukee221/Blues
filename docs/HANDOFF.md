@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 8c, scramble and alternate-shot match cards
+## Where Batch 2 is (2026-12-01) — next: step 9, World Cup pods
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -148,7 +148,12 @@ bracket from the teams". Tests: `test/integration/teamBracket.int.test.ts`, `e2e
 member can start it; emails "all players"); `loadCard` gives `event.sides` (`matchSides` in `src/lib/cardData.ts`,
 players ordered by team); `liveMatch` with `sides` → `liveTeamMatch` (each side's best net, `fourBallStrokes`
 full/off-the-low across all four; a hole counts once all four scored); finalize records the winning TEAM id; attest
-= any player on the other side (signing.ts, Sign.tsx). 8c: scramble/alt-shot still refused ('team_event').
+= any player on the other side (signing.ts, Sign.tsx).
+**Step 8c done:** scramble / alternate shot (commissioner 2026-12-01: method customizable per event, strokes follow
+Match strokes, 2-person only). `teamHandicap` in `packages/scoring/src/teamHandicap.ts`; events.team_hcp_method/pct1/pct2
+(0022, null = format default). `loadCard` sets `side.teamHandicap`; the team's score is on its FIRST player by name
+(`teamScorer`); `scoreRows` shows one row per team on the card; `liveTeamMatch` one-ball path uses `matchStrokes`
+between the team handicaps. Tests: `test/teamHandicap.test.ts`, scorecardView, teamBracket.int, `e2e/team-match.spec.ts`.
 
 **Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration
@@ -170,7 +175,7 @@ Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match. **Waiting: 0022 team handicap** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others
