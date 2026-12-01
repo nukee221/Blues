@@ -254,7 +254,6 @@ followNotes.int, teamBracket.int (match note), `e2e/chat.spec.ts`. Ryder Cup seg
 token = old link stops). `TvLink` box on the admin event page (not match play / Ryder Cup). `/tv/[token]` is public
 (publicPaths) with no header (layout.tsx); `getTvBoard` in leaderboard.ts reads via the admin client: Total for 2+
 stroke rounds, else the round. TvBoardLive refreshes every 30 s and scrolls when the list is long. e2e `tv.spec.ts`.
-Waiting: 0033 TV link.
 
 **Step 9 (Batch 3 review) done:** all suites pass (typecheck, build, unit 742, integration, database 12 files incl. new
 `supabase/tests/batch3_privacy.test.sql`, phone rehearsal 43). Fix: `toggleReaction` only on a message the player can
@@ -265,7 +264,7 @@ Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link. Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others
