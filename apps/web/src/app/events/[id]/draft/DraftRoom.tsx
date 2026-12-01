@@ -49,7 +49,10 @@ export default function DraftRoom({ initial }: { initial: DraftView }) {
       <ol className="mt-1 space-y-1">
         {v[t].map((id, i) => (
           <li key={id} className="flex items-baseline justify-between gap-2 text-sm">
-            <span className="truncate font-semibold text-white">{name(id)}</span>
+            <span className="min-w-0">
+              <span className="block truncate font-semibold text-white">{name(id)}</span>
+              <span className="block text-xs text-silver-400">Index {formatHandicap(v.index[id])}</span>
+            </span>
             <span className="shrink-0 text-xs text-silver-400">{i === 0 ? 'Captain' : `#${v.pickNoOf[id]}`}</span>
           </li>
         ))}

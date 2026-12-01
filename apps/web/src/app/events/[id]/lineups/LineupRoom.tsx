@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, useTransition } from 'react';
 import { getLineupView, makeRyderGroups, submitLineup, undoLineup, type LineupView } from '@/actions/ryderLineups';
+import { formatHandicap } from '@/lib/handicapFormat';
 
 const POLL_MS = 5000;
 const LABEL = { red: 'Red', blue: 'Blue' } as const;
@@ -47,6 +48,8 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
   }
 
   const name = (id: string | null) => (id ? v.names[id] ?? 'Player' : '—');
+  /** "Alex Turner (8.4)": name with handicap index. */
+  const withIdx = (id: string | null) => (id ? `${name(id)} (${formatHandicap(v.index[id])})` : '—');
   if (!v.draftDone || !v.state) {
     return <p className="card-dark p-4 text-silver-300">Lineups open once the draft is complete.</p>;
   }
@@ -68,13 +71,13 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
           <div className="mt-1 grid grid-cols-2 gap-2 text-sm">
             <div>
               <p className={`font-label font-semibold uppercase ${TEXT[v.first]}`}>{LABEL[v.first]}</p>
-              <p className="font-semibold text-white">{name(x.firstA)}</p>
-              <p className="font-semibold text-white">{name(x.firstB)}</p>
+              <p className="font-semibold text-white">{withIdx(x.firstA)}</p>
+              <p className="font-semibold text-white">{withIdx(x.firstB)}</p>
             </div>
             <div>
               <p className={`font-label font-semibold uppercase ${TEXT[v.second]}`}>{LABEL[v.second]}</p>
-              <p className="font-semibold text-white">{x.secondA ? name(x.secondA) : 'To answer'}</p>
-              <p className="font-semibold text-white">{x.secondB ? name(x.secondB) : ''}</p>
+              <p className="font-semibold text-white">{x.secondA ? withIdx(x.secondA) : 'To answer'}</p>
+              <p className="font-semibold text-white">{x.secondB ? withIdx(x.secondB) : ''}</p>
             </div>
           </div>
           {x.secondA && (
@@ -110,17 +113,17 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
               }}
             >
               <label className="eyebrow block text-silver-300">
-                {s.turn === 'first' ? 'Player 1' : `Plays ${name(current?.firstA ?? null)} in the singles`}
+                {s.turn === 'first' ? 'Player 1' : `Plays ${withIdx(current?.firstA ?? null)} in the singles`}
                 <select aria-label={s.turn === 'first' ? 'Player 1' : 'Singles v first player'} className={field} value={a} onChange={(e) => setA(e.target.value)}>
                   <option value="">Choose…</option>
-                  {left.filter((p) => p !== b).map((p) => <option key={p} value={p}>{name(p)}</option>)}
+                  {left.filter((p) => p !== b).map((p) => <option key={p} value={p}>{withIdx(p)}</option>)}
                 </select>
               </label>
               <label className="eyebrow block text-silver-300">
-                {s.turn === 'first' ? 'Player 2' : `Plays ${name(current?.firstB ?? null)} in the singles`}
+                {s.turn === 'first' ? 'Player 2' : `Plays ${withIdx(current?.firstB ?? null)} in the singles`}
                 <select aria-label={s.turn === 'first' ? 'Player 2' : 'Singles v second player'} className={field} value={b} onChange={(e) => setB(e.target.value)}>
                   <option value="">Choose…</option>
-                  {left.filter((p) => p !== a).map((p) => <option key={p} value={p}>{name(p)}</option>)}
+                  {left.filter((p) => p !== a).map((p) => <option key={p} value={p}>{withIdx(p)}</option>)}
                 </select>
               </label>
               <button type="submit" disabled={pending || !a || !b} className="btn-red w-full disabled:opacity-50">

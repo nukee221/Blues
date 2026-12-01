@@ -61,6 +61,7 @@ test('Ryder Cup draft room: the commissioner starts it, the captain on the clock
   await captain.goto(`/events/${ev!.id}/draft`);
   await expect(captain.getByRole('status')).toContainText('your pick');
   await expect(captain.getByRole('region', { name: 'Red team' })).toContainText(red.name); // names readable by a regular player
+  await expect(captain.getByRole('region', { name: 'Red team' })).toContainText('Index'); // handicaps in the team lists
   const first = captain.getByRole('region', { name: 'Available players' }).getByRole('listitem').first();
   const picked = (await first.locator('span.block').first().textContent())!.trim();
   await first.getByRole('button', { name: 'Pick' }).click();
@@ -105,6 +106,7 @@ test('Ryder Cup lineups: Blue sends a pair; the Red captain sees it and answers 
   const rc = await (await phoneAs(browser, baseURL, 'player04@example.test')).newPage();
   await rc.goto(`/events/${ev!.id}/lineups`);
   await expect(rc.getByRole('region', { name: 'Tee time 1' })).toContainText('To answer');
+  await expect(rc.getByRole('region', { name: 'Tee time 1' })).toContainText(/\(\+?\d+(\.\d)?\)/); // handicaps next to names
   await expect(rc.getByLabel('Singles v first player')).toBeVisible();
   if (process.env.SHOT_DIR) {
     await rc.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });

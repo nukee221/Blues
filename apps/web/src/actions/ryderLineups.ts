@@ -141,6 +141,8 @@ export type LineupView = {
   grouped: boolean;
   captains: { red: string | null; blue: string | null };
   names: Record<string, string>;
+  /** Handicap index of each player (shown to everyone, as on Standings). */
+  index: Record<string, number | null>;
   me: string;
   isCommissioner: boolean;
 };
@@ -155,7 +157,12 @@ export async function getLineupView(eventId: string): Promise<ActionResult<Lineu
     const { data: people } = ids.length ? await supabase.from('public_players').select('id, name').in('id', ids) : { data: [] };
     const names: Record<string, string> = {};
     for (const p of (people ?? []) as { id: string; name: string }[]) names[p.id] = p.name;
+    // The index through the service role: a player may read only their own players row.
+    const { data: idx } = ids.length ? await createAdminClient().from('players').select('id, handicap_index').in('id', ids) : { data: [] };
+    const index: Record<string, number | null> = {};
+    for (const p of (idx ?? []) as { id: string; handicap_index: number | string | null }[]) index[p.id] = p.handicap_index == null ? null : Number(p.handicap_index);
     return {
+      index,
       eventId: id,
       eventName: c.ev.name,
       draftDone: !!c.draft?.done,
