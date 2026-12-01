@@ -117,7 +117,7 @@ Next:
    ("Invalid API key") or Supabase's email send ("[login] magic link send failed: …"). Also confirm
    Supabase Authentication > URL Configuration: Site URL https://blues-web.vercel.app and redirect
    https://blues-web.vercel.app/auth/callback.
-2. Stage 4: Resend + email on golfformatclub.com (RUNBOOK part 4), then set RESEND_API_KEY and MAIL_FROM.
+2. DONE 2026-12-01: email through Resend from noreply@golfformatclub.com (app + Supabase SMTP). Rotate the Resend key once (see DEPLOY-CHECKLIST step B).
 3. Reminder timer: pg_cron + pg_net with CRON_SECRET (RUNBOOK part 3).
 4. Never ask for keys in chat; the commissioner types them into Vercel/Supabase.
 

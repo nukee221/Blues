@@ -72,7 +72,15 @@ missing, (3) calls Supabase `signInWithOtp` to email the link.
 
 Don't tap "send" more than two or three times an hour while Supabase's built-in email is in use.
 
-### Step B: email on golfformatclub.com (RUNBOOK part 4)
+### Step B: email on golfformatclub.com (RUNBOOK part 4) — DONE 2026-12-01
+Resend domain `golfformatclub.com` verified; Vercel has `RESEND_API_KEY` and
+`MAIL_FROM` = `Huntsville Golf Tour <noreply@golfformatclub.com>`; Supabase custom SMTP uses Resend
+(sender `noreply@golfformatclub.com`, name Huntsville Golf Tour).
+- [ ] Confirm a sign-in link arrives from noreply@golfformatclub.com, and one for a second commissioner.
+- [ ] Replace the Resend key (it appeared in screenshots on the builder's computer): new key in Resend →
+      Vercel `RESEND_API_KEY` + redeploy → Supabase SMTP password → test sign-in → delete the old key.
+
+Original steps, for reference:
 
 1. Sign up at **resend.com**. **Domains > Add domain**: use a sending subdomain such as
    `mail.golfformatclub.com` (or the root domain).
