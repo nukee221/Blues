@@ -107,7 +107,8 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [x] 14. Printable tee sheets and scorecards; check-in list: "Print tee sheet, scorecards, check-in list" on the round groups
       page; one scorecard per group per page (par, SI, stroke dots, group code); browser print or Save as PDF
 - [ ] 15. Phone-number login (text code) — ON HOLD (commissioner, 2026-12-01): not doing the text option yet
-- [ ] 15b. Shamble/Stableford hole-by-hole points grid on the leaderboard (1–9, OUT, 10–18, IN, coloured cells) — wanted, later
+- [x] 15b. Hole-by-hole points grid: on Stableford, quota and shamble round boards, tap a name to open 1–9 + OUT and
+      10–18 + IN, coloured (green better than par, orange bogey, red no points)
 - [ ] 16. Batch 2 review + fixes
 
 ## Batch 3 — summer 2027, before the Ryder Cup

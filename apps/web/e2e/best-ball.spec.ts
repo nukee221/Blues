@@ -134,6 +134,9 @@ test('shamble: the round board ranks teams by most Stableford points', async ({ 
   await expect(body.nth(1)).toContainText(`${last(c!.name)}/${last(d!.name)}`);
   await expect(page.getByText('Net shamble (teams, most points)')).toBeVisible();
   await expect(page.getByRole('columnheader', { name: 'Pts' })).toBeVisible();
+  // Tap the leading team: its points by hole open under the row.
+  await page.getByRole('button', { name: /show points by hole$/ }).first().click();
+  await expect(page.getByLabel(/: points by hole$/)).toContainText('OUT');
   const shoot = async (name: string) => {
     if (!process.env.SHOT_DIR) return;
     await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });

@@ -1,6 +1,7 @@
 'use client';
 import { Avatar } from '@/components/Avatar';
 import { TeamAvatars, TeamName } from '@/components/TeamAvatars';
+import HolePointsGrid from '@/components/HolePointsGrid';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
 import { getRoundLeaderboard, type RoundLeaderboard } from '@/actions/leaderboard';
@@ -13,6 +14,8 @@ const POLL_MS = 20_000; // fallback when realtime is unavailable
 export default function Live({ roundId, initial }: { roundId: string; initial: RoundLeaderboard }) {
   const [board, setBoard] = useState(initial);
   const [stale, setStale] = useState(false);
+  /** The row whose hole-by-hole points are open (points formats). */
+  const [open, setOpen] = useState<string | null>(null);
   const inflight = useRef(false);
 
   useEffect(() => {
@@ -56,13 +59,14 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
   const quota = board.scoring === 'quota';
   const shamble = board.scoring === 'shamble';
   const sf = board.scoring === 'stableford' || quota || shamble;
+  const tapHint = board.parPoints != null && rows.some((r) => r.holePoints && r.thru > 0);
   const teams = board.scoring === 'best_ball' || shamble;
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}
+        {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}{tapHint ? ' · tap a name for points by hole' : ''}
       </p>
       {rows.length === 0 ? (
         <p className="text-silver-300">{teams ? 'No teams in this round yet.' : 'No players in this round yet.'}</p>
@@ -89,7 +93,24 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
                     </span>
                   </td>
                   <td className="w-full max-w-0 px-2 py-2 font-semibold text-white">
-                    <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      className={`flex min-w-0 items-center gap-2 ${r.holePoints && board.parPoints != null && r.thru > 0 ? 'cursor-pointer' : ''}`}
+                      {...(r.holePoints && board.parPoints != null && r.thru > 0
+                        ? {
+                            role: 'button',
+                            tabIndex: 0,
+                            'aria-expanded': open === r.playerId,
+                            'aria-label': `${r.name}: ${open === r.playerId ? 'hide' : 'show'} points by hole`,
+                            onClick: () => setOpen(open === r.playerId ? null : r.playerId),
+                            onKeyDown: (e: React.KeyboardEvent) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setOpen(open === r.playerId ? null : r.playerId);
+                              }
+                            },
+                          }
+                        : {})}
+                    >
                       {r.members ? <TeamAvatars members={r.members} /> : <Avatar playerId={r.playerId} name={r.name} photoVersion={r.photoVersion} size={32} />}
                       <span className="min-w-0">
                         <span className={`block ${r.members ? 'leading-tight' : 'truncate'}`}>
@@ -111,6 +132,13 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
                   {!shamble && <td className="px-1.5 py-3 text-right tabular-nums text-silver-300">{r.thru === 0 ? '-' : r.gross}</td>}
                   <td className="w-6 px-1 py-3 text-center font-bold text-gold-400" aria-label={r.signed ? 'Card signed' : undefined}>{r.signed ? '✓' : ''}</td>
                 </tr>
+                {open === r.playerId && r.holePoints && board.parPoints != null && (
+                  <tr className="border-b border-white/10 bg-navy-900">
+                    <td colSpan={6}>
+                      <HolePointsGrid holePoints={r.holePoints} parPoints={board.parPoints} label={r.name} />
+                    </td>
+                  </tr>
+                )}
               </RowWithCut>
             ))}
           </tbody>

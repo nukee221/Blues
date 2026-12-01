@@ -27,6 +27,8 @@ export type BoardRow = LeaderboardRow & {
   /** Quota events: the player's quota and points earned so far (null otherwise). */
   quota: number | null;
   quotaPoints: number | null;
+  /** Points formats: points per hole (index = hole − 1), null where not played. */
+  holePoints?: (number | null)[];
   /** Best ball: the row is a team (playerId = team id, name "Smith/Edwards"). */
   members?: TeamMemberView[];
   /** Best ball: the players' playing handicaps, "9,14". */
@@ -40,6 +42,8 @@ export type RoundLeaderboard = {
   roundNumber: number;
   mode: 'gross' | 'net';
   scoring: Scoring;
+  /** Points formats: the points for a par (colours the hole-by-hole grid); null in stroke play. */
+  parPoints: number | null;
 };
 export type Scoring = 'strokes' | 'stableford' | 'quota' | 'best_ball' | 'shamble';
 
@@ -128,10 +132,13 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
       const rows: BoardRow[] = teamBoardRows(teams, people, playInCards(members, scores), tee, mode, perHole, scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD) : null).map((t) => ({
         ...t, advancing: false, quota: null, quotaPoints: null,
       }));
-      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring };
+      const parPoints = scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD).par : null;
+      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints };
     }
     const pointsOf = new Map<string, number>();
     const quotaOf = new Map<string, { quota: number; points: number }>();
+    const holesOf = new Map<string, (number | null)[]>();
+    let parPoints: number | null = null;
     let board = strokeBoard;
     if (scoring === 'stableford') {
       // Most points first: re-rank the same rows by Stableford points.
@@ -140,16 +147,22 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
       const sf = stablefordLeaderboard(cards, tee, mode, table);
       const byId = new Map(strokeBoard.map((r) => [r.playerId, r]));
       board = sf.map((r) => ({ ...byId.get(r.playerId)!, position: r.position, tied: r.tied }));
-      for (const r of sf) pointsOf.set(r.playerId, r.points);
+      parPoints = table.par;
+      for (const r of sf) {
+        pointsOf.set(r.playerId, r.points);
+        holesOf.set(r.playerId, r.holePoints);
+      }
       for (const r of stablefordLeaderboard(playInCards(members.filter((m) => m.withdrawn), scores), tee, mode, table)) pointsOf.set(r.playerId, r.points);
     } else if (scoring === 'quota') {
       // Best result (points − quota) first; points come from gross scores.
       const table = (event.stableford_points as StablefordTable | null) ?? DEFAULT_QUOTA;
+      parPoints = table.par;
       const q = quotaLeaderboard(playInCards(members.filter((m) => !m.withdrawn), scores), tee, table);
       const byId = new Map(strokeBoard.map((r) => [r.playerId, r]));
       board = q.map((r) => ({ ...byId.get(r.playerId)!, position: r.position, tied: r.tied }));
       for (const r of [...q, ...quotaLeaderboard(playInCards(members.filter((m) => m.withdrawn), scores), tee, table)]) {
         pointsOf.set(r.playerId, r.result);
+        holesOf.set(r.playerId, r.holePoints);
         quotaOf.set(r.playerId, { quota: r.quota, points: r.points });
       }
     }
@@ -181,9 +194,10 @@ export async function getRoundLeaderboard(roundId: string): Promise<ActionResult
       points: scoring !== 'strokes' ? (pointsOf.get(r.playerId) ?? 0) : null,
       quota: quotaOf.get(r.playerId)?.quota ?? null,
       quotaPoints: quotaOf.get(r.playerId)?.points ?? null,
+      ...(holesOf.has(r.playerId) ? { holePoints: holesOf.get(r.playerId) } : {}),
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
-    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring };
+    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints };
   });
 }
 

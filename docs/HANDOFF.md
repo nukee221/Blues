@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 15b, hole-by-hole points grid (15 is on hold)
+## Where Batch 2 is (2026-12-01) — next: step 16, Batch 2 review + fixes (15 is on hold)
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -187,6 +187,8 @@ cards, audits. `HandicapOverrides` box on the admin event page. Tests: handicapO
 changed boxes through admin_edit_score (audit entity 'score', after.group_id). e2e `score-sheet.spec.ts`. No migration.
 **Step 14 done:** `/admin/events/[id]/rounds/[roundId]/print?sheet=tee|cards|checkin` (PrintButton → window.print()); print CSS at the
 end of globals.css (`.no-print`, `.print-page` page breaks; header/tab bar hidden). `src/lib/printSheets.ts`. e2e `print.spec.ts` (saves PDFs with SHOT_DIR).
+**Step 15b done:** BoardRow.holePoints + RoundLeaderboard.parPoints (leaderboard.ts; shamble via teamBoardRows); `HolePointsGrid`
+(tap-to-open row in Live.tsx), `src/lib/holePoints.ts` (pointsTone, nines). e2e `hole-points.spec.ts` + shamble tap in best-ball.spec.
 **Form change (commissioner 2026-12-01):** "Individual or teams" + "Players per team" + "Let players pick their partner"
 are on the event form (events.team_size, events.partner_choice; schema teamSize/partnerChoice). Teams → Scoring offers only
 best ball / shamble, match play shows "Team format"; Individual → only individual formats. A team format needs a team size.
