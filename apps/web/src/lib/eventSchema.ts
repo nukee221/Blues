@@ -20,7 +20,11 @@ export const eventSchema = z
     handicapBasis: z.enum(['index', 'course']).default('index'),
     matchStrokes: z.enum(['full', 'offLow']),
     /** Stroke-format events only: count strokes, or Stableford points (most wins). */
-    scoring: z.enum(['strokes', 'stableford', 'quota']).default('strokes'),
+    scoring: z.enum(['strokes', 'stableford', 'quota', 'best_ball']).default('strokes'),
+    /** Best ball: scores that count on each hole. */
+    scoresPerHole: z.union([z.literal(1), z.literal(2)]).default(1),
+    /** Team events: each player gets the average of the places the team covers, or the team place's full points. */
+    teamPoints: z.enum(['average', 'full']).default('average'),
     /** Stableford points table; null = the tour default (8/6/4/2/1/0/0). */
     stablefordPoints: z
       .object({

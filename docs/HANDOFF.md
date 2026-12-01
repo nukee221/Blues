@@ -111,7 +111,7 @@ no per-step reviewer (one review per batch).
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
 - Never ask for keys in chat; they are typed into Vercel/Supabase by the commissioner or Builder.
 
-## Where Batch 2 is (2026-12-01) — next: step 5, best ball
+## Where Batch 2 is (2026-12-01) — next: step 5b, best ball on the leaderboards
 Done: log out button; sign-in confirm page (Builder); page frame follows in-app navigation (fixed
 white-on-white on admin pages) + `e2e/contrast.spec.ts` sweep of every page; step 1 36-hole Total
 leaderboard (`src/lib/eventBoard.ts`, `EventLive.tsx`); step 2 Stableford and step 3 Quota
@@ -122,7 +122,16 @@ finalize in `src/lib/pointsCore.ts`); step 4 Teams (`teams`, `team_members`, eve
 partner picks (`partner_requests`, events.partner_choice; `PartnerPicker` on the event page;
 "Players' picks" draw).
 
-**Step 5, best ball (next):** a team format using the event's saved teams. Plan:
+**Step 5a done:** `bestBallLeaderboard` and `teamAwardPoints` in `packages/scoring/src/teams.ts`;
+migration 0018 (scoring 'best_ball', events.scores_per_hole 1|2, events.team_points 'average'|'full');
+event form settings; finalize in `src/lib/pointsCore.ts` ranks teams over every stroke round (a team's
+players may be in different groups; a hole counts once every player still in has a score) and awards
+players. Tests: `test/teams.test.ts` (scoring), `test/integration/bestBall.int.test.ts`, `e2e/best-ball.spec.ts`.
+Until 5b the leaderboards still show players one by one for best-ball events.
+**Step 5b (next):** `src/actions/leaderboard.ts` + `Live.tsx`/`EventLive.tsx` show teams for 'best_ball' using
+`bestBallLeaderboard` (per round) and team totals (Total tab).
+
+**Original plan for step 5:** a team format using the event's saved teams. Plan:
 - Scoring choice "Best ball" on stroke events (add 'best_ball' to events.scoring in a new migration
   0018; keep Stableford/quota as is). Setting: scores that count per hole, 1 or 2
   (new column, e.g. events.scores_per_hole int default 1). Net or gross from the event's handicap
@@ -141,8 +150,8 @@ partner picks (`partner_requests`, events.partner_choice; `PartnerPicker` on the
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
-security-definer function callable by signed-in users: expected, same as the other visibility helpers). Update this
-line after each one.
+security-definer function callable by signed-in users: expected, same as the other visibility helpers).
+**Waiting: 0018 best ball** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

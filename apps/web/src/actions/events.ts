@@ -22,10 +22,12 @@ type EventRow = {
   match_strokes: string;
   scoring: string;
   stableford_points: unknown;
+  scores_per_hole: number;
+  team_points: string;
   registration_deadline: string | null;
 };
 const EVENT_COLS =
-  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, registration_deadline';
+  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, registration_deadline';
 
 const effectiveKind = (format: string, roundNumber: number, kind: 'stroke' | 'match') =>
   format === 'match_play' && roundNumber === 1 ? 'stroke' : kind;
@@ -43,6 +45,8 @@ function snapshot(ev: Omit<EventRow, 'id' | 'status'>, rounds: Omit<RoundRow, 'i
     match_strokes: ev.match_strokes,
     scoring: ev.scoring,
     stableford_points: ev.stableford_points,
+    scores_per_hole: ev.scores_per_hole,
+    team_points: ev.team_points,
     registration_deadline: ev.registration_deadline,
     rounds: [...rounds]
       .sort((a, b) => a.round_number - b.round_number)
@@ -65,7 +69,9 @@ function resultsChanges(current: EventRow, rounds: RoundRow[], e: EventParsed): 
   if (current.match_strokes !== e.matchStrokes) out.push('match strokes');
   const scoring = e.format === 'match_play' ? 'strokes' : e.scoring;
   if ((current.scoring ?? 'strokes') !== scoring) out.push('scoring');
-  if (JSON.stringify(current.stableford_points ?? null) !== JSON.stringify(scoring !== 'strokes' ? e.stablefordPoints : null)) out.push('Stableford points');
+  if (JSON.stringify(current.stableford_points ?? null) !== JSON.stringify(scoring === 'stableford' || scoring === 'quota' ? e.stablefordPoints : null)) out.push('Stableford points');
+  if (scoring === 'best_ball' && (current.scores_per_hole ?? 1) !== e.scoresPerHole) out.push('scores per hole');
+  if ((current.team_points ?? 'average') !== e.teamPoints) out.push('team season points');
   for (const r of e.rounds) {
     const prev = rounds.find((x) => x.round_number === r.roundNumber);
     if (!prev) continue; // a new round has no results yet
@@ -103,7 +109,9 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       handicap_basis: e.handicapBasis,
       match_strokes: e.matchStrokes,
       scoring: e.format === 'match_play' ? 'strokes' : e.scoring,
-      stableford_points: e.format === 'match_play' || e.scoring === 'strokes' ? null : e.stablefordPoints,
+      stableford_points: e.format !== 'match_play' && (e.scoring === 'stableford' || e.scoring === 'quota') ? e.stablefordPoints : null,
+      scores_per_hole: e.scoresPerHole,
+      team_points: e.teamPoints,
       registration_deadline: e.registrationDeadline,
     };
     const roundRows = (eventId: string) =>

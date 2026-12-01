@@ -76,7 +76,9 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [x] 4. Teams for an event: Teams page (draw balanced or random, 2–4 per team, auto names like Smith/Edwards, rename, move players), migration 0016
 - [x] 4b. Partner picks: commissioner turns them on (Teams page); registered players choose a partner on the
       event page; "Players' picks" draw keeps pairs together and reports picks it cannot meet (migration 0017)
-- [ ] 5. Best ball (team): best N net/gross scores per hole count
+- [x] 5a. Best ball (team) setting and season points: Scoring "Best ball", 1 or 2 scores per hole, season points
+      Average or Full; finalize ranks teams (best N net/gross per hole) and awards each player (migration 0018)
+- [ ] 5b. Best ball on the leaderboards: round and Total boards list teams ("Smith/Edwards", handicaps "9,14")
 - [ ] 6. Shamble as the tour runs it (rules in `docs/formats/shamble.md`): teams of 2, net at a typed-in %
       (or gross), 1 or 2 scores per hole, Stableford 8/6/4/2/1/0, counts toward FedExCup
       (each player gets the average of the places the team covers, or the team place's full points)

@@ -8,6 +8,9 @@ import {
   strokePlayLeaderboard,
   stablefordLeaderboard,
   quotaLeaderboard,
+  bestBallLeaderboard,
+  teamAwardPoints,
+  type TeamPlacing,
   DEFAULT_STABLEFORD,
   DEFAULT_QUOTA,
   type StablefordTable,
@@ -36,6 +39,8 @@ export type PointsEvent = {
   handicap_mode: 'gross' | 'net' | null;
   scoring?: string | null;
   stableford_points?: unknown;
+  scores_per_hole?: number | null;
+  team_points?: string | null;
 };
 export type Computed = { playerId: string; points: number };
 export type AwardRow = { player_id: string; points: number; override: boolean };
@@ -43,7 +48,7 @@ export type AwardRow = { player_id: string; points: number; override: boolean };
 export async function loadPointsEvent(admin: SupabaseClient, eventId: string): Promise<PointsEvent> {
   const { data, error } = await admin
     .from('events')
-    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points')
+    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points, scores_per_hole, team_points')
     .eq('id', eventId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -126,13 +131,24 @@ async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<P
     return tees.get(id)!;
   };
 
+  const bestBall = ev.scoring === 'best_ball';
+  const teams = bestBall ? await eventTeams(admin, ev.id) : [];
   const totals = new Map<string, number>();
   const out = new Set<string>();
   for (const [k, round] of roundList.entries()) {
     const tee = await teeOf(round.tee_id);
     const inRound = new Set(groupList.filter((g) => g.round_id === round.id).map((g) => g.id));
     const complete = new Map<string, number>();
-    for (const gid of inRound) {
+    if (bestBall) {
+      // Teams' players may be in different groups: one board over every card in the round.
+      // Keys are team ids here; a team is placed with every hole finished in every round.
+      const cards = [...inRound].flatMap((gid) => playInCards(members.filter((m) => m.group_id === gid && !m.withdrawn), scoresOf.get(gid) ?? []));
+      const perHole = ev.scores_per_hole === 2 ? 2 : 1;
+      for (const r of bestBallLeaderboard(teams, cards, tee, mode, perHole)) {
+        if (r.thru === tee.holes.length) complete.set(r.teamId, r.strokes);
+      }
+    }
+    for (const gid of bestBall ? [] : inRound) {
       const ms = members.filter((m) => m.group_id === gid);
       for (const m of ms) if (m.withdrawn) out.add(m.player_id);
       const cards = playInCards(ms.filter((m) => !m.withdrawn), scoresOf.get(gid) ?? []);
@@ -159,8 +175,18 @@ async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<P
       else if (k > 0) totals.set(p, totals.get(p)! + t);
     }
   }
-  for (const p of out) totals.delete(p);
+  if (!bestBall) for (const p of out) totals.delete(p);
   return rankWithTies([...totals.entries()], ([, t]) => t).map(({ item, position, tied }) => ({ playerId: item[0], position, tied }));
+}
+
+/** The event's teams with their players (service role). */
+async function eventTeams(admin: SupabaseClient, eventId: string): Promise<{ teamId: string; playerIds: string[] }[]> {
+  const { data, error } = await admin.from('team_members').select('team_id, player_id').eq('event_id', eventId);
+  if (error) throw new Error(error.message);
+  const byTeam = new Map<string, string[]>();
+  for (const m of (data ?? []) as { team_id: string; player_id: string }[]) byTeam.set(m.team_id, [...(byTeam.get(m.team_id) ?? []), m.player_id]);
+  if (byTeam.size === 0) throw new ActionError(ACT.noGroups, 'The event has no teams');
+  return [...byTeam.entries()].map(([teamId, playerIds]) => ({ teamId, playerIds }));
 }
 
 /** The awards the event earns now (no DB writes). Throws 'bracket_incomplete' / 'cards_unsigned'. */
@@ -170,6 +196,13 @@ export async function computeAwards(
 ): Promise<{ awards: Computed[]; table: number[]; source: 'season' | 'default' }> {
   const placings = ev.format === 'match_play' ? await bracketPlacings(admin, ev) : await strokePlacings(admin, ev);
   const { table, source } = await eventTable(admin, ev);
+  if (ev.format !== 'match_play' && ev.scoring === 'best_ball') {
+    // Placings are teams here (strokePlacings keys best ball by team id).
+    const teams = await eventTeams(admin, ev.id);
+    const teamPlacings: TeamPlacing[] = placings.map((p) => ({ teamId: p.playerId, position: p.position }));
+    const members = Object.fromEntries(teams.map((t) => [t.teamId, t.playerIds]));
+    return { awards: teamAwardPoints(teamPlacings, members, table, ev.team_points === 'full' ? 'full' : 'average'), table, source };
+  }
   return { awards: awardPoints(placings, table), table, source };
 }
 

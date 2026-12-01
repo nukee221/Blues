@@ -158,12 +158,13 @@ export default function EventForm({
             <span className="text-sm font-medium">Scoring</span>
             <select className={input} value={ev.scoring ?? 'strokes'}
               onChange={(e) => {
-                const scoring = e.target.value as 'strokes' | 'stableford' | 'quota';
+                const scoring = e.target.value as 'strokes' | 'stableford' | 'quota' | 'best_ball';
                 set({ scoring, stablefordPoints: scoring === 'stableford' ? DEFAULT_STABLEFORD : scoring === 'quota' ? DEFAULT_QUOTA : null });
               }}>
               <option value="strokes">Stroke play (fewest strokes)</option>
               <option value="stableford">Stableford (most points)</option>
               <option value="quota">Quota (points vs 36 − handicap)</option>
+              <option value="best_ball">Best ball (teams, fewest strokes)</option>
             </select>
           </label>
           {(ev.scoring === 'stableford' || ev.scoring === 'quota') && (
@@ -183,6 +184,32 @@ export default function EventForm({
                   </label>
                 ))}
               </div>
+            </div>
+          )}
+          {ev.scoring === 'best_ball' && (
+            <div className="space-y-3">
+              <p className="text-sm text-gray-600">
+                Teams come from the event’s Teams page. On each hole the team’s best {ev.handicapMode === 'net' ? 'net' : 'gross'} score{ev.scoresPerHole === 2 ? 's count' : ' counts'}.
+              </p>
+              <label className="block">
+                <span className="text-sm font-medium">Scores that count on each hole</span>
+                <select className={input} value={ev.scoresPerHole ?? 1} onChange={(e) => set({ scoresPerHole: Number(e.target.value) === 2 ? 2 : 1 })}>
+                  <option value={1}>1 (the best score)</option>
+                  <option value={2}>2 (the two best scores)</option>
+                </select>
+              </label>
+              <label className="block">
+                <span className="text-sm font-medium">Season points for each player</span>
+                <select className={input} value={ev.teamPoints ?? 'average'} onChange={(e) => set({ teamPoints: e.target.value === 'full' ? 'full' : 'average' })}>
+                  <option value="average">Average of the places the team covers</option>
+                  <option value="full">The team place’s full points</option>
+                </select>
+              </label>
+              <p className="text-sm text-gray-600">
+                {(ev.teamPoints ?? 'average') === 'average'
+                  ? 'Example: a team of 2 that wins covers 1st and 2nd, so each player gets the average of those points. Tied teams share the places they cover.'
+                  : 'Example: a team that wins gets 1st-place points for each player. Tied teams share the team places they cover.'}
+              </p>
             </div>
           )}
         </section>

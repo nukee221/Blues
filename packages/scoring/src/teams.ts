@@ -1,0 +1,99 @@
+import { netScore, strokesOnHole } from './handicap';
+import { round2 } from './points';
+import type { PlayerCard } from './strokePlay';
+import type { TeeInfo } from './types';
+
+export type TeamEntry = { teamId: string; playerIds: string[] };
+
+export type BestBallRow = {
+  teamId: string;
+  /** Holes where every player on the team has a score. */
+  thru: number;
+  /** Counting strokes (net or gross) over those holes. */
+  strokes: number;
+  /** strokes − par × scores per hole. */
+  toPar: number;
+  /** The team's counting strokes per hole (index = hole − 1); null where not finished. */
+  holeScores: (number | null)[];
+  position: number;
+  tied: boolean;
+};
+
+/**
+ * A round's best-ball standings: on each hole the best `perHole` scores (net or gross) of the team's
+ * players add up. A hole counts once every player on the team has a score there (pass only players
+ * still in). Fewest strokes to par first, equal totals tied, not started last.
+ */
+export function bestBallLeaderboard(teams: TeamEntry[], cards: PlayerCard[], tee: TeeInfo, mode: 'gross' | 'net', perHole: number): BestBallRow[] {
+  const byId = new Map(cards.map((c) => [c.playerId, c]));
+  const rows: BestBallRow[] = teams.map((t) => {
+    const team = t.playerIds.map((id) => byId.get(id)).filter((c): c is PlayerCard => c !== undefined);
+    const holeScores: (number | null)[] = Array(18).fill(null);
+    let thru = 0;
+    let strokes = 0;
+    let par = 0;
+    if (team.length >= perHole) {
+      for (const hole of tee.holes) {
+        const scores: number[] = [];
+        for (const c of team) {
+          const g = c.gross[hole.number - 1];
+          if (g === null || g === undefined) break;
+          scores.push(mode === 'net' ? netScore(g, strokesOnHole(c.playing, hole.strokeIndex, tee.holes.length)) : g);
+        }
+        if (scores.length < team.length) continue;
+        const s = scores.sort((a, b) => a - b).slice(0, perHole).reduce((a, b) => a + b, 0);
+        holeScores[hole.number - 1] = s;
+        strokes += s;
+        par += hole.par * perHole;
+        thru += 1;
+      }
+    }
+    return { teamId: t.teamId, thru, strokes, toPar: strokes - par, holeScores, position: 0, tied: false };
+  });
+  const started = rows.filter((r) => r.thru > 0).sort((a, b) => a.toPar - b.toPar);
+  started.forEach((r, i) => {
+    const prev = started[i - 1];
+    if (prev && prev.toPar === r.toPar) {
+      r.position = prev.position;
+      r.tied = prev.tied = true;
+    } else r.position = i + 1;
+  });
+  const rest = rows.filter((r) => r.thru === 0);
+  rest.forEach((r) => (r.position = started.length + 1));
+  return [...started, ...rest];
+}
+
+export type TeamPlacing = { teamId: string; position: number };
+
+/**
+ * Season points for a team event. 'average': each team covers as many finishing places as it has
+ * players and each player gets the average of those places' points; tied teams share every place
+ * they cover together. 'full': every player gets the team place's points; tied teams share the
+ * average of the team places they cover. Missing table entries count as 0.
+ */
+export function teamAwardPoints(
+  placings: TeamPlacing[],
+  members: Record<string, string[]>,
+  table: readonly number[],
+  mode: 'average' | 'full',
+): { playerId: string; points: number }[] {
+  const sorted = [...placings].sort((a, b) => a.position - b.position);
+  const avg = (from: number, count: number) => {
+    let sum = 0;
+    for (let i = 0; i < count; i++) sum += table[from + i] ?? 0;
+    return count > 0 ? round2(sum / count) : 0;
+  };
+  const out: { playerId: string; points: number }[] = [];
+  let slot = 0; // player places used so far (average)
+  let teamSlot = 0; // team places used so far (full)
+  for (let i = 0; i < sorted.length; ) {
+    const group = sorted.filter((p) => p.position === sorted[i]!.position);
+    const players = group.flatMap((p) => members[p.teamId] ?? []);
+    const points = mode === 'average' ? avg(slot, players.length) : avg(teamSlot, group.length);
+    for (const playerId of players) out.push({ playerId, points });
+    slot += players.length;
+    teamSlot += group.length;
+    i += group.length;
+  }
+  return out;
+}

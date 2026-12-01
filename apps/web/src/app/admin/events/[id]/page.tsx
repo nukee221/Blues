@@ -109,6 +109,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       matchStrokes: 'full',
       scoring: 'strokes',
       stablefordPoints: null,
+      scoresPerHole: 1,
+      teamPoints: 'average',
       registrationDeadline: '',
       rounds: [{ roundNumber: 1, teeId: '', playDate: null, kind: 'stroke' }],
     };
@@ -137,8 +139,10 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     allowancePct: event.allowance_pct,
     handicapBasis: event.handicap_basis,
     matchStrokes: event.match_strokes,
-    scoring: event.scoring === 'stableford' || event.scoring === 'quota' ? event.scoring : 'strokes',
+    scoring: event.scoring === 'stableford' || event.scoring === 'quota' || event.scoring === 'best_ball' ? event.scoring : 'strokes',
     stablefordPoints: (event.stableford_points as StablefordTable | null) ?? null,
+    scoresPerHole: event.scores_per_hole === 2 ? 2 : 1,
+    teamPoints: event.team_points === 'full' ? 'full' : 'average',
     registrationDeadline: event.registration_deadline ?? '',
     rounds: [...formRounds]
       .sort((a, b) => a.round_number - b.round_number)
