@@ -104,7 +104,8 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
       tee sheets and match cards use it, unsigned cards already out are recalculated, signed cards stay (migration 0025)
 - [x] 13. Enter all groups' scores on one screen (commissioner): "Enter scores for every group" on the round groups page;
       a row of 18 boxes per player, each group saves on its own, every change logged (signing stays on each card)
-- [ ] 14. Printable tee sheets and scorecards; check-in list
+- [x] 14. Printable tee sheets and scorecards; check-in list: "Print tee sheet, scorecards, check-in list" on the round groups
+      page; one scorecard per group per page (par, SI, stroke dots, group code); browser print or Save as PDF
 - [ ] 15. Phone-number login (text code) — ON HOLD (commissioner, 2026-12-01): not doing the text option yet
 - [ ] 15b. Shamble/Stableford hole-by-hole points grid on the leaderboard (1–9, OUT, 10–18, IN, coloured cells) — wanted, later
 - [ ] 16. Batch 2 review + fixes

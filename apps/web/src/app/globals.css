@@ -61,3 +61,15 @@ body {
 }
 .edge-slashes::before { top: -4vh; left: 2px; transform-origin: top left; transform: rotate(9deg); }
 .edge-slashes::after { bottom: -4vh; right: 2px; transform-origin: bottom right; transform: rotate(9deg) scaleX(-1); }
+
+/* Printing (Batch 2 step 14): plain white paper, no header, tab bar, stripes or card frame. */
+@media print {
+  @page { margin: 12mm; }
+  body { background: #fff !important; color: #000 !important; }
+  body > header, nav[aria-label="Primary"], .no-print { display: none !important; }
+  .edge-slashes::before, .edge-slashes::after { display: none !important; }
+  main { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .card { box-shadow: none !important; border: 0 !important; padding: 0 !important; background: #fff !important; }
+  .print-page { break-after: page; }
+  .print-page:last-child { break-after: auto; }
+}

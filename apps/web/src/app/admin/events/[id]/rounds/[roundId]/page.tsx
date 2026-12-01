@@ -83,6 +83,11 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
           Enter scores for every group
         </Link>
       )}
+      {(groups ?? []).length > 0 && (
+        <Link href={`/admin/events/${id}/rounds/${roundId}/print`} className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800">
+          Print tee sheet, scorecards, check-in list
+        </Link>
+      )}
       <TeeSheetEditor
         roundId={roundId}
         eventStatus={event.status}
