@@ -35,6 +35,14 @@ Columns: position (T for ties), team "Smith/Edwards", total points, each player'
 Final: 1 Smith/Edwards 46 (23+23) · T2 Wolstenholme/Wood 44 · T2 Gaspich/Russell 44 ·
 4 Morgana/King 40 · 5 Bunn/Bonuchi 39 · 6 Kenny/Hagarty 36.
 
-## Open question
-"Rank by average points" was on, but the totals shown are plain sums. Ask which one the tour
-wants (average only matters if teams have different sizes or rounds played).
+## Season points for team events ("rank by average points")
+This setting is about **FedExCup points**, not the shamble score. Teams are ranked by total
+Stableford points (highest wins). Then each player gets season points one of two ways, chosen per
+event by the commissioner:
+
+- **Average (split) — the tour's default last time:** a team of 2 takes up two finishing places, and each
+  player gets the average of those places' points. 1st team → average of 1st and 2nd; 2nd team →
+  average of 3rd and 4th; and so on. Tied teams share the places they cover (T2 with two teams =
+  places 3–6, each player gets the average of 3rd–6th).
+- **Full:** both players get the team's place's points (1st team → both get 1st-place points;
+  T2 → both get 2nd-place points, ties as in individual events).

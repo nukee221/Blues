@@ -75,6 +75,7 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [ ] 5. Best ball (team): best N net/gross scores per hole count
 - [ ] 6. Shamble as the tour runs it (rules in `docs/formats/shamble.md`): teams of 2, net at a typed-in %
       (or gross), 1 or 2 scores per hole, Stableford 8/6/4/2/1/0, counts toward FedExCup
+      (each player gets the average of the places the team covers, or the team place's full points)
 - [ ] 7. Forward tee and 4-club: tee choice and the 4-club rule shown on the tee sheet and scorecard
 - [ ] 8. Team match play
 - [ ] 9. World Cup pods: round-robin pods, then knockout
