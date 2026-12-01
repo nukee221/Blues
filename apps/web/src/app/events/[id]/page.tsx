@@ -24,7 +24,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
+    .select('id, name, format, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -175,9 +175,12 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           />
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Link href={`/events/${event.id}/leaderboard`} className="btn-red">
-            Leaderboard
-          </Link>
+          {/* Pods and team match play have no stroke rounds: their standings are the Pods page and the bracket. */}
+          {!(event.format === 'match_play' && (event.bracket_type === 'pods' || event.team_match)) && (
+            <Link href={`/events/${event.id}/leaderboard`} className="btn-red">
+              Leaderboard
+            </Link>
+          )}
           <Link href={`/events/${event.id}/tee-sheet`} className="btn-red">
             Tee sheet
           </Link>

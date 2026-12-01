@@ -18,10 +18,17 @@ test('readable text: every page, reached by tapping in from a dark page, has no 
   const { data: mp } = await admin.from('events').insert({ season_id: season!.id, name: 'Sweep Match', event_type: 'match_play', format: 'match_play', status: 'published', handicap_mode: 'net' }).select('id').single();
   await admin.from('rounds').insert({ event_id: mp!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-05-01', kind: 'stroke' });
 
+  // Batch 2 pages: pods (players and commissioner), the round score sheet and the print sheets.
+  const { data: pd } = await admin.from('events').insert({ season_id: season!.id, name: 'Sweep Pods', event_type: 'match_play', format: 'match_play', status: 'in_progress', handicap_mode: 'net', bracket_type: 'pods', pod_advance: 2 }).select('id').single();
+  await admin.from('rounds').insert({ event_id: pd!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-07-01', kind: 'stroke' });
+  const { data: pod } = await admin.from('pods').insert({ event_id: pd!.id, name: 'Pod A', sort_order: 0 }).select('id').single();
+  await admin.from('pod_members').insert(players!.slice(0, 2).map((p) => ({ pod_id: pod!.id, event_id: pd!.id, player_id: p.id })));
+  await admin.from('pod_matches').insert({ pod_id: pod!.id, event_id: pd!.id, player_a: players![0]!.id, player_b: players![1]!.id });
   const urls = ['/', '/events', `/events/${ev!.id}`, `/events/${ev!.id}/leaderboard`, `/events/${ev!.id}/tee-sheet`, `/events/${mp!.id}/bracket`,
     '/standings', `/standings/${players![0]!.id}`, '/me', '/me/pin', '/enter-code', '/c', '/c/SWP234', '/forbidden',
     '/admin', '/admin/events', '/admin/events/new', `/admin/events/${ev!.id}`, `/admin/events/${mp!.id}/bracket`, `/admin/events/${ev!.id}/rounds/${rd!.id}`, `/admin/events/${ev!.id}/teams`,
-    `/admin/cards/${g!.id}`, '/admin/players', '/admin/courses', `/admin/courses/${tee!.course_id}`, `/admin/seasons/${season!.id}/points`];
+    `/admin/cards/${g!.id}`, '/admin/players', '/admin/courses', `/admin/courses/${tee!.course_id}`, `/admin/seasons/${season!.id}/points`,
+    `/events/${pd!.id}/pods`, `/admin/events/${pd!.id}/pods`, `/admin/events/${ev!.id}/rounds/${rd!.id}/scores`, `/admin/events/${ev!.id}/rounds/${rd!.id}/print`];
 
   const page = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   const check = () => page.evaluate(() => {

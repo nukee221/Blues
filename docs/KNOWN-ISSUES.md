@@ -55,3 +55,16 @@ Minor, can wait:
   Make groups says which ones it missed.
 - Any new link to a signed-in page shown on login or the scorecard will raise the same
   127.0.0.1 → localhost browser error in the rehearsal unless it has `prefetch={false}`.
+
+## From the Batch 2 review (2026-12-01, all minor)
+- Changing "Players per team" or partner picks on an event already in progress is saved without the
+  "this changes results" confirm (team size only matters when the teams are made, so low risk).
+- "Make groups" by handicap and the Teams page "balanced" draw use each player's own index, not a
+  handicap override for that event (overrides do apply to every locked-in handicap and card).
+- A waitlisted player who is moved up gets an email; one who is moved back (commissioner removes
+  them) does not.
+- Pods and team match play events still have a round 1 in the form (its course is the default for
+  match cards); their event page now hides the empty Leaderboard button.
+- Pod and team-match live labels refresh with the page (Pods page on reload; bracket every 20 s).
+- Flaky under load, pass on rerun: `courseForm`, `courseLookupUi` (unit). Fixed: a random-draw
+  assumption in `e2e/team-match.spec.ts`.

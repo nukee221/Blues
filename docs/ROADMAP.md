@@ -1,6 +1,6 @@
 # Huntsville Golf Tour app — roadmap and working notes
 
-Updated 2026-11-20. Read this first at the start of every work session.
+Updated 2026-12-01. Read this first at the start of every work session. Batch 2 is done (step 15, phone login, on hold); next is Batch 3.
 
 ## Where things stand
 - Phase 1 is built and reviewed on branch `claude/golf-league-app-jftcbi`: the match-play opener
@@ -109,7 +109,8 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [ ] 15. Phone-number login (text code) — ON HOLD (commissioner, 2026-12-01): not doing the text option yet
 - [x] 15b. Hole-by-hole points grid: on Stableford, quota and shamble round boards, tap a name to open 1–9 + OUT and
       10–18 + IN, coloured (green better than par, orange bogey, red no points)
-- [ ] 16. Batch 2 review + fixes
+- [x] 16. Batch 2 review + fixes (2026-12-01): typecheck, build, 100 + 629 unit, 52 integration, all database tests and the full
+      32-test phone rehearsal pass; contrast sweep now covers the Batch 2 pages; fix: no empty Leaderboard on pods / team match events; minor items in KNOWN-ISSUES
 
 ## Batch 3 — summer 2027, before the Ryder Cup
 - Ryder Cup 6-6-6: captains' draft, lineups, scoring, season points
