@@ -1,3 +1,5 @@
+import { DEFAULT_STABLEFORD } from '@hgt/scoring';
+import { holeStableford } from '@/lib/scorecardView';
 import { describe, expect, it } from 'vitest';
 import { liveMatch, matchLabel, netOnHole, playOrder } from '@/lib/scorecardView';
 
@@ -95,5 +97,17 @@ describe('extra holes with a shotgun start', () => {
     const m = liveMatch({ players: [a, b], holes, startHole: 10, matchStrokes: 'full' }, scores)!;
     expect(m.state.label).toBe('A wins on 19th'); // 19th = tee hole 1: Alex's stroke wins it
     expect(m.label).toBe('Alex wins on 19th');
+  });
+});
+
+describe('Stableford points on the scorecard', () => {
+  const h = { number: 1, par: 4, strokeIndex: 1 };
+  it('net: a stroke on the hole turns a bogey 5 into a net par (2 points)', () => {
+    expect(holeStableford(5, 18, h, 18, 'net', DEFAULT_STABLEFORD)).toBe(2);
+    expect(holeStableford(3, 0, h, 18, 'net', DEFAULT_STABLEFORD)).toBe(4);
+  });
+  it('gross ignores strokes; no score yet = null', () => {
+    expect(holeStableford(5, 18, h, 18, 'gross', DEFAULT_STABLEFORD)).toBe(1);
+    expect(holeStableford(null, 0, h, 18, 'net', DEFAULT_STABLEFORD)).toBeNull();
   });
 });

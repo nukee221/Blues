@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { z } from 'zod';
+import type { StablefordTable } from '@hgt/scoring';
 import type { HoleInfo } from '@hgt/scoring';
 import { requireCommissioner } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -42,6 +43,8 @@ export type GroupView = {
   kind: 'stroke' | 'match';
   handicapMode: 'gross' | 'net';
   matchStrokes: 'full' | 'offLow';
+  /** Stableford events: the points table (null in stroke and match play). */
+  stableford?: StablefordTable | null;
   startHole: number;
   eventName: string;
   roundNumber: number;
@@ -146,6 +149,7 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       kind: card.round.kind,
       handicapMode: card.event.handicapMode,
       matchStrokes: card.event.matchStrokes,
+      stableford: card.event.stableford,
       startHole: group.start_hole,
       eventName: card.event.name,
       roundNumber: card.round.round_number,

@@ -1,4 +1,4 @@
-import { matchStatus, matchStrokes, strokesOnHole, type HoleInfo, type MatchState } from '@hgt/scoring';
+import { matchStatus, matchStrokes, stablefordPoints, strokesOnHole, type HoleInfo, type MatchState, type StablefordTable } from '@hgt/scoring';
 
 /** Hole indexes in playing order, starting from the group's start hole (shotgun starts). */
 export function playOrder(holes: HoleInfo[], startHole: number): number[] {
@@ -10,6 +10,20 @@ export function playOrder(holes: HoleInfo[], startHole: number): number[] {
 export function netOnHole(gross: number | null, playingHandicap: number, hole: HoleInfo, holeCount: number) {
   const strokes = strokesOnHole(playingHandicap, hole.strokeIndex, holeCount);
   return { strokes, net: gross == null ? null : gross - strokes };
+}
+
+/** Stableford points for one hole (net or gross, the event's mode); null before a score is entered. */
+export function holeStableford(
+  gross: number | null,
+  playingHandicap: number,
+  hole: HoleInfo,
+  holeCount: number,
+  mode: 'gross' | 'net',
+  table: StablefordTable,
+): number | null {
+  if (gross == null) return null;
+  const score = mode === 'net' ? netOnHole(gross, playingHandicap, hole, holeCount).net! : gross;
+  return stablefordPoints(score - hole.par, table);
 }
 
 /** Replace matchStatus's A/B with names: "Alex 2 UP thru 5", "Alex wins 3&2", "AS thru 4". */

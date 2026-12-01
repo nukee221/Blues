@@ -4,7 +4,7 @@ import { claimScorer, openGroup, saveScores, type GroupView } from '@/actions/sc
 import { unwrap } from '@/lib/actionResult';
 import { SC } from '@/lib/scorecardCodes';
 import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
-import { extraScored, holeAt, liveMatch, netOnHole, nextExtraHole, playOrder } from '@/lib/scorecardView';
+import { extraScored, holeAt, holeStableford, liveMatch, netOnHole, nextExtraHole, playOrder } from '@/lib/scorecardView';
 import { cardCompletion } from '@/lib/cardCompletion';
 import { formatHandicap } from '@/lib/handicapFormat';
 import Sign, { SignedBanner } from './Sign';
@@ -236,19 +236,22 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   const match = view.kind === 'match' ? liveMatch(view, grid) : null;
   const extraOffer = canEdit ? nextExtraHole(view, grid, extrasShown) : null;
   const net = view.handicapMode === 'net';
+  const sf = view.stableford ?? null;
   const totals = (pid: string) => {
     let gross = 0;
     let nett = 0;
     let n = 0;
+    let pts = 0;
     const ph = view.players.find((p) => p.id === pid)!.playingHandicap;
     view.holes.forEach((h, i) => {
       const g = grid[pid]?.[i];
       if (g == null) return;
       gross += g;
       nett += netOnHole(g, ph, h, view.holes.length).net!;
+      if (sf) pts += holeStableford(g, ph, h, view.holes.length, view.handicapMode, sf) ?? 0;
       n += 1;
     });
-    return { gross, net: nett, n };
+    return { gross, net: nett, n, pts };
   };
   const completion = cardCompletion({ ...view, scores: grid });
   const assignedName = view.players.find((p) => p.id === view.scorerPlayerId)?.name;
@@ -273,7 +276,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       <header className="space-y-2">
         <div>
           <p className="eyebrow text-gold-400">
-            Round {view.roundNumber} · {view.kind === 'match' ? 'Match play' : 'Stroke play'}
+            Round {view.roundNumber} · {view.kind === 'match' ? 'Match play' : sf ? 'Stableford' : 'Stroke play'}
             {net ? ' · net' : ' · gross'}
           </p>
           <h1 className="display mt-1 text-3xl">{view.eventName}</h1>
@@ -401,7 +404,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                     </p>
                     <p className="text-sm font-semibold text-silver-300">
                       {net ? `HCP ${formatHandicap(p.playingHandicap)}${strokes ? ` · ${strokes > 0 ? '+' : ''}${strokes} here` : ''} · ` : ''}
-                      {t.n ? `${t.gross}${net ? ` (net ${t.net})` : ''} thru ${t.n}` : 'No scores yet'}
+                      {t.n ? (sf ? `${t.pts} pts · ${t.gross}` : `${t.gross}${net ? ` (net ${t.net})` : ''}`) + ` thru ${t.n}` : 'No scores yet'}
                     </p>
                   </div>
                   <div className={`flex items-center gap-3 ${canEdit ? 'justify-between' : 'justify-end'}`}>
@@ -419,7 +422,13 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       <span aria-label={`${p.name} gross`} className="block text-5xl font-black tabular-nums">
                         {gross ?? '–'}
                       </span>
-                      {net && n != null && <span className="text-sm font-bold text-gold-400">net {n}</span>}
+                      {sf && gross != null ? (
+                        <span className="text-sm font-bold text-gold-400">
+                          {holeStableford(gross, p.playingHandicap, hole, view.holes.length, view.handicapMode, sf)} pts
+                        </span>
+                      ) : (
+                        net && n != null && <span className="text-sm font-bold text-gold-400">net {n}</span>
+                      )}
                     </div>
                     {canEdit && (
                       <button
