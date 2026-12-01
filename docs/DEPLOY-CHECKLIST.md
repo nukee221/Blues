@@ -55,7 +55,12 @@ missing, (3) calls Supabase `signInWithOtp` to email the link.
 
 1. In Supabase **Authentication > URL Configuration**, make sure these are saved:
    - **Site URL:** `https://blues-web.vercel.app`
-   - **Redirect URLs:** `https://blues-web.vercel.app/auth/callback`
+   - **Redirect URLs:** `https://blues-web.vercel.app/auth/callback` and
+     `https://blues-web.vercel.app/auth/confirm`
+   In **Authentication > Email Templates > Magic link**, the link must be
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` (not
+   `{{ .ConfirmationURL }}`, which email previews can use up). After tapping the
+   email, the person taps **Sign in** on the site to finish.
 2. Try signing in once, then open **Vercel > blues-web > Logs** (runtime logs) and read the newest
    red line on `/login`:
    - **"Invalid API key" / JWT error** → `SUPABASE_SERVICE_ROLE_KEY` has the wrong value. Replace it
@@ -133,7 +138,7 @@ Original steps, for reference:
 
 - [ ] Use the real domain for the app too: Vercel **Settings > Domains > Add** e.g.
       `huntsville.golfformatclub.com`, add the CNAME it shows in Cloudflare, then change `APP_URL`,
-      the Supabase Site URL and redirect URL, and the reminder timer URL (step C) to the new address,
+      the Supabase Site URL and redirect URLs (`/auth/callback` and `/auth/confirm`), and the reminder timer URL (step C) to the new address,
       and redeploy.
 - [ ] Rename the Vercel project from `blues-web` if wanted (the address stays until a domain is added).
 - [ ] Supabase's Free plan pauses a project after about a week with no activity; upgrade to Pro
