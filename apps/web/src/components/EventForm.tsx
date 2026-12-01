@@ -218,6 +218,16 @@ export default function EventForm({
         </section>
       )}
       <label className="block">
+        <span className="text-sm font-medium">Club limit</span>
+        <select className={input} value={ev.clubLimit ?? ''} onChange={(e) => set({ clubLimit: e.target.value === '' ? null : Number(e.target.value) })}>
+          <option value="">No limit</option>
+          {[3, 4, 5, 6, 7].map((n) => (
+            <option key={n} value={n}>{n} clubs ({n}-club event)</option>
+          ))}
+        </select>
+        <span className="mt-1 block text-sm text-gray-600">An honor rule shown on the event page, tee sheet, tee-sheet email and scorecard. For a forward-tee event, pick the forward tees for each round below.</span>
+      </label>
+      <label className="block">
         <span className="text-sm font-medium">Registration deadline (Central time)</span>
         <input type="datetime-local" className={input}
           value={ev.registrationDeadline ? isoToCentralInput(ev.registrationDeadline) : ''}

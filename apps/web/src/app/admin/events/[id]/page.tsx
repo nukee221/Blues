@@ -111,6 +111,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       stablefordPoints: null,
       scoresPerHole: 1,
       teamPoints: 'average',
+      clubLimit: null,
       registrationDeadline: '',
       rounds: [{ roundNumber: 1, teeId: '', playDate: null, kind: 'stroke' }],
     };
@@ -143,6 +144,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     stablefordPoints: (event.stableford_points as StablefordTable | null) ?? null,
     scoresPerHole: event.scores_per_hole === 2 ? 2 : 1,
     teamPoints: event.team_points === 'full' ? 'full' : 'average',
+    clubLimit: event.club_limit ?? null,
     registrationDeadline: event.registration_deadline ?? '',
     rounds: [...formRounds]
       .sort((a, b) => a.round_number - b.round_number)

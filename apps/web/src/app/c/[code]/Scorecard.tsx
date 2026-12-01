@@ -1,4 +1,5 @@
 'use client';
+import { ClubRuleNote } from '@/components/ClubRuleNote';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { claimScorer, openGroup, saveScores, type GroupView } from '@/actions/scorecard';
 import { unwrap } from '@/lib/actionResult';
@@ -283,7 +284,9 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
             {quota ? '' : net ? ' · net' : ' · gross'}
           </p>
           <h1 className="display mt-1 text-3xl">{view.eventName}</h1>
+          {view.teeLabel && <p className="text-sm text-silver-300">{view.teeLabel}</p>}
         </div>
+        <ClubRuleNote limit={view.clubLimit} />
         <p
           role="status"
           aria-live="polite"

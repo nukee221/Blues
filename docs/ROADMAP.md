@@ -82,7 +82,8 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [x] 6. Shamble as the tour runs it (rules in `docs/formats/shamble.md`): teams of 2, net at a typed-in %
       (or gross), 1 or 2 scores per hole, Stableford 8/6/4/2/1/0, counts toward FedExCup
       (each player gets the average of the places the team covers, or the team place's full points)
-- [ ] 7. Forward tee and 4-club: tee choice and the 4-club rule shown on the tee sheet and scorecard
+- [x] 7. Forward tee and 4-club: event "Club limit" (3–7 clubs, honor rule) shown on the event page, tee sheet, tee-sheet
+      email and scorecard; forward tee = the round's tee, now also named on the scorecard (migration 0020)
 - [ ] 8. Team match play
 - [ ] 9. World Cup pods: round-robin pods, then knockout
 - [ ] 10. Copy an event
@@ -90,8 +91,10 @@ Order: what the Masters needs first, then team formats, then admin helpers. One 
 - [ ] 12. Per-player handicap override for one event (logged)
 - [ ] 13. Enter all groups' scores on one screen (commissioner)
 - [ ] 14. Printable tee sheets and scorecards; check-in list
-- [ ] 15. Phone-number login (text code) — needs a paid text-message service; decide first
-- [ ] 16. Batch 2 review + fixes
+- [ ] 15. Phone-number login (text code) — ON HOLD (commissioner, 2026-12-01): not doing the text option yet
+- [ ] 15b. Shamble/Stableford hole-by-hole points grid on the leaderboard (1–9, OUT, 10–18, IN, coloured cells) — wanted, later
+- [ ] 16. Batch 2 review + fixes, then a test with real history: add the 2025 and 2026 seasons' events and
+      check the app's results and points against them (commissioner, 2026-12-01)
 
 ## Batch 3 — summer 2027, before the Ryder Cup
 - Ryder Cup 6-6-6: captains' draft, lineups, scoring, season points

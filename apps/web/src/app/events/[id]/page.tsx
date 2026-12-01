@@ -1,3 +1,4 @@
+import { ClubRuleNote } from '@/components/ClubRuleNote';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { formatCentral, formatDayDate } from '@/lib/time';
@@ -23,7 +24,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, status, registration_deadline, partner_choice, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
+    .select('id, name, format, status, registration_deadline, partner_choice, club_limit, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -133,6 +134,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           </div>
         )}
       </dl>
+
+      <ClubRuleNote limit={event.club_limit} />
 
       {event.format === 'match_play' && (
         <p className="text-sm text-silver-300">Top {advanceCount(ids.length)} advance (8 at 16+ players)</p>

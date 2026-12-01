@@ -21,6 +21,8 @@ export type TeeSheetEmailInput = {
   mode?: 'gross' | 'net' | null;
   teeName?: string | null;
   courseName?: string | null;
+  /** Club-limit honor rule text (e.g. 4-club), shown under the tees. */
+  clubRule?: string | null;
   /** Absolute URLs. */
   leaderboardUrl?: string;
   teeSheetUrl?: string;
@@ -95,6 +97,7 @@ export function renderTeeSheetEmail(i: TeeSheetEmailInput): string {
     `<tr>${cell('Tee time', e(i.teeTime))}${cell('Start', `Hole ${i.startHole}`)}</tr>`,
     tees ? `<tr><td colspan="2" style="padding:0 8px 12px;color:${SILVER};font-size:14px">${e(tees)}</td></tr>` : '',
     `</table></td></tr>`,
+    i.clubRule ? `<tr><td style="padding:8px 12px"><div style="background:${PANEL};border-left:4px solid ${GOLD};border-radius:0 8px 8px 0;padding:12px;color:#fff;font-weight:700">${e(i.clubRule)}</div></td></tr>` : '',
     // Locked-in handicap.
     `<tr><td style="padding:8px 12px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${PANEL};border-radius:8px"><tr>`,
     `<td style="padding:14px 12px;vertical-align:middle">${handicapCell}</td>`,

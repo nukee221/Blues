@@ -24,10 +24,11 @@ type EventRow = {
   stableford_points: unknown;
   scores_per_hole: number;
   team_points: string;
+  club_limit: number | null;
   registration_deadline: string | null;
 };
 const EVENT_COLS =
-  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, registration_deadline';
+  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, registration_deadline';
 
 const effectiveKind = (format: string, roundNumber: number, kind: 'stroke' | 'match') =>
   format === 'match_play' && roundNumber === 1 ? 'stroke' : kind;
@@ -47,6 +48,7 @@ function snapshot(ev: Omit<EventRow, 'id' | 'status'>, rounds: Omit<RoundRow, 'i
     stableford_points: ev.stableford_points,
     scores_per_hole: ev.scores_per_hole,
     team_points: ev.team_points,
+    club_limit: ev.club_limit,
     registration_deadline: ev.registration_deadline,
     rounds: [...rounds]
       .sort((a, b) => a.round_number - b.round_number)
@@ -112,6 +114,7 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       stableford_points: e.format !== 'match_play' && (e.scoring === 'stableford' || e.scoring === 'quota' || e.scoring === 'shamble') ? e.stablefordPoints : null,
       scores_per_hole: e.scoresPerHole,
       team_points: e.teamPoints,
+      club_limit: e.clubLimit,
       registration_deadline: e.registrationDeadline,
     };
     const roundRows = (eventId: string) =>

@@ -11,7 +11,7 @@ export type CardSignature = { role: SignRole; playerId: string; name: string; si
 
 export type CardData = {
   round: CardRound;
-  event: { name: string; handicapMode: 'gross' | 'net'; matchStrokes: 'full' | 'offLow'; stableford: StablefordTable | null; quota: boolean };
+  event: { name: string; handicapMode: 'gross' | 'net'; matchStrokes: 'full' | 'offLow'; stableford: StablefordTable | null; quota: boolean; clubLimit: number | null; teeLabel: string | null };
   /** Sorted by name. `withdrawn`: WD in the play-in (0007); ignored by completeness and signing. */
   players: { id: string; name: string; playingHandicap: number; withdrawn: boolean }[];
   holes: HoleInfo[];
@@ -36,12 +36,20 @@ export async function roundOf(admin: SupabaseClient, roundId: string): Promise<C
   return round as CardRound;
 }
 
+/** "White tees · Cherokee Ridge" for the scorecard header (null if the tee is gone). */
+async function teeLabel(admin: SupabaseClient, teeId: string): Promise<string | null> {
+  const { data } = await admin.from('tees').select('name, courses(name)').eq('id', teeId).maybeSingle();
+  if (!data) return null;
+  const course = (data.courses as unknown as { name: string } | null)?.name;
+  return [data.name ? `${data.name} tees` : null, course].filter(Boolean).join(' · ') || null;
+}
+
 /** Everything a scorecard shows, read with the service-role client. */
 export async function loadCard(admin: SupabaseClient, group: { id: string; round_id: string }): Promise<CardData> {
   const round = await roundOf(admin, group.round_id);
   const [{ data: event, error: eventError }, { data: members, error: memberError }, tee, { data: rows, error: scoreError }, { data: sigs, error: sigError }] =
     await Promise.all([
-      admin.from('events').select('name, format, handicap_mode, match_strokes, scoring, stableford_points').eq('id', round.event_id).maybeSingle(),
+      admin.from('events').select('name, format, handicap_mode, match_strokes, scoring, stableford_points, club_limit').eq('id', round.event_id).maybeSingle(),
       admin.from('group_players').select('player_id, playing_handicap, withdrawn').eq('group_id', group.id),
       getTeeInfo(round.tee_id, admin),
       admin.from('scores').select('player_id, hole, gross').eq('group_id', group.id),
@@ -52,7 +60,7 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
   if (scoreError) throw new Error(scoreError.message);
   if (sigError) throw new Error(sigError.message);
   if (!event) throw new ActionError(NOT_FOUND, 'Event not found');
-  const ev = event as { name: string; format: string | null; handicap_mode: 'gross' | 'net' | null; match_strokes: 'full' | 'offLow'; scoring: string | null; stableford_points: StablefordTable | null };
+  const ev = event as { name: string; format: string | null; handicap_mode: 'gross' | 'net' | null; match_strokes: 'full' | 'offLow'; scoring: string | null; stableford_points: StablefordTable | null; club_limit: number | null };
 
   const memberList = (members ?? []) as { player_id: string; playing_handicap: number | null; withdrawn?: boolean | null }[];
   const sigList = (sigs ?? []) as { player_id: string; role: SignRole; signed_at: string }[];
@@ -98,6 +106,8 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
           ? null
           : (ev.stableford_points ?? (ev.scoring === 'quota' ? DEFAULT_QUOTA : DEFAULT_STABLEFORD)),
       quota: ev.format !== 'match_play' && ev.scoring === 'quota',
+      clubLimit: ev.club_limit ?? null,
+      teeLabel: await teeLabel(admin, round.tee_id),
     },
     players,
     holes: tee.holes,

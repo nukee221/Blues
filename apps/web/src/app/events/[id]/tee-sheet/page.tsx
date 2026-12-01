@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { Avatar } from '@/components/Avatar';
+import { ClubRuleNote } from '@/components/ClubRuleNote';
 import { bracketRoundIds } from '@/lib/bracketRounds';
 import { formatHandicap } from '@/lib/handicapFormat';
 import { formatDayDate, formatTeeTime } from '@/lib/time';
@@ -20,7 +21,7 @@ export default async function TeeSheetPage({ params }: { params: Promise<{ id: s
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, handicap_mode, rounds(id, round_number, play_date, tees(name, courses(name)))')
+    .select('id, name, format, handicap_mode, club_limit, rounds(id, round_number, play_date, tees(name, courses(name)))')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -54,6 +55,8 @@ export default async function TeeSheetPage({ params }: { params: Promise<{ id: s
           {gross ? 'Gross event: no strokes.' : 'The number by each name is the playing handicap, locked in when the tee sheet went out.'}
         </p>
       </div>
+
+      <ClubRuleNote limit={event.club_limit} />
 
       {(groups ?? []).length === 0 && <p className="card-dark p-4 text-silver-300">The tee sheet is not out yet.</p>}
 

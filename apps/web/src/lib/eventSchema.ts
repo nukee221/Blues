@@ -34,6 +34,8 @@ export const eventSchema = z
       }, { error: 'Points must be whole numbers' })
       .nullable()
       .default(null),
+    /** Honor rule shown to players: carry at most this many clubs (null = no limit). */
+    clubLimit: z.number().int().min(1).max(13).nullable().default(null),
     registrationDeadline: z.string().min(1, 'Registration deadline required'),
     /** Required (true) to save a results-affecting change on an in_progress or final event. */
     confirmResultsChange: z.boolean().optional(),

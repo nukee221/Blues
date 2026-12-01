@@ -10,6 +10,7 @@ import { assignCode } from '@/lib/groupCode';
 import { getMailer, type MailMessage, type Mailer } from '@/lib/mailer';
 import { formatRoundDate, formatTeeTime } from '@/lib/time';
 import { renderTeeSheetEmail, teeSheetSubject } from '@/emails/teeSheet';
+import { clubRule } from '@/lib/clubRule';
 import { formatHandicap } from '@/lib/handicapFormat';
 
 const idSchema = z.string().uuid();
@@ -36,6 +37,7 @@ type EventRow = {
   handicap_basis: HandicapBasis;
   handicap_mode: 'gross' | 'net' | null;
   scoring?: string | null;
+  club_limit?: number | null;
 };
 type GroupRow = {
   id: string;
@@ -65,7 +67,7 @@ async function loadRound(admin: Admin, roundId: string): Promise<{ round: RoundR
   if (!round) throw new ActionError(ACT.notFound, 'Round not found');
   const { data: event, error: eventError } = await admin
     .from('events')
-    .select('id, name, status, allowance_pct, handicap_basis, handicap_mode, scoring')
+    .select('id, name, status, allowance_pct, handicap_basis, handicap_mode, scoring, club_limit')
     .eq('id', (round as RoundRow).event_id)
     .maybeSingle();
   if (eventError) throw new Error(eventError.message);
@@ -366,6 +368,7 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
             mode: event.handicap_mode,
             teeName: (teeRow?.name as string | undefined) ?? null,
             courseName: (courseRow?.name as string | undefined) ?? null,
+            clubRule: clubRule(event.club_limit),
             leaderboardUrl: `${eventUrl}/leaderboard`,
             teeSheetUrl: `${eventUrl}/tee-sheet`,
             eventUrl,
