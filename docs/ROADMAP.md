@@ -66,13 +66,24 @@ Updated 2026-11-20. Read this first at the start of every work session.
 - [ ] 15. Deploy for the trial (January): RUNBOOK walkthrough, real roster
 
 ## Batch 2 — ready to try at the Masters, April 2027
-- Formats, individual and team: best ball, shamble (Stableford scoring at a set percentage,
-  number of scores per hole, rank by average points — as the tour runs it today), Stableford,
-  quota, forward tee, 4-club
-- 36-hole events; team match play; World Cup-style pods
-- Phone-number login (text code)
-- Copy an event; field limit with waitlist; per-player handicap override
-- Enter all groups' scores on one screen; printable tee sheets and scorecards; check-in list
+Order: what the Masters needs first, then team formats, then admin helpers. One step per session.
+- [x] 0. Log out button on Me (2026-12-01); sign-in confirm page so email previews can't use up links (builder)
+- [ ] 1. 36-hole events: one event leaderboard with each round and the total (R1, R2, Total, To par)
+- [ ] 2. Stableford (individual): points per hole on the scorecard and leaderboard (standard table, editable)
+- [ ] 3. Quota: points vs quota (36 − course handicap), leaderboard by +/− quota
+- [ ] 4. Teams for an event: commissioner assigns or draws teams (2 or 4), team names
+- [ ] 5. Best ball (team): best N net/gross scores per hole count
+- [ ] 6. Shamble as the tour runs it: Stableford at a set handicap %, N scores per hole, rank by average points
+- [ ] 7. Forward tee and 4-club: tee choice and the 4-club rule shown on the tee sheet and scorecard
+- [ ] 8. Team match play
+- [ ] 9. World Cup pods: round-robin pods, then knockout
+- [ ] 10. Copy an event
+- [ ] 11. Field limit with waitlist
+- [ ] 12. Per-player handicap override for one event (logged)
+- [ ] 13. Enter all groups' scores on one screen (commissioner)
+- [ ] 14. Printable tee sheets and scorecards; check-in list
+- [ ] 15. Phone-number login (text code) — needs a paid text-message service; decide first
+- [ ] 16. Batch 2 review + fixes
 
 ## Batch 3 — summer 2027, before the Ryder Cup
 - Ryder Cup 6-6-6: captains' draft, lineups, scoring, season points
