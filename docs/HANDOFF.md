@@ -210,7 +210,7 @@ Fixed a random-draw flake in `e2e/team-match.spec.ts` (team names can show twice
 - Then step 6 (shamble) reuses this: Stableford points from each counting score, N scores per hole,
   4-club rule; the tour's settings and a real result to check against are in docs/formats/shamble.md.
 
-## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 7, following players / people you may know
+## Batch 3 (Ryder Cup first; rules in docs/formats/ryder-cup.md) — next: step 7b, followed players pinned on leaderboards
 **Step 1 done:** events.format may be 'ryder_cup' (schema enum; event_type set to 'ryder_cup', gross); 0026 adds
 rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus. Form: "Ryder Cup: Red v Blue" box
 (EventForm gets `players` = the roster). Code that branches on format === 'match_play' treats ryder_cup like stroke for
@@ -238,13 +238,17 @@ needs the playoff winner). Tests: ryderCup.test, ryderDraft.int (board + points)
 toggleReaction, markChatRead, chatHasNew); page `/chat` (ChatRoom, 10 s); Chat tab + dot in TabBar (checks every minute).
 Automatic posts via `postAuto` (src/lib/chatPosts.ts, best effort): own sign-up (registration.ts), tee sheet sent
 (teeSheet.ts), first finalize with the podium (points.ts). e2e `chat.spec.ts`. Ideas for later: roadmap 6b.
+**Step 7a done (follows):** commissioner 2026-12-01 wants all of: leaderboard pins (7b), Following on Me, chat news (7c),
+visible followers; suggestions from groups, home club, teams, events. 0031 follows (everyone reads; own writes via
+service role). `src/actions/follows.ts` (follow/unfollow, getFollowInfo, getMyFollows: standing + next event, suggestions
+via `suggestPeople` in src/lib/suggestions.ts). FollowButton on `/standings/[playerId]` and Me. e2e `follows.spec.ts`.
 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat. **Waiting: 0031 follows** (give it to Builder). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

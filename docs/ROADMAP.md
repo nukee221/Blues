@@ -128,7 +128,10 @@ commissioner picks captains and first pick, lineups in the app before the day, p
       reactions; a dot on the tab for new messages — migration 0030
 - [ ] 6b. Chat later (ideas to choose from): per-event chats, photos, replies, more automatic posts (draft picks, waitlist, eagles),
       push notifications with the phone-store app, links from posts to the event / leaderboard
-- [ ] 7. Following other players; "people you may know"
+- [x] 7a. Following: Follow button and follower counts on each player's page; "Following" on Me (standing, next event);
+      "People you may know" on Me (played in your group, teammates, same home club, same upcoming event) — migration 0031
+- [ ] 7b. Followed players pinned at the top of every leaderboard ("Following" strip) and a star by their names
+- [ ] 7c. Private chat news about followed players (e.g. "Smith finished: 71 (−1)")
 - [ ] 8. TV leaderboard that scrolls on its own
 - [ ] 9. Batch 3 review + fixes
 

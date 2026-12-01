@@ -3,11 +3,17 @@ import { requireUser } from '@/lib/auth';
 import { Avatar } from '@/components/Avatar';
 import { formatHandicap } from '@/lib/handicapFormat';
 import ProfileForm from './ProfileForm';
+import { getMyFollows } from '@/actions/follows';
+import FollowButton from '@/components/FollowButton';
+import { formatPos } from '@/lib/leaderboardFormat';
+import { formatPoints } from '@/lib/standings';
 
 export const dynamic = 'force-dynamic';
 
 export default async function MePage() {
   const { player } = await requireUser();
+  const follows = await getMyFollows();
+  const f = follows.ok ? follows.data : { following: [], suggestions: [] };
   return (
     <div className="space-y-6">
       <p className="eyebrow text-gold-400">Your profile</p>
@@ -29,6 +35,50 @@ export default async function MePage() {
         <p className="text-sm text-silver-300">Shown next to your name on the standings and leaderboards.</p>
         <ProfileForm homeClub={player.home_club} hasPhoto={player.photo_version > 0} />
       </section>
+
+      <section aria-labelledby="following" className="space-y-2">
+        <h2 id="following" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">
+          <span>Following</span>
+          <span className="display text-2xl tracking-normal text-white">{f.following.length}</span>
+        </h2>
+        {f.following.length === 0 ? (
+          <p className="text-sm text-silver-300">Follow players from their page on the Standings, or from the suggestions below.</p>
+        ) : (
+          <ul className="divide-y divide-white/10">
+            {f.following.map((p) => (
+              <li key={p.playerId} className="flex min-h-[60px] items-center gap-3 py-2">
+                <Avatar playerId={p.playerId} name={p.name} photoVersion={p.photoVersion} size={36} />
+                <Link href={`/standings/${p.playerId}`} className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-white">{p.name}</span>
+                  <span className="block truncate text-xs text-silver-400">
+                    {p.position != null ? `${formatPos(p.position, p.tied)} · ${formatPoints(p.points ?? 0)} pts` : 'No points yet'}
+                    {p.nextEvent ? ` · next: ${p.nextEvent.name}` : ''}
+                  </span>
+                </Link>
+                <FollowButton playerId={p.playerId} following name={p.name} dark />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {f.suggestions.length > 0 && (
+        <section aria-labelledby="may-know" className="space-y-2">
+          <h2 id="may-know" className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">People you may know</h2>
+          <ul className="divide-y divide-white/10">
+            {f.suggestions.map((p) => (
+              <li key={p.playerId} className="flex min-h-[60px] items-center gap-3 py-2">
+                <Avatar playerId={p.playerId} name={p.name} photoVersion={p.photoVersion} size={36} />
+                <Link href={`/standings/${p.playerId}`} className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-white">{p.name}</span>
+                  <span className="block truncate text-xs text-silver-400">{p.reasons.join(' · ')}</span>
+                </Link>
+                <FollowButton playerId={p.playerId} following={false} name={p.name} dark />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <Link href="/me/pin" className="card-dark flex min-h-[56px] items-center justify-between px-4 font-semibold">
         <span>PIN for signing cards</span>

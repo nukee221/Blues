@@ -66,5 +66,5 @@ Minor, can wait:
 - Pods and team match play events still have a round 1 in the form (its course is the default for
   match cards); their event page now hides the empty Leaderboard button.
 - Pod and team-match live labels refresh with the page (Pods page on reload; bracket every 20 s).
-- Flaky under load, pass on rerun: `courseForm`, `courseLookupUi` (unit). Fixed: a random-draw
+- Flaky under load, pass on rerun: `courseForm`, `courseLookupUi`, `eventForm` (unit). Fixed: a random-draw
   assumption in `e2e/team-match.spec.ts`.

@@ -5,6 +5,8 @@ import { createServerClient } from '@/lib/supabase/server';
 import { getStandings } from '@/actions/points';
 import { formatPos } from '@/lib/leaderboardFormat';
 import { formatPoints, pickCurrentSeason } from '@/lib/standings';
+import { getFollowInfo } from '@/actions/follows';
+import FollowButton from '@/components/FollowButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,6 +33,7 @@ export default async function PlayerStandingsPage({
   const result = season ? await getStandings(season.id) : null;
   const row = result?.ok ? result.data.find((r) => r.playerId === playerId) ?? null : null;
   const back = wanted && season ? `/standings?season=${season.id}` : '/standings';
+  const follow = await getFollowInfo(playerId);
 
   return (
     <div className="space-y-4">
@@ -41,6 +44,14 @@ export default async function PlayerStandingsPage({
         {person.name as string}
         {playerId === me.id && <span className="ml-2 rounded bg-yellow-500 px-1.5 align-middle text-sm font-bold text-black">You</span>}
       </h1>
+      {follow.ok && (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-gray-700">
+            <strong>{follow.data.followers}</strong> follower{follow.data.followers === 1 ? '' : 's'} · following <strong>{follow.data.following}</strong>
+          </p>
+          {playerId !== me.id && <FollowButton playerId={playerId} following={follow.data.iFollow} name={person.name as string} />}
+        </div>
+      )}
       {result && !result.ok && <p role="alert" className="text-red-700">{result.error}</p>}
       {!row ? (
         <p className="text-gray-700">No points yet{season ? ` in ${season.year}` : ''}.</p>
