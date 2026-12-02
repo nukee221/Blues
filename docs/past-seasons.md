@@ -169,3 +169,101 @@ T11 Ian Wagner
 14th Will Bowen
 15th Thomas Jordan
 ```
+
+## Hackers Cup matches (paste into the cup's admin page, "Cup matches")
+From the score sheets (2022, 2024, 2025) and the 15 match screens (2026). The first team's players come first (Blue,
+as the cups were imported); each line adds up so the totals match the final score. If a name was matched to a
+different spelling at import, the box says which name it cannot find: change it to the spelling on the team.
+
+**Hackers Cup 2022 (2023 season): Blue 11.5 – Red 4.5** (adds up to Blue 11.5 – Red 4.5)
+```
+10:00 | Best ball | Shannon Hagarty & Walter King | Stephen Bonuchi & Jessie Mitchell | 1-0
+10:00 | Alt shot | Shannon Hagarty & Walter King | Stephen Bonuchi & Jessie Mitchell | 1-0
+10:00 | Singles | Shannon Hagarty | Stephen Bonuchi | 1-0
+10:00 | Singles | Walter King | Jessie Mitchell | 0-1
+10:09 | Best ball | Matt Bowen & Don Bowen | Adam Kim & Will Bowen | ½-½
+10:09 | Alt shot | Matt Bowen & Don Bowen | Adam Kim & Will Bowen | 0-1
+10:09 | Singles | Matt Bowen | Adam Kim | 1-0
+10:09 | Singles | Don Bowen | Will Bowen | 1-0
+10:18 | Best ball | Jake Renzi & Ian Wagner | Timothy Smith & Travis Widner | 1-0
+10:18 | Alt shot | Jake Renzi & Ian Wagner | Timothy Smith & Travis Widner | 1-0
+10:18 | Singles | Jake Renzi | Timothy Smith | 0-1
+10:18 | Singles | Ian Wagner | Travis Widner | 1-0
+10:27 | Best ball | Zach Gruman & Jared Widner | Sean Kenny & Josh Almond | 1-0
+10:27 | Alt shot | Zach Gruman & Jared Widner | Sean Kenny & Josh Almond | 0-1
+10:27 | Singles | Zach Gruman | Sean Kenny | 1-0
+10:27 | Singles | Jared Widner | Josh Almond | 1-0
+```
+**2024 Hacker's Cup: Blue 10.5 – Red 9.5** (adds up to Blue 10.5 – Red 9.5)
+```
+9:20 | Best ball | Shannon Hagarty & Adam Kim | Stephen Bonuchi & Timothy Smith | 1-0
+9:20 | Alt shot | Shannon Hagarty & Adam Kim | Stephen Bonuchi & Timothy Smith | ½-½
+9:20 | Singles | Shannon Hagarty | Stephen Bonuchi | 0-1
+9:20 | Singles | Adam Kim | Timothy Smith | ½-½
+9:30 | Best ball | Jessie Mitchell & Jake Renzi | Zach Gruman & Travis Widner | ½-½
+9:30 | Alt shot | Jessie Mitchell & Jake Renzi | Zach Gruman & Travis Widner | ½-½
+9:30 | Singles | Jessie Mitchell | Zach Gruman | 1-0
+9:30 | Singles | Jake Renzi | Travis Widner | 1-0
+9:40 | Best ball | Walter King & Wayne OBannon | Matt Bowen & Don Bowen | 0-1
+9:40 | Alt shot | Walter King & Wayne OBannon | Matt Bowen & Don Bowen | ½-½
+9:40 | Singles | Walter King | Matt Bowen | 0-1
+9:40 | Singles | Wayne OBannon | Don Bowen | 1-0
+9:50 | Best ball | Ryan Johnson & Jeremy Smith | Ian Wagner & Dave Edwards | 0-1
+9:50 | Alt shot | Ryan Johnson & Jeremy Smith | Ian Wagner & Dave Edwards | ½-½
+9:50 | Singles | Ryan Johnson | Ian Wagner | 1-0
+9:50 | Singles | Jeremy Smith | Dave Edwards | 0-1
+10:00 | Best ball | Sean Kenny & Matt Brittain | Will Bowen & Josh Almond | 1-0
+10:00 | Alt shot | Sean Kenny & Matt Brittain | Will Bowen & Josh Almond | 0-1
+10:00 | Singles | Sean Kenny | Will Bowen | ½-½
+10:00 | Singles | Matt Brittain | Josh Almond | 1-0
+```
+**2025 Hackers Cup: Blue 11.5 – Red 12.5** (adds up to Blue 11.5 – Red 12.5)
+```
+7:40 | Best ball | Ryan Johnson & Dave Edwards | Matt Brittain & Jake Blackburn | ½-½
+7:40 | Alt shot | Ryan Johnson & Dave Edwards | Matt Brittain & Jake Blackburn | 0-1
+7:40 | Singles | Ryan Johnson | Matt Brittain | 0-1
+7:40 | Singles | Dave Edwards | Jake Blackburn | 1-0
+7:50 | Best ball | Jessie Mitchell & Seth Runion | Walter King & Shannon Hagarty | 1-0
+7:50 | Alt shot | Jessie Mitchell & Seth Runion | Walter King & Shannon Hagarty | 1-0
+7:50 | Singles | Jessie Mitchell | Walter King | 0-1
+7:50 | Singles | Seth Runion | Shannon Hagarty | 1-0
+8:00 | Best ball | Richard Ramhold II & Michael Morgana | Donald Ramhold & Timothy Smith | 1-0
+8:00 | Alt shot | Richard Ramhold II & Michael Morgana | Donald Ramhold & Timothy Smith | 1-0
+8:00 | Singles | Richard Ramhold II | Donald Ramhold | 0-1
+8:00 | Singles | Michael Morgana | Timothy Smith | 0-1
+8:10 | Best ball | Wayne OBannon & Terry Gaspich | Zach Gruman & Matthew Cox | 1-0
+8:10 | Alt shot | Wayne OBannon & Terry Gaspich | Zach Gruman & Matthew Cox | 1-0
+8:10 | Singles | Wayne OBannon | Zach Gruman | ½-½
+8:10 | Singles | Terry Gaspich | Matthew Cox | 0-1
+8:20 | Best ball | Sean Kenny & Stephen Bonuchi | Silas Beasinger & Jeff Wolstenholme | 0-1
+8:20 | Alt shot | Sean Kenny & Stephen Bonuchi | Silas Beasinger & Jeff Wolstenholme | 1-0
+8:20 | Singles | Sean Kenny | Silas Beasinger | ½-½
+8:20 | Singles | Stephen Bonuchi | Jeff Wolstenholme | 0-1
+8:30 | Best ball | Jake Renzi & Josh Almond | Travis Widner & Ian Wagner | 0-1
+8:30 | Alt shot | Jake Renzi & Josh Almond | Travis Widner & Ian Wagner | 1-0
+8:30 | Singles | Jake Renzi | Travis Widner | 0-1
+8:30 | Singles | Josh Almond | Ian Wagner | 0-1
+```
+**Hackers Cup Ryder Cup 2026: Blue 11.5 – Red 8.5 (teams "Blue Team" and "Red Team")** (adds up to Blue 11.5 – Red 8.5)
+```
+Group 1 | Best ball | Matthew Russell & James Bunn | Michael Morgana & Stephen Bonuchi | 1-0 | 3&1
+Group 1 | Alt shot | Matthew Russell & James Bunn | Michael Morgana & Stephen Bonuchi | ½-½
+Group 1 | Singles | Matthew Russell | Michael Morgana | ½-½
+Group 1 | Singles | James Bunn | Stephen Bonuchi | 1-0
+Group 2 | Best ball | Jeff Wolstenholme & James Vandergrift | Timothy Smith & Adam Kim | ½-½
+Group 2 | Alt shot | Jeff Wolstenholme & James Vandergrift | Timothy Smith & Adam Kim | 1-0 | 2&1
+Group 2 | Singles | Jeff Wolstenholme | Timothy Smith | ½-½
+Group 2 | Singles | James Vandergrift | Adam Kim | 0-1
+Group 3 | Best ball | Sean Kenny & Donald Ramhold | Dave Edwards & Rustyn Robinson | 0-1 | 2&1
+Group 3 | Alt shot | Sean Kenny & Donald Ramhold | Dave Edwards & Rustyn Robinson | 0-1 | 1 up
+Group 3 | Singles | Sean Kenny | Dave Edwards | 0-1
+Group 3 | Singles | Donald Ramhold | Rustyn Robinson | 1-0
+Group 4 | Best ball | Jessie Mitchell & Walter King | Jake Blackburn & Silas Beasinger | 0-1 | 1 up
+Group 4 | Alt shot | Jessie Mitchell & Walter King | Jake Blackburn & Silas Beasinger | 1-0 | 3&2
+Group 4 | Singles | Jessie Mitchell | Jake Blackburn | 1-0
+Group 4 | Singles | Walter King | Silas Beasinger | 0-1
+Group 5 | Best ball | Shannon Hagarty & Zach Gruman | Matt Brittain & Josh Almond | 1-0 | 2 up
+Group 5 | Alt shot | Shannon Hagarty & Zach Gruman | Matt Brittain & Josh Almond | 1-0 | 3&2
+Group 5 | Singles | Shannon Hagarty | Matt Brittain | 1-0
+Group 5 | Singles | Zach Gruman | Josh Almond | ½-½
+```

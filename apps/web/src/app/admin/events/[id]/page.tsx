@@ -2,6 +2,8 @@ import CopyEvent from '@/components/CopyEvent';
 import TvLink from '@/components/TvLink';
 import FlightsAdmin from '@/components/FlightsAdmin';
 import PointsOptions from '@/components/PointsOptions';
+import CupMatchesAdmin from '@/components/CupMatchesAdmin';
+import { cupMatchesText } from '@/lib/cupMatches';
 import EventChanges, { type ChangeRound, type Entrant } from '@/components/EventChanges';
 import { getTeeInfo } from '@/lib/courses';
 import { holesEveryoneFinished } from '@/lib/roundHoles';
@@ -273,6 +275,25 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const { data: entPeople } = entList.length ? await adm2.from('players').select('id, name').in('id', entList.map((e) => e.player_id)) : { data: [] };
   const entName = new Map(((entPeople ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
   const entrants: Entrant[] = entList.map((e) => ({ id: e.player_id, name: entName.get(e.player_id) ?? 'Player', wd: e.wd_points ?? null })).sort((a, b) => a.name.localeCompare(b.name));
+  // A past team cup (0047): its matches as text, to edit.
+  let cup: { text: string; teams: [string, string] } | null = null;
+  if (event.format === 'ryder_cup' && event.source) {
+    const adm3 = createAdminClient();
+    const [{ data: cts }, { data: cms }] = await Promise.all([
+      adm3.from('teams').select('name').eq('event_id', id).order('sort_order'),
+      adm3.from('cup_matches').select('label, segment, side_a, side_b, points_a, points_b, note').eq('event_id', id).order('sort_order'),
+    ]);
+    const pids = [...new Set(((cms ?? []) as { side_a: string[]; side_b: string[] }[]).flatMap((m) => [...m.side_a, ...m.side_b]))];
+    const { data: cpl } = pids.length ? await adm3.from('players').select('id, name').in('id', pids) : { data: [] };
+    const cn = new Map(((cpl ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+    const names = ((cts ?? []) as { name: string }[]).map((t) => t.name);
+    cup = {
+      teams: [names[0] ?? 'Team 1', names[1] ?? 'Team 2'],
+      text: cupMatchesText(((cms ?? []) as { label: string; segment: string; side_a: string[]; side_b: string[]; points_a: unknown; points_b: unknown; note: string | null }[]).map((m) => ({
+        label: m.label, segment: m.segment, a: m.side_a.map((x) => cn.get(x) ?? '?'), b: m.side_b.map((x) => cn.get(x) ?? '?'), pointsA: Number(m.points_a), pointsB: Number(m.points_b), note: m.note,
+      }))),
+    };
+  }
   const { data: tvRow } = await createAdminClient().from('tv_links').select('token').eq('event_id', id).maybeSingle();
   const tvToken = (tvRow?.token as string | undefined) ?? null;
   const origin = originFromHeaders(await headers(), 'http://localhost:3000');
@@ -410,6 +431,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         }))}
       />
       <EventChanges eventId={id} rounds={changeRounds} tees={teeOptions} cancelled={!!event.cancelled_at} cancelReason={(event.cancel_reason as string | null) ?? null} notice={(event.notice as string | null) ?? null} entrants={entrants} />
+      {cup && <CupMatchesAdmin eventId={id} initial={cup.text} teams={cup.teams} />}
       {event.format !== 'ryder_cup' && (
         <PointsOptions
           eventId={id}

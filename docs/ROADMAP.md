@@ -193,6 +193,8 @@ commissioner picks captains and first pick, lineups in the app before the day, p
   - [x] Download records: Admin > Download records (season points, every scorecard, match play, team cups, players) as
         spreadsheets
   - [x] Switch-over checklist: docs/SWITCH-OVER.md
+  - [x] Past Hackers Cups show every match: Admin event page "Cup matches" (paste from docs/past-seasons.md), the event
+        page lists each tee time's best ball, alt shot and singles — migration 0047
   - [ ] Import the 2026 Season Championship once it is played (Sunday Dec 6, 2026; GolfXI final results needed)
 
 ## Batch 5 — side games, club events and GHIN (after the switch-over; commissioner 2026-12-02)

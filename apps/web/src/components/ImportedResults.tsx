@@ -27,6 +27,18 @@ export default async function ImportedResults({ supabase, eventId, format }: { s
   if (format === 'ryder_cup') {
     const ts = (teams ?? []) as { id: string; name: string; score: number | null }[];
     const pts = new Map(awards.map((a) => [a.id, a.points]));
+    // The matches, when typed in from the score sheet (0047): side_a is the first team.
+    const { data: cms } = await supabase.from('cup_matches').select('id, label, segment, side_a, side_b, points_a, points_b, note').eq('event_id', eventId).order('sort_order');
+    const cup = (cms ?? []) as { id: string; label: string; segment: string; side_a: string[]; side_b: string[]; points_a: number; points_b: number; note: string | null }[];
+    const extra = [...new Set(cup.flatMap((m) => [...m.side_a, ...m.side_b]))].filter((x) => !name.has(x));
+    if (extra.length) {
+      const { data: more } = await supabase.from('public_players').select('id, name').in('id', extra);
+      for (const p of (more ?? []) as { id: string; name: string }[]) name.set(p.id, p.name);
+    }
+    const labels = [...new Set(cup.map((m) => m.label))];
+    const SEG: Record<string, string> = { best_ball: 'Best ball', alt_shot: 'Alt shot', singles: 'Singles', other: 'Match' };
+    const half = (n: number) => formatPodPoints(Number(n));
+    const [ta, tb] = [ts[0]?.name ?? 'Team 1', ts[1]?.name ?? 'Team 2'];
     return (
       <section aria-labelledby="results" className="space-y-3">
         <h2 id="results" className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">Result</h2>
@@ -42,6 +54,27 @@ export default async function ImportedResults({ supabase, eventId, format }: { s
             </div>
           );
         })}
+        {labels.length > 0 && (
+          <div aria-label="Cup matches" className="space-y-3">
+            {labels.map((l) => {
+              const ms = cup.filter((m) => m.label === l);
+              const sa = ms.reduce((s, m) => s + Number(m.points_a), 0), sb = ms.reduce((s, m) => s + Number(m.points_b), 0);
+              return (
+                <div key={l} className="row-card p-3">
+                  <p className="eyebrow flex justify-between text-[10px] text-gold-400"><span>{/^\d/.test(l) ? `Tee time ${l}` : l}</span><span>{ta} {half(sa)} – {half(sb)} {tb}</span></p>
+                  <ul className="mt-1 space-y-1 text-sm text-white">
+                    {ms.map((m) => {
+                      const a = m.side_a.map(nm).join(' & '), b = m.side_b.map(nm).join(' & ');
+                      const pa = Number(m.points_a), pb = Number(m.points_b);
+                      const text = pa === pb ? `${a} halved with ${b}` : pa > pb ? `${a} (${ta}) beat ${b}` : `${b} (${tb}) beat ${a}`;
+                      return <li key={m.id}><span className="text-silver-300">{SEG[m.segment] ?? 'Match'}:</span> {text}{m.note ? <span className="text-silver-300"> · {m.note}</span> : null}</li>;
+                    })}
+                  </ul>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </section>
     );
   }

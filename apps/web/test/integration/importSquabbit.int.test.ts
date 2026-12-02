@@ -13,6 +13,7 @@ vi.mock('@/lib/supabase/server', () => ({ createServerClient: async () => h.admi
 
 import { deleteImportedEvent, importSquabbit, previewSquabbit } from '@/actions/importSquabbit';
 import { computeAwards, loadPointsEvent } from '@/lib/pointsCore';
+import { setCupMatches } from '@/actions/cupMatches';
 
 const env = localSupabase();
 const admin = createClient(env.url, env.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -249,5 +250,28 @@ describe('Squabbit import', () => {
     expect((await admin.from('players').select('id', { count: 'exact', head: true })).count).toBe(before);
     expect((await admin.from('players').select('id').eq('name', `Brand New ${stamp}`)).data).toEqual([]);
     expect((await admin.from('events').select('id').eq('name', title)).data).toEqual([]);
+  });
+  it('cup matches typed in: names on the right team, a player on the wrong side refused, totals checked against the score', async () => {
+    const sheet = { title: `Matches Cup ${stamp}`, date: '2026-09-13', teams: [{ name: 'Blue', score: 2.5, players: `${known.name}, ${newName}` }, { name: 'Red', score: 1.5, players: `${thirdName}\nFourth ${stamp}` }] };
+    const pv = await previewSquabbit('', sheet);
+    if (!pv.ok) throw new Error(pv.error);
+    const pick = (n: string) => pv.data.people.find((p) => p.csvName === n)!.suggestion?.id ?? pv.data.roster.find((x) => x.name === n)!.id;
+    const r = await importSquabbit({ sheet, seasonId, eventType: 'regular', names: Object.fromEntries(pv.data.people.map((p) => [p.csvName, pick(p.csvName)])) });
+    if (!r.ok) throw new Error(r.error);
+    const lines = [
+      `9:20 | Best ball | ${known.name} & ${newName} | ${thirdName} & Fourth ${stamp} | 1-0 | 3&1`,
+      `9:20 | Alt shot | ${known.name} & ${newName} | ${thirdName} & Fourth ${stamp} | ½-½`,
+      `9:20 | Singles | ${known.name} | ${thirdName} | 0-1`,
+      `9:20 | Singles | ${newName} | Fourth ${stamp} | 1-0`,
+    ];
+    expect(await setCupMatches(r.data.eventId, lines.join('\n').replace(`9:20 | Singles | ${known.name} | ${thirdName}`, `9:20 | Singles | ${thirdName} | ${known.name}`))).toMatchObject({ ok: false, error: expect.stringMatching(/is on Red, not Blue/) });
+    const ok = await setCupMatches(r.data.eventId, lines.join('\n'));
+    expect(ok).toEqual({ ok: true, data: { saved: 4, warning: null } });
+    const { data: ms } = await admin.from('cup_matches').select('label, segment, points_a, points_b, note, side_a').eq('event_id', r.data.eventId).order('sort_order');
+    expect(ms!.map((m) => [m.segment, Number(m.points_a), Number(m.points_b), m.note])).toEqual([['best_ball', 1, 0, '3&1'], ['alt_shot', 0.5, 0.5, null], ['singles', 0, 1, null], ['singles', 1, 0, null]]);
+    expect(ms![0]!.side_a).toEqual([pick(known.name), pick(newName)]);
+    // A wrong total is saved but flagged.
+    const off = await setCupMatches(r.data.eventId, lines.slice(0, 3).join('\n'));
+    expect(off).toMatchObject({ ok: true, data: { saved: 3, warning: expect.stringMatching(/add up to Blue 1.5 – Red 1.5, but the final score is 2.5 – 1.5/) } });
   });
 });
