@@ -27,8 +27,12 @@ phone numbers, so they are **not** kept in the repository; they are re-uploaded 
   and they still got points from where they finished (the leaders were then sent back out).
 - 2026 Kick-off Scramble: the better of the two rounds counts.
 - 2026 Hackers Cup: the commissioner will pull the real scores (the app was confusing that day).
-- Seasons are not calendar years: the Squabbit files are labelled by season (e.g. the Aug 2025 Fall Match Play
-  is in the 2026 season; the Sep 2024 Fall Match Play in the 2025 season).
+- Seasons: the Fall Match Play starts late in the season and is not finished by the Season Championship, so it
+  counts in the next season (the Squabbit file labels show it: Aug 2025 Fall Match Play → 2026 season,
+  Sep 2024 → 2025 season). Everything else counts in the season it is played.
+- Hackers Cup sheets: the PDF named "2022" is the 2022 test event, counted in the 2023 season as "22 Hacker Cup"
+  (its 8 Blue winners match the sheet's 150s). There is no sheet for the "23 Hacker Cup" column: import it from the
+  2023 points sheet (150 winning team, 50 losing team), without cards.
 
 ## 2023 points race (commissioner's sheet)
 Columns: 22 Hacker Cup, 23 Masters, 23 Open, 23 Hacker Cup (24 Masters/Open empty). Finish points table:
