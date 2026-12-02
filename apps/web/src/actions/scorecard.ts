@@ -373,10 +373,12 @@ export async function releaseScorer(groupId: string): Promise<ActionResult<null>
 
 /** SQLSTATE raised by the scores_guard trigger (0004) when the card is locked. */
 const CARD_LOCKED = 'HGLCK';
+const SUSPENDED = 'Play is suspended. Your scores are kept on this phone and send when play resumes';
 
 /** A score write refused by the lock trigger (signed between our read and write) is 'locked'. */
 function dbError(e: { code?: string; message: string }): Error {
   if (e.code === CARD_LOCKED) return new ActionError(SC.locked, 'Card is signed');
+  if (e.code === 'HGSUS') return new ActionError(SC.suspended, SUSPENDED);
   return new Error(e.message);
 }
 
@@ -407,6 +409,8 @@ export async function saveScores(code: string, entries: ScoreInput[]): Promise<A
 
     const members = new Set((await membersOf(admin, group.id)).map((m) => m.player_id));
     const round = await roundOf(admin, group.round_id);
+    const { data: sus } = await admin.from('rounds').select('suspended_at').eq('id', group.round_id).maybeSingle();
+    if ((sus as { suspended_at?: string | null } | null)?.suspended_at) throw new ActionError(SC.suspended, SUSPENDED);
     const teeHoles = (await getTeeInfo(round.tee_id, admin)).holes;
     const holeNumbers = new Set(teeHoles.map((h) => h.number));
 

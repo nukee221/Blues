@@ -12,6 +12,8 @@ export const SC = {
   conflict: 'conflict',
   /** The player withdrew (WD) from the play-in. */
   withdrawn: 'withdrawn',
+  /** Play is suspended (storm, 0043): scores wait on the phone until the commissioner resumes. */
+  suspended: 'suspended',
 } as const;
 
 /** Per-entry rejection reasons from saveScores. */

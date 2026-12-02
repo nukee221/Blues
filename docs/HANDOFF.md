@@ -317,12 +317,21 @@ leaderboards, TV and watch; a cancelled event blocks sign-ups, status changes an
 weather" on the admin event page); event page shows Notice, round changes, "Date to be announced", Cancelled; event cards show a
 Cancelled/Postponed badge. Tests: eventChanges.int, e2e event-changes.spec.ts.
 
+**Batch 4 step 7b done:** 0043 rounds.holes_counted int[] / suspended_at, groups.play_date (make-up day; select granted),
+registrations.wd_points ('none' | 'last') / wd_note, scores_suspended_guard (HGSUS; saveScores returns SC.suspended and the
+phone queue keeps the scores). `src/lib/roundHoles.ts` (countedScores, holesToFinish, holesLabel, holesEveryoneFinished);
+pointsCore and leaderboard count only holes_counted (strokes still by the 18-hole stroke index); 'last' WDs are placed behind
+every finisher (individual formats). `src/actions/weatherChanges.ts`: shortenRound (locks the cards), replayRound,
+setPlaySuspended, withdrawPlayer (chat only), addMakeupGroup (new code, emailed). Shared helpers moved to
+`src/lib/eventChangeCore.ts`. UI: Rain / storm, Make-up group, Withdraw a player in "Changes & weather"; leaderboard banners;
+tee sheet shows make-up groups. Tests: roundHoles unit, weatherChanges.int, supabase/tests/weather.test.sql, e2e weather.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count. Waiting: 0042 event changes. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count. Waiting: 0042 event changes, 0043 weather and withdrawals. Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

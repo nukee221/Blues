@@ -9,6 +9,7 @@ import { isFollowed } from '@/lib/followStrip';
 import { useWatchFollows } from '@/lib/watchFollows';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
+import { holesLabel } from '@/lib/roundHoles';
 import { getRoundLeaderboard, getWatchRound, type RoundLeaderboard } from '@/actions/leaderboard';
 import { formatPos, formatThru, formatToPar } from '@/lib/leaderboardFormat';
 import { throttle } from '@/lib/throttle';
@@ -82,6 +83,8 @@ export default function Live({ roundId, initial, watch = false, account = null }
       <p className="mb-2 text-sm text-silver-300">
         {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}{tapHint ? ' · tap a name for points by hole' : ''}
       </p>
+      {board.suspended && <p role="status" className="mb-2 rounded border-l-4 border-gold-400 bg-navy-800 p-2 font-semibold text-gold-400">Play is suspended. Scores resume where each group stopped.</p>}
+      {board.holesCounted && <p className="mb-2 rounded border-l-4 border-gold-400 bg-navy-800 p-2 text-sm text-white">Shortened round: {holesLabel(board.holesCounted)} count.</p>}
       <FlightTabs flights={board.flights} value={flight} onChange={setFlight} />
       <div className="mb-3">
         <FollowingStrip items={followed.map((r) => ({ key: r.playerId, pos: r.thru === 0 ? '-' : formatPos(r.position, r.tied), name: r.name, score: scoreText(r), thru: formatThru(r.thru) }))} />

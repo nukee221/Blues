@@ -1,7 +1,9 @@
 import CopyEvent from '@/components/CopyEvent';
 import TvLink from '@/components/TvLink';
 import FlightsAdmin from '@/components/FlightsAdmin';
-import EventChanges, { type ChangeRound } from '@/components/EventChanges';
+import EventChanges, { type ChangeRound, type Entrant } from '@/components/EventChanges';
+import { getTeeInfo } from '@/lib/courses';
+import { holesEveryoneFinished } from '@/lib/roundHoles';
 import { formatRoundDate } from '@/lib/time';
 import ChampionshipPlayoff from '@/components/ChampionshipPlayoff';
 import { loadPointsEvent, strokePlacings, tiedLeaders } from '@/lib/pointsCore';
@@ -231,10 +233,18 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   }
   // Changes & weather (0042): each round's state, its groups' tee times and players.
   const adm2 = createAdminClient();
-  const { data: rstate } = await adm2.from('rounds').select('id, cancelled_at, change_note').in('id', formRounds.map((r) => r.id));
-  const stateOf = new Map(((rstate ?? []) as { id: string; cancelled_at: string | null; change_note: string | null }[]).map((x) => [x.id, x]));
-  const { data: cg } = formRounds.length ? await adm2.from('groups').select('id, round_id, tee_time, group_players(player_id)').in('round_id', formRounds.map((r) => r.id)).order('tee_time') : { data: [] };
-  const cgList = (cg ?? []) as unknown as { id: string; round_id: string; tee_time: string | null; group_players: { player_id: string }[] }[];
+  const { data: rstate } = await adm2.from('rounds').select('id, cancelled_at, change_note, holes_counted, suspended_at').in('id', formRounds.map((r) => r.id));
+  const stateOf = new Map(((rstate ?? []) as { id: string; cancelled_at: string | null; change_note: string | null; holes_counted: number[] | null; suspended_at: string | null }[]).map((x) => [x.id, x]));
+  const { data: cg } = formRounds.length ? await adm2.from('groups').select('id, round_id, tee_time, group_players(player_id, withdrawn)').in('round_id', formRounds.map((r) => r.id)).order('tee_time') : { data: [] };
+  const cgList = (cg ?? []) as unknown as { id: string; round_id: string; tee_time: string | null; group_players: { player_id: string; withdrawn: boolean }[] }[];
+  // Weather (0043): each round's scores, for the holes everyone finished and who has not started.
+  const cgScores = new Map<string, { player_id: string; hole: number; gross: number | null }[]>();
+  for (const r of formRounds) {
+    const gids = cgList.filter((g) => g.round_id === r.id).map((g) => g.id);
+    cgScores.set(r.id, gids.length ? await allRows<{ player_id: string; hole: number; gross: number | null }>((from, to) => adm2.from('scores').select('player_id, hole, gross').in('group_id', gids).lte('hole', 18).order('id').range(from, to)) : []);
+  }
+  const teeHoles = new Map<string, number[]>();
+  for (const t of new Set(formRounds.map((r) => r.tee_id).filter(Boolean))) teeHoles.set(t, (await getTeeInfo(t, adm2)).holes.map((h) => h.number));
   const cgIds = [...new Set(cgList.flatMap((g) => g.group_players.map((m) => m.player_id)))];
   const { data: cgPeople } = cgIds.length ? await adm2.from('players').select('id, name').in('id', cgIds) : { data: [] };
   const cgName = new Map(((cgPeople ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
@@ -248,7 +258,18 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     cancelled: !!stateOf.get(r.id)?.cancelled_at,
     note: stateOf.get(r.id)?.change_note ?? null,
     groups: cgList.filter((g) => g.round_id === r.id).map((g) => ({ id: g.id, time: g.tee_time ? String(g.tee_time).slice(0, 5) : null, players: g.group_players.map((m) => cgName.get(m.player_id) ?? 'Player').join(', ') })),
+    stroke: r.kind === 'stroke',
+    holes: teeHoles.get(r.tee_id) ?? [],
+    common: holesEveryoneFinished(cgList.filter((g) => g.round_id === r.id).flatMap((g) => g.group_players.filter((m) => !m.withdrawn).map((m) => m.player_id)), cgScores.get(r.id) ?? [], teeHoles.get(r.tee_id) ?? []),
+    holesCounted: stateOf.get(r.id)?.holes_counted ?? null,
+    suspended: !!stateOf.get(r.id)?.suspended_at,
+    members: cgList.filter((g) => g.round_id === r.id).flatMap((g) => g.group_players.map((m) => ({ id: m.player_id, name: cgName.get(m.player_id) ?? 'Player', scored: (cgScores.get(r.id) ?? []).some((x) => x.player_id === m.player_id) }))),
   }));
+  const { data: entRegs } = await adm2.from('registrations').select('player_id, wd_points').eq('event_id', id).eq('status', 'registered');
+  const entList = (entRegs ?? []) as { player_id: string; wd_points: 'none' | 'last' | null }[];
+  const { data: entPeople } = entList.length ? await adm2.from('players').select('id, name').in('id', entList.map((e) => e.player_id)) : { data: [] };
+  const entName = new Map(((entPeople ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  const entrants: Entrant[] = entList.map((e) => ({ id: e.player_id, name: entName.get(e.player_id) ?? 'Player', wd: e.wd_points ?? null })).sort((a, b) => a.name.localeCompare(b.name));
   const { data: tvRow } = await createAdminClient().from('tv_links').select('token').eq('event_id', id).maybeSingle();
   const tvToken = (tvRow?.token as string | undefined) ?? null;
   const origin = originFromHeaders(await headers(), 'http://localhost:3000');
@@ -385,7 +406,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           playerId: o.player_id, name: rosterList.find((p) => p.id === o.player_id)?.name ?? 'Player', index: Number(o.handicap_index), reason: o.reason,
         }))}
       />
-      <EventChanges eventId={id} rounds={changeRounds} tees={teeOptions} cancelled={!!event.cancelled_at} cancelReason={(event.cancel_reason as string | null) ?? null} notice={(event.notice as string | null) ?? null} />
+      <EventChanges eventId={id} rounds={changeRounds} tees={teeOptions} cancelled={!!event.cancelled_at} cancelReason={(event.cancel_reason as string | null) ?? null} notice={(event.notice as string | null) ?? null} entrants={entrants} />
       {flightable && <FlightsAdmin eventId={id} players={flightPlayers} />}
       {event.event_type === 'championship' && <ChampionshipPlayoff eventId={id} tied={playoffTied} winnerId={(event.playoff_winner_id as string | null) ?? null} />}
       {event.format !== 'match_play' && event.format !== 'ryder_cup' && <TvLink eventId={id} initialToken={tvToken} origin={origin} />}

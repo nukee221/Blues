@@ -2,6 +2,8 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { changeRoundCourse, moveRound, moveTeeTimes, setEventCancelled, setEventNotice, setRoundCancelled } from '@/actions/eventChanges';
+import { addMakeupGroup, replayRound, setPlaySuspended, shortenRound, withdrawPlayer } from '@/actions/weatherChanges';
+import { holesLabel } from '@/lib/roundHoles';
 
 export type ChangeRound = {
   id: string;
@@ -12,9 +14,18 @@ export type ChangeRound = {
   cancelled: boolean;
   note: string | null;
   groups: { id: string; time: string | null; players: string }[];
+  stroke: boolean;
+  /** The tee's hole numbers, and those every player still in has a score on (after a storm). */
+  holes: number[];
+  common: number[];
+  holesCounted: number[] | null;
+  suspended: boolean;
+  /** Players of the round, and whether they have a score in it yet (make-up groups take only those without). */
+  members: { id: string; name: string; scored: boolean }[];
 };
+export type Entrant = { id: string; name: string; wd: 'none' | 'last' | null };
 type Tee = { id: string; label: string };
-type Open = { round: string; kind: 'date' | 'course' | 'times' | 'cancel' } | { round: null; kind: 'notice' | 'event' } | null;
+type Open = { round: string; kind: 'date' | 'course' | 'times' | 'cancel' | 'weather' | 'makeup' } | { round: null; kind: 'notice' | 'event' | 'wd' } | null;
 
 const shift = (t: string | null, minutes: number) => {
   if (!t) return t;
@@ -24,7 +35,7 @@ const shift = (t: string | null, minutes: number) => {
 };
 
 /** Admin event page: postpone or move rounds, change course or tee times, cancel, the notice banner — each told to the players. */
-export default function EventChanges({ eventId, rounds, tees, cancelled, cancelReason, notice }: { eventId: string; rounds: ChangeRound[]; tees: Tee[]; cancelled: boolean; cancelReason: string | null; notice: string | null }) {
+export default function EventChanges({ eventId, rounds, tees, cancelled, cancelReason, notice, entrants = [] }: { eventId: string; rounds: ChangeRound[]; tees: Tee[]; cancelled: boolean; cancelReason: string | null; notice: string | null; entrants?: Entrant[] }) {
   const router = useRouter();
   const [open, setOpen] = useState<Open>(null);
   const [reason, setReason] = useState('');
@@ -34,10 +45,16 @@ export default function EventChanges({ eventId, rounds, tees, cancelled, cancelR
   const [times, setTimes] = useState<Record<string, string>>({});
   const [text, setText] = useState(notice ?? '');
   const [msg, setMsg] = useState<string | null>(null);
+  const [count, setCount] = useState('');
+  const [sure, setSure] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const [time, setTime] = useState('');
+  const [who, setWho] = useState('');
+  const [wdPts, setWdPts] = useState<'none' | 'last'>('none');
   const [pending, start] = useTransition();
 
   const show = (o: Open, r?: ChangeRound) => {
-    setOpen(o); setReason(''); setNotify(true); setMsg(null);
+    setOpen(o); setReason(''); setNotify(true); setMsg(null); setCount(''); setSure(false); setPicked([]); setTime(''); setWho(''); setWdPts('none');
     if (r) { setDate(r.date ?? ''); setTee(''); setTimes(Object.fromEntries(r.groups.map((g) => [g.id, g.time ?? '']))); }
   };
   const run = (f: () => Promise<{ ok: boolean; error?: string }>, done: string) => start(async () => {
@@ -65,12 +82,14 @@ export default function EventChanges({ eventId, rounds, tees, cancelled, cancelR
       <ul className="divide-y">
         {rounds.map((r) => (
           <li key={r.id} className="space-y-2 py-3">
-            <p className="font-semibold">Round {r.number}: {r.dateLabel} · {r.course}{r.cancelled && <span className="ml-2 rounded bg-red-700 px-1.5 text-xs text-white">Cancelled</span>}</p>
+            <p className="font-semibold">Round {r.number}: {r.dateLabel} · {r.course}{r.cancelled && <span className="ml-2 rounded bg-red-700 px-1.5 text-xs text-white">Cancelled</span>}{r.suspended && <span className="ml-2 rounded bg-amber-600 px-1.5 text-xs text-white">Suspended</span>}</p>
             {r.note && <p className="text-sm text-gray-600">{r.note}</p>}
             <div className="flex flex-wrap gap-2">
               <button type="button" className={btn} onClick={() => show({ round: r.id, kind: 'date' }, r)}>Move / postpone</button>
               <button type="button" className={btn} onClick={() => show({ round: r.id, kind: 'course' }, r)}>Change course</button>
               {r.groups.length > 0 && <button type="button" className={btn} onClick={() => show({ round: r.id, kind: 'times' }, r)}>Tee times</button>}
+              <button type="button" className={btn} onClick={() => show({ round: r.id, kind: 'weather' }, r)}>Rain / storm</button>
+              {r.stroke && r.members.some((m) => !m.scored) && <button type="button" className={btn} onClick={() => show({ round: r.id, kind: 'makeup' }, r)}>Make-up group</button>}
               <button type="button" className={`${btn} ${r.cancelled ? '' : 'text-red-700'}`} onClick={() => show({ round: r.id, kind: 'cancel' }, r)}>{r.cancelled ? 'Bring back' : 'Cancel round'}</button>
             </div>
 
@@ -120,6 +139,74 @@ export default function EventChanges({ eventId, rounds, tees, cancelled, cancelR
                     <button type="button" disabled={pending} className={`${btn} bg-green-700 text-white`} onClick={() => run(() => moveTeeTimes(r.id, Object.fromEntries(Object.entries(times).filter(([, v]) => v)), reason, notify), 'Tee times saved')}>Save tee times</button>
                   </>
                 )}
+                {open.kind === 'weather' && (
+                  <>
+                    {r.suspended ? (
+                      <div className="space-y-2">
+                        <p className="text-sm">Play is suspended: scores wait on the phones. When play resumes each group carries on from where it stopped.</p>
+                        <label className="block text-sm">Resume on (leave empty for the same day)
+                          <input type="date" value={date === r.date ? '' : date} onChange={(e) => setDate(e.target.value)} className={field} aria-label="Resume date" />
+                        </label>
+                      </div>
+                    ) : (
+                      <p className="text-sm">Storm on the course? Suspend play: scoring stops until you resume.</p>
+                    )}
+                    {r.stroke && (
+                      <fieldset className="space-y-1 rounded border bg-white p-2">
+                        <legend className="px-1 text-sm font-semibold">Or end the round short: which holes count?</legend>
+                        {[
+                          ['front', 'Front 9', r.holes.filter((h) => h <= 9)],
+                          ['back', 'Back 9', r.holes.filter((h) => h > 9)],
+                          ['common', `The holes every player finished (${r.common.length})`, r.common],
+                        ].filter(([, , hs]) => (hs as number[]).length > 0 && (hs as number[]).length < r.holes.length).map(([k, label, hs]) => (
+                          <label key={k as string} className="flex min-h-[40px] items-center gap-2 text-sm">
+                            <input type="radio" name={`count-${r.id}`} checked={count === k} onChange={() => setCount(k as string)} className="h-5 w-5" /> {label as string}
+                          </label>
+                        ))}
+                        {r.holesCounted && <p className="text-sm text-gray-700">Now: {holesLabel(r.holesCounted)} count.</p>}
+                      </fieldset>
+                    )}
+                    {r.stroke && (
+                      <label className="flex min-h-[40px] items-center gap-2 text-sm"><input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} className="h-5 w-5" /> Replay instead: clear this round&apos;s scores (new date above or TBA)</label>
+                    )}
+                    {common}
+                    <div className="flex flex-wrap gap-2">
+                      {r.suspended
+                        ? <button type="button" disabled={pending} className={`${btn} bg-green-700 text-white`} onClick={() => run(() => setPlaySuspended(r.id, false, reason, notify, date && date !== r.date ? date : null), 'Play resumed')}>Resume play</button>
+                        : <button type="button" disabled={pending} className={`${btn} bg-amber-600 text-white`} onClick={() => run(() => setPlaySuspended(r.id, true, reason, notify), 'Play suspended')}>Suspend play</button>}
+                      {r.stroke && count && (
+                        <button type="button" disabled={pending} className={`${btn} bg-green-700 text-white`} onClick={() => {
+                          const hs = count === 'front' ? r.holes.filter((h) => h <= 9) : count === 'back' ? r.holes.filter((h) => h > 9) : r.common;
+                          run(() => shortenRound(r.id, hs, reason, notify), `Round ${r.number} shortened`);
+                        }}>Count these holes</button>
+                      )}
+                      {r.holesCounted && <button type="button" disabled={pending} className={btn} onClick={() => run(() => shortenRound(r.id, null, reason, notify), `Round ${r.number} counts every hole`)}>Count all holes again</button>}
+                      {r.stroke && sure && <button type="button" disabled={pending} className={`${btn} bg-red-700 text-white`} onClick={() => run(() => replayRound(r.id, date && date !== r.date ? date : null, reason, notify), `Round ${r.number} will be replayed`)}>Replay the round</button>}
+                    </div>
+                  </>
+                )}
+                {open.kind === 'makeup' && (
+                  <>
+                    <p className="text-sm">Players who play this round on another day, in their own group (up to 4). They get a new scorecard link.</p>
+                    <ul className="space-y-1">
+                      {r.members.filter((m) => !m.scored).map((m) => (
+                        <li key={m.id}><label className="flex min-h-[40px] items-center gap-2 text-sm">
+                          <input type="checkbox" checked={picked.includes(m.id)} onChange={(e) => setPicked((p) => (e.target.checked ? [...p, m.id] : p.filter((x) => x !== m.id)))} className="h-5 w-5" /> {m.name}
+                        </label></li>
+                      ))}
+                    </ul>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block text-sm">Day
+                        <input type="date" value={date === r.date ? '' : date} onChange={(e) => setDate(e.target.value)} className={field} aria-label="Make-up date" />
+                      </label>
+                      <label className="block text-sm">Tee time
+                        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className={field} aria-label="Make-up tee time" />
+                      </label>
+                    </div>
+                    {common}
+                    <button type="button" disabled={pending || picked.length === 0 || picked.length > 4 || !date || date === r.date} className={`${btn} bg-green-700 text-white`} onClick={() => run(() => addMakeupGroup(r.id, picked, date, time || null, reason, notify), 'Make-up group added')}>Add make-up group</button>
+                  </>
+                )}
                 {open.kind === 'cancel' && (
                   <>
                     <p className="text-sm">{r.cancelled ? 'Round back on: it counts again.' : 'The round stays on record (any scores too) but no longer counts toward the event.'}</p>
@@ -136,8 +223,40 @@ export default function EventChanges({ eventId, rounds, tees, cancelled, cancelR
 
       <div className="flex flex-wrap gap-2">
         <button type="button" className={btn} onClick={() => show({ round: null, kind: 'notice' })}>{notice ? 'Edit notice' : 'Post a notice'}</button>
+        {entrants.length > 0 && <button type="button" className={btn} onClick={() => show({ round: null, kind: 'wd' })}>Withdraw a player</button>}
         <button type="button" className={`${btn} ${cancelled ? '' : 'text-red-700'}`} onClick={() => show({ round: null, kind: 'event' })}>{cancelled ? 'Bring the event back' : 'Cancel the event'}</button>
       </div>
+      {entrants.some((e) => e.wd) && (
+        <ul className="text-sm" aria-label="Withdrawn">
+          {entrants.filter((e) => e.wd).map((e) => (
+            <li key={e.id} className="flex min-h-[44px] items-center justify-between gap-2">
+              <span><span className="font-semibold">{e.name}</span>: withdrawn, {e.wd === 'last' ? 'last-place points' : 'no points'}</span>
+              <button type="button" disabled={pending} className={btn} onClick={() => run(() => withdrawPlayer(eventId, e.id, null, '', false), `${e.name} is back in`)}>Bring back</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {open?.kind === 'wd' && (
+        <div className="space-y-2 rounded bg-gray-50 p-3" role="group" aria-label="Withdraw a player">
+          <label className="block text-sm">Player
+            <select value={who} onChange={(e) => setWho(e.target.value)} className={field} aria-label="Player to withdraw">
+              <option value="">Choose…</option>
+              {entrants.filter((e) => !e.wd).map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            </select>
+          </label>
+          <fieldset className="space-y-1">
+            <legend className="text-sm font-semibold">Points</legend>
+            <label className="flex min-h-[40px] items-center gap-2 text-sm"><input type="radio" name="wd-points" checked={wdPts === 'none'} onChange={() => setWdPts('none')} className="h-5 w-5" /> No points</label>
+            <label className="flex min-h-[40px] items-center gap-2 text-sm"><input type="radio" name="wd-points" checked={wdPts === 'last'} onChange={() => setWdPts('last')} className="h-5 w-5" /> Last-place points (behind everyone who finishes)</label>
+          </fieldset>
+          <p className="text-xs text-gray-600">The player comes off the cards not yet signed. Rounds already finished stay on record.</p>
+          <label className="block text-sm">Reason (optional, shown to players)
+            <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="e.g. knee injury" className={field} aria-label="Reason" />
+          </label>
+          <label className="flex min-h-[40px] items-center gap-2 text-sm"><input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="h-5 w-5" /> Post it in the chat</label>
+          <button type="button" disabled={pending || !who} className={`${btn} bg-red-700 text-white`} onClick={() => run(() => withdrawPlayer(eventId, who, wdPts, reason, notify), 'Player withdrawn')}>Withdraw</button>
+        </div>
+      )}
       {open?.kind === 'notice' && (
         <div className="space-y-2 rounded bg-gray-50 p-3" role="group" aria-label="Notice">
           <label className="block text-sm">Notice at the top of the event page

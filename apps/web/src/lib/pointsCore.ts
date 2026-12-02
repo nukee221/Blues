@@ -25,6 +25,7 @@ import { findBracket } from '@/lib/bracketCore';
 import { getTeeInfo } from '@/lib/courses';
 import { playInCards, type PlayInMember, type PlayInScore } from '@/lib/playIn';
 import { loadRyderBoard } from '@/lib/ryderBoard';
+import { countedScores, holesToFinish } from '@/lib/roundHoles';
 
 /**
  * Event points with the service-role client (callers check the commissioner): the event's
@@ -100,10 +101,10 @@ type Member = PlayInMember & { group_id: string };
  * handicap mode), equal totals tied. Stableford events rank total points, most first; quota events the total of points − quota.
  */
 export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<Placing[]> {
-  const { data: rounds, error: rErr } = await admin.from('rounds').select('id, tee_id, kind, cancelled_at').eq('event_id', ev.id).eq('kind', 'stroke');
+  const { data: rounds, error: rErr } = await admin.from('rounds').select('id, tee_id, kind, cancelled_at, holes_counted').eq('event_id', ev.id).eq('kind', 'stroke');
   if (rErr) throw new Error(rErr.message);
   // A cancelled round (0042) stays on record but does not count.
-  const roundList = ((rounds ?? []) as { id: string; tee_id: string; cancelled_at?: string | null }[]).filter((r) => !r.cancelled_at);
+  const roundList = ((rounds ?? []) as { id: string; tee_id: string; cancelled_at?: string | null; holes_counted?: number[] | null }[]).filter((r) => !r.cancelled_at);
   if (roundList.length === 0) throw new ActionError(ACT.noGroups, 'The event has no stroke rounds');
   const { data: groups, error: gErr } = await admin.from('groups').select('id, round_id, locked').in('round_id', roundList.map((r) => r.id));
   if (gErr) throw new Error(gErr.message);
@@ -148,40 +149,43 @@ export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Pr
   for (const [k, round] of roundList.entries()) {
     const tee = await teeOf(round.tee_id);
     const inRound = new Set(groupList.filter((g) => g.round_id === round.id).map((g) => g.id));
+    // Rain-shortened (0043): only the counted holes, finished once every counted hole is in.
+    const need = holesToFinish(tee.holes.length, round.holes_counted);
+    const scoresIn = (gid: string) => countedScores(scoresOf.get(gid) ?? [], round.holes_counted);
     const complete = new Map<string, number>();
     if (bestBall) {
       // Teams' players may be in different groups: one board over every card in the round.
       // Keys are team ids here; a team is placed with every hole finished in every round.
-      const cards = [...inRound].flatMap((gid) => playInCards(members.filter((m) => m.group_id === gid && !m.withdrawn), scoresOf.get(gid) ?? []));
+      const cards = [...inRound].flatMap((gid) => playInCards(members.filter((m) => m.group_id === gid && !m.withdrawn), scoresIn(gid)));
       const perHole = Math.min(4, Math.max(1, Number(ev.scores_per_hole) || 1)); // 3–4: every score counts (imported LIV events, 0041)
       if (shamble) {
         // Most points wins: negated for the lowest-first ranking.
         for (const r of shambleLeaderboard(teams, cards, tee, mode, perHole, table)) {
-          if (r.thru === tee.holes.length) complete.set(r.teamId, -r.points);
+          if (r.thru === need) complete.set(r.teamId, -r.points);
         }
       } else {
         for (const r of bestBallLeaderboard(teams, cards, tee, mode, perHole)) {
-          if (r.thru === tee.holes.length) complete.set(r.teamId, r.strokes);
+          if (r.thru === need) complete.set(r.teamId, r.strokes);
         }
       }
     }
     for (const gid of bestBall ? [] : inRound) {
       const ms = members.filter((m) => m.group_id === gid);
       for (const m of ms) if (m.withdrawn) out.add(m.player_id);
-      const cards = playInCards(ms.filter((m) => !m.withdrawn), scoresOf.get(gid) ?? []);
+      const cards = playInCards(ms.filter((m) => !m.withdrawn), scoresIn(gid));
       if (quota) {
         // Best result (points − quota) wins: negated for the lowest-first ranking.
         for (const r of quotaLeaderboard(cards, tee, table)) {
-          if (r.thru === tee.holes.length) complete.set(r.playerId, -r.result);
+          if (r.thru === need) complete.set(r.playerId, -r.result);
         }
       } else if (stableford) {
         // Points are better when higher: store them negated so the same lowest-first ranking applies.
         for (const r of stablefordLeaderboard(cards, tee, mode, table)) {
-          if (r.thru === tee.holes.length) complete.set(r.playerId, -r.points);
+          if (r.thru === need) complete.set(r.playerId, -r.points);
         }
       } else {
         for (const r of strokePlayLeaderboard(cards, tee, mode)) {
-          if (r.thru === tee.holes.length) complete.set(r.playerId, mode === 'net' ? r.net : r.gross);
+          if (r.thru === need) complete.set(r.playerId, mode === 'net' ? r.net : r.gross);
         }
       }
     }
@@ -193,7 +197,12 @@ export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Pr
     }
   }
   if (!bestBall) for (const p of out) totals.delete(p);
-  return rankWithTies([...totals.entries()], ([, t]) => t).map(({ item, position, tied }) => ({ playerId: item[0], position, tied }));
+  const placed = rankWithTies([...totals.entries()], ([, t]) => t).map(({ item, position, tied }) => ({ playerId: item[0], position, tied }));
+  if (bestBall) return placed;
+  // Withdrawn mid-event (injury, 0043) with last-place points: behind every finisher, tied with each other.
+  const { data: wd } = await admin.from('registrations').select('player_id, wd_points').eq('event_id', ev.id);
+  const last = ((wd ?? []) as { player_id: string; wd_points?: string | null }[]).filter((r) => r.wd_points === 'last' && !totals.has(r.player_id)).map((r) => r.player_id);
+  return [...placed, ...last.map((playerId) => ({ playerId, position: placed.length + 1, tied: last.length > 1 }))];
 }
 
 /**

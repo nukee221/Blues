@@ -13,6 +13,7 @@ import { playInBoard } from '@/lib/playIn';
 import { eventBoard, type EventRow, type RoundRows } from '@/lib/eventBoard';
 import { bracketRoundIds } from '@/lib/bracketRounds';
 import { teamBoardRows, type TeamMemberView } from '@/lib/teamBoard';
+import { countedScores, holesToFinish } from '@/lib/roundHoles';
 
 export type BoardRow = LeaderboardRow & {
   name: string;
@@ -50,6 +51,10 @@ export type RoundLeaderboard = {
   following: string[];
   /** Flights (0036): player id -> 'A'..'D'; empty when the event has none (or teams). */
   flights: Record<string, string>;
+  /** Rain-shortened round (0043): the hole numbers that count; null = every hole. */
+  holesCounted: number[] | null;
+  /** Play suspended (0043): scores pause until the commissioner resumes. */
+  suspended: boolean;
 };
 export type Scoring = 'strokes' | 'stableford' | 'quota' | 'best_ball' | 'shamble';
 
@@ -89,7 +94,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
 
     const { data: round, error: rErr } = await supabase
       .from('rounds')
-      .select('id, event_id, round_number, tee_id')
+      .select('id, event_id, round_number, tee_id, holes_counted, suspended_at')
       .eq('id', id)
       .maybeSingle();
     if (rErr) throw new Error(rErr.message);
@@ -117,7 +122,9 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
     if (gpRes.error) throw new Error(gpRes.error.message);
     if (scRes.error) throw new Error(scRes.error.message);
     const members = (gpRes.data ?? []) as { group_id: string; player_id: string; playing_handicap: number | null; withdrawn?: boolean | null }[];
-    const scores = (scRes.data ?? []) as { player_id: string; hole: number; gross: number | null }[];
+    const holesCounted = ((round as { holes_counted?: number[] | null }).holes_counted ?? null) || null;
+    const suspended = !!(round as { suspended_at?: string | null }).suspended_at;
+    const scores = countedScores((scRes.data ?? []) as { player_id: string; hole: number; gross: number | null }[], holesCounted);
 
     const playerIds = members.map((m) => m.player_id);
     const { data: names, error: nErr } = playerIds.length
@@ -157,7 +164,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
         ...t, advancing: false, quota: null, quotaPoints: null,
       }));
       const parPoints = scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD).par : null;
-      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: {} };
+      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: {}, holesCounted, suspended };
     }
     const pointsOf = new Map<string, number>();
     const quotaOf = new Map<string, { quota: number; points: number }>();
@@ -201,7 +208,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
       if (cErr) throw new Error(cErr.message);
       cutLine = advanceCount((regs ?? []).length);
     }
-    const finished = board.filter((r) => r.thru === HOLES);
+    const finished = board.filter((r) => r.thru === holesToFinish(HOLES, holesCounted));
     const advanced = new Set(
       cutLine !== null && board.length > 0 && finished.length === board.length ? playInCut(finished, cutLine).advanced : [],
     );
@@ -221,7 +228,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
       ...(holesOf.has(r.playerId) ? { holePoints: holesOf.get(r.playerId) } : {}),
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
-    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: await flightsOf(supabase, event.id as string) };
+    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: await flightsOf(supabase, event.id as string), holesCounted, suspended };
   });
 }
 
@@ -259,7 +266,7 @@ async function eventBoardWith(supabase: Db, eventId: string, viewerId: string | 
     for (const r of rounds) {
       const res = await roundBoard(supabase, r.id, viewerId);
       if (!res.ok) throw new ActionError(res.code ?? ACT.notFound, res.error);
-      boards.push({ roundNumber: r.round_number, rows: res.data.rows });
+      boards.push({ roundNumber: r.round_number, rows: res.data.rows, holes: holesToFinish(HOLES, res.data.holesCounted) });
       scoring = res.data.scoring;
     }
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';

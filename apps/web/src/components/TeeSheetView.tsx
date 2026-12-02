@@ -28,8 +28,8 @@ export default async function TeeSheetView({ supabase, id, meId, backHref, photo
   const rounds = [...event.rounds].filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
 
   const { data: groups } = rounds.length
-    ? await supabase.from('groups').select('id, round_id, tee_time, start_hole').in('round_id', rounds.map((r) => r.id))
-    : { data: [] as { id: string; round_id: string; tee_time: string | null; start_hole: number }[] };
+    ? await supabase.from('groups').select('id, round_id, tee_time, start_hole, play_date').in('round_id', rounds.map((r) => r.id))
+    : { data: [] as { id: string; round_id: string; tee_time: string | null; start_hole: number; play_date: string | null }[] };
   const groupIds = (groups ?? []).map((g) => g.id);
   const { data: members } = groupIds.length
     ? await supabase.from('group_players').select('group_id, player_id, playing_handicap').in('group_id', groupIds)
@@ -82,7 +82,7 @@ export default async function TeeSheetView({ supabase, id, meId, backHref, photo
                 return (
                   <li key={g.id} className={`row-card p-3 ${mine ? 'ring-2 ring-gold-400' : ''}`}>
                     <div className="flex items-baseline justify-between">
-                      <span className="display text-2xl text-white">{formatTeeTime(r.play_date, g.tee_time)}</span>
+                      <span className="display text-2xl text-white">{g.play_date ? `Make-up ${formatDayDate(g.play_date)}${g.tee_time ? ` · ${formatTeeTime(g.play_date, g.tee_time)}` : ''}` : formatTeeTime(r.play_date, g.tee_time)}</span>
                       <span className="eyebrow text-[10px] text-silver-300">
                         Group {gi + 1} · Hole {g.start_hole}
                       </span>

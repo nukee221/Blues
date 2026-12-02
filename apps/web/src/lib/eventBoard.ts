@@ -17,7 +17,8 @@ export type RoundRow = {
   members?: TeamMemberView[];
   handicaps?: string;
 };
-export type RoundRows = { roundNumber: number; rows: RoundRow[] };
+/** holes: what finishes the round (fewer when rain-shortened, 0043); 18 when left out. */
+export type RoundRows = { roundNumber: number; rows: RoundRow[]; holes?: number };
 
 export type EventRow = {
   playerId: string;
@@ -79,7 +80,7 @@ export function eventBoard(rounds: RoundRows[], mode: 'gross' | 'net', scoring: 
       e.points += row.points ?? 0;
       e.thru = row.thru;
       e.currentRound = round.roundNumber;
-      if (row.thru >= HOLES) {
+      if (row.thru >= (round.holes ?? HOLES)) {
         const strokes = sf ? (row.points ?? 0) : mode === 'net' ? row.net : row.gross;
         e.rounds[i] = strokes;
         e.total += strokes;
