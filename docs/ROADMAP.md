@@ -140,7 +140,9 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [x] 1. Season Championship (commissioner 2026-12-01): 54 holes over rounds the commissioner sets (e.g. 36 + 18), net, everyone
       starts even; only the top 8 in points (ties at 8th) sign themselves up, the commissioner adds others; a tie for 1st goes to
       a playoff, the commissioner records the winner (others tied share 2nd) — migration 0034
-- [ ] 2. Closest-to-the-pin side game
+- [x] 2. Closest-to-the-pin side game (commissioner 2026-12-02): commissioner ticks the holes per round; the scorer enters the
+      group's closest on the green with the distance; the card shows the round's leader; winners on the event page and the admin
+      round page for paying out (money outside the app; anyone on the green counts) — migration 0035
 - [ ] 3. Flights
 - [ ] 4. Spectators
 - [ ] 5. Players without an email (needed before the past seasons): the commissioner adds a player by name only (handicap

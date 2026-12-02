@@ -12,6 +12,7 @@ import { advanceCount } from '@hgt/scoring';
 import RegisterButton from '@/components/RegisterButton';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { championshipQualifiers } from '@/lib/championship';
+import { formatDistance, roundLeaders } from '@/lib/closestPin';
 import PartnerPicker from '@/components/PartnerPicker';
 import { bracketRoundIds } from '@/lib/bracketRounds';
 
@@ -26,7 +27,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, tees(name, courses(name)))')
+    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, ctp_holes, tees(name, courses(name)))')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -61,6 +62,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
   const deadlineMs = event.registration_deadline ? new Date(event.registration_deadline).getTime() : null;
   const open = event.status === 'published' && deadlineMs !== null && Date.now() < deadlineMs;
+  // Closest to the pin: each round's holes and the leader on each (service role: marks are server-only).
+  const ctpRounds = await Promise.all(
+    [...((event.rounds ?? []) as { id: string; round_number: number; ctp_holes: number[] | null }[])]
+      .filter((r) => (r.ctp_holes ?? []).length > 0)
+      .sort((a, b) => a.round_number - b.round_number)
+      .map(async (r) => ({ round: r.round_number, holes: await roundLeaders(createAdminClient(), r.id, (r.ctp_holes ?? []).map(Number)) })),
+  );
   // Season Championship: who may sign themselves up (top 8 now), and the playoff winner once recorded.
   const champ = event.event_type === 'championship';
   const qualified = champ && open && !isRegistered ? (await championshipQualifiers(createAdminClient(), event.season_id as string)).has(player.id) : true;
@@ -226,6 +234,25 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           )}
         </div>
       </div>
+
+      {ctpRounds.length > 0 && (
+        <section aria-labelledby="ctp">
+          <h2 id="ctp" className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">📍 Closest to the pin</h2>
+          {ctpRounds.map((r) => (
+            <div key={r.round}>
+              {ctpRounds.length > 1 && <p className="eyebrow mt-3 text-xs text-gold-400">Round {r.round}</p>}
+              <ul className="divide-y divide-white/10">
+                {r.holes.map((h) => (
+                  <li key={h.hole} className="flex min-h-[48px] items-center justify-between gap-3 py-2">
+                    <span className="font-semibold">Hole {h.hole}</span>
+                    <span className="text-right">{h.leader ? <><span className="font-semibold">{h.leader.name}</span> <span className="text-silver-300">· {formatDistance(h.leader.inches)}</span></> : <span className="text-silver-400">Nobody on the green yet</span>}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section aria-labelledby="field">
         <h2 id="field" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">

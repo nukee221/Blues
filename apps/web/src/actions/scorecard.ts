@@ -15,6 +15,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { REJECT, SC } from '@/lib/scorecardCodes';
 import { verifyPlayerPin } from '@/lib/pinCheck';
 import { loadCard, roundOf, type CardSignature } from '@/lib/cardData';
+import { roundLeaders, roundMarks } from '@/lib/closestPin';
 
 /**
  * Group-code scorecard. No login: the 6-character code is the credential, so every
@@ -60,6 +61,11 @@ export type GroupView = {
   /** Ryder Cup 6-6-6 card: Red and Blue pairs and the singles. */
   ryder?: RyderLineup | null;
   startHole: number;
+  /**
+   * Closest-to-the-pin holes this round (empty: none), this group's entry per hole, and the round's
+   * leader per hole so far. Missing in views cached before 0035.
+   */
+  ctp?: { holes: number[]; mine: Record<number, { playerId: string; inches: number }>; leaders: Record<number, { name: string; inches: number }> };
   eventName: string;
   roundNumber: number;
 };
@@ -171,9 +177,53 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       allowHalve: card.event.allowHalve,
       ryder: card.event.ryder,
       startHole: group.start_hole,
+      ctp: await ctpView(admin, group),
       eventName: card.event.name,
       roundNumber: card.round.round_number,
     };
+  });
+}
+
+/** The card's closest-to-the-pin part (see GroupView.ctp). */
+async function ctpView(admin: Admin, group: GroupRow): Promise<NonNullable<GroupView['ctp']>> {
+  const { data: r } = await admin.from('rounds').select('ctp_holes').eq('id', group.round_id).maybeSingle();
+  const holes = ((r?.ctp_holes as number[] | null) ?? []).map(Number).sort((a, b) => a - b);
+  if (holes.length === 0) return { holes, mine: {}, leaders: {} };
+  const marks = await roundMarks(admin, group.round_id);
+  const mine: Record<number, { playerId: string; inches: number }> = {};
+  for (const m of marks) if (m.groupId === group.id) mine[m.hole] = { playerId: m.playerId, inches: m.inches };
+  const leaders: Record<number, { name: string; inches: number }> = {};
+  for (const l of await roundLeaders(admin, group.round_id, holes)) if (l.leader) leaders[l.hole] = { name: l.leader.name, inches: l.leader.inches };
+  return { holes, mine, leaders };
+}
+
+/**
+ * Scorer: this group's closest tee shot on the green on a closest-to-the-pin hole (player and
+ * distance in inches, 1 in to 150 ft), or null to clear it. Not on a signed card.
+ */
+export async function saveClosest(code: string, hole: number, playerId: string | null, inches: number | null): Promise<ActionResult<null>> {
+  return toResult(async () => {
+    const c = parseCode(code);
+    const h = z.number().int().min(1).max(18).parse(hole);
+    const device = await deviceToken(false);
+    const admin = createAdminClient();
+    const group = await groupByCode(admin, c);
+    if (isSigned(group)) throw new ActionError(SC.locked, 'Card is signed');
+    if (!device || group.scorer_device_token !== device) throw new ActionError(SC.notScorer, 'Only the scorer can enter this');
+    const { data: r } = await admin.from('rounds').select('ctp_holes').eq('id', group.round_id).maybeSingle();
+    if (!((r?.ctp_holes as number[] | null) ?? []).map(Number).includes(h)) throw new ActionError(SC.invalid, 'This hole has no closest to the pin');
+    if (playerId === null) {
+      const { error } = await admin.from('ctp_marks').delete().eq('group_id', group.id).eq('hole', h);
+      if (error) throw new Error(error.message);
+      return null;
+    }
+    const pid = z.string().uuid().parse(playerId);
+    const dist = z.number().int().min(1, 'Enter the distance').max(1800, 'That is more than 150 feet').parse(inches);
+    const members = await membersOf(admin, group.id);
+    if (!members.some((m) => m.player_id === pid && !m.withdrawn)) throw new ActionError(SC.invalid, 'That player is not in this group');
+    const { error } = await admin.from('ctp_marks').upsert({ group_id: group.id, hole: h, player_id: pid, inches: dist, updated_at: new Date().toISOString() });
+    if (error) throw new Error(error.message);
+    return null;
   });
 }
 

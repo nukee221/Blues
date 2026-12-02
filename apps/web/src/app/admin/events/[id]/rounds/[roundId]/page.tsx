@@ -7,6 +7,9 @@ import TeeSheetEditor, { type EditorGroup } from '@/components/TeeSheetEditor';
 import PairingRules, { type RuleRow } from '@/components/PairingRules';
 import { CHAMPIONS } from '@/lib/champions';
 import { standingsBefore } from '@/lib/roundStandings';
+import CtpHoles from '@/components/CtpHoles';
+import { getTeeInfo } from '@/lib/courses';
+import { roundLeaders } from '@/lib/closestPin';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +23,7 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
 
   const { data: round } = await admin
     .from('rounds')
-    .select('id, event_id, round_number, play_date, tee_id')
+    .select('id, event_id, round_number, play_date, tee_id, kind, ctp_holes')
     .eq('id', roundId)
     .eq('event_id', id)
     .maybeSingle();
@@ -60,6 +63,10 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
     ? [...(await standingsBefore(admin, id, round.round_number, event.handicap_mode === 'gross' ? 'gross' : 'net')).values()]
     : null;
 
+  // Closest to the pin (stroke rounds): the tee's holes, the holes picked, and the leaders so far.
+  const ctpChosen = ((round.ctp_holes as number[] | null) ?? []).map(Number);
+  const ctpTee = round.kind === 'stroke' ? (await getTeeInfo(round.tee_id, admin)).holes.map((h) => ({ number: h.number, par: h.par })) : [];
+  const ctpResults = ctpChosen.length ? (await roundLeaders(admin, roundId, ctpChosen)).map((r) => ({ hole: r.hole, leader: r.leader && { name: r.leader.name, inches: r.leader.inches } })) : [];
   const initialGroups: EditorGroup[] = groupList.map((g) => ({
     id: g.id,
     teeTime: g.tee_time ? String(g.tee_time).slice(0, 5) : '',
@@ -103,6 +110,7 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
         standings={standings}
       />
       <PairingRules rules={rules} people={roster ?? []} />
+      {ctpTee.length > 0 && <CtpHoles roundId={roundId} holes={ctpTee} chosen={ctpChosen} results={ctpResults} />}
     </div>
   );
 }

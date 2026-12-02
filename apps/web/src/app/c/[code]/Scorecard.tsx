@@ -1,6 +1,7 @@
 'use client';
 import { ClubRuleNote } from '@/components/ClubRuleNote';
 import RyderPanel from '@/components/RyderPanel';
+import ClosestPinPanel from '@/components/ClosestPinPanel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { claimScorer, openGroup, saveScores, type GroupView } from '@/actions/scorecard';
 import { unwrap } from '@/lib/actionResult';
@@ -470,6 +471,17 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
           })}
         </ul>
 
+        {view.ctp?.holes.includes(hole.number) && (
+          <ClosestPinPanel
+            code={code}
+            hole={hole.number}
+            players={view.players.filter((p) => !p.withdrawn).map((p) => ({ id: p.id, name: p.name }))}
+            mine={view.ctp.mine[hole.number] ?? null}
+            leader={view.ctp.leaders[hole.number] ?? null}
+            canEdit={canEdit}
+            onSaved={() => void refresh()}
+          />
+        )}
         {view.ryder && (
           <RyderPanel holes={view.holes} scores={grid} lineup={view.ryder} names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))} hole={hole.number} />
         )}

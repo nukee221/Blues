@@ -28,6 +28,8 @@ test('readable text: every page, reached by tapping in from a dark page, has no 
   await admin.from('registrations').insert(players!.map((p) => ({ event_id: rc!.id, player_id: p.id })));
   await admin.from('ryder_picks').insert([{ event_id: rc!.id, player_id: players![0]!.id, team: 'red', pick_no: 0 }, { event_id: rc!.id, player_id: players![1]!.id, team: 'blue', pick_no: 0 }]);
   const { data: champ } = await admin.from('events').insert({ season_id: season!.id, name: 'Sweep Championship', event_type: 'championship', format: 'stroke', status: 'published', handicap_mode: 'net', registration_deadline: new Date(Date.now() + 86400_000).toISOString() }).select('id').single();
+  await admin.from('rounds').update({ ctp_holes: [1] }).eq('id', rd!.id);
+  await admin.from('ctp_marks').insert({ group_id: g!.id, hole: 1, player_id: players![0]!.id, inches: 100 });
   await admin.from('tv_links').insert({ event_id: ev!.id, token: 'sweepTvToken_abcdefghij' });
   const urls = ['/', '/chat', '/events', `/events/${ev!.id}`, `/events/${ev!.id}/leaderboard`, `/events/${ev!.id}/tee-sheet`, `/events/${mp!.id}/bracket`,
     '/standings', `/standings/${players![0]!.id}`, '/me', '/me/pin', '/enter-code', '/c', '/c/SWP234', '/forbidden',

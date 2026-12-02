@@ -265,6 +265,12 @@ the season's final non-championship events) and write with the service role. `ap
 (championship only; finalize needs the winner). `setChampionshipPlayoff` (src/actions/championship.ts), `ChampionshipPlayoff`
 box on the admin event page, note + winner line on the event page. Tests: championship.int, supabase/tests/championship.test.sql,
 e2e championship.spec.ts. 
+**Batch 4 step 2 done:** 0035 rounds.ctp_holes + ctp_marks (group_id, hole → player, inches; service role only).
+`src/lib/closestPin.ts` (formatDistance, ctpLeaders: shortest wins, equal → entered first, roundLeaders). `saveClosest` in
+scorecard.ts (scorer device, unsigned card, a ctp hole, a player in the group); GroupView.ctp; `ClosestPinPanel` on the card.
+`setCtpHoles` (src/actions/closestPin.ts) + `CtpHoles` on the admin round page (stroke rounds; winners so far). Event page
+"Closest to the pin" list. Tests: closestPin unit, e2e closest-pin.spec.ts, batch3_privacy (ctp_marks). Waiting: 0035 closest pin.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
