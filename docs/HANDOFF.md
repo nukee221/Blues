@@ -269,14 +269,13 @@ e2e championship.spec.ts.
 `src/lib/closestPin.ts` (formatDistance, ctpLeaders: shortest wins, equal → entered first, roundLeaders). `saveClosest` in
 scorecard.ts (scorer device, unsigned card, a ctp hole, a player in the group); GroupView.ctp; `ClosestPinPanel` on the card.
 `setCtpHoles` (src/actions/closestPin.ts) + `CtpHoles` on the admin round page (stroke rounds; winners so far). Event page
-"Closest to the pin" list. Tests: closestPin unit, e2e closest-pin.spec.ts, batch3_privacy (ctp_marks). Waiting: 0035 closest pin.
-
+"Closest to the pin" list. Tests: closestPin unit, e2e closest-pin.spec.ts, batch3_privacy (ctp_marks). 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin. Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others
