@@ -158,6 +158,19 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [ ] 7. Fixes from the trials
 - [ ] 8. Switch-over to official record
 
+## Batch 5 — side games, club events and GHIN (after the switch-over; commissioner 2026-12-02)
+Goal: more for players, and a reason for golf courses to use the app. Order to be set together; ask before each.
+- [ ] 1. Skins (gross/net, carry-overs, birdie-wins-ties option), tracked per round with payouts
+- [ ] 2. Nassau (front / back / overall, presses) between players or teams
+- [ ] 3. Calcutta pool for tournaments (auction teams or players; payouts by finish) — money tracked, paid outside the app
+- [ ] 4. Member/guest and member/member tournaments: two-person teams, guests without accounts, flights by team
+      handicap, round-robin "matches" within flights then a shoot-out, team results and prizes
+- [ ] 5. Live pace-of-play map (where each group is, against its tee time)
+- [ ] 6. AI recaps: event and season summaries with awards, posted to chat
+- [ ] 7. USGA GHIN: look up a player's official index and course ratings, and post scores. GHIN's API is only for
+      approved partners: needs an application to the USGA (and maybe the Alabama Golf Association) before it can
+      be built; course and handicap lookup first, score posting once approved
+
 ## Later — other leagues (idea, 2028 or after; nothing decided)
 The commissioners may open the app to other leagues one day, so keep tour-specific things
 (name, shield, poster art, champions, points tables) out of shared code where it is cheap to.
@@ -169,7 +182,7 @@ The commissioners may open the app to other leagues one day, so keep tour-specif
 - A way for a new league to sign up; one league's data never visible to another.
 
 ## Not planned
-Card payments, sponsors, other side games, polls.
+Card payments, sponsors, polls. (Side games moved to Batch 5.)
 
 ## Confirmed tour rules (see also the design doc and RUNBOOK)
 Index-based handicaps by default; 4-digit PIN signing; play-in cut counts registered players;
