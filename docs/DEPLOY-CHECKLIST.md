@@ -136,7 +136,7 @@ Original steps, for reference:
 
 ### Step E: later (optional)
 
-- [ ] Use the real domain for the app too: Vercel **Settings > Domains > Add** e.g.
+- [x] (done 2026-12-02: huntsville.golfformatclub.com) Use the real domain for the app too: Vercel **Settings > Domains > Add** e.g.
       `huntsville.golfformatclub.com`, add the CNAME it shows in Cloudflare, then change `APP_URL`,
       the Supabase Site URL and redirect URLs (`/auth/callback` and `/auth/confirm`), and the reminder timer URL (step C) to the new address,
       and redeploy.
