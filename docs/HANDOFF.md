@@ -270,6 +270,12 @@ e2e championship.spec.ts.
 scorecard.ts (scorer device, unsigned card, a ctp hole, a player in the group); GroupView.ctp; `ClosestPinPanel` on the card.
 `setCtpHoles` (src/actions/closestPin.ts) + `CtpHoles` on the admin round page (stroke rounds; winners so far). Event page
 "Closest to the pin" list. Tests: closestPin unit, e2e closest-pin.spec.ts, batch3_privacy (ctp_marks). 
+**Batch 4 step 3 done:** 0036 registrations.flight ('A'–'D'); players' insert grant limited to (event_id, player_id, status).
+`src/lib/flights.ts` (flightRows re-places a flight from overall positions; flightsInUse). `setFlights` (src/actions/flights.ts,
+individual stroke events only, logs changes) + `FlightsAdmin` on the admin event page. RoundLeaderboard/EventLeaderboard.flights
+(empty for teams); `FlightTabs` in Live.tsx/EventLive.tsx; flight letter in the event page field list. Tests: flights unit,
+supabase/tests/flights.test.sql, e2e flights.spec.ts. Waiting: 0036 flights.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

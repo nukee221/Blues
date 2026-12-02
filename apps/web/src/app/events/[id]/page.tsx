@@ -34,9 +34,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
   const { data: regs } = await supabase
     .from('registrations')
-    .select('player_id')
+    .select('player_id, flight')
     .eq('event_id', id)
     .eq('status', 'registered');
+  const flightOf = new Map(((regs ?? []) as { player_id: string; flight: string | null }[]).filter((r) => r.flight).map((r) => [r.player_id, r.flight as string]));
   const ids = (regs ?? []).map((r) => r.player_id);
   const { data: players } = ids.length
     ? await supabase.from('public_players').select('id, name, home_club, photo_version').in('id', ids)
@@ -270,7 +271,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                   <span className="block truncate font-semibold">{p.name}</span>
                   {p.home_club && <span className="block truncate text-xs text-silver-400">{p.home_club}</span>}
                 </span>
-                {p.id === player.id && <span className="ml-auto rounded bg-gold-400 px-1.5 text-xs font-bold text-navy-950">You</span>}
+                {flightOf.has(p.id) && <span aria-label={`Flight ${flightOf.get(p.id)}`} className={`ml-auto rounded border border-gold-400/70 px-1.5 text-xs font-bold text-gold-400`}>{flightOf.get(p.id)}</span>}
+                {p.id === player.id && <span className={`${flightOf.has(p.id) ? '' : 'ml-auto '}rounded bg-gold-400 px-1.5 text-xs font-bold text-navy-950`}>You</span>}
               </li>
             ))}
           </ul>

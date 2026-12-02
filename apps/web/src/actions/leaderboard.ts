@@ -47,6 +47,8 @@ export type RoundLeaderboard = {
   parPoints: number | null;
   /** Players the viewer follows (0031): pinned at the top and starred. */
   following: string[];
+  /** Flights (0036): player id -> 'A'..'D'; empty when the event has none (or teams). */
+  flights: Record<string, string>;
 };
 export type Scoring = 'strokes' | 'stableford' | 'quota' | 'best_ball' | 'shamble';
 
@@ -56,6 +58,12 @@ const uuid = z.string().uuid('Invalid id');
 async function followingOf(supabase: Awaited<ReturnType<typeof createServerClient>>, me: string): Promise<string[]> {
   const { data, error } = await supabase.from('follows').select('followee_id').eq('follower_id', me);
   return error ? [] : ((data ?? []) as { followee_id: string }[]).map((f) => f.followee_id);
+}
+/** The event's flights: player id -> letter (registered players with a flight). */
+async function flightsOf(supabase: Awaited<ReturnType<typeof createServerClient>>, eventId: string): Promise<Record<string, string>> {
+  const { data, error } = await supabase.from('registrations').select('player_id, flight').eq('event_id', eventId).eq('status', 'registered');
+  if (error) return {};
+  return Object.fromEntries(((data ?? []) as { player_id: string; flight?: string | null }[]).filter((r) => r.flight).map((r) => [r.player_id, r.flight as string]));
 }
 const HOLES = 18;
 
@@ -148,7 +156,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
         ...t, advancing: false, quota: null, quotaPoints: null,
       }));
       const parPoints = scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD).par : null;
-      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [] };
+      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: {} };
     }
     const pointsOf = new Map<string, number>();
     const quotaOf = new Map<string, { quota: number; points: number }>();
@@ -212,7 +220,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
       ...(holesOf.has(r.playerId) ? { holePoints: holesOf.get(r.playerId) } : {}),
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
-    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [] };
+    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: await flightsOf(supabase, event.id as string) };
   });
 }
 
@@ -223,6 +231,7 @@ export type EventLeaderboard = {
   scoring: Scoring;
   rows: EventRow[];
   following: string[];
+  flights: Record<string, string>;
 };
 
 /**
@@ -253,7 +262,7 @@ async function eventBoardWith(supabase: Db, eventId: string, viewerId: string | 
       scoring = res.data.scoring;
     }
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
-    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring), following: viewerId ? await followingOf(supabase, viewerId) : [] };
+    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring), following: viewerId ? await followingOf(supabase, viewerId) : [], flights: scoring === 'best_ball' || scoring === 'shamble' ? {} : await flightsOf(supabase, id) };
   });
 }
 

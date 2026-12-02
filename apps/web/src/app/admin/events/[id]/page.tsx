@@ -1,5 +1,6 @@
 import CopyEvent from '@/components/CopyEvent';
 import TvLink from '@/components/TvLink';
+import FlightsAdmin from '@/components/FlightsAdmin';
 import ChampionshipPlayoff from '@/components/ChampionshipPlayoff';
 import { loadPointsEvent, strokePlacings, tiedLeaders } from '@/lib/pointsCore';
 import { headers } from 'next/headers';
@@ -215,6 +216,17 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     }
   }
   // TV link token (0033, service role only) and this site's address for the link.
+  // Flights (0036): individual stroke-play events; registered players with their index and flight.
+  const flightable = event.format === 'stroke' && event.scoring !== 'best_ball' && event.scoring !== 'shamble';
+  let flightPlayers: { id: string; name: string; index: number | null; flight: string | null }[] = [];
+  if (flightable) {
+    const adm = createAdminClient();
+    const { data: fr } = await adm.from('registrations').select('player_id, flight').eq('event_id', id).eq('status', 'registered');
+    const fids = ((fr ?? []) as { player_id: string }[]).map((r) => r.player_id);
+    const { data: fp } = fids.length ? await adm.from('players').select('id, name, handicap_index').in('id', fids) : { data: [] };
+    const fOf = new Map(((fr ?? []) as { player_id: string; flight: string | null }[]).map((r) => [r.player_id, r.flight]));
+    flightPlayers = ((fp ?? []) as { id: string; name: string; handicap_index: unknown }[]).map((p) => ({ id: p.id, name: p.name, index: p.handicap_index == null ? null : Number(p.handicap_index), flight: fOf.get(p.id) ?? null }));
+  }
   const { data: tvRow } = await createAdminClient().from('tv_links').select('token').eq('event_id', id).maybeSingle();
   const tvToken = (tvRow?.token as string | undefined) ?? null;
   const origin = originFromHeaders(await headers(), 'http://localhost:3000');
@@ -351,6 +363,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           playerId: o.player_id, name: rosterList.find((p) => p.id === o.player_id)?.name ?? 'Player', index: Number(o.handicap_index), reason: o.reason,
         }))}
       />
+      {flightable && <FlightsAdmin eventId={id} players={flightPlayers} />}
       {event.event_type === 'championship' && <ChampionshipPlayoff eventId={id} tied={playoffTied} winnerId={(event.playoff_winner_id as string | null) ?? null} />}
       {event.format !== 'match_play' && event.format !== 'ryder_cup' && <TvLink eventId={id} initialToken={tvToken} origin={origin} />}
       <CopyEvent eventId={id} seasons={seasonOptions} current={event.season_id} />

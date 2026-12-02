@@ -143,7 +143,9 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [x] 2. Closest-to-the-pin side game (commissioner 2026-12-02): commissioner ticks the holes per round; the scorer enters the
       group's closest on the green with the distance; the card shows the round's leader; winners on the event page and the admin
       round page for paying out (money outside the app; anyone on the green counts) — migration 0035
-- [ ] 3. Flights
+- [x] 3. Flights (commissioner 2026-12-02): the commissioner places each player in A–D on the admin event page (individual
+      stroke-play events); round and Total leaderboards get All / Flight A / B tabs, placed within the flight, same gross/net as the
+      event; season points still from the overall finish — migration 0036
 - [ ] 4. Spectators
 - [ ] 5. Players without an email (needed before the past seasons): the commissioner adds a player by name only (handicap
       optional); they show in results, standings and past events. When that person joins the app later, the commissioner adds

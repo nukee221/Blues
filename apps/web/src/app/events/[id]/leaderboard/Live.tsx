@@ -3,6 +3,8 @@ import { Avatar } from '@/components/Avatar';
 import { TeamAvatars, TeamName } from '@/components/TeamAvatars';
 import HolePointsGrid from '@/components/HolePointsGrid';
 import FollowingStrip from '@/components/FollowingStrip';
+import FlightTabs from '@/components/FlightTabs';
+import { flightRows } from '@/lib/flights';
 import { isFollowed } from '@/lib/followStrip';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
@@ -15,6 +17,7 @@ const POLL_MS = 20_000; // fallback when realtime is unavailable
 
 export default function Live({ roundId, initial }: { roundId: string; initial: RoundLeaderboard }) {
   const [board, setBoard] = useState(initial);
+  const [flight, setFlight] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   /** The row whose hole-by-hole points are open (points formats). */
   const [open, setOpen] = useState<string | null>(null);
@@ -53,7 +56,10 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
     };
   }, [roundId]);
 
-  const { rows, cutLine, mode } = board;
+  const { mode } = board;
+  // A flight shows only its players, placed among themselves (no play-in cut line).
+  const rows = flight ? flightRows(board.rows, board.flights ?? {}, flight) : board.rows;
+  const cutLine = flight ? null : board.cutLine;
   const active = rows.filter((r) => !r.withdrawn);
   const projected = active.some((r) => r.thru < 18);
   const lineAfter = cutLine !== null && active.length > cutLine ? cutLine : null;
@@ -73,6 +79,7 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
       <p className="mb-2 text-sm text-silver-300">
         {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}{tapHint ? ' · tap a name for points by hole' : ''}
       </p>
+      <FlightTabs flights={board.flights} value={flight} onChange={setFlight} />
       <div className="mb-3">
         <FollowingStrip items={followed.map((r) => ({ key: r.playerId, pos: r.thru === 0 ? '-' : formatPos(r.position, r.tied), name: r.name, score: scoreText(r), thru: formatThru(r.thru) }))} />
       </div>

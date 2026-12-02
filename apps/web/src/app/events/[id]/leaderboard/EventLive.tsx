@@ -2,6 +2,8 @@
 import { Avatar } from '@/components/Avatar';
 import { TeamAvatars, TeamName } from '@/components/TeamAvatars';
 import FollowingStrip from '@/components/FollowingStrip';
+import FlightTabs from '@/components/FlightTabs';
+import { flightRows } from '@/lib/flights';
 import { isFollowed } from '@/lib/followStrip';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
@@ -21,6 +23,7 @@ const POLL_MS = 20_000;
 /** The whole-event board (Total tab) of a multi-round event, live like the round board. */
 export default function EventLive({ eventId, initial }: { eventId: string; initial: EventLeaderboard }) {
   const [board, setBoard] = useState(initial);
+  const [flight, setFlight] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
   const inflight = useRef(false);
 
@@ -57,7 +60,9 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
     };
   }, [eventId]);
 
-  const { rows, mode, roundNumbers } = board;
+  const { mode, roundNumbers } = board;
+  // A flight shows only its players, placed among themselves.
+  const rows = flight ? flightRows(board.rows, board.flights ?? {}, flight) : board.rows;
   const quota = board.scoring === 'quota';
   const shamble = board.scoring === 'shamble';
   const sf = board.scoring === 'stableford' || quota || shamble;
@@ -72,6 +77,7 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
       <p className="mb-2 text-sm text-silver-300">
         {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${shamble ? 'shamble' : teams ? 'best ball (teams)' : sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds · updates live{stale ? ' · connection lost, retrying' : ''}
       </p>
+      <FlightTabs flights={board.flights} value={flight} onChange={setFlight} />
       <div className="mb-3">
         <FollowingStrip items={followed.map((r) => ({ key: r.playerId, pos: r.position === 0 ? '-' : formatPos(r.position, r.tied), name: r.name, score: r.started ? (sf ? show(r.points) : formatToPar(r.toPar)) : '-', thru: r.started ? formatThru(r.thru) : '-' }))} />
       </div>
