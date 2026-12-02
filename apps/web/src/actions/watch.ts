@@ -58,9 +58,13 @@ export async function removeSpectator(spectatorId: string): Promise<ActionResult
     const admin = createAdminClient();
     const { data: sp } = await admin.from('spectators').select('id, user_id, name, email').eq('id', id).maybeSingle();
     if (!sp) throw new ActionError(ACT.notFound, 'Spectator not found');
+    // Their sign-in goes first: if that fails, nothing is removed and the commissioner is told.
+    if (sp.user_id) {
+      const { error: authErr } = await admin.auth.admin.deleteUser(sp.user_id as string);
+      if (authErr && !/not.?found/i.test(authErr.message)) throw new Error(`Could not remove their sign-in: ${authErr.message}`);
+    }
     const { error } = await admin.from('spectators').delete().eq('id', id);
     if (error) throw new Error(error.message);
-    if (sp.user_id) await admin.auth.admin.deleteUser(sp.user_id as string);
     await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'spectator', entity_id: id, before: { name: sp.name, email: sp.email }, after: { removed: true } });
     return null;
   });

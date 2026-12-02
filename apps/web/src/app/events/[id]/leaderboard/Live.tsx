@@ -65,7 +65,8 @@ export default function Live({ roundId, initial, watch = false, account = null }
   const rows = flight ? flightRows(board.rows, board.flights ?? {}, flight) : board.rows;
   const cutLine = flight ? null : board.cutLine;
   const active = rows.filter((r) => !r.withdrawn);
-  const projected = active.some((r) => r.thru < 18);
+  // Finished = every counted hole in (fewer on a rain-shortened round, 0043).
+  const projected = active.some((r) => r.thru < (board.holesCounted?.length || 18));
   const lineAfter = cutLine !== null && active.length > cutLine ? cutLine : null;
   const net = mode === 'net';
   const quota = board.scoring === 'quota';

@@ -31,7 +31,8 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
 
   const [{ data: event }, { data: regs }, { data: groups }, { data: ruleRows }, { data: roster }] = await Promise.all([
     admin.from('events').select('id, name, status, format, handicap_mode').eq('id', id).single(),
-    admin.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered'),
+    // Withdrawn mid-event (0043) players are not placed in groups.
+    admin.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered').is('wd_points', null),
     admin
       .from('groups')
       .select('id, code, tee_time, start_hole, scorer_player_id, scorer_device_token, locked, signed_at, created_at')

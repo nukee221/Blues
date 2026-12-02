@@ -13,4 +13,8 @@ describe('spreadsheet export', () => {
       '',
     ]);
   });
+  it('a tab, return or spaces in front of a formula do not get past the guard', () => {
+    const out = toCsv(['x'], [['\t=cmd'], [' =cmd'], ['  @x'], ['-2.5']]).slice(1).split('\r\n');
+    expect(out.slice(1, 5)).toEqual(["'\t=cmd", "' =cmd", "'  @x", '-2.5']);
+  });
 });

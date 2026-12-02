@@ -70,7 +70,7 @@ export async function exportCsv(kind: ExportKind): Promise<string> {
         ...evCols(e), r?.round_number ?? '', g?.play_date ?? r?.play_date ?? '', (t?.courses as { name?: string } | null)?.name ?? '', t?.name ?? '', g?.tee_time ? String(g.tee_time).slice(0, 5) : '',
         b.name.get(m.player_id) ?? '', m.playing_handicap ?? '', m.withdrawn ? 'WD' : '', ...c, played.length ? played.reduce((x, y) => x + y, 0) : '', played.length,
       ];
-    }).sort((x, y) => String(x[0]).localeCompare(String(y[0])) || String(x[2]).localeCompare(String(y[2])) || String(x[1]).localeCompare(String(y[1])) || Number(x[7]) - Number(y[7]) || String(x[11]).localeCompare(String(y[11])));
+    }).sort((x, y) => String(x[0]).localeCompare(String(y[0])) || String(x[2]).localeCompare(String(y[2])) || String(x[1]).localeCompare(String(y[1])) || Number(x[7]) - Number(y[7]) || String(x[11]).localeCompare(String(y[11])) || String(x[12]).localeCompare(String(y[12])));
     return toCsv([...evHead, 'round', 'round_date', 'course', 'tees', 'tee_time', 'player', 'playing_handicap', 'wd', ...Array.from({ length: 18 }, (_, i) => `hole_${i + 1}`), 'gross_total', 'holes_played'], rows);
   }
   if (kind === 'matches') {

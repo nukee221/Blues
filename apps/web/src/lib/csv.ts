@@ -4,7 +4,8 @@ export function toCsv(header: string[], rows: (string | number | boolean | null 
     if (v === null || v === undefined) return '';
     const s = String(v);
     // A leading = + - @ would run as a formula in a spreadsheet: keep it text.
-    const safe = /^[=+\-@]/.test(s) && typeof v === 'string' && !/^-?\d+(\.\d+)?$/.test(s) ? `'${s}` : s;
+    // Also a tab or return in front, or spaces before one of them.
+    const safe = typeof v === 'string' && (/^[\t\r]/.test(s) || /^\s*[=+\-@]/.test(s)) && !/^-?\d+(\.\d+)?$/.test(s) ? `'${s}` : s;
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   // A byte-order mark so Excel reads names with accents correctly.

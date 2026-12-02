@@ -221,6 +221,13 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
     }
 
     const changed = resultsChanges(current, rounds, e);
+    // The max score (0046) is applied as scores go in: set or change it before the first score, not after.
+    if (changed.includes('max score') && rounds.length) {
+      const { data: gs } = await admin.from('groups').select('id').in('round_id', rounds.map((r) => r.id));
+      const gids = ((gs ?? []) as { id: string }[]).map((g) => g.id);
+      const { count } = gids.length ? await admin.from('scores').select('id', { count: 'exact', head: true }).in('group_id', gids) : { count: 0 };
+      if ((count ?? 0) > 0) throw new ActionError(ACT.invalid, 'Scores are already in for this event: the max score per hole can only be set or changed before the first score');
+    }
     const live = (RESULTS_STATUSES as readonly string[]).includes(current.status);
     if (live && changed.length && e.confirmResultsChange !== true) {
       throw new ActionError(

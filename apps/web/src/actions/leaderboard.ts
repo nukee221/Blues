@@ -228,7 +228,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
       c[sc.hole - 1] = sc.gross;
       cardOf.set(sc.player_id, c);
     }
-    const mates = (pid: string) => members.filter((m) => m.group_id === groupOf.get(pid) && m.player_id !== pid).map((m) => nameOf.get(m.player_id) ?? 'Player');
+    const mates = (pid: string) => members.filter((m) => m.group_id === groupOf.get(pid) && m.player_id !== pid).map((m) => nameOf.get(m.player_id) ?? 'Player').sort((a, b) => a.localeCompare(b));
     const row = (r: LeaderboardRow, wd: boolean): BoardRow => ({
       ...r,
       name: nameOf.get(r.playerId) ?? 'Unknown player',

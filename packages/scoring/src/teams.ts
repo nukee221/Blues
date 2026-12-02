@@ -132,7 +132,8 @@ export type TeamPlacing = { teamId: string; position: number };
  * players and each player gets the average of those places' points; tied teams share every place
  * they cover together. 'full': every player gets the team place's points; tied teams share the
  * average of the team places they cover. 'winners_share': the winning team's players share 1st and 2nd (a team of
- * 2 that wins: (500 + 300) / 2), every other team as 'full'. Missing table entries count as 0.
+ * 2 that wins: (500 + 300) / 2), every other team as 'full' from the place after the winners (the runner-up still gets
+ * 2nd in full, as Squabbit gave it in 2026). Missing table entries count as 0.
  */
 export type TeamPointsMode = 'average' | 'full' | 'winners_share';
 
@@ -154,7 +155,11 @@ export function teamAwardPoints(
   for (let i = 0; i < sorted.length; ) {
     const group = sorted.filter((p) => p.position === sorted[i]!.position);
     const players = group.flatMap((p) => members[p.teamId] ?? []);
-    const points = mode === 'average' ? avg(slot, players.length) : mode === 'winners_share' && i === 0 ? avg(0, group.length + 1) : avg(teamSlot, group.length);
+    // Winners share: the winning team(s) average one place more than their number (1st and 2nd for one winner), and the
+    // next team still starts at the place right after the winners (the runner-up gets 2nd in full). That overlap is how
+    // Squabbit gave it (2026: winners 400, tied runners-up 245 = (2nd + 3rd) / 2): on purpose, not a slip.
+    const share = mode === 'winners_share' && i === 0;
+    const points = mode === 'average' ? avg(slot, players.length) : share ? avg(0, group.length + 1) : avg(teamSlot, group.length);
     for (const playerId of players) out.push({ playerId, points });
     slot += players.length;
     teamSlot += group.length;

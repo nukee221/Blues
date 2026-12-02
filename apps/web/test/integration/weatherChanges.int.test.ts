@@ -111,6 +111,12 @@ describe('weather and injuries', () => {
     await admin.from('groups').update({ locked: true, signed_at: new Date().toISOString() }).eq('id', e.groups[0]!);
     const placings = await strokePlacings(admin as never, await loadPointsEvent(admin as never, e.eventId));
     expect(placings.map((p) => [p.playerId, p.position])).toEqual([[ps[0]!.id, 1], [ps[1]!.id, 2], [ps[3]!.id, 3]]);
+    // Even if the withdrawn players' cards get filled in later (put back in a group by hand), the choice stands.
+    await admin.from('group_players').update({ withdrawn: false }).eq('group_id', e.groups[1]!);
+    await admin.from('scores').insert(scoreRows(e.groups[1]!, [2, 3], all));
+    await admin.from('groups').update({ locked: true, signed_at: new Date().toISOString() }).eq('id', e.groups[1]!);
+    const again = await strokePlacings(admin as never, await loadPointsEvent(admin as never, e.eventId));
+    expect(again.map((p) => [p.playerId, p.position])).toEqual([[ps[0]!.id, 1], [ps[1]!.id, 2], [ps[3]!.id, 3]]);
     const { data: chat } = await admin.from('chat_messages').select('body').eq('event_id', e.eventId);
     expect(chat!.some((c) => /withdrawn \(keeps last-place points\)/.test(c.body as string))).toBe(true);
   });

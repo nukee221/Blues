@@ -239,4 +239,15 @@ describe('Squabbit import', () => {
     expect(Object.fromEntries(aw!.map((a) => [a.player_id, Number(a.points)]))).toEqual({ [pick(newName)]: 500, [pick(known.name)]: 300 });
     expect(r.data.cards).toBe(6);
   });
+  it('a refused import leaves nothing behind: no new players, no event', async () => {
+    const title = `Refused ${stamp}`;
+    const t = csv().replace(`Import Test Open ${stamp}`, title).replaceAll(thirdName, `Brand New ${stamp}`);
+    const before = (await admin.from('players').select('id', { count: 'exact', head: true })).count;
+    // Two names on one roster player, and one name to add: refused before anything is written.
+    const r = await importSquabbit({ csv: t, seasonId, eventType: 'regular', names: { [known.name]: known.id, [newName]: known.id, [`Brand New ${stamp}`]: 'new' } });
+    expect(r).toMatchObject({ ok: false });
+    expect((await admin.from('players').select('id', { count: 'exact', head: true })).count).toBe(before);
+    expect((await admin.from('players').select('id').eq('name', `Brand New ${stamp}`)).data).toEqual([]);
+    expect((await admin.from('events').select('id').eq('name', title)).data).toEqual([]);
+  });
 });

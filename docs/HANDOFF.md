@@ -363,6 +363,10 @@ Leaderboard rows carry `card` (gross by hole) and `playedWith`; RoundLeaderboard
 Events page `?season=` with `SeasonSelect`. PlayersAdmin edits in place. Tests: maxScore unit, leaderboard unit,
 e2e max-score.spec.ts, past-rounds.spec.ts.
 
+**Batch 4 step 9 (so far):** `src/lib/csv.ts` (toCsv), `src/lib/recordsExport.ts` + `/admin/export/[kind]` (points,
+scores, matches, cups, players; commissioner only) and the page Admin > Download records; docs/SWITCH-OVER.md. Batch 4
+review fixes listed in docs/KNOWN-ISSUES.md. No database change. Waiting: the 2026 Season Championship results (GolfXI).
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

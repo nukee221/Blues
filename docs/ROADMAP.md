@@ -188,7 +188,12 @@ commissioner picks captains and first pick, lineups in the app before the day, p
         imported player looked like it did nothing: the form and its messages were off screen)
   - [x] Max score per hole, per event: a number (max 10) or par + N, gross or net (net double bogey …); the phone stops
         at it, the score sheet refuses more — migration 0046
-- [ ] 9. Switch-over to official record
+- [ ] 9. Switch-over to official record (the day itself: the Season Championship, October 2027)
+  - [x] Batch 4 review and fixes (docs/KNOWN-ISSUES.md)
+  - [x] Download records: Admin > Download records (season points, every scorecard, match play, team cups, players) as
+        spreadsheets
+  - [x] Switch-over checklist: docs/SWITCH-OVER.md
+  - [ ] Import the 2026 Season Championship once it is played (Sunday Dec 6, 2026; GolfXI final results needed)
 
 ## Batch 5 — side games, club events and GHIN (after the switch-over; commissioner 2026-12-02)
 Goal: more for players, and a reason for golf courses to use the app. Order to be set together; ask before each.

@@ -202,11 +202,14 @@ export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Pr
     }
   }
   if (!bestBall) for (const p of out) totals.delete(p);
-  const placed = rankWithTies([...totals.entries()], ([, t]) => t).map(({ item, position, tied }) => ({ playerId: item[0], position, tied }));
-  if (bestBall) return placed;
-  // Withdrawn mid-event (injury, 0043) with last-place points: behind every finisher, tied with each other.
+  if (bestBall) return rankWithTies([...totals.entries()], ([, t]) => t).map(({ item, position, tied }) => ({ playerId: item[0], position, tied }));
+  // Withdrawn mid-event (injury, 0043): the commissioner's choice stands even if a card got filled in later:
+  // 'none' is not placed, 'last' is behind every finisher (tied with each other).
   const { data: wd } = await admin.from('registrations').select('player_id, wd_points').eq('event_id', ev.id);
-  const last = ((wd ?? []) as { player_id: string; wd_points?: string | null }[]).filter((r) => r.wd_points === 'last' && !totals.has(r.player_id)).map((r) => r.player_id);
+  const wdRows = ((wd ?? []) as { player_id: string; wd_points?: string | null }[]).filter((r) => r.wd_points);
+  for (const r of wdRows) totals.delete(r.player_id);
+  const placed = rankWithTies([...totals.entries()], ([, t]) => t).map(({ item, position, tied }) => ({ playerId: item[0], position, tied }));
+  const last = wdRows.filter((r) => r.wd_points === 'last').map((r) => r.player_id);
   return [...placed, ...last.map((playerId) => ({ playerId, position: placed.length + 1, tied: last.length > 1 }))];
 }
 

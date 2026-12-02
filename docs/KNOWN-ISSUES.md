@@ -77,3 +77,19 @@ Minor, can wait:
 - Pod and team-match live labels refresh with the page (Pods page on reload; bracket every 20 s).
 - Flaky under load, pass on rerun: `courseForm`, `courseLookupUi`, `eventForm` (unit). Fixed: a random-draw
   assumption in `e2e/team-match.spec.ts`.
+
+## From the Batch 4 review (2026-12-02)
+Fixed in the review: a player withdrawn mid-event could be put back in a later round's groups (the tee sheet now refuses
+them, "Make groups" leaves them out, and their withdrawal choice stands for points even if a card is filled in); a
+refused Squabbit import could leave new players or a half-built event behind (every check now runs first, and a failure
+removes what the import wrote; imported cards get no scorecard code); setting a max score after scores are in would not
+touch the earlier scores (now refused once any score is in); the play-in cut line said "projected" on a rain-shortened
+round; removing a spectator ignored a failed sign-in removal; the scorecards download sorted players by tee time only;
+the spreadsheet formula guard missed a leading tab or spaces; "Played with" names came in database order.
+
+Kept on purpose: "Winners share 1st and 2nd" gives the runner-up 2nd place in full even though the winners shared it
+(that is how Squabbit gave it in 2026; a tie for 1st follows the same rule).
+
+Minor, can wait:
+- The React "page didn't match" warning (418) on `/events` came back once in the phone rehearsal (again no visible
+  effect; passed on the next two full runs). Nothing on the page depends on the time or the browser; watch for it.

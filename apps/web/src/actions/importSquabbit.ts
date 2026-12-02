@@ -6,7 +6,6 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { detectHandicapMode, parseSquabbit, type SqEvent, type SqGroup } from '@/lib/squabbitCsv';
 import { nameKey, suggestPlayer } from '@/lib/nameMatch';
-import { generateGroupCode } from '@/lib/codes';
 import { EVENT_TYPES } from '@/lib/eventStatus';
 import { eventTable, loadPointsEvent, replaceAwards, strokePlacings } from '@/lib/pointsCore';
 import { cardRule, individualPlacings, tableOddities, tablePlacings, teamsFromTable, withoutGuests, TEAM_TABLES } from '@/lib/squabbitTeams';
@@ -250,27 +249,39 @@ export async function importSquabbit(input: ImportInput): Promise<ActionResult<I
     const ppl = people(ev);
     for (const p of ppl.values()) if (!names[p.name]) throw new ActionError(ACT.invalid, `Choose who "${p.name}" is`);
 
+    // Every check before the first write: a refused import leaves nothing behind.
+    const picks = [...ppl.values()].map((p) => names[p.name]!).filter((x) => x !== 'new');
+    if (new Set(picks).size !== picks.length) throw new ActionError(ACT.invalid, 'Two Squabbit names are matched to the same player');
+    // Typed-in places: every name must be someone in the file.
+    const typed = needsCards(ev) && order === 'list' ? parsePlaces(places) : null;
+    if (typed) {
+      if (typed.bad.length) throw new ActionError(ACT.invalid, `Write each line as a place and a name, like "T3 Matt Bowen": ${typed.bad.slice(0, 3).join('; ')}`);
+      const missing = typed.places.filter((p) => !ppl.has(nameKey(p.name))).map((p) => p.name);
+      if (missing.length) throw new ActionError(ACT.invalid, `Not in the file (use the names as Squabbit has them): ${missing.slice(0, 5).join(', ')}`);
+      if (typed.places.length === 0) throw new ActionError(ACT.invalid, 'Type the places, one player a line');
+    }
+    if (needsCards(ev)) for (const r of ev.rounds) if (!roundCourse(r.groups)) throw new ActionError(ACT.invalid, `Round ${r.number} has no hole pars in the file`);
+
     // Players: the chosen roster player, or a new one (name only, the index from the export).
     const byKey = new Map<string, string>();
+    const made: { players: string[]; eventId?: string } = { players: [] };
+    // Anything that fails from here on removes what this import wrote (the new players and the event with all its rows).
+    const undo = async () => {
+      if (made.eventId) await admin.from('events').delete().eq('id', made.eventId);
+      if (made.players.length) await admin.from('players').delete().in('id', made.players);
+    };
+    try {
     for (const [k, p] of ppl) {
       const pick = names[p.name]!;
       if (pick !== 'new') { byKey.set(k, pick); continue; }
       const { data, error } = await admin.from('players').insert({ name: p.name, handicap_index: p.index, handicap_source: p.index == null ? null : 'Other' }).select('id').single();
       if (error) throw new Error(error.message);
       byKey.set(k, data!.id as string);
+      made.players.push(data!.id as string);
     }
-    if (new Set(byKey.values()).size !== byKey.size) throw new ActionError(ACT.invalid, 'Two Squabbit names are matched to the same player');
     const idOf = { get: (name: string) => byKey.get(nameKey(name)), get size() { return byKey.size; }, values: () => byKey.values() };
 
-    if (!needsCards(ev)) return importResults(admin, player.id, ev, { seasonId, eventType, guests, cupScores, cupPoints, source: sheet ? 'sheet' : 'squabbit', ...opts }, idOf);
-    // Typed-in places: every name must be someone in the file.
-    const typed = order === 'list' ? parsePlaces(places) : null;
-    if (typed) {
-      if (typed.bad.length) throw new ActionError(ACT.invalid, `Write each line as a place and a name, like "T3 Matt Bowen": ${typed.bad.slice(0, 3).join('; ')}`);
-      const missing = typed.places.filter((p) => !idOf.get(p.name)).map((p) => p.name);
-      if (missing.length) throw new ActionError(ACT.invalid, `Not in the file (use the names as Squabbit has them): ${missing.slice(0, 5).join(', ')}`);
-      if (typed.places.length === 0) throw new ActionError(ACT.invalid, 'Type the places, one player a line');
-    }
+    if (!needsCards(ev)) return await importResults(admin, player.id, ev, { seasonId, eventType, guests, cupScores, cupPoints, source: sheet ? 'sheet' : 'squabbit', ...opts }, idOf, made);
 
     const pl = plan(ev);
     const mode = pl.mode ?? detectHandicapMode(ev);
@@ -283,6 +294,7 @@ export async function importSquabbit(input: ImportInput): Promise<ActionResult<I
     }).select('id').single();
     if (eErr) throw new Error(eErr.message);
     const eventId = evRow!.id as string;
+    made.eventId = eventId;
     // Teams as Squabbit had them (table order).
     const teamIdOf = new Map<string, string>();
     for (const [k, t] of (pl.teams ?? []).entries()) {
@@ -297,20 +309,16 @@ export async function importSquabbit(input: ImportInput): Promise<ActionResult<I
     const tees = new Map<string, string>();
     let cards = 0;
     const incomplete: string[] = [];
-    const used = new Set<string>();
     for (const r of ev.rounds) {
-      const base = roundCourse(r.groups);
-      if (!base) throw new ActionError(ACT.invalid, `Round ${r.number} has no hole pars in the file`);
+      const base = roundCourse(r.groups)!;
       const teeName = base.cards[0]?.tee ?? 'Imported';
       const teeId = await teeFor(admin, base.course, teeName, base, tees);
       const date = r.groups.map((g) => g.date).filter((d): d is string => !!d).sort()[0] ?? ev.date;
       const { data: rd, error: rErr } = await admin.from('rounds').insert({ event_id: eventId, round_number: r.number, tee_id: teeId, play_date: date, kind: 'stroke' }).select('id').single();
       if (rErr) throw new Error(rErr.message);
       for (const g of r.groups) {
-        let code = generateGroupCode();
-        while (used.has(code)) code = generateGroupCode();
-        used.add(code);
-        const { data: gr, error: gErr } = await admin.from('groups').insert({ round_id: rd!.id, code, tee_time: g.teeTime, start_hole: 1 }).select('id').single();
+        // No scorecard code: an imported card is signed and never opened on a phone.
+        const { data: gr, error: gErr } = await admin.from('groups').insert({ round_id: rd!.id, tee_time: g.teeTime, start_hole: 1 }).select('id').single();
         if (gErr) throw new Error(gErr.message);
         const members = g.cards.map((c) => {
           const n = c.gross.filter((x) => x != null).length;
@@ -386,6 +394,10 @@ export async function importSquabbit(input: ImportInput): Promise<ActionResult<I
     }
     await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'event', entity_id: eventId, before: null, after: { action: 'import_squabbit', title: ev.title, rounds: ev.rounds.length, cards, final } });
     return { eventId, players: idOf.size, cards, final, note, incomplete };
+    } catch (e) {
+      await undo();
+      throw e;
+    }
   });
 }
 
@@ -401,6 +413,7 @@ async function importResults(
   ev: SqEvent,
   o: { seasonId: string; eventType: string; guests: string[]; cupScores: Record<string, number>; cupPoints: { win: number; lose: number }; source: 'sheet' | 'squabbit'; multiplier: number; noPoints: boolean },
   idOf: IdOf,
+  made: { eventId?: string },
 ): Promise<ImportResult> {
   const kind = kindOf(ev);
   const matches = kind === 'match' ? matchesOf(ev, matchTable(ev)!) : [];
@@ -412,6 +425,7 @@ async function importResults(
   }).select('id').single();
   if (eErr) throw new Error(eErr.message);
   const eventId = evRow!.id as string;
+  made.eventId = eventId;
   await admin.from('registrations').insert([...new Set(idOf.values())].map((pid) => ({ event_id: eventId, player_id: pid, status: 'registered' })));
   const guestIds = new Set(o.guests.map((g) => idOf.get(g)).filter((x): x is string => !!x));
   let awards: { playerId: string; points: number }[];

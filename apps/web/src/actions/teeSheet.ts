@@ -136,7 +136,7 @@ export async function saveGroups(roundId: string, groups: GroupInput[]): Promise
     if (seen.size > 0) {
       const { data: regs, error } = await admin
         .from('registrations')
-        .select('player_id')
+        .select('player_id, wd_points')
         .eq('event_id', event.id)
         .eq('status', 'registered')
         .in('player_id', [...seen]);
@@ -144,6 +144,9 @@ export async function saveGroups(roundId: string, groups: GroupInput[]): Promise
       const registered = new Set(((regs ?? []) as { player_id: string }[]).map((r) => r.player_id));
       const missing = [...seen].filter((p) => !registered.has(p));
       if (missing.length) throw new ActionError(ACT.notRegistered, `Not registered for this event: ${missing.length} player(s)`);
+      // Withdrawn mid-event (0043): not in later groups (bring them back first on the admin event page).
+      const out = ((regs ?? []) as { player_id: string; wd_points?: string | null }[]).filter((r) => r.wd_points).length;
+      if (out) throw new ActionError(ACT.invalid, `${out} player${out === 1 ? ' has' : 's have'} withdrawn from this event: take them out of the groups, or bring them back first`);
     }
 
     const existing = await loadGroups(admin, roundId);
