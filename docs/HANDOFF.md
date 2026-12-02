@@ -259,6 +259,13 @@ stroke rounds, else the round. TvBoardLive refreshes every 30 s and scrolls when
 `supabase/tests/batch3_privacy.test.sql`, phone rehearsal 43). Fix: `toggleReaction` only on a message the player can
 see (not deleted, not someone else's private note) — test in followNotes.int. Minor items in KNOWN-ISSUES. No migration.
 
+**Batch 4 step 1 done:** 0034 events.playoff_winner_id + `self_signup_event()`: players' own registration writes skip
+championship events; `register`/`withdraw` check `championshipQualifiers` (src/lib/championship.ts, top 8 with ties over
+the season's final non-championship events) and write with the service role. `applyPlayoff`/`tiedLeaders` in pointsCore
+(championship only; finalize needs the winner). `setChampionshipPlayoff` (src/actions/championship.ts), `ChampionshipPlayoff`
+box on the admin event page, note + winner line on the event page. Tests: championship.int, supabase/tests/championship.test.sql,
+e2e championship.spec.ts. Waiting: 0034 Championship.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

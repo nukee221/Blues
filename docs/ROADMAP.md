@@ -137,15 +137,18 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [x] 9. Batch 3 review + fixes
 
 ## Batch 4 — before the Season Championship, October 2027
-- 54-hole Championship; top-8 qualifying
-- Closest-to-the-pin side game; flights; spectators
-- Fixes from the trials
-- Players without an email (commissioner, 2026-12-01: needed before the past seasons): the commissioner adds a player by
-  name only (handicap optional); they show in results, standings and past events. When that person joins the app
-  later, the commissioner adds their email to the same player (or links the new sign-up to them), so their history
-  stays theirs. Players without an email cannot sign in or get emails until then
-- Add the past seasons (2025 and 2026 events) and check the app's results and points against them (commissioner, 2026-12-01: do this at the end)
-- Switch-over to official record
+- [x] 1. Season Championship (commissioner 2026-12-01): 54 holes over rounds the commissioner sets (e.g. 36 + 18), net, everyone
+      starts even; only the top 8 in points (ties at 8th) sign themselves up, the commissioner adds others; a tie for 1st goes to
+      a playoff, the commissioner records the winner (others tied share 2nd) — migration 0034
+- [ ] 2. Closest-to-the-pin side game
+- [ ] 3. Flights
+- [ ] 4. Spectators
+- [ ] 5. Players without an email (needed before the past seasons): the commissioner adds a player by name only (handicap
+      optional); they show in results, standings and past events. When that person joins the app later, the commissioner adds
+      their email to the same player (or links the new sign-up to them), so their history stays theirs. No sign-in or emails until then
+- [ ] 6. Add the past seasons (2025 and 2026 events) and check the app's results and points against them
+- [ ] 7. Fixes from the trials
+- [ ] 8. Switch-over to official record
 
 ## Later — other leagues (idea, 2028 or after; nothing decided)
 The commissioners may open the app to other leagues one day, so keep tour-specific things

@@ -47,6 +47,7 @@ export type PointsEvent = {
   team_match?: string | null;
   rc_points_per_point?: number | string | null;
   rc_winner_bonus?: number | string | null;
+  playoff_winner_id?: string | null;
 };
 export type Computed = { playerId: string; points: number };
 export type AwardRow = { player_id: string; points: number; override: boolean };
@@ -54,7 +55,7 @@ export type AwardRow = { player_id: string; points: number; override: boolean };
 export async function loadPointsEvent(admin: SupabaseClient, eventId: string): Promise<PointsEvent> {
   const { data, error } = await admin
     .from('events')
-    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points, scores_per_hole, team_points, team_match, rc_points_per_point, rc_winner_bonus')
+    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points, scores_per_hole, team_points, team_match, rc_points_per_point, rc_winner_bonus, playoff_winner_id')
     .eq('id', eventId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -98,7 +99,7 @@ type Member = PlayInMember & { group_id: string };
  * and no withdrawal; placings rank the total over the rounds (net or gross, the event's
  * handicap mode), equal totals tied. Stableford events rank total points, most first; quota events the total of points − quota.
  */
-async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<Placing[]> {
+export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<Placing[]> {
   const { data: rounds, error: rErr } = await admin.from('rounds').select('id, tee_id, kind').eq('event_id', ev.id).eq('kind', 'stroke');
   if (rErr) throw new Error(rErr.message);
   const roundList = (rounds ?? []) as { id: string; tee_id: string }[];
@@ -233,7 +234,26 @@ export async function computeAwards(
     const members = Object.fromEntries(teams.map((t) => [t.teamId, t.playerIds]));
     return { awards: teamAwardPoints(teamPlacings, members, table, ev.team_points === 'full' ? 'full' : 'average'), table, source };
   }
-  return { awards: awardPoints(placings, table), table, source };
+  return { awards: awardPoints(ev.event_type === 'championship' ? applyPlayoff(placings, ev.playoff_winner_id ?? null) : placings, table), table, source };
+}
+
+/** Players tied for 1st (more than one), or none. */
+export function tiedLeaders(placings: Placing[]): string[] {
+  const top = placings.filter((p) => p.position === 1);
+  return top.length > 1 ? top.map((p) => p.playerId) : [];
+}
+
+/**
+ * Season Championship: a tie for 1st goes to a playoff. The winner is 1st alone; the others tied
+ * for 1st share 2nd. Without a recorded winner (one of the tied players) the event cannot be finalized.
+ */
+export function applyPlayoff(placings: Placing[], winnerId: string | null): Placing[] {
+  const tied = tiedLeaders(placings);
+  if (tied.length === 0) return placings;
+  if (!winnerId || !tied.includes(winnerId)) throw new ActionError(ACT.invalid, 'There is a tie for 1st: record the playoff winner on the event page first');
+  return placings.map((p) =>
+    p.position !== 1 ? p : p.playerId === winnerId ? { ...p, position: 1, tied: false } : { ...p, position: 2, tied: tied.length > 2 },
+  );
 }
 
 export async function awardRows(admin: SupabaseClient, eventId: string): Promise<AwardRow[]> {

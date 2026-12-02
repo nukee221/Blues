@@ -8,12 +8,13 @@ import { ACT } from '@/lib/actionCodes';
 import { notifyPromotions } from '@/lib/waitlist';
 import { postAuto } from '@/lib/chatPosts';
 import { noteFollowers } from '@/lib/followNotes';
+import { championshipQualifiers } from '@/lib/championship';
 
 const idSchema = z.string().uuid();
 const statusSchema = z.enum(['registered', 'withdrawn']);
 type RegStatus = z.infer<typeof statusSchema>;
 
-type EventRow = { id: string; status: string; registration_deadline: string | null };
+type EventRow = { id: string; status: string; registration_deadline: string | null; event_type: string; season_id: string };
 type RegRow = { id: string; status: RegStatus | 'waitlist' };
 /** After a player's own change: in the field, on the waitlist (the event was full), or out. */
 export type OwnStatus = { status: 'registered' | 'waitlist' | 'withdrawn' };
@@ -21,18 +22,19 @@ export type OwnStatus = { status: 'registered' | 'waitlist' | 'withdrawn' };
 /**
  * Self-service change as the signed-in player. The player's own client is used so RLS
  * (published + before deadline + own row) enforces the same rule; the explicit checks
- * here just give clear errors. Update-or-insert (no upsert): the column grant only
+ * here just give clear errors (a Season Championship sign-up is checked here and written with the
+ * service role: 0034). Update-or-insert (no upsert): the column grant only
  * allows updating `status`.
  */
 async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<OwnStatus>> {
   const { player } = await requireUser();
   return toResult(async () => {
     idSchema.parse(eventId);
-    const supabase = await createServerClient();
+    const own = await createServerClient();
 
-    const { data: event, error: eventError } = await supabase
+    const { data: event, error: eventError } = await own
       .from('events')
-      .select('id, status, registration_deadline')
+      .select('id, status, registration_deadline, event_type, season_id')
       .eq('id', eventId)
       .maybeSingle();
     if (eventError) throw new Error(eventError.message);
@@ -41,6 +43,14 @@ async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<
     if (ev.status !== 'published' || !ev.registration_deadline || Date.now() >= new Date(ev.registration_deadline).getTime()) {
       throw new ActionError(ACT.registrationClosed, 'Registration is closed');
     }
+    // The Season Championship: only qualifiers sign themselves up (the commissioner adds anyone else).
+    // Its writes go through the service role (0034) once the checks here have passed.
+    const champ = ev.event_type === 'championship';
+    if (champ && status === 'registered') {
+      const qualified = await championshipQualifiers(createAdminClient(), ev.season_id);
+      if (!qualified.has(player.id)) throw new ActionError(ACT.invalid, 'Only the top 8 in season points can sign up for the Championship. Ask a commissioner to add you.');
+    }
+    const supabase = champ ? createAdminClient() : own;
 
     const { data: existing, error: readError } = await supabase
       .from('registrations')

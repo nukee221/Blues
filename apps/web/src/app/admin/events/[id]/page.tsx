@@ -1,5 +1,7 @@
 import CopyEvent from '@/components/CopyEvent';
 import TvLink from '@/components/TvLink';
+import ChampionshipPlayoff from '@/components/ChampionshipPlayoff';
+import { loadPointsEvent, strokePlacings, tiedLeaders } from '@/lib/pointsCore';
 import { headers } from 'next/headers';
 import { originFromHeaders } from '@/lib/publicOrigin';
 import HandicapOverrides from '@/components/HandicapOverrides';
@@ -198,6 +200,20 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const allRounds = event.rounds as { id: string; play_date: string | null; reminder_sent_at: string | null }[];
   const matchReminders = event.format === 'match_play' ? await openMatchRounds(supabase, id) : [];
   const regIds = new Set((regs ?? []).map((r) => r.player_id));
+  // Season Championship: players tied for 1st once every round is done (strokePlacings needs complete cards).
+  let playoffTied: { id: string; name: string }[] = [];
+  if (event.event_type === 'championship') {
+    try {
+      const adm = createAdminClient();
+      const ids = tiedLeaders(await strokePlacings(adm, await loadPointsEvent(adm, id)));
+      if (ids.length) {
+        const { data: ps } = await adm.from('public_players').select('id, name').in('id', ids);
+        playoffTied = ((ps ?? []) as { id: string; name: string }[]).sort((a, b) => a.name.localeCompare(b.name));
+      }
+    } catch {
+      playoffTied = [];
+    }
+  }
   // TV link token (0033, service role only) and this site's address for the link.
   const { data: tvRow } = await createAdminClient().from('tv_links').select('token').eq('event_id', id).maybeSingle();
   const tvToken = (tvRow?.token as string | undefined) ?? null;
@@ -335,6 +351,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           playerId: o.player_id, name: rosterList.find((p) => p.id === o.player_id)?.name ?? 'Player', index: Number(o.handicap_index), reason: o.reason,
         }))}
       />
+      {event.event_type === 'championship' && <ChampionshipPlayoff eventId={id} tied={playoffTied} winnerId={(event.playoff_winner_id as string | null) ?? null} />}
       {event.format !== 'match_play' && event.format !== 'ryder_cup' && <TvLink eventId={id} initialToken={tvToken} origin={origin} />}
       <CopyEvent eventId={id} seasons={seasonOptions} current={event.season_id} />
     </div>
