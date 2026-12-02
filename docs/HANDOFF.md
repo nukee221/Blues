@@ -281,6 +281,14 @@ role (photoVersion 0). Pages `/watch`, `/watch/[id]` (Live/EventLive with `watch
 `src/lib/watchFollows.ts` localStorage), `/watch/[id]/tee-sheet` (shared `src/components/TeeSheetView.tsx`),
 `/watch/standings` (StandingsTable `watch`: no links). `/watch` public in publicPaths; noindex metadata. `setPublicWatch`
 (src/actions/watch.ts) + `WatchSwitch` on /admin. e2e watch.spec.ts. 
+**Batch 4 step 4b done:** 0038 spectators (email, name, user_id) + spectator_follows (service role only).
+`requestSpectatorLink` (login.ts; roster emails just get the player link; shared `sendLink`), and `requestSignInLink`
+also sends to spectator emails. Callbacks (/auth/callback, /auth/confirm/complete) try `linkSpectatorByEmail`
+(src/lib/spectators.ts) after the player link fails → /watch. `requireUser` sends spectators to /watch. Watch pages:
+`WatchAccountBar`, `/watch/join`; `useWatchFollows(account)` saves via `setSpectatorFollow` (src/actions/watch.ts).
+Sign-out form `next=/watch`. Admin: `SpectatorList` + `removeSpectator` (deletes the auth user). e2e spectator-account.spec.ts.
+Waiting: 0038 spectator accounts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

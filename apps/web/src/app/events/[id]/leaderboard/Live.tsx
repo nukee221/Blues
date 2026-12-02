@@ -16,7 +16,7 @@ import { throttle } from '@/lib/throttle';
 const THROTTLE_MS = 2000; // at most one re-query per 2 s
 const POLL_MS = 20_000; // fallback when realtime is unavailable
 
-export default function Live({ roundId, initial, watch = false }: { roundId: string; initial: RoundLeaderboard; /** Public Watch page: no sign-in, polls, stars kept on the phone. */ watch?: boolean }) {
+export default function Live({ roundId, initial, watch = false, account = null }: { roundId: string; initial: RoundLeaderboard; /** Public Watch page: no sign-in, polls, stars kept on the phone. */ watch?: boolean; /** Signed-in spectator's saved follows (stars saved to the account). */ account?: string[] | null }) {
   const [board, setBoard] = useState(initial);
   const [flight, setFlight] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -69,7 +69,7 @@ export default function Live({ roundId, initial, watch = false }: { roundId: str
   const quota = board.scoring === 'quota';
   const shamble = board.scoring === 'shamble';
   const sf = board.scoring === 'stableford' || quota || shamble;
-  const watchFollows = useWatchFollows();
+  const watchFollows = useWatchFollows(account);
   const followSet = new Set(watch ? watchFollows.ids : (board.following ?? []));
   const scoreText = (r: (typeof rows)[number]) => (r.thru === 0 ? '-' : quota ? signed(r.points ?? 0) : sf ? String(r.points) : formatToPar(r.toPar));
   const followed = rows.filter((r) => !r.withdrawn && isFollowed(r, followSet));

@@ -22,7 +22,7 @@ export function shortName(name: string): string {
 const POLL_MS = 20_000;
 
 /** The whole-event board (Total tab) of a multi-round event, live like the round board. */
-export default function EventLive({ eventId, initial, watch = false }: { eventId: string; initial: EventLeaderboard; /** Public Watch page: no sign-in, polls, stars kept on the phone. */ watch?: boolean }) {
+export default function EventLive({ eventId, initial, watch = false, account = null }: { eventId: string; initial: EventLeaderboard; /** Public Watch page: no sign-in, polls, stars kept on the phone. */ watch?: boolean; /** Signed-in spectator's saved follows (stars saved to the account). */ account?: string[] | null }) {
   const [board, setBoard] = useState(initial);
   const [flight, setFlight] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -72,7 +72,7 @@ export default function EventLive({ eventId, initial, watch = false }: { eventId
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
   const show = (n: number) => (quota ? signed(n) : String(n));
   const th = 'px-1.5 py-2 text-right';
-  const watchFollows = useWatchFollows();
+  const watchFollows = useWatchFollows(account);
   const followSet = new Set(watch ? watchFollows.ids : (board.following ?? []));
   const followed = rows.filter((r) => !r.withdrawn && isFollowed(r, followSet));
   return (

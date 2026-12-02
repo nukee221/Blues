@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServerClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 /** Every players column a signed-in client may read (not pin_hash). */
 const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version';
@@ -33,7 +34,11 @@ export async function getCurrentPlayer(): Promise<{ userId: string; player: Play
 export async function requireUser(): Promise<{ userId: string; player: PlayerRow }> {
   const current = await getCurrentPlayer();
   if (!current) redirect('/login');
-  if (!current.player) redirect('/login?error=not-on-roster');
+  if (!current.player) {
+    // A spectator account (0038) has no player row: the Watch pages are theirs.
+    const { data: sp } = await createAdminClient().from('spectators').select('id').eq('user_id', current.userId).maybeSingle();
+    redirect(sp ? '/watch' : '/login?error=not-on-roster');
+  }
   return { userId: current.userId, player: current.player };
 }
 

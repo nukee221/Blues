@@ -47,7 +47,15 @@ describe('requireUser', () => {
   it('redirects when the user is not linked to a player', async () => {
     serverClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
     serverClient.from.mockReturnValue(builder({ data: null }));
+    adminClient.from.mockReturnValueOnce(builder({ data: null })); // not a spectator either
     await expect(requireUser()).rejects.toThrow('NEXT_REDIRECT:/login?error=not-on-roster');
+  });
+
+  it('sends a spectator account (no player row) to the Watch pages', async () => {
+    serverClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'u1' } } });
+    serverClient.from.mockReturnValue(builder({ data: null }));
+    adminClient.from.mockReturnValueOnce(builder({ data: { id: 's1' } }));
+    await expect(requireUser()).rejects.toThrow('NEXT_REDIRECT:/watch');
   });
 });
 
@@ -105,11 +113,24 @@ describe('auth callback route', () => {
     serverClient.auth.exchangeCodeForSession.mockResolvedValue({ error: null });
     serverClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'u2', email: 'nobody@x.com' } } });
     adminClient.from.mockReturnValueOnce(builder({ data: null }));
+    adminClient.from.mockReturnValueOnce(builder({ data: null })); // no spectator account
     const res = await GET(req('?code=abc'));
     const loc = new URL(res.headers.get('location')!);
     expect(loc.pathname).toBe('/login');
     expect(loc.searchParams.get('error')).toBe('not-on-roster');
     expect(serverClient.auth.signOut).toHaveBeenCalled();
+  });
+
+  it('a spectator account (not on the roster) lands on the Watch pages', async () => {
+    serverClient.auth.exchangeCodeForSession.mockResolvedValue({ error: null });
+    serverClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'u3', email: 'fan@x.com' } } });
+    adminClient.from
+      .mockReturnValueOnce(builder({ data: null })) // no player
+      .mockReturnValueOnce(builder({ data: { id: 's1', user_id: null } })) // the spectator row
+      .mockReturnValueOnce(builder({ data: null })); // link update
+    const res = await GET(req('?code=abc'));
+    expect(new URL(res.headers.get('location')!).pathname).toBe('/watch');
+    expect(serverClient.auth.signOut).not.toHaveBeenCalled();
   });
 
   it('redirects to the host the browser used, not the host in request.url', async () => {

@@ -22,7 +22,7 @@ export default function WatchSwitch({ on, url }: { on: boolean; url: string }) {
       <h2 id="watch-h" className="text-lg font-bold">Spectators</h2>
       <p className="text-sm text-gray-600">
         Public pages anyone can open without signing in: live leaderboards, tee sheets and season standings (names, home clubs and handicaps; no photos, no
-        contact details). Spectators can star players to follow on their own phone.
+        contact details). Spectators can star players to follow: on their phone, or saved to a spectator account (name and email) they can make on the Watch pages.
       </p>
       <p className="font-semibold">{on ? 'On: anyone with the link can watch.' : 'Off: the pages say "Not open yet".'}</p>
       {on && (

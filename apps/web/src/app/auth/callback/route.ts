@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { linkPlayerByEmail } from '@/lib/auth';
+import { linkSpectatorByEmail } from '@/lib/spectators';
 import { publicOrigin } from '@/lib/publicOrigin';
 
 export async function GET(request: Request) {
@@ -21,6 +22,8 @@ export async function GET(request: Request) {
 
   const result = await linkPlayerByEmail(createAdminClient(), data.user);
   if (!result.ok) {
+    // Not on the roster: a spectator account (0038) goes to the Watch pages.
+    if (await linkSpectatorByEmail(createAdminClient(), data.user)) return NextResponse.redirect(new URL('/watch', origin));
     await supabase.auth.signOut();
     return fail(result.reason);
   }

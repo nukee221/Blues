@@ -3,6 +3,7 @@ import type { EmailOtpType } from '@supabase/supabase-js';
 import { createRouteClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { linkPlayerByEmail } from '@/lib/auth';
+import { linkSpectatorByEmail } from '@/lib/spectators';
 import { publicOrigin } from '@/lib/publicOrigin';
 import { isEmailOtpType } from '../otpType';
 
@@ -29,6 +30,8 @@ export async function POST(request: Request) {
 
   const result = await linkPlayerByEmail(createAdminClient(), data.user);
   if (!result.ok) {
+    // Not on the roster: a spectator account (0038) goes to the Watch pages.
+    if (await linkSpectatorByEmail(createAdminClient(), data.user)) return applyCookies(redirect(origin, '/watch'));
     await supabase.auth.signOut();
     return fail(result.reason);
   }

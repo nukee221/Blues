@@ -91,7 +91,7 @@ describe('confirm complete route', () => {
   it('signs out and redirects for an unknown email', async () => {
     serverClient.auth.verifyOtp.mockResolvedValue({ error: null });
     serverClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'u2', email: 'nobody@x.com' } } });
-    adminClient.from.mockReturnValueOnce(builder({ data: null }));
+    adminClient.from.mockReturnValueOnce(builder({ data: null })).mockReturnValueOnce(builder({ data: null }));
     const res = await post({ token_hash: 'abc', type: 'email' });
     const loc = new URL(res.headers.get('location')!);
     expect(res.status).toBe(303);

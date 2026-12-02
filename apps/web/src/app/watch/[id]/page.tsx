@@ -8,6 +8,9 @@ import Live from '@/app/events/[id]/leaderboard/Live';
 import { bracketRoundIds } from '@/lib/bracketRounds';
 import { watchOpen } from '@/lib/watch';
 import WatchClosed from '../WatchClosed';
+import WatchAccountBar from '../WatchAccountBar';
+import { getCurrentSpectator } from '@/lib/spectators';
+import { getSpectatorFollows } from '@/actions/watch';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Leaderboard · Huntsville Golf Tour', robots: { index: false, follow: false } };
@@ -24,10 +27,16 @@ export default async function WatchEvent({ params, searchParams }: { params: Pro
   const { data: roundRows } = await admin.from('rounds').select('id, round_number, kind').eq('event_id', id).eq('kind', 'stroke');
   const matchRounds = await bracketRoundIds(admin as never, id);
   const rounds = [...(roundRows ?? [])].filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
+  const spectator = await getCurrentSpectator();
+  const saved = spectator ? await getSpectatorFollows() : null;
+  const account = saved?.ok ? saved.data : spectator ? [] : null;
   const header = (
-    <div>
+    <div className="space-y-3">
+      <WatchAccountBar spectator={spectator} />
+      <div>
       <Link href="/watch" className="inline-flex min-h-[44px] items-center text-sm text-silver-300">← All events</Link>
       <h1 className="display mt-1 text-4xl">{event.name}</h1>
+      </div>
     </div>
   );
   const teeSheet = <Link href={`/watch/${id}/tee-sheet`} className="btn-red w-full">Tee sheet</Link>;
@@ -62,9 +71,9 @@ export default async function WatchEvent({ params, searchParams }: { params: Pro
         </nav>
       )}
       {total?.ok ? (
-        <EventLive eventId={id} initial={total.data} watch />
+        <EventLive eventId={id} initial={total.data} watch account={account} />
       ) : result?.ok ? (
-        <Live key={chosen.id} roundId={chosen.id} initial={result.data} watch />
+        <Live key={chosen.id} roundId={chosen.id} initial={result.data} watch account={account} />
       ) : (
         <p className="text-silver-300">No scores yet.</p>
       )}

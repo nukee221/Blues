@@ -7,6 +7,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { originFromHeaders } from '@/lib/publicOrigin';
 import { allowLoginRequest, clientIp } from '@/lib/loginLimit';
+import { watchOpen } from '@/lib/watch';
 
 /** Supabase Auth's email rate limit / resend cooldown (429, over_email_send_rate_limit, "for security purposes ... after N seconds"). */
 function isRateLimit(e: { status?: number; code?: string; message?: string }): boolean {
@@ -36,30 +37,67 @@ export async function requestSignInLink(email: string): Promise<ActionResult<nul
     const admin = createAdminClient();
     const { data: player, error } = await admin.from('players').select('id, user_id').eq('email', address).maybeSingle();
     if (error) throw new Error(error.message);
-    if (!player) return null; // neutral: not on the roster, nothing sent, nothing created
-
-    if (!player.user_id) {
-      const created = await admin.auth.admin.createUser({ email: address, email_confirm: true });
-      if (created.error && created.error.code !== 'email_exists' && !/already|registered|exists/i.test(created.error.message)) {
-        throw new Error(created.error.message);
-      }
-    }
-
-    const origin = originFromHeaders(h, 'http://localhost:3000');
-    const supabase = await createServerClient();
-    const { error: otpError } = await supabase.auth.signInWithOtp({
-      email: address,
-      options: { emailRedirectTo: `${origin}/auth/callback`, shouldCreateUser: false },
-    });
-    if (otpError) {
-      if (isRateLimit(otpError)) {
-        // Neutral, like an unknown email: a distinct message would reveal that the address is on the roster.
-        console.warn('[login] magic link rate limited by auth', otpError.message);
-        return null;
-      }
-      console.error('[login] magic link send failed', otpError.message);
-      throw new ActionError(ACT.emailFailed, 'Could not send the link. Try again in a minute.');
-    }
+    // Not on the roster: a spectator account (0038) signs in the same way; anyone else gets the neutral answer.
+    const account = player ?? (await admin.from('spectators').select('id, user_id').eq('email', address).maybeSingle()).data;
+    if (!account) return null; // neutral: nothing sent, nothing created
+    await sendLink(admin, address, !account.user_id);
     return null;
   });
+}
+
+/**
+ * Spectator sign-up (0038), from the Watch pages while they are on: a name and an email. A roster
+ * email just gets the players' sign-in link. Same neutral answer either way.
+ */
+export async function requestSpectatorLink(name: string, email: string): Promise<ActionResult<null>> {
+  return toResult(async () => {
+    const address = emailSchema.parse(email);
+    const who = z.string().trim().min(1, 'Enter your name').max(60, 'That name is too long').parse(name);
+    const h = await headers();
+    if (!allowLoginRequest(clientIp(h))) {
+      console.warn('[login] per-IP limit hit (spectator)');
+      return null;
+    }
+    if (!(await watchOpen())) throw new ActionError(ACT.invalid, 'Spectator sign-up is closed right now');
+    const admin = createAdminClient();
+    const { data: player } = await admin.from('players').select('id, user_id').eq('email', address).maybeSingle();
+    if (player) {
+      await sendLink(admin, address, !player.user_id);
+      return null;
+    }
+    const { data: existing } = await admin.from('spectators').select('id, user_id').eq('email', address).maybeSingle();
+    if (!existing) {
+      const { error } = await admin.from('spectators').insert({ email: address, name: who });
+      if (error && error.code !== '23505') throw new Error(error.message);
+    }
+    await sendLink(admin, address, !existing?.user_id);
+    return null;
+  });
+}
+
+/** Create the auth user when needed (roster or spectator emails only) and email the sign-in link. */
+async function sendLink(admin: ReturnType<typeof createAdminClient>, address: string, ensureUser: boolean): Promise<void> {
+  const h = await headers();
+  if (ensureUser) {
+    const created = await admin.auth.admin.createUser({ email: address, email_confirm: true });
+    if (created.error && created.error.code !== 'email_exists' && !/already|registered|exists/i.test(created.error.message)) {
+      throw new Error(created.error.message);
+    }
+  }
+
+  const origin = originFromHeaders(h, 'http://localhost:3000');
+  const supabase = await createServerClient();
+  const { error: otpError } = await supabase.auth.signInWithOtp({
+    email: address,
+    options: { emailRedirectTo: `${origin}/auth/callback`, shouldCreateUser: false },
+  });
+  if (otpError) {
+    if (isRateLimit(otpError)) {
+      // Neutral, like an unknown email: a distinct message would reveal that the address is on the roster.
+      console.warn('[login] magic link rate limited by auth', otpError.message);
+      return;
+    }
+    console.error('[login] magic link send failed', otpError.message);
+    throw new ActionError(ACT.emailFailed, 'Could not send the link. Try again in a minute.');
+  }
 }
