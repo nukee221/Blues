@@ -182,6 +182,12 @@ commissioner picks captains and first pick, lineups in the app before the day, p
   - [x] Date and time boxes stuck out past the other boxes on iPhone (commissioner 2026-12-02): they fit and line up now
   - [x] Course lookup: tap a tee and it is added and saved at once (was: tick tees, "Add selected tees", "Save course");
         the lookup keeps its results, so each further tee is one tap
+  - [x] Past (and live) rounds: tap a player on a round's leaderboard for their scorecard and who they played with
+  - [x] Events: a season dropdown to see past years
+  - [x] Players page: the edit form opens under the player tapped, with its errors and "Saved" there (a rename of an
+        imported player looked like it did nothing: the form and its messages were off screen)
+  - [x] Max score per hole, per event: a number (max 10) or par + N, gross or net (net double bogey …); the phone stops
+        at it, the score sheet refuses more — migration 0046
 - [ ] 9. Switch-over to official record
 
 ## Batch 5 — side games, club events and GHIN (after the switch-over; commissioner 2026-12-02)

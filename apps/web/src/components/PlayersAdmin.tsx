@@ -28,6 +28,7 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
   const [paste, setPaste] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [message, setMessage] = useState('');
+  const [savedId, setSavedId] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   const names = useMemo(() => new Map(players.map((p) => [p.id, p.name])), [players]);
@@ -59,7 +60,8 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
           return;
         }
         setDraft(null);
-        setMessage('Player saved');
+        setSavedId(result.data.id);
+        setMessage(`Saved ${parsed.data.name}`);
         router.refresh();
       } catch (e) {
         setErrors([e instanceof Error ? e.message : 'Save failed']);
@@ -86,10 +88,44 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
     });
   }
 
+  /** The edit form, shown right where it was opened (under the tapped player, or under Add player). */
+  const editor = () => draft && (
+  <section aria-label={draft.id ? 'Edit player' : 'Add player'} className="space-y-3 rounded border-2 border-green-700 p-3" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}>
+            <h2 className="text-lg font-bold">{draft.id ? 'Edit player' : 'Add player'}</h2>
+            {errors.length > 0 && (
+              <ul role="alert" className="rounded bg-red-50 p-3 text-red-800">
+                {errors.map((e, i) => <li key={i}>{e}</li>)}
+              </ul>
+            )}
+            <label className="block">Name
+              <input className={field} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+            </label>
+            <label className="block">Email <span className="text-sm font-normal text-gray-600">(optional: leave blank for a past player; add it when they join, and their history stays theirs)</span>
+              <input className={field} type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
+            </label>
+            <label className="block">Handicap index (negative = plus handicap; optional)
+              <input className={field} inputMode="decimal" value={draft.index} onChange={(e) => setDraft({ ...draft, index: e.target.value })} />
+            </label>
+            <label className="block">Source
+              <select className={field} value={draft.source} onChange={(e) => setDraft({ ...draft, source: e.target.value as Draft['source'] })}>
+                {HANDICAP_SOURCES.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </label>
+            <label className="flex min-h-[44px] items-center gap-2">
+              <input type="checkbox" className="h-5 w-5" checked={draft.commissioner} onChange={(e) => setDraft({ ...draft, commissioner: e.target.checked })} />
+              Commissioner
+            </label>
+            <div className="flex gap-2">
+              <button type="button" disabled={pending} className={`${btn} flex-1 bg-green-700 text-white`} onClick={save}>Save player</button>
+              <button type="button" className={`${btn} border`} onClick={() => setDraft(null)}>Cancel</button>
+            </div>
+          </section>
+  );
+
   return (
     <div className="space-y-6">
       {message && <p role="status" className="rounded bg-green-50 p-3 text-green-800">{message}</p>}
-      {errors.length > 0 && (
+      {errors.length > 0 && !draft && (
         <ul role="alert" className="rounded bg-red-50 p-3 text-red-800">
           {errors.map((e, i) => <li key={i}>{e}</li>)}
         </ul>
@@ -99,6 +135,7 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
         <button type="button" className={`${btn} w-full bg-green-700 text-white`} onClick={() => { setDraft({ ...blank }); setErrors([]); }}>
           Add player
         </button>
+        {draft && !draft.id && editor()}
         <ul className="space-y-2">
           {players.map((p) => (
             <li key={p.id}>
@@ -107,6 +144,7 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
                 className="block min-h-[44px] w-full rounded border p-3 text-left"
                 onClick={() => {
                   setErrors([]);
+                  setSavedId(null);
                   setDraft({
                     id: p.id, name: p.name, email: p.email ?? '',
                     index: p.handicap_index === null ? '' : String(p.handicap_index),
@@ -117,38 +155,12 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
                 <div className="font-semibold">{p.name}{p.is_commissioner && <span className="ml-2 text-sm text-green-700">Commissioner</span>}</div>
                 <div className="text-sm text-gray-600">{p.email ?? <span className="font-semibold text-amber-800">No email (can’t sign in)</span>} · {fmt(p.handicap_index)} {p.handicap_source ?? ''}</div>
               </button>
+              {draft?.id === p.id && <div className="mt-2">{editor()}</div>}
+              {savedId === p.id && !draft && <p className="mt-1 text-sm font-semibold text-green-800">✓ Saved</p>}
             </li>
           ))}
         </ul>
       </section>
-
-      {draft && (
-        <section className="space-y-3 rounded border p-3">
-          <h2 className="text-lg font-bold">{draft.id ? 'Edit player' : 'Add player'}</h2>
-          <label className="block">Name
-            <input className={field} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-          </label>
-          <label className="block">Email <span className="text-sm font-normal text-gray-600">(optional: leave blank for a past player; add it when they join, and their history stays theirs)</span>
-            <input className={field} type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
-          </label>
-          <label className="block">Handicap index (negative = plus handicap; optional)
-            <input className={field} inputMode="decimal" value={draft.index} onChange={(e) => setDraft({ ...draft, index: e.target.value })} />
-          </label>
-          <label className="block">Source
-            <select className={field} value={draft.source} onChange={(e) => setDraft({ ...draft, source: e.target.value as Draft['source'] })}>
-              {HANDICAP_SOURCES.map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </label>
-          <label className="flex min-h-[44px] items-center gap-2">
-            <input type="checkbox" className="h-5 w-5" checked={draft.commissioner} onChange={(e) => setDraft({ ...draft, commissioner: e.target.checked })} />
-            Commissioner
-          </label>
-          <div className="flex gap-2">
-            <button type="button" disabled={pending} className={`${btn} flex-1 bg-green-700 text-white`} onClick={save}>Save player</button>
-            <button type="button" className={`${btn} border`} onClick={() => setDraft(null)}>Cancel</button>
-          </div>
-        </section>
-      )}
 
       <section className="space-y-3">
         <h2 className="text-lg font-bold">Bulk update handicaps</h2>

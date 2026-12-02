@@ -27,6 +27,8 @@ type EventRow = {
   scores_per_hole: number;
   team_points: string;
   club_limit: number | null;
+  max_score_kind: string | null;
+  max_score_value: number | null;
   team_match: string | null;
   team_hcp_method: string | null;
   team_hcp_pct1: number | null;
@@ -44,7 +46,7 @@ type EventRow = {
   registration_deadline: string | null;
 };
 const EVENT_COLS =
-  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, bracket_type, pod_advance, field_limit, team_size, partner_choice, rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus, registration_deadline';
+  'id, season_id, name, event_type, format, status, handicap_mode, allowance_pct, handicap_basis, match_strokes, scoring, stableford_points, scores_per_hole, team_points, club_limit, max_score_kind, max_score_value, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, bracket_type, pod_advance, field_limit, team_size, partner_choice, rc_red_captain, rc_blue_captain, rc_first_pick, rc_points_per_point, rc_winner_bonus, registration_deadline';
 
 const effectiveKind = (format: string, roundNumber: number, kind: 'stroke' | 'match') =>
   format === 'match_play' && roundNumber === 1 ? 'stroke' : kind;
@@ -65,6 +67,7 @@ function snapshot(ev: Omit<EventRow, 'id' | 'status'>, rounds: Omit<RoundRow, 'i
     scores_per_hole: ev.scores_per_hole,
     team_points: ev.team_points,
     club_limit: ev.club_limit,
+    max_score: [ev.max_score_kind, ev.max_score_value],
     team_match: ev.team_match,
     team_hcp: [ev.team_hcp_method, ev.team_hcp_pct1, ev.team_hcp_pct2],
     bracket_type: ev.bracket_type,
@@ -99,6 +102,7 @@ function resultsChanges(current: EventRow, rounds: RoundRow[], e: EventParsed): 
   if (JSON.stringify(current.stableford_points ?? null) !== JSON.stringify(scoring === 'stableford' || scoring === 'quota' || scoring === 'shamble' ? e.stablefordPoints : null)) out.push('Stableford points');
   if ((scoring === 'best_ball' || scoring === 'shamble') && (current.scores_per_hole ?? 1) !== e.scoresPerHole) out.push('scores per hole');
   if ((current.team_points ?? 'average') !== e.teamPoints) out.push('team season points');
+  if (JSON.stringify([current.max_score_kind ?? null, current.max_score_value ?? null]) !== JSON.stringify(e.maxScore ? [e.maxScore.kind, e.maxScore.value] : [null, null])) out.push('max score');
   if ((current.team_match ?? null) !== (e.format === 'match_play' ? e.teamMatch : null)) out.push('teams or individual');
   if ((current.bracket_type ?? 'single') !== (e.format === 'match_play' && !e.teamMatch ? e.bracketType : 'single')) out.push('bracket type');
   if ((current.pod_advance ?? null) !== (e.format === 'match_play' && !e.teamMatch && e.bracketType === 'pods' ? e.podAdvance : null)) out.push('players advancing');
@@ -147,6 +151,8 @@ export async function saveEvent(input: EventInput): Promise<ActionResult<{ id: s
       scores_per_hole: e.scoresPerHole,
       team_points: e.teamPoints,
       club_limit: e.clubLimit,
+      max_score_kind: e.maxScore?.kind ?? null,
+      max_score_value: e.maxScore?.value ?? null,
       field_limit: e.fieldLimit,
       team_size: e.teamSize,
       partner_choice: e.teamSize != null && e.partnerChoice,

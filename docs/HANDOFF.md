@@ -356,6 +356,13 @@ CourseLookupPanel: one tap per tee ("Add" / "✓ Added"); CourseForm.addLookedUp
 issues, and a new course stays on the page (history.replaceState to /admin/courses/<id>) so the lookup keeps its results.
 Tests: courseLookupUi (one-tap flow), e2e form-fields.spec.ts.
 
+**Batch 4 step 8 (trial fixes, part 2):** 0046 events.max_score_kind ('fixed' | 'gross' | 'net') / max_score_value;
+`src/lib/maxScore.ts` (maxScoreOf, maxOnHole, maxScoreLabel): the phone stepper caps at it, saveScores lowers a higher
+score to it, adminEditScore / adminSaveCardScores refuse above it; EventForm "Max score per hole"; event page fact.
+Leaderboard rows carry `card` (gross by hole) and `playedWith`; RoundLeaderboard `pars`; `ScoreCardGrid` opens on tap.
+Events page `?season=` with `SeasonSelect`. PlayersAdmin edits in place. Tests: maxScore unit, leaderboard unit,
+e2e max-score.spec.ts, past-rounds.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

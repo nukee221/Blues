@@ -1,5 +1,6 @@
 'use server';
 import type { MatchSide } from '@/lib/scorecardView';
+import { maxOnHole, maxScoreOf, type MaxScore } from '@/lib/maxScore';
 import { bigHole, noteFollowers } from '@/lib/followNotes';
 import type { RyderLineup } from '@hgt/scoring';
 import { randomBytes } from 'node:crypto';
@@ -51,6 +52,8 @@ export type GroupView = {
   stableford?: StablefordTable | null;
   /** Quota event: points use gross scores, against 36 − playing handicap. */
   quota?: boolean;
+  /** 0046: the event's maximum score per hole (null = none). Missing in views cached before it. */
+  maxScore?: MaxScore;
   /** Club-limit honor rule (e.g. 4) and the round's tees, for the header. */
   clubLimit?: number | null;
   teeLabel?: string | null;
@@ -172,6 +175,7 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       stableford: card.event.stableford,
       quota: card.event.quota,
       clubLimit: card.event.clubLimit,
+      maxScore: card.event.maxScore ?? null,
       teeLabel: card.event.teeLabel,
       sides: card.event.sides,
       allowHalve: card.event.allowHalve,
@@ -407,7 +411,8 @@ export async function saveScores(code: string, entries: ScoreInput[]): Promise<A
     if (!device || group.scorer_device_token !== device) throw new ActionError(SC.notScorer, 'Only the scorer can enter scores');
     if (entries.length === 0) return { accepted: 0, rejected: [] };
 
-    const members = new Set((await membersOf(admin, group.id)).map((m) => m.player_id));
+    const memberRows = await membersOf(admin, group.id);
+    const members = new Set(memberRows.map((m) => m.player_id));
     const round = await roundOf(admin, group.round_id);
     const { data: sus } = await admin.from('rounds').select('suspended_at').eq('id', group.round_id).maybeSingle();
     if ((sus as { suspended_at?: string | null } | null)?.suspended_at) throw new ActionError(SC.suspended, SUSPENDED);
@@ -441,6 +446,17 @@ export async function saveScores(code: string, entries: ScoreInput[]): Promise<A
       if (!prev || t > prev.t) newest.set(k, { playerId: e.playerId, hole: e.hole, gross: e.gross, t });
     }
     if (newest.size === 0) return { accepted: 0, rejected };
+    // The event's maximum score per hole (0046): a score above it is saved as the maximum.
+    const { data: rule } = await admin.from('events').select('max_score_kind, max_score_value').eq('id', round.event_id).maybeSingle();
+    const max = maxScoreOf((rule as { max_score_kind?: string | null } | null)?.max_score_kind, (rule as { max_score_value?: number | null } | null)?.max_score_value);
+    if (max) {
+      const playingOf = new Map(memberRows.map((m) => [m.player_id, m.playing_handicap]));
+      for (const e of newest.values()) {
+        const h = teeHoles.find((x) => x.number === (e.hole > 18 ? ((e.hole - 1) % 18) + 1 : e.hole));
+        const cap = h ? maxOnHole(max, h.par, h.strokeIndex, playingOf.get(e.playerId) ?? null, teeHoles.length) : null;
+        if (cap != null && e.gross > cap) e.gross = cap;
+      }
+    }
 
     const { data: rows, error } = await admin
       .from('scores')

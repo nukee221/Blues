@@ -125,6 +125,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       scoresPerHole: 1,
       teamPoints: 'average',
       clubLimit: null,
+      maxScore: null,
       fieldLimit: null,
       teamSize: null,
       partnerChoice: false,
@@ -167,6 +168,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     scoresPerHole: event.scores_per_hole === 2 ? 2 : 1,
     teamPoints: event.team_points === 'full' || event.team_points === 'winners_share' ? event.team_points : 'average',
     clubLimit: event.club_limit ?? null,
+    maxScore: event.max_score_kind && event.max_score_value ? { kind: event.max_score_kind, value: Number(event.max_score_value) } : null,
     fieldLimit: event.field_limit ?? null,
     // Older team events saved before team size was on the form: a team format means teams of 2.
     teamSize: event.team_size === 2 || event.team_size === 3 || event.team_size === 4

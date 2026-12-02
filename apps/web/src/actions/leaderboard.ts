@@ -36,6 +36,9 @@ export type BoardRow = LeaderboardRow & {
   members?: TeamMemberView[];
   /** Best ball: the players' playing handicaps, "9,14". */
   handicaps?: string;
+  /** Individual rows: gross per hole (index = hole − 1, null not played) and who they played with. */
+  card?: (number | null)[];
+  playedWith?: string[];
 };
 export type RoundLeaderboard = {
   rows: BoardRow[];
@@ -51,6 +54,8 @@ export type RoundLeaderboard = {
   following: string[];
   /** Flights (0036): player id -> 'A'..'D'; empty when the event has none (or teams). */
   flights: Record<string, string>;
+  /** Par per hole (index = hole − 1), for the scorecards. */
+  pars: number[];
   /** Rain-shortened round (0043): the hole numbers that count; null = every hole. */
   holesCounted: number[] | null;
   /** Play suspended (0043): scores pause until the commissioner resumes. */
@@ -135,6 +140,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
     const personOf = new Map((names ?? []).map((p) => [p.id as string, p as { home_club: string | null; photo_version: number | null }]));
 
     const tee = await getTeeInfo(round.tee_id, supabase);
+    const pars = [...tee.holes].sort((a, b) => a.number - b.number).map((h) => h.par);
     const { board: strokeBoard, withdrawn } = playInBoard(members, scores, tee, mode);
     const scoring: Scoring =
       event.format !== 'match_play' && (event.scoring === 'stableford' || event.scoring === 'quota' || event.scoring === 'best_ball' || event.scoring === 'shamble') ? event.scoring : 'strokes';
@@ -164,7 +170,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
         ...t, advancing: false, quota: null, quotaPoints: null,
       }));
       const parPoints = scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD).par : null;
-      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: {}, holesCounted, suspended };
+      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: {}, holesCounted, suspended, pars };
     }
     const pointsOf = new Map<string, number>();
     const quotaOf = new Map<string, { quota: number; points: number }>();
@@ -214,6 +220,15 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
     );
 
     const groupOf = new Map(members.map((m) => [m.player_id, m.group_id]));
+    // Scorecards: each player's gross by hole and the others in their group.
+    const cardOf = new Map<string, (number | null)[]>();
+    for (const sc of scores) {
+      if (sc.hole < 1 || sc.hole > 18) continue;
+      const c = cardOf.get(sc.player_id) ?? Array.from({ length: 18 }, () => null as number | null);
+      c[sc.hole - 1] = sc.gross;
+      cardOf.set(sc.player_id, c);
+    }
+    const mates = (pid: string) => members.filter((m) => m.group_id === groupOf.get(pid) && m.player_id !== pid).map((m) => nameOf.get(m.player_id) ?? 'Player');
     const row = (r: LeaderboardRow, wd: boolean): BoardRow => ({
       ...r,
       name: nameOf.get(r.playerId) ?? 'Unknown player',
@@ -226,9 +241,11 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
       quota: quotaOf.get(r.playerId)?.quota ?? null,
       quotaPoints: quotaOf.get(r.playerId)?.points ?? null,
       ...(holesOf.has(r.playerId) ? { holePoints: holesOf.get(r.playerId) } : {}),
+      ...(cardOf.has(r.playerId) ? { card: cardOf.get(r.playerId) } : {}),
+      playedWith: mates(r.playerId),
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
-    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: await flightsOf(supabase, event.id as string), holesCounted, suspended };
+    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: await flightsOf(supabase, event.id as string), holesCounted, suspended, pars };
   });
 }
 

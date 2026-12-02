@@ -1,5 +1,6 @@
 'use server';
 import bcrypt from 'bcryptjs';
+import { maxOnHole, maxScoreLabel } from '@/lib/maxScore';
 import { z } from 'zod';
 import { requireCommissioner, requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -193,6 +194,15 @@ export async function reopenCard(groupId: string, reason: string): Promise<Actio
 }
 
 /** Commissioner: set one gross, locked card or not; audit row with before/after. */
+/** The event's maximum score per hole (0046): refuse a score above it, with the reason. */
+function checkMax(card: Awaited<ReturnType<typeof loadCard>>, playerId: string, hole: number, gross: number) {
+  const rule = card.event.maxScore ?? null;
+  const h = card.holes.find((x) => x.number === (hole > 18 ? ((hole - 1) % 18) + 1 : hole));
+  const p = card.players.find((x) => x.id === playerId);
+  const cap = h ? maxOnHole(rule, h.par, h.strokeIndex, p?.playingHandicap ?? null, card.holes.length) : null;
+  if (cap != null && gross > cap) throw new ActionError(SG.invalid, `${maxScoreLabel(rule)}: ${p?.name ?? 'this player'} can score at most ${cap} on hole ${hole}`);
+}
+
 export async function adminEditScore(groupId: string, playerId: string, hole: number, gross: number): Promise<ActionResult<null>> {
   const { player } = await requireCommissioner();
   return toResult(async () => {
@@ -209,6 +219,7 @@ export async function adminEditScore(groupId: string, playerId: string, hole: nu
     if (card.round.kind === 'match' && (await cardDecidesMatch(admin, gid))) {
       throw new ActionError(SG.matchDecided, 'This match’s result is recorded in the bracket; reopen the card to change a score');
     }
+    checkMax(card, pid, h, g);
     const { error } = await admin.rpc('admin_edit_score', { p_group: gid, p_player: pid, p_hole: h, p_gross: g, p_actor: player.id });
     if (error) throw rpcError(error);
     return null;
@@ -295,6 +306,7 @@ export async function adminSaveCardScores(groupId: string, entries: { playerId: 
     for (const e of list) {
       if (!inGroup.has(e.playerId)) throw new ActionError(SG.notInGroup, 'That player is not in this group');
       if (!holes.has(e.hole)) throw new ActionError(SG.invalid, `Hole ${e.hole} is not on this tee`);
+      checkMax(card, e.playerId, e.hole, e.gross);
     }
     if (card.round.kind === 'match' && (await cardDecidesMatch(admin, gid))) {
       throw new ActionError(SG.matchDecided, 'This match’s result is recorded in the bracket; reopen the card to change a score');

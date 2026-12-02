@@ -2,6 +2,7 @@
 import { Avatar } from '@/components/Avatar';
 import { TeamAvatars, TeamName } from '@/components/TeamAvatars';
 import HolePointsGrid from '@/components/HolePointsGrid';
+import ScoreCardGrid from '@/components/ScoreCardGrid';
 import FollowingStrip from '@/components/FollowingStrip';
 import FlightTabs from '@/components/FlightTabs';
 import { flightRows } from '@/lib/flights';
@@ -74,14 +75,16 @@ export default function Live({ roundId, initial, watch = false, account = null }
   const followSet = new Set(watch ? watchFollows.ids : (board.following ?? []));
   const scoreText = (r: (typeof rows)[number]) => (r.thru === 0 ? '-' : quota ? signed(r.points ?? 0) : sf ? String(r.points) : formatToPar(r.toPar));
   const followed = rows.filter((r) => !r.withdrawn && isFollowed(r, followSet));
-  const tapHint = board.parPoints != null && rows.some((r) => r.holePoints && r.thru > 0);
+  /** A row opens to its scorecard (points by hole in points formats) and who the player played with. */
+  const tappable = (r: (typeof rows)[number]) => r.thru > 0 && ((!!r.holePoints && board.parPoints != null) || (!!r.card && !r.members));
+  const tapHint = rows.some((r) => tappable(r));
   const teams = board.scoring === 'best_ball' || shamble;
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
 
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}{tapHint ? ' · tap a name for points by hole' : ''}
+        {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}{tapHint ? ` · tap a name for ${sf ? 'points by hole' : 'their scorecard'}` : ''}
       </p>
       {board.suspended && <p role="status" className="mb-2 rounded border-l-4 border-gold-400 bg-navy-800 p-2 font-semibold text-gold-400">Play is suspended. Scores resume where each group stopped.</p>}
       {board.holesCounted && <p className="mb-2 rounded border-l-4 border-gold-400 bg-navy-800 p-2 text-sm text-white">Shortened round: {holesLabel(board.holesCounted)} count.</p>}
@@ -116,13 +119,13 @@ export default function Live({ roundId, initial, watch = false, account = null }
                   </td>
                   <td className="w-full max-w-0 px-2 py-2 font-semibold text-white">
                     <span
-                      className={`flex min-w-0 items-center gap-2 ${r.holePoints && board.parPoints != null && r.thru > 0 ? 'cursor-pointer' : ''}`}
-                      {...(r.holePoints && board.parPoints != null && r.thru > 0
+                      className={`flex min-w-0 items-center gap-2 ${tappable(r) ? 'cursor-pointer' : ''}`}
+                      {...(tappable(r)
                         ? {
                             role: 'button',
                             tabIndex: 0,
                             'aria-expanded': open === r.playerId,
-                            'aria-label': `${r.name}: ${open === r.playerId ? 'hide' : 'show'} points by hole`,
+                            'aria-label': `${r.name}: ${open === r.playerId ? 'hide' : 'show'} ${r.holePoints && board.parPoints != null ? 'points by hole' : 'scorecard'}`,
                             onClick: () => setOpen(open === r.playerId ? null : r.playerId),
                             onKeyDown: (e: React.KeyboardEvent) => {
                               if (e.key === 'Enter' || e.key === ' ') {
@@ -165,10 +168,13 @@ export default function Live({ roundId, initial, watch = false, account = null }
                     </td>
                   )}
                 </tr>
-                {open === r.playerId && r.holePoints && board.parPoints != null && (
+                {open === r.playerId && tappable(r) && (
                   <tr className="border-b border-white/10 bg-navy-900">
-                    <td colSpan={watch ? 7 : 6}>
-                      <HolePointsGrid holePoints={r.holePoints} parPoints={board.parPoints} label={r.name} />
+                    <td colSpan={watch ? 7 : 6} className="px-2 py-2">
+                      {r.holePoints && board.parPoints != null
+                        ? <HolePointsGrid holePoints={r.holePoints} parPoints={board.parPoints} label={r.name} />
+                        : <ScoreCardGrid gross={r.card!} pars={board.pars ?? []} label={r.name} />}
+                      {r.playedWith && r.playedWith.length > 0 && <p className="mt-1 text-sm text-silver-300">Played with {r.playedWith.join(', ')}</p>}
                     </td>
                   </tr>
                 )}

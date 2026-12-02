@@ -16,6 +16,7 @@ import { formatDistance, roundLeaders } from '@/lib/closestPin';
 import PartnerPicker from '@/components/PartnerPicker';
 import { bracketRoundIds } from '@/lib/bracketRounds';
 import ImportedResults from '@/components/ImportedResults';
+import { maxScoreLabel, maxScoreOf } from '@/lib/maxScore';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,7 +29,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, ctp_holes, cancelled_at, change_note, tees(name, courses(name))), cancelled_at, cancel_reason, notice, source, played_on')
+    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, ctp_holes, cancelled_at, change_note, tees(name, courses(name))), cancelled_at, cancel_reason, notice, source, played_on, max_score_kind, max_score_value')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -117,6 +118,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           ...(pastResults && !courses[0] ? [] : ([['Course', courses[0] ?? 'TBA']] as [string, string][])),
         ] as [string, string][])),
     ['Format', event.format === 'match_play' ? 'Match play' : event.format === 'ryder_cup' ? 'Ryder Cup' : rounds.length === 0 ? 'Stroke play' : `${rounds.length * 18} holes, stroke`],
+    ...(maxScoreOf(event.max_score_kind as string | null, event.max_score_value as number | null) ? ([['Max score', maxScoreLabel(maxScoreOf(event.max_score_kind as string | null, event.max_score_value as number | null))!.replace(/^Max /, '').replace(/^./, (c) => c.toUpperCase())]] as [string, string][]) : []),
     ...(pastResults ? [] : ([['Register by', event.registration_deadline ? formatCentral(event.registration_deadline) : 'No deadline']] as [string, string][])),
   ];
 

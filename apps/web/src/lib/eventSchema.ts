@@ -68,6 +68,11 @@ export const eventSchema = z
     fieldLimit: z.number({ error: 'Field limit must be a number' }).int('Field limit must be a whole number').min(1, 'Field limit must be at least 1').max(500).nullable().default(null),
     /** Honor rule shown to players: carry at most this many clubs (null = no limit). */
     clubLimit: z.number().int().min(1).max(13).nullable().default(null),
+    /** 0046: the maximum score per hole: a number (max 10), or par + N counted gross or net (null = none). */
+    maxScore: z.object({ kind: z.enum(['fixed', 'gross', 'net']), value: z.number().int().min(1).max(20) })
+      .refine((m) => m.kind !== 'fixed' || m.value >= 3, { message: 'A max score of at least 3' })
+      .refine((m) => m.kind === 'fixed' || m.value <= 10, { message: 'Up to 10 over par' })
+      .nullable().default(null),
     registrationDeadline: z.string().min(1, 'Registration deadline required'),
     /** Required (true) to save a results-affecting change on an in_progress or final event. */
     confirmResultsChange: z.boolean().optional(),

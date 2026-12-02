@@ -1,5 +1,6 @@
 'use client';
 import { ClubRuleNote } from '@/components/ClubRuleNote';
+import { maxOnHole, maxScoreLabel } from '@/lib/maxScore';
 import RyderPanel from '@/components/RyderPanel';
 import ClosestPinPanel from '@/components/ClosestPinPanel';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -186,7 +187,10 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   function bump(playerId: string, delta: 1 | -1) {
     if (!canEdit) return;
     const current = grid[playerId]?.[idx] ?? null;
-    const gross = current == null ? hole.par : Math.min(15, Math.max(1, current + delta));
+    // The event's maximum score per hole (0046): the + button stops there.
+    const pl = view.players.find((x) => x.id === playerId);
+    const cap = Math.min(15, maxOnHole(view.maxScore ?? null, hole.par, hole.strokeIndex, pl?.playingHandicap ?? null, view.holes.length) ?? 15);
+    const gross = current == null ? Math.min(hole.par, cap) : Math.min(cap, Math.max(1, current + delta));
     if (gross === current) return;
     lastEditAt.current = Date.now();
     setGrid((g) => {
@@ -392,7 +396,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
             Hole <span className="text-gold-grad">{hole.number}</span>
           </h2>
           <p className="font-label text-xl font-semibold uppercase tracking-wider text-silver-300">
-            Par {hole.par} · SI {hole.strokeIndex}
+            Par {hole.par} · SI {hole.strokeIndex}{view.maxScore ? ` · ${maxScoreLabel(view.maxScore)}` : ''}
           </p>
         </div>
         {hole.number > 18 && <p className="text-base font-semibold">Extra hole: played as hole {((hole.number - 1) % 18) + 1}.</p>}
@@ -452,6 +456,9 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                         </span>
                       ) : (
                         net && n != null && <span className="text-sm font-bold text-gold-400">net {n}</span>
+                      )}
+                      {view.maxScore && gross != null && gross >= (maxOnHole(view.maxScore, hole.par, hole.strokeIndex, p.playingHandicap, view.holes.length) ?? 99) && (
+                        <span className="block text-xs font-bold uppercase tracking-wider text-silver-300">Max</span>
                       )}
                     </div>
                     {canEdit && (

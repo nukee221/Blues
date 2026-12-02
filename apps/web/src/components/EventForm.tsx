@@ -426,6 +426,41 @@ export default function EventForm({
           onChange={(e) => set({ fieldLimit: e.target.value.trim() === '' ? null : Number(e.target.value) })} />
         <span className="mt-1 block text-sm text-gray-600">Once the field is full, players join the waitlist. While registration is open, when someone withdraws the first on the waitlist moves up and gets an email. Leave blank for no limit.</span>
       </label>
+      <div className="space-y-2">
+        <label className="block">
+          <span className="text-sm font-medium">Max score per hole</span>
+          <select className={input} aria-label="Max score per hole" value={ev.maxScore?.kind ?? ''}
+            onChange={(e) => {
+              const k = e.target.value;
+              set({ maxScore: k === '' ? null : { kind: k as 'fixed' | 'gross' | 'net', value: k === 'fixed' ? (ev.maxScore?.kind === 'fixed' ? ev.maxScore.value : 10) : (ev.maxScore && ev.maxScore.kind !== 'fixed' ? ev.maxScore.value : 2) } });
+            }}>
+            <option value="">No max</option>
+            <option value="fixed">A number (e.g. 10)</option>
+            <option value="gross">Over par, gross (e.g. double bogey)</option>
+            <option value="net">Over par, net (e.g. net double bogey)</option>
+          </select>
+        </label>
+        {ev.maxScore?.kind === 'fixed' && (
+          <label className="block">
+            <span className="text-sm font-medium">Most strokes on any hole</span>
+            <input className={input} inputMode="numeric" aria-label="Max strokes" value={String(ev.maxScore.value)}
+              onChange={(e) => set({ maxScore: { kind: 'fixed', value: Number(e.target.value) || 0 } })} />
+          </label>
+        )}
+        {ev.maxScore && ev.maxScore.kind !== 'fixed' && (
+          <label className="block">
+            <span className="text-sm font-medium">How far over par</span>
+            <select className={input} aria-label="Over par" value={ev.maxScore.value} onChange={(e) => set({ maxScore: { kind: ev.maxScore!.kind, value: Number(e.target.value) } })}>
+              {[[1, 'Bogey (+1)'], [2, 'Double bogey (+2)'], [3, 'Triple bogey (+3)'], [4, 'Quadruple bogey (+4)'], [5, 'Par + 5'], [6, 'Par + 6']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+        )}
+        <span className="block text-sm text-gray-600">
+          {ev.maxScore?.kind === 'net'
+            ? 'Net: the player’s handicap strokes on the hole are added (a 1-stroke hole with net double bogey allows par + 3).'
+            : 'The phone scorecard stops at the max, and the score sheet will not take more.'}
+        </span>
+      </div>
       <label className="block">
         <span className="text-sm font-medium">Club limit</span>
         <select className={input} value={ev.clubLimit ?? ''} onChange={(e) => set({ clubLimit: e.target.value === '' ? null : Number(e.target.value) })}>

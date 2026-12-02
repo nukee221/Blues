@@ -1,7 +1,7 @@
 /** The event settings a copy keeps (everything that describes how the event is played). */
 export const COPY_COLUMNS = [
   'event_type', 'format', 'handicap_mode', 'allowance_pct', 'handicap_basis', 'match_strokes',
-  'scoring', 'stableford_points', 'scores_per_hole', 'team_points', 'club_limit', 'team_match',
+  'scoring', 'stableford_points', 'scores_per_hole', 'team_points', 'club_limit', 'max_score_kind', 'max_score_value', 'team_match',
   'team_hcp_method', 'team_hcp_pct1', 'team_hcp_pct2', 'bracket_type', 'pod_advance', 'team_size',
   'partner_choice', 'reminder_mode', 'reminder_time', 'field_limit',
   'rc_first_pick', 'rc_points_per_point', 'rc_winner_bonus',
