@@ -101,26 +101,20 @@ no per-step reviewer (one review per batch).
 - Some form tests are slow under load and can fail once; rerun before treating it as a bug.
 
 ## Live site (deployed 2026-12-01) — see docs/DEPLOY-CHECKLIST.md
-- **https://blues-web.vercel.app** (Vercel project `blues-web`, deploys `claude/golf-league-app-jftcbi`
-  on every push). Supabase project `golf-format-club` (East US, Free). Email from
-  noreply@golfformatclub.com via Resend (app + Supabase SMTP). Reminder timer pg_cron `hgt-reminders`.
+- **https://huntsville.golfformatclub.com** (Vercel project `blues-web`, deploys `claude/golf-league-app-jftcbi`
+  on every push). The previous address **https://blues-web.vercel.app** still works. Supabase project
+  `golf-format-club` (East US, Free). Email from noreply@golfformatclub.com via Resend (app +
+  Supabase SMTP). Reminder timer pg_cron `hgt-reminders`.
 - Domain `golfformatclub.com` (Cloudflare); product name "Golf Format Club" (not used in the app yet).
-- **Step E item 1 (custom app domain, 2026-12-02) — in progress.** Domain
-  `huntsville.golfformatclub.com` is added on Vercel project `blues-web`. Public DNS is not
-  pointed yet (NXDOMAIN), so HTTPS is not live and the live address is still
-  **https://blues-web.vercel.app**. Required CNAME (DNS only / grey cloud, do not proxy;
-  leave existing Resend email records alone): `huntsville` → `297261f4fabfa4e6.vercel-dns-017.com`
-  (Vercel also lists `cname.vercel-dns.com` as a fallback). Builder's Cloudflare connector
-  cannot see the `golfformatclub.com` zone, so this record needs to be added in the Cloudflare
-  dashboard (or the connector reconnected to the account that owns the zone). After DNS
-  resolves with a valid certificate: set Vercel `APP_URL` to `https://huntsville.golfformatclub.com`
-  (production and preview; not changed yet), redeploy, and point pg_cron `hgt-reminders` at the
-  new host (headers/secret unchanged). Supabase Auth URL Configuration cannot be set through
-  the connector — in the dashboard, set Site URL to `https://huntsville.golfformatclub.com` and
-  add redirects `https://huntsville.golfformatclub.com/auth/callback` and
-  `https://huntsville.golfformatclub.com/auth/confirm`, keeping the existing `blues-web.vercel.app`
-  ones.
-- The workspace network allows blues-web.vercel.app: a session can curl/screenshot the live site.
+- **Step E item 1 (custom app domain, 2026-12-02) — done.** `huntsville.golfformatclub.com` is on
+  Vercel project `blues-web`, with Cloudflare CNAME `huntsville` → `297261f4fabfa4e6.vercel-dns-017.com`
+  (DNS only). HTTPS serves the app with a valid Let's Encrypt certificate. `APP_URL` is
+  `https://huntsville.golfformatclub.com` on production and preview; production was redeployed and
+  is READY. pg_cron `hgt-reminders` now calls `https://huntsville.golfformatclub.com/api/cron/reminders`
+  (headers/secret unchanged). Supabase Auth Site URL is the new host; redirect URLs `/auth/callback`
+  and `/auth/confirm` are saved for both the new host and `blues-web.vercel.app` (dashboard).
+- The workspace network allows huntsville.golfformatclub.com and blues-web.vercel.app: a session can
+  curl/screenshot the live site.
 - A second helper, the commissioner's "Builder" bot, has access to Vercel and Supabase and runs the
   live database changes. It also pushes to the same branch: always `git pull` before starting.
 - Small open item: rotate the Resend key once (DEPLOY-CHECKLIST step B).
