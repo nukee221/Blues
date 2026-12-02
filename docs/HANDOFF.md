@@ -350,6 +350,12 @@ points before this event; teams of 2 pair 1st with last; no-points players last 
 Teams page passes each player's season points; TeamsEditor shows them. No database change. Tests: teamsStandings unit,
 e2e teams.spec.ts.
 
+**Batch 4 step 8 (trial fixes):** globals.css makes date / datetime-local / time inputs fit on iPhone Safari
+(appearance none, min-width 0, value left-aligned; Safari itself is not in the test browsers, so check on a phone).
+CourseLookupPanel: one tap per tee ("Add" / "✓ Added"); CourseForm.addLookedUp saves at once unless the tee has lookup
+issues, and a new course stays on the page (history.replaceState to /admin/courses/<id>) so the lookup keeps its results.
+Tests: courseLookupUi (one-tap flow), e2e form-fields.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

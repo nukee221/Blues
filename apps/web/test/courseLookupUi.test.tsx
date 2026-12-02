@@ -8,6 +8,7 @@ const { saveCourse, searchCourseLookup, loadCourseLookup } = vi.hoisted(() => ({
 vi.mock('@/actions/courses', () => ({ saveCourse }));
 vi.mock('@/actions/courseLookup', () => ({ searchCourseLookup, loadCourseLookup }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
+vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
 
 import CourseForm from '@/components/CourseForm';
 
@@ -37,7 +38,7 @@ async function searchAndPick() {
   fireEvent.change(screen.getByLabelText('Course search'), { target: { value: 'cherokee' } });
   fireEvent.click(screen.getByText('Search'));
   fireEvent.click(await screen.findByText('Cherokee Ridge Country Club', {}, { timeout: 8000 }));
-  await screen.findByLabelText('Import Blue', {}, { timeout: 8000 });
+  await screen.findByText('Tap a tee to add it. It is saved with the course right away.', {}, { timeout: 8000 });
 }
 
 describe('course lookup', () => {
@@ -47,38 +48,42 @@ describe('course lookup', () => {
     expect(screen.getByText(/Check against the club's scorecard before saving/)).toBeTruthy();
   });
 
-  it('search, pick, tick tees, add: fills the empty name and appends new tees; save sends them', async () => {
-    saveCourse.mockResolvedValue({ ok: true, data: { id: 'x', teeIds: ['a', 'b'] } });
+  it('search, pick, tap a tee: it is added and the course saved at once; a second tap adds and saves the next', { timeout: 20_000 }, async () => {
+    saveCourse.mockResolvedValueOnce({ ok: true, data: { id: '33333333-3333-4333-8333-333333333333', teeIds: ['44444444-4444-4444-8444-444444444444'] } }).mockResolvedValueOnce({ ok: true, data: { id: '33333333-3333-4333-8333-333333333333', teeIds: ['44444444-4444-4444-8444-444444444444', '55555555-5555-4555-8555-555555555555'] } });
     render(<CourseForm initial={empty} />);
     await searchAndPick();
     expect(screen.getByText(/Needs attention: Missing course rating/)).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Import Blue'));
-    fireEvent.click(screen.getByLabelText('Import Blue (W)'));
-    fireEvent.click(screen.getByText('Add selected tees'));
-    expect((screen.getByLabelText('Course name') as HTMLInputElement).value).toBe('Cherokee Ridge Country Club');
-    expect(screen.getAllByLabelText('Tee name').map((e) => (e as HTMLInputElement).value)).toEqual(['Blue', 'Blue (W)']);
-    fireEvent.click(screen.getByText('Save course'));
-    await waitFor(() => expect(saveCourse).toHaveBeenCalledOnce());
-    const sent = saveCourse.mock.calls[0]![0];
-    expect(sent.tees[0]).toMatchObject({ name: 'Blue', rating: 71.8, slope: 140, par: 72 });
-    expect(sent.tees[0].holes.map((h: { par: number }) => h.par)).toEqual(pars);
-    expect(sent.tees[1]).toMatchObject({ name: 'Blue (W)', par: 73 });
+    fireEvent.click(screen.getByLabelText('Add Blue tees'));
+    await waitFor(() => expect(saveCourse).toHaveBeenCalledTimes(1));
+    const first = saveCourse.mock.calls[0]![0];
+    expect(first.name).toBe('Cherokee Ridge Country Club');
+    expect(first.tees[0]).toMatchObject({ name: 'Blue', rating: 71.8, slope: 140, par: 72 });
+    expect(first.tees[0].holes.map((h: { par: number }) => h.par)).toEqual(pars);
+    expect((await screen.findByRole('status', {}, { timeout: 8000 })).textContent).toBe('Saved Cherokee Ridge Country Club (Blue)');
+    // The lookup keeps its results: the next tee is one tap too, and saves onto the same course.
+    expect(screen.getByLabelText('Update Blue tees')).toBeTruthy();
+    await waitFor(() => expect((screen.getByLabelText('Add Blue (W) tees') as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByLabelText('Add Blue (W) tees'));
+    await waitFor(() => expect(saveCourse).toHaveBeenCalledTimes(2));
+    const second = saveCourse.mock.calls[1]![0];
+    expect(second.id).toBe('33333333-3333-4333-8333-333333333333');
+    expect(second.tees.map((t: { name: string; id?: string }) => [t.name, t.id])).toEqual([['Blue', '44444444-4444-4444-8444-444444444444'], ['Blue (W)', undefined]]);
+    expect(second.tees[1]).toMatchObject({ par: 73 });
   });
 
   it('a tee with issues is added but flagged', async () => {
     render(<CourseForm initial={empty} />);
     await searchAndPick();
-    fireEvent.click(screen.getByLabelText('Import Bad'));
-    fireEvent.click(screen.getByText('Add selected tees'));
+    fireEvent.click(screen.getByLabelText('Add Bad tees'));
     expect(screen.getByText(/needs fixing before you save: Missing course rating/)).toBeTruthy();
+    expect(saveCourse).not.toHaveBeenCalled(); // not saved until it is fixed
   });
 
   it('never overwrites a same-named tee silently; Replace numbers does, keeping the id', async () => {
     saveCourse.mockResolvedValue({ ok: true, data: { id: existing.id, teeIds: [existing.tees[0]!.id] } });
     render(<CourseForm initial={existing} />);
     await searchAndPick();
-    fireEvent.click(screen.getByLabelText('Import Blue'));
-    fireEvent.click(screen.getByText('Add selected tees'));
+    fireEvent.click(screen.getByLabelText('Update Blue tees'));
     expect(screen.getAllByLabelText('Tee name')).toHaveLength(1);
     expect((screen.getByLabelText('Rating') as HTMLInputElement).value).toBe('71'); // untouched
     expect((screen.getByLabelText('Course name') as HTMLInputElement).value).toBe('Cherokee'); // not replaced
@@ -93,8 +98,7 @@ describe('course lookup', () => {
     saveCourse.mockResolvedValueOnce({ ok: false, code: 'needs_confirm', error: 'x', fields: ['Blue'] });
     render(<CourseForm initial={existing} />);
     await searchAndPick();
-    fireEvent.click(screen.getByLabelText('Import Blue'));
-    fireEvent.click(screen.getByText('Add selected tees'));
+    fireEvent.click(screen.getByLabelText('Update Blue tees'));
     fireEvent.click(screen.getByText('Replace numbers'));
     fireEvent.click(screen.getByText('Save course'));
     await screen.findByRole('alertdialog', {}, { timeout: 8000 });

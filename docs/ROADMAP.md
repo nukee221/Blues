@@ -179,6 +179,9 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [ ] 8. Fixes from the trials
   - [x] "Teams Based On Points" team draw (commissioner 2026-12-02): pair players by season standings among those signed
         up, 1st with last, 2nd with second-to-last, and so on (beside today's balanced-by-handicap and random draws)
+  - [x] Date and time boxes stuck out past the other boxes on iPhone (commissioner 2026-12-02): they fit and line up now
+  - [x] Course lookup: tap a tee and it is added and saved at once (was: tick tees, "Add selected tees", "Save course");
+        the lookup keeps its results, so each further tee is one tap
 - [ ] 9. Switch-over to official record
 
 ## Batch 5 — side games, club events and GHIN (after the switch-over; commissioner 2026-12-02)

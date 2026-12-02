@@ -7,18 +7,22 @@ const input = 'min-h-[44px] w-full rounded border px-3 text-base';
 const btn = 'min-h-[44px] rounded border px-4 font-semibold disabled:opacity-50';
 
 /**
- * "Look up a course": search GolfCourseAPI by name, pick a result, tick tees, hand them to the form.
- * The API is only called from the Search and result taps (the free plan is ~35 requests a day).
+ * "Look up a course": search GolfCourseAPI by name, pick a result, tap a tee: it is added to the course and saved
+ * (one tap per tee). The API is only called from the Search and result taps (the free plan is ~35 requests a day).
  */
 export default function CourseLookupPanel({
   onAdd,
+  added = [],
+  busy = false,
 }: {
   onAdd: (tees: LookupTee[], course: LookupCourse) => void;
+  /** Tee names already on the course (shown as added). */
+  added?: string[];
+  busy?: boolean;
 }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<LookupCourseSummary[] | null>(null);
   const [course, setCourse] = useState<LookupCourse | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -50,20 +54,13 @@ export default function CourseLookupPanel({
           return;
         }
         setCourse(r.data);
-        setPicked(new Set());
       } catch {
         setError('Could not load that course. Try again or enter it by hand.');
       }
     });
   }
 
-  const toggle = (key: string) =>
-    setPicked((s) => {
-      const n = new Set(s);
-      if (n.has(key)) n.delete(key);
-      else n.add(key);
-      return n;
-    });
+  const has = (name: string) => added.some((a) => a.trim().toLowerCase() === name.trim().toLowerCase());
 
   return (
     <section aria-label="Look up a course" className="space-y-3 rounded border p-3">
@@ -118,39 +115,34 @@ export default function CourseLookupPanel({
           {course.tees.length === 0 ? (
             <p className="text-sm text-gray-600">This course has no tees listed.</p>
           ) : (
-            <ul className="space-y-2">
-              {course.tees.map((t) => (
-                <li key={t.key} className="rounded border">
-                  <label className="flex min-h-[44px] items-start gap-3 p-2">
-                    <input type="checkbox" className="mt-1 h-6 w-6" checked={picked.has(t.key)} onChange={() => toggle(t.key)}
-                      aria-label={`Import ${t.name}`} />
-                    <span className="text-sm">
-                      <span className="block font-semibold">{t.name}</span>
-                      <span className="block text-gray-700">
-                        Rating {t.rating || '?'} · Slope {t.slope || '?'} · Par {t.par || '?'}
-                        {t.yards ? ` · ${t.yards} yds` : ''}
-                      </span>
-                      {t.issues.length > 0 && (
-                        <span className="block text-amber-800">Needs attention: {t.issues.join('; ')}</span>
-                      )}
-                    </span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="text-sm text-gray-700">Tap a tee to add it. It is saved with the course right away.</p>
+              <ul className="space-y-2">
+                {course.tees.map((t) => {
+                  const done = has(t.name);
+                  return (
+                    <li key={t.key}>
+                      <button type="button" disabled={busy || pending} onClick={() => onAdd([t], course)} aria-label={`${done ? 'Update' : 'Add'} ${t.name} tees`}
+                        className={`flex min-h-[52px] w-full items-start justify-between gap-3 rounded border p-2 text-left disabled:opacity-50 ${done ? 'border-green-700 bg-green-50' : ''}`}>
+                        <span className="text-sm">
+                          <span className="block font-semibold">{t.name}</span>
+                          <span className="block text-gray-700">
+                            Rating {t.rating || '?'} · Slope {t.slope || '?'} · Par {t.par || '?'}
+                            {t.yards ? ` · ${t.yards} yds` : ''}
+                          </span>
+                          {t.issues.length > 0 && <span className="block text-amber-800">Needs attention: {t.issues.join('; ')}</span>}
+                        </span>
+                        <span className={`shrink-0 rounded px-2 py-1 text-sm font-semibold ${done ? 'text-green-800' : 'bg-green-700 text-white'}`}>{done ? '✓ Added' : 'Add'}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
-          <div className="grid grid-cols-2 gap-3">
-            <button type="button" className={`${btn} bg-green-700 text-white`} disabled={picked.size === 0}
-              onClick={() => {
-                onAdd(course.tees.filter((t) => picked.has(t.key)), course);
-                setPicked(new Set());
-              }}>
-              Add selected tees
-            </button>
-            <button type="button" className={btn} onClick={() => setCourse(null)}>
-              Back to results
-            </button>
-          </div>
+          <button type="button" className={btn} onClick={() => setCourse(null)}>
+            Back to results
+          </button>
         </div>
       )}
     </section>

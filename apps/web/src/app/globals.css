@@ -73,3 +73,23 @@ body {
   .print-page { break-after: page; }
   .print-page:last-child { break-after: auto; }
 }
+
+/*
+ * iPhone Safari draws date and time boxes with its own look: wider than the screen (they stuck out past the other
+ * boxes) and with the value centred. Make them fit and line up like every other box.
+ */
+input[type='date'],
+input[type='datetime-local'],
+input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+input[type='date']::-webkit-date-and-time-value,
+input[type='datetime-local']::-webkit-date-and-time-value,
+input[type='time']::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 1.5em;
+}

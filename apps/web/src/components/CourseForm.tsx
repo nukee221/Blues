@@ -1,6 +1,5 @@
 'use client';
 import { useState, useTransition, type ChangeEvent } from 'react';
-import { useRouter } from 'next/navigation';
 import { saveCourse } from '@/actions/courses';
 import { courseSchema, type CourseInput } from '@/lib/courseSchema';
 import CourseLookupPanel from '@/components/CourseLookupPanel';
@@ -25,9 +24,9 @@ function num(v: string): number {
 }
 
 export default function CourseForm({ initial }: { initial: CourseFormValue }) {
-  const router = useRouter();
   const [course, setCourse] = useState<CourseFormValue>(initial);
   const [errors, setErrors] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string | null>(null);
   const [pending, start] = useTransition();
   /** Tee names the server says have signed cards; set while the confirm step is showing. */
   const [confirmTees, setConfirmTees] = useState<string[] | null>(null);
@@ -58,6 +57,7 @@ export default function CourseForm({ initial }: { initial: CourseFormValue }) {
     name: t.name, rating: t.rating, slope: t.slope, par: t.par, holes: t.holes.map((h) => ({ ...h })),
   });
 
+  /** A tee tapped in the lookup: added to the course and saved at once (unless its data needs fixing first). */
   function addLookedUp(picked: LookupTee[], found: LookupCourse) {
     setConfirmTees(null);
     const fresh = picked.filter((t) => !course.tees.some((e) => sameName(e.name, t.name)));
@@ -69,11 +69,13 @@ export default function CourseForm({ initial }: { initial: CourseFormValue }) {
       });
       return next;
     });
-    setCourse((c) => ({
-      ...c,
-      name: c.name.trim() === '' ? found.courseName || found.clubName : c.name,
-      tees: [...c.tees, ...fresh.map(asTee)],
-    }));
+    const next = {
+      ...course,
+      name: course.name.trim() === '' ? found.courseName || found.clubName : course.name,
+      tees: [...course.tees, ...fresh.map(asTee)],
+    };
+    setCourse(next);
+    if (fresh.length && fresh.every((t) => t.issues.length === 0)) submit(false, next);
   }
 
   function replaceNumbers(t: LookupTee) {
@@ -87,10 +89,12 @@ export default function CourseForm({ initial }: { initial: CourseFormValue }) {
 
   const setTee = (i: number, patch: Partial<Tee>) => {
     setConfirmTees(null);
+    setSaved(null);
     setCourse((c) => ({ ...c, tees: c.tees.map((t, j) => (j === i ? { ...t, ...patch } : t)) }));
   };
   const setHole = (i: number, k: number, patch: Partial<Tee['holes'][number]>) => {
     setConfirmTees(null);
+    setSaved(null);
     setCourse((c) => ({
       ...c,
       tees: c.tees.map((t, j) =>
@@ -99,13 +103,14 @@ export default function CourseForm({ initial }: { initial: CourseFormValue }) {
     }));
   };
 
-  function submit(confirmResultsChange = false) {
-    const parsed = courseSchema.safeParse(course);
+  function submit(confirmResultsChange = false, value: CourseFormValue = course) {
+    const parsed = courseSchema.safeParse(value);
     if (!parsed.success) {
       setErrors(parsed.error.issues.map((is) => is.message));
       return;
     }
     setErrors([]);
+    setSaved(null);
     start(async () => {
       try {
         const result = await saveCourse(confirmResultsChange ? { ...parsed.data, confirmResultsChange: true } : parsed.data);
@@ -122,8 +127,9 @@ export default function CourseForm({ initial }: { initial: CourseFormValue }) {
         const { id, teeIds } = result.data;
         // Adopt server ids so a second save updates instead of inserting duplicates.
         setCourse((c) => ({ ...c, id, tees: c.tees.map((t, i) => ({ ...t, id: teeIds[i] ?? t.id })) }));
-        router.replace(`/admin/courses/${id}`);
-        router.refresh();
+        setSaved(`Saved ${value.name}${value.tees.length ? ` (${value.tees.map((t) => t.name).join(', ')})` : ''}`);
+        // Stay on this page (the lookup keeps its results, so more tees are one tap each); the address follows the new id.
+        if (!value.id) window.history.replaceState(null, '', `/admin/courses/${id}`);
       } catch (e) {
         setErrors([e instanceof Error ? e.message : 'Save failed']);
       }
@@ -135,10 +141,11 @@ export default function CourseForm({ initial }: { initial: CourseFormValue }) {
       <h1 className="text-2xl font-bold">{course.id ? 'Edit course' : 'New course'}</h1>
       <label className="block">
         <span className="text-sm font-medium">Course name</span>
-        <input className={input} value={course.name} onChange={(e) => setCourse({ ...course, name: e.target.value })} />
+        <input className={input} value={course.name} onChange={(e) => { setSaved(null); setCourse({ ...course, name: e.target.value }); }} />
       </label>
 
-      <CourseLookupPanel onAdd={addLookedUp} />
+      <CourseLookupPanel onAdd={addLookedUp} added={course.tees.map((t) => t.name)} busy={pending} />
+      {saved && <p role="status" className="rounded bg-green-50 p-2 font-semibold text-green-800">{saved}</p>}
       {conflicts.length > 0 && (
         <section role="status" aria-label="Tees already in this course" className="space-y-2 rounded border-2 border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
           <p>These tees already exist here, so they were not added. Replace their rating, slope, par and holes with the looked-up numbers?</p>
@@ -232,6 +239,7 @@ export default function CourseForm({ initial }: { initial: CourseFormValue }) {
         className="min-h-[44px] w-full rounded bg-green-700 px-4 font-semibold text-white disabled:opacity-50">
         {pending ? 'Saving…' : 'Save course'}
       </button>
+      {saved && <p className="font-semibold text-green-800">{saved}</p>}
     </div>
   );
 }
