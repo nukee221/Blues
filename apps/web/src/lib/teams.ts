@@ -40,3 +40,27 @@ export function drawWithPicks(players: PairingPlayer[], size: number, picks: Par
   const { groups, unmet } = applyPairingRules(drawTeams(players, size, 'balanced'), rules, Object.fromEntries(players.map((p) => [p.id, p.index])));
   return { teams: groups, unmet: unmet.map((r) => ({ player: r.a, partner: r.b })) };
 }
+
+/**
+ * "Teams Based On Points" (commissioner 2026-12-02): a snake draft from the season standings of the players signed up,
+ * so with teams of 2 the leader plays with the last player, 2nd with second-to-last, and so on. Players without season
+ * points come after everyone with points, lowest handicap first. A field that does not divide evenly leaves a team in
+ * the middle of the standings a player short. Pure.
+ */
+export function drawByStandings(players: { id: string; points: number | null; index: number | null }[], size: number): string[][] {
+  const order = [...players].sort((a, b) => {
+    const pa = a.points ?? -Infinity, pb = b.points ?? -Infinity;
+    if (pa !== pb) return pb - pa;
+    return (a.index ?? 99) - (b.index ?? 99) || a.id.localeCompare(b.id);
+  });
+  const count = Math.max(1, Math.ceil(order.length / Math.max(1, size)));
+  const teams: string[][] = Array.from({ length: count }, () => []);
+  order.forEach((p, i) => {
+    const round = Math.floor(i / count);
+    const k = i % count;
+    // A short last round still pairs from the bottom up: with 7 players, 1-7, 2-6, 3-5 and 4.
+    const inRound = Math.min(count, order.length - round * count);
+    teams[round % 2 === 0 ? k : inRound - 1 - k]!.push(p.id);
+  });
+  return teams.filter((t) => t.length > 0);
+}

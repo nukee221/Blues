@@ -345,6 +345,11 @@ multiplier / individual / noPoints. Event pages show places-only events like mat
 reproduce the standings are in docs/past-seasons.md (Import guide). Tests: placesList unit, scoring teams (winners share),
 importSquabbit.int (double + LIV, places sheet, typed places), e2e points-options.spec.ts.
 
+**Batch 4 step 8 (first fix):** "By standings" team draw: `drawByStandings` in `src/lib/teams.ts` (snake draft from season
+points before this event; teams of 2 pair 1st with last; no-points players last by handicap; a short team sits mid-table).
+Teams page passes each player's season points; TeamsEditor shows them. No database change. Tests: teamsStandings unit,
+e2e teams.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

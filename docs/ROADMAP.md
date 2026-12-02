@@ -177,7 +177,7 @@ commissioner picks captains and first pick, lineups in the app before the day, p
         holes every player finished count), replay a round (scores cleared), withdraw a player mid-event (no points, or
         last-place points), a make-up group that plays a round on another day — migration 0043
 - [ ] 8. Fixes from the trials
-  - [ ] "Teams Based On Points" team draw (commissioner 2026-12-02): pair players by season standings among those signed
+  - [x] "Teams Based On Points" team draw (commissioner 2026-12-02): pair players by season standings among those signed
         up, 1st with last, 2nd with second-to-last, and so on (beside today's balanced-by-handicap and random draws)
 - [ ] 9. Switch-over to official record
 

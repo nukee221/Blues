@@ -2,10 +2,12 @@
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveTeams, setPartnerChoice } from '@/actions/teams';
-import { drawTeams, drawWithPicks, teamName, type PartnerPick } from '@/lib/teams';
+import { drawByStandings, drawTeams, drawWithPicks, teamName, type PartnerPick } from '@/lib/teams';
 import { formatHandicap } from '@/lib/handicapFormat';
 
-type Player = { id: string; name: string; index: number | null };
+/** points: season points before this event (null = none yet). */
+type Player = { id: string; name: string; index: number | null; points?: number | null };
+type Method = 'balanced' | 'random' | 'picks' | 'standings';
 type Team = { name: string; playerIds: string[]; /** name typed by hand: keep it when players move */ custom?: boolean };
 
 const btn = 'min-h-[44px] rounded px-3 font-semibold disabled:opacity-50';
@@ -17,7 +19,7 @@ export default function TeamsEditor({ eventId, locked, partnerChoice, picks, ini
   const router = useRouter();
   const [pending, start] = useTransition();
   const [size, setSize] = useState<2 | 3 | 4>(initialSize);
-  const [method, setMethod] = useState<'balanced' | 'random' | 'picks'>(picks.length ? 'picks' : 'balanced');
+  const [method, setMethod] = useState<Method>(picks.length ? 'picks' : 'balanced');
   const [unmet, setUnmet] = useState<string[]>([]);
   const [picksOn, setPicksOn] = useState(partnerChoice);
   const [teams, setTeams] = useState<Team[]>(() => initialTeams.map((t) => ({ ...t, custom: t.name !== teamName(t.playerIds.map((id) => players.find((p) => p.id === id)?.name ?? '')) })));
@@ -36,6 +38,9 @@ export default function TeamsEditor({ eventId, locked, partnerChoice, picks, ini
       const r = drawWithPicks(field, size, picks.filter((p) => byId.has(p.player) && byId.has(p.partner)));
       drawn = r.teams;
       setUnmet(r.unmet.map((p) => `${byId.get(p.player)?.name ?? 'Player'} with ${byId.get(p.partner)?.name ?? 'Player'}`));
+    } else if (method === 'standings') {
+      drawn = drawByStandings(players.map((p) => ({ id: p.id, points: p.points ?? null, index: p.index })), size);
+      setUnmet([]);
     } else {
       drawn = drawTeams(field, size, method);
       setUnmet([]);
@@ -76,7 +81,7 @@ export default function TeamsEditor({ eventId, locked, partnerChoice, picks, ini
     return (
       <button key={id} type="button" disabled={locked || pending} aria-pressed={sel} onClick={() => setSelected(sel ? null : id)}
         className={`min-h-[44px] rounded border px-3 text-left ${sel ? 'border-green-700 bg-green-100' : 'bg-white'}`}>
-        {p?.name ?? 'Player'} <span className="text-sm text-gray-600">{formatHandicap(p?.index ?? null)}</span>
+        {p?.name ?? 'Player'} <span className="text-sm text-gray-600">{formatHandicap(p?.index ?? null)}{method === 'standings' ? ` · ${p?.points != null ? `${p.points} pts` : 'no points yet'}` : ''}</span>
       </button>
     );
   };
@@ -139,9 +144,10 @@ export default function TeamsEditor({ eventId, locked, partnerChoice, picks, ini
           </label>
           <label className="text-sm">
             How
-            <select className={field} value={method} disabled={locked || pending} onChange={(e) => setMethod(e.target.value as 'balanced' | 'random' | 'picks')}>
+            <select className={field} value={method} disabled={locked || pending} onChange={(e) => setMethod(e.target.value as Method)}>
               <option value="picks">Players’ picks</option>
               <option value="balanced">Balanced</option>
+              <option value="standings">By standings</option>
               <option value="random">Random</option>
             </select>
           </label>
@@ -151,7 +157,9 @@ export default function TeamsEditor({ eventId, locked, partnerChoice, picks, ini
             ? 'Everyone who picked a partner plays with them; the rest are balanced.'
             : method === 'balanced'
               ? 'The lowest handicap is paired with the highest, so the teams come out even.'
-              : 'Teams are drawn at random.'}{' '}
+              : method === 'standings'
+                ? 'Teams based on points: 1st in the season standings plays with last, 2nd with second-to-last, and so on (players with no points yet go last).'
+                : 'Teams are drawn at random.'}{' '}
           You can move players afterwards.
         </p>
         <button type="button" onClick={draw} disabled={locked || pending || players.length < 2} className={`${btn} w-full bg-green-700 text-white`}>
