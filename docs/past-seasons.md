@@ -30,7 +30,10 @@ handicaps on the cards, and team totals from the players' values:
 ## Differences and open questions
 1. 2024 Season Championship: totals are lower than the three rounds added up by 7, 6, 5, 4, 3, 2, 1, 0 strokes
    (Morgana −7, Hagarty −6, Smith −5, Gruman −4, King −3, Kenny −2, Brittain −1, Johnson 0): looks like a head
-   start by seed. (2025 and 2027 rules: everyone starts even.)
+   start by seed. **Confirmed (commissioner 2026-12-02):** through 2024 the Season Championship gave the points
+   leaders a starting-stroke head start (like the PGA Tour's Tour Championship then); 2025 was the first year
+   everyone started even (the PGA Tour dropped it the same year). The import needs per-player starting strokes
+   for 2024 (seed 1 −7 … seed 8 E).
 2. 2025 Season Championship: Adam Kim's rounds +1, +3, +17 = +21, total shows +23.
 3. 2025 Masters*: only 10 players have a round 2; the rest are listed +23…+33 in order (Squabbit placeholders).
 4. 2026 Huntsville Open: 8 players without a full round 2 (9, 16, 17 holes or none); Squabbit placeholders +22…+28.
@@ -44,4 +47,4 @@ handicaps on the cards, and team totals from the players' values:
 
 ## Formats the app needs for the import
 2-man scramble and alternate shot (one ball per team) for stroke events; team quota and LIV-style "all scores
-count" (sums of the players' existing scores).
+count" (sums of the players' existing scores); starting strokes per player (2024 Season Championship).
