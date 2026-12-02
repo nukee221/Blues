@@ -302,6 +302,14 @@ groups locked after scores; no-score cards WD; computeAwards + replaceAwards, st
 addSeason. Page /admin/import (+ Admin link). Checked by hand: the app's places and points match the commissioner's 2024
 Masters and 2024 Open standings exactly (default FedEx 500 table, ties averaged). Tests: squabbitCsv unit,
 importSquabbit.int, e2e import-squabbit.spec.ts. 
+**Batch 4 step 6b done:** 0041 scores_per_hole 1–4 (leaderboard.ts and pointsCore read up to 4). `src/lib/squabbitTeams.ts`:
+teamsFromTable, tablePlacings, individualPlacings, withoutGuests, tableOddities, cardRule (strokes net/gross or a Stableford
+table read off the cards; 95% of holes must fit). importSquabbit: plan() → best_ball (LIV: all scores) / shamble (points) /
+quota (team quota) / stableford (individual); teams + members from Squabbit's table; team places checked against Squabbit's
+table (falls back to it); individual `order` 'app' | 'squabbit'; `guests`. Checked on the real files (local only): every
+stroke/team event 2023–2026 imports; 2024 and 2025 per-event points match the commissioner's standings where checked.
+Waiting: 0040 imported events, 0041 all scores count.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

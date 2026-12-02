@@ -17,6 +17,9 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
   const [names, setNames] = useState<Record<string, string>>({});
   const [seasonId, setSeasonId] = useState('');
   const [eventType, setEventType] = useState('regular');
+  const [teamPoints, setTeamPoints] = useState<'full' | 'average'>('full');
+  const [guests, setGuests] = useState<string[]>([]);
+  const [order, setOrder] = useState<'app' | 'squabbit'>('app');
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ImportResult | null>(null);
   const [pending, start] = useTransition();
@@ -31,6 +34,8 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
         if (!r.ok) return setError(r.error);
         setPv(r.data);
         setNames(Object.fromEntries(r.data.people.map((p) => [p.csvName, p.suggestion?.id ?? 'new'])));
+        setGuests([]);
+        setOrder('app');
         setSeasonId(guessSeason(r.data.date, seasons));
         setEventType(guessType(r.data.title));
       });
@@ -39,7 +44,7 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
   const run = () => {
     setError(null);
     start(async () => {
-      const r = await importSquabbit({ csv, seasonId, eventType: eventType as never, names: names as never });
+      const r = await importSquabbit({ csv, seasonId, eventType: eventType as never, names, teamPoints, guests, order });
       if (!r.ok) return setError(r.error);
       setDone(r.data); setPv(null);
       router.refresh();
@@ -68,6 +73,7 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
         <section aria-label="Preview" className="space-y-3 rounded border p-3">
           <h2 className="text-lg font-bold">{pv.title}</h2>
           <p className="text-sm text-gray-700">{pv.date ?? 'No date'} · {pv.formats.join(', ') || 'no results table'} · {pv.mode === 'net' ? 'Net' : 'Gross'} · {pv.rounds.length} round{pv.rounds.length === 1 ? '' : 's'}</p>
+          <p className="text-sm font-semibold text-gray-900">{pv.plan}</p>
           <ul className="text-sm text-gray-700">
             {pv.rounds.map((r) => <li key={r.number}>Round {r.number}: {r.course}, {r.date ?? '–'} · {r.groups} group{r.groups === 1 ? '' : 's'}</li>)}
           </ul>
@@ -88,6 +94,34 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
                   </select>
                 </label>
               </div>
+              {!pv.teams && (
+                <fieldset className="space-y-1 text-sm">
+                  <legend className="font-semibold">Finishing order</legend>
+                  <label className="flex min-h-[40px] items-center gap-2"><input type="radio" name="order" checked={order === 'app'} onChange={() => setOrder('app')} className="h-5 w-5" /> The app&rsquo;s scoring of the cards</label>
+                  <label className="flex min-h-[40px] items-center gap-2"><input type="radio" name="order" checked={order === 'squabbit'} onChange={() => setOrder('squabbit')} className="h-5 w-5" /> Squabbit&rsquo;s results as they were (rain-out, storm, penalty, head start)</label>
+                  {pv.oddities.length > 0 && (
+                    <div className="rounded bg-amber-50 p-2 text-amber-900">
+                      <p className="font-semibold">Squabbit&rsquo;s results have things the cards don&rsquo;t explain:</p>
+                      <ul className="list-disc pl-5">{pv.oddities.slice(0, 8).map((o) => <li key={o}>{o}</li>)}{pv.oddities.length > 8 && <li>and {pv.oddities.length - 8} more</li>}</ul>
+                      <p>Choose Squabbit&rsquo;s results if those players got points from where Squabbit put them.</p>
+                    </div>
+                  )}
+                </fieldset>
+              )}
+              {pv.teams && (
+                <>
+                  <label className="block text-sm">Team points
+                    <select value={teamPoints} onChange={(e) => setTeamPoints(e.target.value as 'full' | 'average')} className={field} aria-label="Team points">
+                      <option value="full">Each player gets the team&rsquo;s place points</option>
+                      <option value="average">Players share the places the team covers</option>
+                    </select>
+                  </label>
+                  <h3 className="font-semibold">Teams ({pv.teams.length}), as Squabbit placed them</h3>
+                  <ol className="list-decimal space-y-0.5 pl-5 text-sm">
+                    {pv.teams.map((t) => <li key={t.name}><span className="font-semibold">{t.name}</span> {t.total && <span className="text-gray-600">({t.total})</span>}: {t.members.join(' & ')}</li>)}
+                  </ol>
+                </>
+              )}
               <h3 className="font-semibold">Players ({pv.people.length})</h3>
               <p className="text-sm text-gray-600">Each Squabbit name is matched to a player on the roster. Check the ones without a match: pick the player, or keep &ldquo;Add new player (no email)&rdquo;.</p>
               <ul className="divide-y">
@@ -102,6 +136,10 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
                       <option value="new">Add new player (no email)</option>
                       {pv.roster.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </select>
+                    <label className="flex min-h-[36px] items-center gap-2 text-sm text-gray-700">
+                      <input type="checkbox" checked={guests.includes(p.csvName)} onChange={(e) => setGuests((g) => (e.target.checked ? [...g, p.csvName] : g.filter((x) => x !== p.csvName)))} className="h-5 w-5" />
+                      Guest: no season points
+                    </label>
                   </li>
                 ))}
               </ul>

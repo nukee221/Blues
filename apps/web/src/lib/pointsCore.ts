@@ -152,7 +152,7 @@ export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Pr
       // Teams' players may be in different groups: one board over every card in the round.
       // Keys are team ids here; a team is placed with every hole finished in every round.
       const cards = [...inRound].flatMap((gid) => playInCards(members.filter((m) => m.group_id === gid && !m.withdrawn), scoresOf.get(gid) ?? []));
-      const perHole = ev.scores_per_hole === 2 ? 2 : 1;
+      const perHole = Math.min(4, Math.max(1, Number(ev.scores_per_hole) || 1)); // 3–4: every score counts (imported LIV events, 0041)
       if (shamble) {
         // Most points wins: negated for the lowest-first ranking.
         for (const r of shambleLeaderboard(teams, cards, tee, mode, perHole, table)) {

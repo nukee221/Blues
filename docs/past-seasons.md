@@ -19,6 +19,13 @@ phone numbers, so they are **not** kept in the repository; they are re-uploaded 
   export; use the Blue tees' holes).
 - An empty match-play card is a forfeit (the W/L column has the winner).
 
+## Import choices (step 6b)
+- Individual events: "Squabbit's results as they were" for the 2025 Masters (rain-out), 2026 Huntsville Open (storm),
+  2025 Season Championship (Kim's penalty) and 2024 Season Championship (head start); the app's scoring for the rest
+  (2024: one-round players got no points — matches the 2024 standings).
+- A few lower places in the 2025 Masters and 2025 Open are one place apart from the standings: Squabbit's league skipped
+  a player (not a league member); mark that player as a guest in the import.
+
 ## Answers (commissioner 2026-12-02)
 - 2025 Season Championship: Adam Kim had a 2-stroke penalty for being late to his tee time (+21 → +23 is right).
 - 2025 Masters: rained out at Goose Pond Plantation; moved last-minute to Colonial for round 2, so only the players
@@ -61,8 +68,8 @@ handicaps on the cards, and team totals from the players' values:
 4. 2026 Huntsville Open: 8 players without a full round 2 (9, 16, 17 holes or none); Squabbit placeholders +22…+28.
 5. One-round players in two-round events: 2023 Open (Jake Renzi), 2024 Masters (Jared Widner), 2024 Open
    (James Penny), 2025 Open (Sean Kenny, round 2 only).
-6. 2026 Hackers Cup: Squabbit shows Blue 3 – Red 2 (a point per tee time); the real score and the singles pairings
-   are needed.
+6. 2026 Hackers Cup: Squabbit shows Blue 3 – Red 2 (a point per tee time). **Real result (from the 15 match screens,
+   confirmed): Blue 11½ – Red 8½**, 4 points a tee time (groups: Blue 3–1, 2–2, 1–3, 2–2, 3½–½).
 7. 2025 Pre-Super Bowl Scramble uses a modified Stableford (birdie 2, par 1, bogey 0, double or worse −2), gross.
 8. 2026 Kick-off Scramble: two teams played two rounds and the better round counted (to confirm).
 9. Season points actually awarded (per event or final standings) are still needed to check the points math.

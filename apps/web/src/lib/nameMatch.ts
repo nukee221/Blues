@@ -24,3 +24,6 @@ export function suggestPlayer(name: string, roster: RosterPlayer[]): RosterPlaye
   if (nick.length === 1) return nick[0]!;
   return null;
 }
+
+/** One person per name, ignoring capitals and extra spaces (Squabbit lists "Wayne OBannon" and "Wayne Obannon"). */
+export const nameKey = (n: string) => n.toLowerCase().replace(/\s+/g, ' ').trim();

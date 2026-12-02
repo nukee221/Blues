@@ -22,7 +22,7 @@ export default async function ImportPage() {
     <div className="space-y-5">
       <Link href="/admin" className="inline-flex min-h-[44px] items-center text-green-800">← Admin</Link>
       <h1 className="text-2xl font-bold">Import past events</h1>
-      <p className="text-gray-700">From Squabbit: open the tournament, export the scorecards (CSV), and choose the file here. Stroke-play events (Masters, Opens, Championships) import now; team formats and match play come next.</p>
+      <p className="text-gray-700">From Squabbit: open the tournament, export the scorecards (CSV), and choose the file here. Stroke-play and team events (best ball, shamble, scramble, alternate shot, team quota, LIV) import now; match play and the Ryder Cup come next.</p>
       <AddSeason years={((seasons ?? []) as { year: number }[]).map((s) => s.year).sort()} />
       <ImportSquabbit seasons={(seasons ?? []) as { id: string; year: number }[]} />
       <section aria-labelledby="imported-h" className="space-y-2">

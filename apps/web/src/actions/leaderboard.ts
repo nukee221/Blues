@@ -152,7 +152,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
         withdrawn: m.withdrawn === true,
         signed: lockedGroups.has(m.group_id),
       }));
-      const perHole = event.scores_per_hole === 2 ? 2 : 1;
+      const perHole = Math.min(4, Math.max(1, Number(event.scores_per_hole) || 1)); // 3–4: every score counts (imported LIV events, 0041)
       const rows: BoardRow[] = teamBoardRows(teams, people, playInCards(members, scores), tee, mode, perHole, scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD) : null).map((t) => ({
         ...t, advancing: false, quota: null, quotaPoints: null,
       }));

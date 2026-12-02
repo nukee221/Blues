@@ -158,7 +158,9 @@ commissioner picks captains and first pick, lineups in the app before the day, p
   - [x] 6a. Import page (Admin > Import past events): add a season; upload a Squabbit tournament CSV; preview; match each name to
         the roster or add them without an email; import stroke-play events (cards signed, playing handicaps as Squabbit used
         them); the app works out places and points (no chat posts or emails); remove an import to do it again — migration 0040
-  - [ ] 6b. Team formats: best ball, shamble, 2-man scramble, alternate shot, team quota, LIV (all scores count)
+  - [x] 6b. Team formats (best ball, shamble, 2-man scramble, alternate shot, team quota, LIV all-scores-count) and individual
+        Stableford; guests (no season points, places behind move up); finishing order: the app's scoring or Squabbit's results
+        (rain-outs, storms, penalties, the 2024 head start) — migration 0041
   - [ ] 6c. Match play (pods read from who played whom, forfeits), Ryder Cup, the Hackers Cup sheets
   - [ ] 6d. The 2023 sheet (places and points only), the 2024 Championship head start, storm/rain-out finishes, and the
         points comparison with the commissioner's standings
