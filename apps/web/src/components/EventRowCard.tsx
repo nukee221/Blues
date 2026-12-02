@@ -17,6 +17,7 @@ export function EventRowCard({ row, compact = false }: { row: EventRow; compact?
       </span>
       <span className="flex min-w-0 flex-1 flex-col justify-center px-3 py-2">
         <span className="display block text-2xl text-white">{row.name}</span>
+        {row.change && <span className={`mt-1 inline-block rounded px-1.5 text-xs font-bold uppercase tracking-wider ${row.change === 'Cancelled' ? 'bg-brandred-600 text-white' : 'bg-gold-400 text-navy-950'}`}>{row.change}</span>}
         <span className="mt-1 block text-sm text-silver-300">{row.detail}</span>
         {row.courses.map((c) => (
           <span key={c} className="block truncate text-xs text-silver-300">

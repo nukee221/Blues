@@ -282,6 +282,8 @@ export async function setEventStatus(eventId: string, to: EventStatus): Promise<
   return toResult(async () => {
     z.string().uuid().parse(eventId);
     z.enum(EVENT_STATUSES).parse(to);
+    const { data: c } = await createAdminClient().from('events').select('cancelled_at').eq('id', eventId).maybeSingle();
+    if (c?.cancelled_at) throw new ActionError(ACT.wrongStatus, 'This event is cancelled: bring it back first');
     await transitionEventStatus(createAdminClient(), player.id, eventId, to, (from) => {
       if (to === 'final') throw new ActionError(ACT.useFinalize, `Finalize the event to award points (${from} -> final)`);
     });

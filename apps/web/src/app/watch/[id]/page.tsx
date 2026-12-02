@@ -24,9 +24,9 @@ export default async function WatchEvent({ params, searchParams }: { params: Pro
   const admin = createAdminClient();
   const { data: event } = await admin.from('events').select('id, name, status, format').eq('id', id).maybeSingle();
   if (!event || event.status === 'draft') notFound();
-  const { data: roundRows } = await admin.from('rounds').select('id, round_number, kind').eq('event_id', id).eq('kind', 'stroke');
+  const { data: roundRows } = await admin.from('rounds').select('id, round_number, kind, cancelled_at').eq('event_id', id).eq('kind', 'stroke');
   const matchRounds = await bracketRoundIds(admin as never, id);
-  const rounds = [...(roundRows ?? [])].filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
+  const rounds = [...(roundRows ?? [])].filter((r) => !matchRounds.has(r.id) && !r.cancelled_at).sort((a, b) => a.round_number - b.round_number);
   const spectator = await getCurrentSpectator();
   const saved = spectator ? await getSpectatorFollows() : null;
   const account = saved?.ok ? saved.data : spectator ? [] : null;

@@ -164,11 +164,13 @@ commissioner picks captains and first pick, lineups in the app before the day, p
   - [ ] 6c. Match play (pods read from who played whom, forfeits), Ryder Cup, the Hackers Cup sheets
   - [ ] 6d. The 2023 sheet (places and points only), the 2024 Championship head start, storm/rain-out finishes, and the
         points comparison with the commissioner's standings
-- [ ] 7. Real-world changes (commissioner 2026-12-02: "all the real world stuff that could happen"): postpone an event or a round
-      (new date, or "date to be announced"), change the course, cancel a round or the event, rain-shortened rounds (count the holes
-      played, or the rounds finished), suspend play and finish later from where each group stopped, a player out mid-event
-      (injury: withdraw with or without points), make-up rounds a player plays on another day, and every change told to the players
-      (event page banner, chat post, email) and logged
+- [ ] 7. Real-world changes (commissioner 2026-12-02: "all the real world stuff that could happen")
+  - [x] 7a. Postpone a round (new date, or "date to be announced"), change its course, move tee times (shift every group, e.g.
+        9:30/9:40 to 7:30/7:40, each player emailed their new time), cancel a round (no longer counts) or the event (no sign-ups,
+        no points), a notice banner on the event page; each change can be told by chat post and email, and is logged — migration 0042
+  - [ ] 7b. Rain-shortened rounds (commissioner decides each time: count the holes played, replay, or drop the round), suspend
+        play and finish later from where each group stopped, a player out mid-event (injury: withdraw with or without points,
+        commissioner decides), make-up rounds a player plays on another day
 - [ ] 8. Fixes from the trials
 - [ ] 9. Switch-over to official record
 

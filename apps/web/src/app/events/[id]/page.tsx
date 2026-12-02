@@ -27,7 +27,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, ctp_holes, tees(name, courses(name)))')
+    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, ctp_holes, cancelled_at, change_note, tees(name, courses(name))), cancelled_at, cancel_reason, notice')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -62,7 +62,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const field = [...(players ?? [])].sort((a, b) => a.name.localeCompare(b.name));
 
   const deadlineMs = event.registration_deadline ? new Date(event.registration_deadline).getTime() : null;
-  const open = event.status === 'published' && deadlineMs !== null && Date.now() < deadlineMs;
+  const cancelled = !!event.cancelled_at;
+  const open = !cancelled && event.status === 'published' && deadlineMs !== null && Date.now() < deadlineMs;
   // Closest to the pin: each round's holes and the leader on each (service role: marks are server-only).
   const ctpRounds = await Promise.all(
     [...((event.rounds ?? []) as { id: string; round_number: number; ctp_holes: number[] | null }[])]
@@ -91,9 +92,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const schedule = rounds.map((r) => ({
     key: r.id,
     label: `Round ${r.round_number}`,
-    day: r.play_date ? formatDayDate(r.play_date) : 'TBA',
+    day: r.play_date ? formatDayDate(r.play_date) : 'Date to be announced',
     course: (r.tees as unknown as Tee | null)?.courses?.name ?? 'TBA',
+    cancelled: !!r.cancelled_at,
+    note: (r.change_note as string | null) ?? null,
   }));
+  // Changes (0042): notes on rounds that moved, were postponed or cancelled.
+  const roundNotes = schedule.filter((r) => r.note);
   const multiRound = schedule.length > 1;
 
   const year = (event.seasons as unknown as { year: number } | null)?.year ?? null;
@@ -146,8 +151,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                   <li key={r.key} className="flex items-center gap-3 py-2">
                     <span className="eyebrow w-16 shrink-0 text-[10px] tracking-[0.15em] text-gold-400">{r.label}</span>
                     <span className="min-w-0">
-                      <span className="display block text-xl text-white">{r.day}</span>
-                      <span className="block text-sm text-silver-300">{r.course}</span>
+                      <span className={`display block text-xl ${r.cancelled ? 'text-silver-400 line-through' : 'text-white'}`}>{r.day}</span>
+                      <span className="block text-sm text-silver-300">{r.course}{r.cancelled && <span className="ml-2 rounded bg-brandred-600 px-1.5 text-xs font-bold text-white">Cancelled</span>}</span>
                     </span>
                   </li>
                 ))}
@@ -169,6 +174,21 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           </div>
         )}
       </dl>
+
+      {cancelled && (
+        <p role="alert" className="rounded-lg border-2 border-brandred-500 bg-brandred-700/30 p-3 font-semibold text-white">This event is cancelled{event.cancel_reason ? `: ${event.cancel_reason}` : ''}.</p>
+      )}
+      {event.notice && (
+        <section aria-label="Notice" className="rounded-lg border-l-4 border-gold-400 bg-navy-800 p-3">
+          <p className="eyebrow text-xs text-gold-400">Notice</p>
+          <p className="mt-1 whitespace-pre-line text-white">{event.notice}</p>
+        </section>
+      )}
+      {roundNotes.length > 0 && (
+        <ul aria-label="Changes" className="space-y-1 text-sm">
+          {roundNotes.map((r) => <li key={r.key} className="text-silver-300"><span className="font-semibold text-gold-400">{r.label}:</span> {r.note}</li>)}
+        </ul>
+      )}
 
       <ClubRuleNote limit={event.club_limit} />
 

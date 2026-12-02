@@ -1,6 +1,8 @@
 import CopyEvent from '@/components/CopyEvent';
 import TvLink from '@/components/TvLink';
 import FlightsAdmin from '@/components/FlightsAdmin';
+import EventChanges, { type ChangeRound } from '@/components/EventChanges';
+import { formatRoundDate } from '@/lib/time';
 import ChampionshipPlayoff from '@/components/ChampionshipPlayoff';
 import { loadPointsEvent, strokePlacings, tiedLeaders } from '@/lib/pointsCore';
 import { headers } from 'next/headers';
@@ -227,6 +229,26 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     const fOf = new Map(((fr ?? []) as { player_id: string; flight: string | null }[]).map((r) => [r.player_id, r.flight]));
     flightPlayers = ((fp ?? []) as { id: string; name: string; handicap_index: unknown }[]).map((p) => ({ id: p.id, name: p.name, index: p.handicap_index == null ? null : Number(p.handicap_index), flight: fOf.get(p.id) ?? null }));
   }
+  // Changes & weather (0042): each round's state, its groups' tee times and players.
+  const adm2 = createAdminClient();
+  const { data: rstate } = await adm2.from('rounds').select('id, cancelled_at, change_note').in('id', formRounds.map((r) => r.id));
+  const stateOf = new Map(((rstate ?? []) as { id: string; cancelled_at: string | null; change_note: string | null }[]).map((x) => [x.id, x]));
+  const { data: cg } = formRounds.length ? await adm2.from('groups').select('id, round_id, tee_time, group_players(player_id)').in('round_id', formRounds.map((r) => r.id)).order('tee_time') : { data: [] };
+  const cgList = (cg ?? []) as unknown as { id: string; round_id: string; tee_time: string | null; group_players: { player_id: string }[] }[];
+  const cgIds = [...new Set(cgList.flatMap((g) => g.group_players.map((m) => m.player_id)))];
+  const { data: cgPeople } = cgIds.length ? await adm2.from('players').select('id, name').in('id', cgIds) : { data: [] };
+  const cgName = new Map(((cgPeople ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  const teeLabel = new Map(teeOptions.map((t) => [t.id, t.label]));
+  const changeRounds: ChangeRound[] = [...formRounds].sort((a, b) => a.round_number - b.round_number).map((r) => ({
+    id: r.id,
+    number: r.round_number,
+    date: r.play_date,
+    dateLabel: r.play_date ? formatRoundDate(r.play_date) : 'Date to be announced',
+    course: teeLabel.get(r.tee_id) ?? 'Course',
+    cancelled: !!stateOf.get(r.id)?.cancelled_at,
+    note: stateOf.get(r.id)?.change_note ?? null,
+    groups: cgList.filter((g) => g.round_id === r.id).map((g) => ({ id: g.id, time: g.tee_time ? String(g.tee_time).slice(0, 5) : null, players: g.group_players.map((m) => cgName.get(m.player_id) ?? 'Player').join(', ') })),
+  }));
   const { data: tvRow } = await createAdminClient().from('tv_links').select('token').eq('event_id', id).maybeSingle();
   const tvToken = (tvRow?.token as string | undefined) ?? null;
   const origin = originFromHeaders(await headers(), 'http://localhost:3000');
@@ -363,6 +385,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
           playerId: o.player_id, name: rosterList.find((p) => p.id === o.player_id)?.name ?? 'Player', index: Number(o.handicap_index), reason: o.reason,
         }))}
       />
+      <EventChanges eventId={id} rounds={changeRounds} tees={teeOptions} cancelled={!!event.cancelled_at} cancelReason={(event.cancel_reason as string | null) ?? null} notice={(event.notice as string | null) ?? null} />
       {flightable && <FlightsAdmin eventId={id} players={flightPlayers} />}
       {event.event_type === 'championship' && <ChampionshipPlayoff eventId={id} tied={playoffTied} winnerId={(event.playoff_winner_id as string | null) ?? null} />}
       {event.format !== 'match_play' && event.format !== 'ryder_cup' && <TvLink eventId={id} initialToken={tvToken} origin={origin} />}

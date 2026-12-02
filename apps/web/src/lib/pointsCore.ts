@@ -100,9 +100,10 @@ type Member = PlayInMember & { group_id: string };
  * handicap mode), equal totals tied. Stableford events rank total points, most first; quota events the total of points − quota.
  */
 export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Promise<Placing[]> {
-  const { data: rounds, error: rErr } = await admin.from('rounds').select('id, tee_id, kind').eq('event_id', ev.id).eq('kind', 'stroke');
+  const { data: rounds, error: rErr } = await admin.from('rounds').select('id, tee_id, kind, cancelled_at').eq('event_id', ev.id).eq('kind', 'stroke');
   if (rErr) throw new Error(rErr.message);
-  const roundList = (rounds ?? []) as { id: string; tee_id: string }[];
+  // A cancelled round (0042) stays on record but does not count.
+  const roundList = ((rounds ?? []) as { id: string; tee_id: string; cancelled_at?: string | null }[]).filter((r) => !r.cancelled_at);
   if (roundList.length === 0) throw new ActionError(ACT.noGroups, 'The event has no stroke rounds');
   const { data: groups, error: gErr } = await admin.from('groups').select('id, round_id, locked').in('round_id', roundList.map((r) => r.id));
   if (gErr) throw new Error(gErr.message);

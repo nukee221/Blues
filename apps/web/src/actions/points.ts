@@ -51,6 +51,8 @@ export async function finalizeEvent(eventId: string): Promise<ActionResult<Final
     const id = uuid.parse(eventId);
     const admin = createAdminClient();
     const ev = await loadPointsEvent(admin, id);
+    const { data: c } = await admin.from('events').select('cancelled_at').eq('id', id).maybeSingle();
+    if (c?.cancelled_at) throw new ActionError(ACT.wrongStatus, 'This event is cancelled: it does not count');
     if (ev.status !== 'in_progress' && ev.status !== 'final') {
       throw new ActionError(ACT.wrongStatus, 'Only an event in progress (or already final) can be finalized');
     }

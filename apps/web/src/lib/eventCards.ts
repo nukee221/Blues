@@ -18,7 +18,9 @@ type EventIn = {
   name: string;
   status: string;
   format: string | null;
-  rounds: { play_date: string | null; tees?: unknown }[];
+  /** 0042: set when the event is cancelled. */
+  cancelled_at?: string | null;
+  rounds: { play_date: string | null; tees?: unknown; cancelled_at?: string | null; change_note?: string | null }[];
 };
 
 export type EventRow = {
@@ -35,6 +37,8 @@ export type EventRow = {
   /** "36 holes" (stroke play) / "Match play". */
   detail: string;
   defending: Champion | null;
+  /** A change players should see on the card: the event is cancelled, or a round waits for a new date. */
+  change: 'Cancelled' | 'Postponed' | null;
 };
 
 /** Each course once, in the order of the rounds' dates (undated rounds last). */
@@ -66,6 +70,7 @@ export function buildEventRows(events: EventIn[], seasonYear: number): { upcomin
         courses: dates.length ? coursesInOrder(e.rounds) : [],
         detail: stroke ? `${e.rounds.length * 18} holes` : 'Match play',
         defending: defendingChampion(e.name, seasonYear),
+        change: e.cancelled_at ? ('Cancelled' as const) : e.rounds.some((r) => !r.cancelled_at && !r.play_date && (r.change_note ?? '').startsWith('Postponed')) ? ('Postponed' as const) : null,
       };
     });
   const byDate = (a: EventRow, b: EventRow) => (a.date ?? '9999').localeCompare(b.date ?? '9999');

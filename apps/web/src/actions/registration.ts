@@ -14,7 +14,7 @@ const idSchema = z.string().uuid();
 const statusSchema = z.enum(['registered', 'withdrawn']);
 type RegStatus = z.infer<typeof statusSchema>;
 
-type EventRow = { id: string; status: string; registration_deadline: string | null; event_type: string; season_id: string };
+type EventRow = { id: string; status: string; registration_deadline: string | null; event_type: string; season_id: string; cancelled_at?: string | null };
 type RegRow = { id: string; status: RegStatus | 'waitlist' };
 /** After a player's own change: in the field, on the waitlist (the event was full), or out. */
 export type OwnStatus = { status: 'registered' | 'waitlist' | 'withdrawn' };
@@ -34,12 +34,13 @@ async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<
 
     const { data: event, error: eventError } = await own
       .from('events')
-      .select('id, status, registration_deadline, event_type, season_id')
+      .select('id, status, registration_deadline, event_type, season_id, cancelled_at')
       .eq('id', eventId)
       .maybeSingle();
     if (eventError) throw new Error(eventError.message);
     const ev = event as EventRow | null;
     if (!ev || ev.status === 'draft') throw new ActionError(ACT.notFound, 'Event not found');
+    if (ev.cancelled_at && status === 'registered') throw new ActionError(ACT.registrationClosed, 'This event is cancelled');
     if (ev.status !== 'published' || !ev.registration_deadline || Date.now() >= new Date(ev.registration_deadline).getTime()) {
       throw new ActionError(ACT.registrationClosed, 'Registration is closed');
     }

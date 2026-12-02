@@ -23,10 +23,10 @@ export default async function LeaderboardPage({
   const supabase = await createServerClient();
   const { data: event } = await supabase.from('events').select('id, name').eq('id', id).maybeSingle();
   if (!event) notFound();
-  const { data: roundRows } = await supabase.from('rounds').select('id, round_number').eq('event_id', id);
+  const { data: roundRows } = await supabase.from('rounds').select('id, round_number, cancelled_at').eq('event_id', id);
   // Match-play bracket matches have their own rounds; they show on the bracket, not as stroke boards.
   const matchRounds = await bracketRoundIds(supabase, id);
-  const rounds = [...(roundRows ?? [])].filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
+  const rounds = [...(roundRows ?? [])].filter((r) => !matchRounds.has(r.id) && !r.cancelled_at).sort((a, b) => a.round_number - b.round_number);
   if (rounds.length === 0) notFound();
 
   const multi = rounds.length > 1;

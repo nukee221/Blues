@@ -250,10 +250,10 @@ async function eventBoardWith(supabase: Db, eventId: string, viewerId: string | 
     const { data: event, error: eErr } = await supabase.from('events').select('id, name, status, handicap_mode').eq('id', id).maybeSingle();
     if (eErr) throw new Error(eErr.message);
     if (!event || event.status === 'draft') throw new ActionError(ACT.notFound, 'Event not found');
-    const { data: roundRows, error: rErr } = await supabase.from('rounds').select('id, round_number, kind').eq('event_id', id).eq('kind', 'stroke');
+    const { data: roundRows, error: rErr } = await supabase.from('rounds').select('id, round_number, kind, cancelled_at').eq('event_id', id).eq('kind', 'stroke');
     if (rErr) throw new Error(rErr.message);
     const matchRounds = await bracketRoundIds(supabase, id);
-    const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
+    const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id) && !(r as { cancelled_at?: string | null }).cancelled_at).sort((a, b) => a.round_number - b.round_number);
     const boards: RoundRows[] = [];
     let scoring: Scoring = 'strokes';
     for (const r of rounds) {
@@ -308,9 +308,9 @@ export async function getTvBoard(token: string): Promise<ActionResult<TvBoard>> 
     const { data: ev, error } = await admin.from('events').select('id, name, status, format').eq('id', link.event_id).maybeSingle();
     if (error) throw new Error(error.message);
     if (!ev || ev.status === 'draft') throw new ActionError(ACT.notFound, 'This TV link is not active');
-    const { data: roundRows } = await admin.from('rounds').select('id, round_number, kind').eq('event_id', ev.id).eq('kind', 'stroke');
+    const { data: roundRows } = await admin.from('rounds').select('id, round_number, kind, cancelled_at').eq('event_id', ev.id).eq('kind', 'stroke');
     const matchRounds = await bracketRoundIds(admin, ev.id as string);
-    const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id as string)).sort((a, b) => (a.round_number as number) - (b.round_number as number));
+    const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id as string) && !r.cancelled_at).sort((a, b) => (a.round_number as number) - (b.round_number as number));
     if (rounds.length === 0) throw new ActionError(ACT.notFound, 'This event has no leaderboard');
     if (rounds.length > 1) {
       const r = await eventBoardWith(admin, ev.id as string, null);
