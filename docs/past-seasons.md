@@ -19,6 +19,24 @@ phone numbers, so they are **not** kept in the repository; they are re-uploaded 
   export; use the Blue tees' holes).
 - An empty match-play card is a forfeit (the W/L column has the winner).
 
+## Answers (commissioner 2026-12-02)
+- 2025 Season Championship: Adam Kim had a 2-stroke penalty for being late to his tee time (+21 → +23 is right).
+- 2025 Masters: rained out at Goose Pond Plantation; moved last-minute to Colonial for round 2, so only the players
+  who could make it played round 2 (Squabbit placed the others after them).
+- 2026 Huntsville Open: a storm closed the course during round 2; scoring stopped where each player was (not DQ),
+  and they still got points from where they finished (the leaders were then sent back out).
+- 2026 Kick-off Scramble: the better of the two rounds counts.
+- 2026 Hackers Cup: the commissioner will pull the real scores (the app was confusing that day).
+- Seasons are not calendar years: the Squabbit files are labelled by season (e.g. the Aug 2025 Fall Match Play
+  is in the 2026 season; the Sep 2024 Fall Match Play in the 2025 season).
+
+## 2023 points race (commissioner's sheet)
+Columns: 22 Hacker Cup, 23 Masters, 23 Open, 23 Hacker Cup (24 Masters/Open empty). Finish points table:
+500, 300, 190, 135, 110, 100, 90, 85, 80, 75, 70, 65, 60, 57, 55, 53, 51, 49, 47, 45, 43, 41, 39, 37, 35.5, 34,
+32.5, 31, 29.5, 28 (1st–30th), NA 0; ties share the average (T3 = 162.5). Hackers Cup: 150 winning team,
+50 losing team. The sheet also gives the 2023 Masters finishing places (TheGrint, no cards), e.g. 1st Josh
+Uberroth, 2nd Zach Gruman. Total leader: Josh Uberroth 1000.
+
 ## Recomputed with the app's rules: matches Squabbit
 Hole values (net to par, gross to par, Stableford points) were recomputed from the gross scores and playing
 handicaps on the cards, and team totals from the players' values:
