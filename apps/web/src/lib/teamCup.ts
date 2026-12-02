@@ -1,5 +1,6 @@
 import type { SqEvent } from '@/lib/squabbitCsv';
 import type { SqTeam } from '@/lib/squabbitTeams';
+import { parsePlaces } from '@/lib/placesList';
 
 /**
  * Team cups (the Hackers Cup, Ryder Cup style; Batch 4 step 6c). Past cups come from the commissioner's score sheets
@@ -8,7 +9,15 @@ import type { SqTeam } from '@/lib/squabbitTeams';
  * shares them. With no score, the team listed first is the winner. Pure: no database.
  */
 
-export type CupSheet = { title: string; date: string | null; teams: { name: string; score: number | null; players: string }[] };
+export type CupSheet = {
+  title: string;
+  date: string | null;
+  /** 'cup' (default): two teams and the score. 'places': an individual event's places only (e.g. the 2023 Masters, kept in TheGrint). */
+  kind?: 'cup' | 'places';
+  teams: { name: string; score: number | null; players: string }[];
+  /** kind 'places': one player a line, "1st Josh Uberroth", "T3 Matt Bowen" (see placesList). */
+  places?: string;
+};
 
 /** "Shannon Hagarty, Adam Kim\nJessie Mitchell" -> names, trimmed, each once. */
 export function splitNames(text: string): string[] {
@@ -19,6 +28,10 @@ export function splitNames(text: string): string[] {
 
 /** A typed-in sheet as the importer reads a Squabbit file: one "Ryder Cup" team table, no scorecards. */
 export function cupEvent(s: CupSheet): SqEvent {
+  if (s.kind === 'places') {
+    const { places } = parsePlaces(s.places ?? '');
+    return { title: s.title.trim(), date: s.date, players: places.map((p) => ({ name: p.name, index: null })), tables: [{ name: 'Places', header: ['Player', 'Place'], rows: places.map((p) => [p.name, String(p.position)]) }], rounds: [] };
+  }
   const rows: string[][] = [];
   for (const t of s.teams) {
     rows.push([t.name.trim(), '', t.score == null ? '' : String(t.score)]);

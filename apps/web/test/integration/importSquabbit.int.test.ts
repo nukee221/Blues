@@ -12,6 +12,7 @@ vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin }));
 vi.mock('@/lib/supabase/server', () => ({ createServerClient: async () => h.admin }));
 
 import { deleteImportedEvent, importSquabbit, previewSquabbit } from '@/actions/importSquabbit';
+import { computeAwards, loadPointsEvent } from '@/lib/pointsCore';
 
 const env = localSupabase();
 const admin = createClient(env.url, env.serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -41,6 +42,18 @@ function csv(): string {
     lines.push(...card(known.name, '10.0', []), ...card(newName, '', [1]), ...(rn === 1 ? card(thirdName, '5.0', [2]) : card(thirdName, '5.0', [], 0)), '', '');
   }
   return lines.join('\n');
+}
+
+function teamCsv(title: string): string {
+  return [
+    '', `${title},Apr 25  2026`, '', 'Players', 'Name,Handicap,Role', `${known.name},10.0,Player`, `${newName},Not set,Player`, `${thirdName},5.0,Player`, `Fourth ${stamp},5.0,Player`, '',
+    'Best Ball', 'Team,Player,Round 1,Total', 'Winners,,-1,-1', `,${known.name},,`, `,${thirdName},,`, 'Runners,,E,E', `,${newName},,`, `,Fourth ${stamp},,`, '', '',
+    'Round 1', '', '', `${course},Apr 25  2026 9:00 AM`, header, `S.I.,,,${line(SI)}`, `Par,,,${line(PAR)}`,
+    `${known.name},White tee,10.0,${line(PAR.map((p, i) => (i === 0 ? p - 1 : p)))}`, `,Best Ball,0.0,${line(PAR.map((_, i) => (i === 0 ? '-1' : 'E')))}`,
+    `${thirdName},White tee,5.0,${line(PAR.map((p) => p + 1))}`, `,Best Ball,0.0,${line(PAR.map(() => '+1'))}`,
+    `${newName},White tee,,${line(PAR)}`, `,Best Ball,0.0,${line(PAR.map(() => 'E'))}`,
+    `Fourth ${stamp},White tee,5.0,${line(PAR.map((p) => p + 1))}`, `,Best Ball,0.0,${line(PAR.map(() => '+1'))}`, '',
+    ].join('\n');
 }
 
 beforeAll(async () => {
@@ -118,15 +131,7 @@ describe('Squabbit import', () => {
   });
 
   it('team best ball: teams from the results table; the app scores it the same way, full team points', async () => {
-    const team = [
-      '', `Team Test ${stamp},Apr 25  2026`, '', 'Players', 'Name,Handicap,Role', `${known.name},10.0,Player`, `${newName},Not set,Player`, `${thirdName},5.0,Player`, `Fourth ${stamp},5.0,Player`, '',
-      'Best Ball', 'Team,Player,Round 1,Total', 'Winners,,-1,-1', `,${known.name},,`, `,${thirdName},,`, 'Runners,,E,E', `,${newName},,`, `,Fourth ${stamp},,`, '', '',
-      'Round 1', '', '', `${course},Apr 25  2026 9:00 AM`, header, `S.I.,,,${line(SI)}`, `Par,,,${line(PAR)}`,
-      `${known.name},White tee,10.0,${line(PAR.map((p, i) => (i === 0 ? p - 1 : p)))}`, `,Best Ball,0.0,${line(PAR.map((_, i) => (i === 0 ? '-1' : 'E')))}`,
-      `${thirdName},White tee,5.0,${line(PAR.map((p) => p + 1))}`, `,Best Ball,0.0,${line(PAR.map(() => '+1'))}`,
-      `${newName},White tee,,${line(PAR)}`, `,Best Ball,0.0,${line(PAR.map(() => 'E'))}`,
-      `Fourth ${stamp},White tee,5.0,${line(PAR.map((p) => p + 1))}`, `,Best Ball,0.0,${line(PAR.map(() => '+1'))}`, '',
-    ].join('\n');
+    const team = teamCsv(`Team Test ${stamp}`);
     const pv = await previewSquabbit(team);
     if (!pv.ok) throw new Error(pv.error);
     expect(pv.data.plan).toMatch(/Best Ball: 2 teams of 2, best ball \(gross\)/);
@@ -186,5 +191,52 @@ describe('Squabbit import', () => {
     expect(aw!.find((a) => a.player_id === known.id)!.points).toBe(150);
     expect(aw!.map((a) => Number(a.points)).sort((a, b) => b - a)).toEqual([150, 150, 50, 50]);
   });
+  it('LIV style and double points: team points plus each player own place, all doubled; the app works it out the same way', async () => {
+    const csvT = teamCsv(`Double Test ${stamp}`);
+    const pv = await previewSquabbit(csvT);
+    if (!pv.ok) throw new Error(pv.error);
+    const pick = (n: string) => pv.data.people.find((p) => p.csvName === n)!.suggestion?.id ?? pv.data.roster.find((x) => x.name === n)!.id;
+    const r = await importSquabbit({ csv: csvT, seasonId, eventType: 'regular', names: Object.fromEntries(pv.data.people.map((p) => [p.csvName, pick(p.csvName)])), multiplier: 2, individual: '50, 30, 20, 10' });
+    if (!r.ok) throw new Error(r.error);
+    const { data: aw } = await admin.from('points_awards').select('player_id, points').eq('event_id', r.data.eventId);
+    const pts = Object.fromEntries(aw!.map((a) => [a.player_id, Number(a.points)]));
+    // Team: winners 500, runners 300. Own scores: -1 (1st, 50), E (2nd, 30), +1 and +1 (tied 3rd, 15 each). Then x2.
+    expect([pts[pick(known.name)], pts[pick(thirdName)], pts[pick(newName)], pts[pick(`Fourth ${stamp}`)]]).toEqual([1100, 1030, 660, 630]);
+    const { data: ev } = await admin.from('events').select('points_multiplier, individual_points').eq('id', r.data.eventId).single();
+    expect([Number(ev!.points_multiplier), ev!.individual_points!.map(Number)]).toEqual([2, [50, 30, 20, 10]]);
+    const again = await computeAwards(admin as never, await loadPointsEvent(admin as never, r.data.eventId));
+    expect(Object.fromEntries(again.awards.map((a) => [a.playerId, a.points]))).toEqual(pts);
+  });
 
+  it('places only, typed from a sheet (no Squabbit file); no season points when chosen', async () => {
+    const sheet = { title: `Places Test ${stamp}`, date: '2023-04-08', kind: 'places' as const, teams: [], places: `1st ${known.name}\nT2 ${thirdName}\nT2 Fourth ${stamp}\nNA Someone Else` };
+    const pv = await previewSquabbit('', sheet);
+    if (!pv.ok) throw new Error(pv.error);
+    expect(pv.data).toMatchObject({ kind: 'places', supported: true });
+    const pick = (n: string) => pv.data.people.find((p) => p.csvName === n)!.suggestion?.id ?? pv.data.roster.find((x) => x.name === n)!.id;
+    const names = Object.fromEntries(pv.data.people.map((p) => [p.csvName, pick(p.csvName)]));
+    const r = await importSquabbit({ sheet, seasonId, eventType: 'major', names });
+    if (!r.ok) throw new Error(r.error);
+    const { data: ev } = await admin.from('events').select('format, status, source, played_on').eq('id', r.data.eventId).single();
+    expect(ev).toEqual({ format: 'stroke', status: 'final', source: 'sheet', played_on: '2023-04-08' });
+    const { data: aw } = await admin.from('points_awards').select('points').eq('event_id', r.data.eventId);
+    expect(aw!.map((a) => Number(a.points)).sort((a, b) => b - a)).toEqual([500, 245, 245]);
+    const none = await importSquabbit({ sheet: { ...sheet, title: `No Points ${stamp}` }, seasonId, eventType: 'championship', names, noPoints: true });
+    if (!none.ok) throw new Error(none.error);
+    expect((await admin.from('points_awards').select('points').eq('event_id', none.data.eventId)).data).toEqual([]);
+  });
+
+  it('a stroke file with places typed in: the cards are kept, the points follow the typed places', async () => {
+    const t = csv().replace(`Import Test Open ${stamp}`, `Typed Test ${stamp}`);
+    const pv = await previewSquabbit(t);
+    if (!pv.ok) throw new Error(pv.error);
+    const pick = (n: string) => pv.data.people.find((p) => p.csvName === n)!.suggestion?.id ?? pv.data.roster.find((x) => x.name === n)!.id;
+    const names = Object.fromEntries(pv.data.people.map((p) => [p.csvName, pick(p.csvName)]));
+    expect(await importSquabbit({ csv: t, seasonId, eventType: 'regular', names, order: 'list', places: '1st Nobody Here' })).toMatchObject({ ok: false });
+    const r = await importSquabbit({ csv: t, seasonId, eventType: 'regular', names, order: 'list', places: `1st ${newName}\n2nd ${known.name}` });
+    if (!r.ok) throw new Error(r.error);
+    const { data: aw } = await admin.from('points_awards').select('player_id, points').eq('event_id', r.data.eventId);
+    expect(Object.fromEntries(aw!.map((a) => [a.player_id, Number(a.points)]))).toEqual({ [pick(newName)]: 500, [pick(known.name)]: 300 });
+    expect(r.data.cards).toBe(6);
+  });
 });

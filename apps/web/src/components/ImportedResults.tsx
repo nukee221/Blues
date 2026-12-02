@@ -10,7 +10,7 @@ type Match = { id: string; round_number: number; stage: string; pod: number | nu
  * to show. Team cup: the final score and the teams. Match play: the final places with season points, then every
  * match, round by round (pods, then the playoffs).
  */
-export default async function ImportedResults({ supabase, eventId, format }: { supabase: Db; eventId: string; format: 'match_play' | 'ryder_cup' }) {
+export default async function ImportedResults({ supabase, eventId, format }: { supabase: Db; eventId: string; format: 'match_play' | 'ryder_cup' | 'stroke' }) {
   const [{ data: aw }, { data: teams }, { data: tm }, { data: ms }] = await Promise.all([
     supabase.from('points_awards').select('player_id, points').eq('event_id', eventId),
     supabase.from('teams').select('id, name, score, sort_order').eq('event_id', eventId).order('sort_order'),
@@ -63,7 +63,7 @@ export default async function ImportedResults({ supabase, eventId, format }: { s
           );
         })}
       </ol>
-      <div aria-label="Matches" className="space-y-3">
+      {rounds.length > 0 && <div aria-label="Matches" className="space-y-3">
         {rounds.map((rn) => {
           const inRound = matches.filter((m) => m.round_number === rn);
           const playoff = inRound.some((m) => m.stage === 'playoff');
@@ -81,7 +81,7 @@ export default async function ImportedResults({ supabase, eventId, format }: { s
             </div>
           );
         })}
-      </div>
+      </div>}
     </section>
   );
 }

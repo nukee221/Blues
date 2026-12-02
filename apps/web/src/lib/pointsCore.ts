@@ -26,6 +26,7 @@ import { getTeeInfo } from '@/lib/courses';
 import { playInCards, type PlayInMember, type PlayInScore } from '@/lib/playIn';
 import { loadRyderBoard } from '@/lib/ryderBoard';
 import { countedScores, holesToFinish } from '@/lib/roundHoles';
+import { withPointsOptions } from '@/lib/pointsOptions';
 
 /**
  * Event points with the service-role client (callers check the commissioner): the event's
@@ -49,6 +50,10 @@ export type PointsEvent = {
   rc_points_per_point?: number | string | null;
   rc_winner_bonus?: number | string | null;
   playoff_winner_id?: string | null;
+  /** 0045: 2 = double points; individual points on top of team points (LIV style); no season points. */
+  points_multiplier?: number | string | null;
+  individual_points?: (number | string)[] | null;
+  no_points?: boolean | null;
 };
 export type Computed = { playerId: string; points: number };
 export type AwardRow = { player_id: string; points: number; override: boolean };
@@ -56,7 +61,7 @@ export type AwardRow = { player_id: string; points: number; override: boolean };
 export async function loadPointsEvent(admin: SupabaseClient, eventId: string): Promise<PointsEvent> {
   const { data, error } = await admin
     .from('events')
-    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points, scores_per_hole, team_points, team_match, rc_points_per_point, rc_winner_bonus, playoff_winner_id')
+    .select('id, season_id, name, event_type, format, status, handicap_mode, scoring, stableford_points, scores_per_hole, team_points, team_match, rc_points_per_point, rc_winner_bonus, playoff_winner_id, points_multiplier, individual_points, no_points')
     .eq('id', eventId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -233,6 +238,19 @@ export async function computeAwards(
   admin: SupabaseClient,
   ev: PointsEvent,
 ): Promise<{ awards: Computed[]; table: number[]; source: 'season' | 'default' }> {
+  const base = await baseAwards(admin, ev);
+  // LIV style (0045): team events can also give each player points for their own place over the cards.
+  const team = ev.format !== 'match_play' && (ev.scoring === 'best_ball' || ev.scoring === 'shamble');
+  const extra = team && ev.individual_points?.length
+    ? awardPoints(await strokePlacings(admin, { ...ev, scoring: 'strokes' }), ev.individual_points.map(Number))
+    : [];
+  return { ...base, awards: withPointsOptions(base.awards, extra, { multiplier: ev.points_multiplier, noPoints: ev.no_points }) };
+}
+
+async function baseAwards(
+  admin: SupabaseClient,
+  ev: PointsEvent,
+): Promise<{ awards: Computed[]; table: number[]; source: 'season' | 'default' }> {
   if (ev.format === 'ryder_cup') return ryderAwardsFor(admin, ev);
   const placings = ev.format === 'match_play' ? await bracketPlacings(admin, ev) : await strokePlacings(admin, ev);
   const { table, source } = await eventTable(admin, ev);
@@ -242,7 +260,7 @@ export async function computeAwards(
     const teams = await eventTeams(admin, ev.id);
     const teamPlacings: TeamPlacing[] = placings.map((p) => ({ teamId: p.playerId, position: p.position }));
     const members = Object.fromEntries(teams.map((t) => [t.teamId, t.playerIds]));
-    return { awards: teamAwardPoints(teamPlacings, members, table, ev.team_points === 'full' ? 'full' : 'average'), table, source };
+    return { awards: teamAwardPoints(teamPlacings, members, table, ev.team_points === 'full' || ev.team_points === 'winners_share' ? ev.team_points : 'average'), table, source };
   }
   return { awards: awardPoints(ev.event_type === 'championship' ? applyPlayoff(placings, ev.playoff_winner_id ?? null) : placings, table), table, source };
 }

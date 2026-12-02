@@ -13,8 +13,8 @@ test('a past Hackers Cup from the score sheet, and an imported match play event:
   try {
     const c = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
     await c.goto('/admin/import');
-    await c.getByRole('button', { name: 'Team cup sheet' }).click();
-    const sh = c.getByRole('region', { name: 'Team cup sheet' });
+    await c.getByRole('button', { name: 'My own sheet' }).click();
+    const sh = c.getByRole('region', { name: 'My own sheet' });
     await sh.getByLabel('Event name').fill('Hackers Cup 2092');
     await sh.getByLabel('Date').fill('2092-09-20');
     await sh.getByLabel('Team 1 score').fill('10.5');

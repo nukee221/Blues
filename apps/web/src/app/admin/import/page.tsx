@@ -22,7 +22,7 @@ export default async function ImportPage() {
     <div className="space-y-5">
       <Link href="/admin" className="inline-flex min-h-[44px] items-center text-green-800">← Admin</Link>
       <h1 className="text-2xl font-bold">Import past events</h1>
-      <p className="text-gray-700">From Squabbit: open the tournament, export the scorecards (CSV), and choose the file here. Stroke play, team events (best ball, shamble, scramble, alternate shot, team quota, LIV), match play and the Ryder Cup import from the file. A past Hackers Cup from your own score sheet: choose “Team cup sheet”.</p>
+      <p className="text-gray-700">From Squabbit: open the tournament, export the scorecards (CSV), and choose the file here. Stroke play, team events (best ball, shamble, scramble, alternate shot, team quota, LIV), match play and the Ryder Cup import from the file. A past Hackers Cup, or an event with no file (like the 2023 Masters), from your own sheet: choose “My own sheet”.</p>
       <AddSeason years={((seasons ?? []) as { year: number }[]).map((s) => s.year).sort()} />
       <ImportSquabbit seasons={(seasons ?? []) as { id: string; year: number }[]} />
       <section aria-labelledby="imported-h" className="space-y-2">

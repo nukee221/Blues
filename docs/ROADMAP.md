@@ -164,8 +164,10 @@ commissioner picks captains and first pick, lineups in the app before the day, p
   - [x] 6c. Match play (every match kept: pods read from who played whom, playoffs, forfeits; places and points from
         Squabbit's table, as the standings had them), team cups (Squabbit's Ryder Cup file with the real score, or a
         Hackers Cup typed in from the score sheet; 150 winners / 50 losers) — migration 0044
-  - [ ] 6d. The 2023 sheet (places and points only), the 2024 Championship head start, storm/rain-out finishes, and the
-        points comparison with the commissioner's standings
+  - [x] 6d. Points options the commissioner chooses per event (double points for the last event of the year, LIV-style
+        individual points on top of team points, "winners share 1st and 2nd" team points, no season points), places typed
+        in from his sheets (the 2023 Masters and Open), and the points checked against his standings: every event of
+        2024–2026 and the 2023 season totals match — migration 0045
 - [x] 7. Real-world changes (commissioner 2026-12-02: "all the real world stuff that could happen")
   - [x] 7a. Postpone a round (new date, or "date to be announced"), change its course, move tee times (shift every group, e.g.
         9:30/9:40 to 7:30/7:40, each player emailed their new time), cancel a round (no longer counts) or the event (no sign-ups,

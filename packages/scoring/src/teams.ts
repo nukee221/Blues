@@ -131,13 +131,16 @@ export type TeamPlacing = { teamId: string; position: number };
  * Season points for a team event. 'average': each team covers as many finishing places as it has
  * players and each player gets the average of those places' points; tied teams share every place
  * they cover together. 'full': every player gets the team place's points; tied teams share the
- * average of the team places they cover. Missing table entries count as 0.
+ * average of the team places they cover. 'winners_share': the winning team's players share 1st and 2nd (a team of
+ * 2 that wins: (500 + 300) / 2), every other team as 'full'. Missing table entries count as 0.
  */
+export type TeamPointsMode = 'average' | 'full' | 'winners_share';
+
 export function teamAwardPoints(
   placings: TeamPlacing[],
   members: Record<string, string[]>,
   table: readonly number[],
-  mode: 'average' | 'full',
+  mode: TeamPointsMode,
 ): { playerId: string; points: number }[] {
   const sorted = [...placings].sort((a, b) => a.position - b.position);
   const avg = (from: number, count: number) => {
@@ -151,7 +154,7 @@ export function teamAwardPoints(
   for (let i = 0; i < sorted.length; ) {
     const group = sorted.filter((p) => p.position === sorted[i]!.position);
     const players = group.flatMap((p) => members[p.teamId] ?? []);
-    const points = mode === 'average' ? avg(slot, players.length) : avg(teamSlot, group.length);
+    const points = mode === 'average' ? avg(slot, players.length) : mode === 'winners_share' && i === 0 ? avg(0, group.length + 1) : avg(teamSlot, group.length);
     for (const playerId of players) out.push({ playerId, points });
     slot += players.length;
     teamSlot += group.length;

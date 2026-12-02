@@ -18,9 +18,14 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
   const [names, setNames] = useState<Record<string, string>>({});
   const [seasonId, setSeasonId] = useState('');
   const [eventType, setEventType] = useState('regular');
-  const [teamPoints, setTeamPoints] = useState<'full' | 'average'>('full');
+  const [teamPoints, setTeamPoints] = useState<'full' | 'average' | 'winners_share'>('full');
   const [guests, setGuests] = useState<string[]>([]);
-  const [order, setOrder] = useState<'app' | 'squabbit'>('app');
+  const [order, setOrder] = useState<'app' | 'squabbit' | 'list'>('app');
+  const [places, setPlaces] = useState('');
+  const [double, setDouble] = useState(false);
+  const [noPoints, setNoPoints] = useState(false);
+  const [both, setBoth] = useState(false);
+  const [indList, setIndList] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<'file' | 'sheet'>('file');
   const [sheet, setSheet] = useState<CupSheet>({ title: 'Hackers Cup', date: null, teams: [{ name: 'Blue', score: null, players: '' }, { name: 'Red', score: null, players: '' }] });
@@ -44,6 +49,8 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
         setOrder('app');
         setSeasonId(guessSeason(r.data.date, seasons));
         setEventType(guessType(r.data.title));
+        setNoPoints(guessType(r.data.title) === 'championship');
+        setDouble(false); setBoth(false); setIndList(''); setPlaces('');
     });
   };
   const pick = (file: File | undefined) => {
@@ -53,7 +60,7 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
     setError(null);
     start(async () => {
       const cupScores = Object.fromEntries(Object.entries(scores).filter(([, v]) => v.trim() !== '' && Number.isFinite(Number(v))).map(([k, v]) => [k, Number(v)]));
-      const r = await importSquabbit({ ...(usedSheet ? { sheet: usedSheet } : { csv }), seasonId, eventType: eventType as never, names, teamPoints, guests, order, cupScores, cupPoints: { win: Number(cupWin) || 0, lose: Number(cupLose) || 0 } });
+      const r = await importSquabbit({ ...(usedSheet ? { sheet: usedSheet } : { csv }), seasonId, eventType: eventType as never, names, teamPoints, guests, order, places, multiplier: double ? 2 : 1, noPoints, individual: both ? indList : '', cupScores, cupPoints: { win: Number(cupWin) || 0, lose: Number(cupLose) || 0 } });
       if (!r.ok) return setError(r.error);
       setDone(r.data); setPv(null);
       router.refresh();
@@ -73,7 +80,7 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
     <div className="space-y-4">
       <div className="flex gap-2" role="group" aria-label="Import from">
         <button type="button" aria-pressed={mode === 'file'} onClick={() => setMode('file')} className={`min-h-[44px] flex-1 rounded border px-3 font-semibold ${mode === 'file' ? 'bg-gray-900 text-white' : ''}`}>Squabbit file</button>
-        <button type="button" aria-pressed={mode === 'sheet'} onClick={() => setMode('sheet')} className={`min-h-[44px] flex-1 rounded border px-3 font-semibold ${mode === 'sheet' ? 'bg-gray-900 text-white' : ''}`}>Team cup sheet</button>
+        <button type="button" aria-pressed={mode === 'sheet'} onClick={() => setMode('sheet')} className={`min-h-[44px] flex-1 rounded border px-3 font-semibold ${mode === 'sheet' ? 'bg-gray-900 text-white' : ''}`}>My own sheet</button>
       </div>
       {mode === 'file' ? (
         <label className="block space-y-1">
@@ -81,8 +88,12 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
           <input type="file" accept=".csv,text/csv" aria-label="Squabbit export file" onChange={(e) => pick(e.target.files?.[0])} className="block w-full text-sm" />
         </label>
       ) : (
-        <section aria-label="Team cup sheet" className="space-y-2 rounded border p-3">
-          <p className="text-sm text-gray-600">A past Hackers Cup from your score sheet: the two teams, their players and the final score. With no score, list the winning team first.</p>
+        <section aria-label="My own sheet" className="space-y-2 rounded border p-3">
+          <div className="flex gap-4 text-sm" role="radiogroup" aria-label="Sheet kind">
+            <label className="flex min-h-[40px] items-center gap-2"><input type="radio" name="sheet-kind" checked={sheet.kind !== 'places'} onChange={() => setSheet({ ...sheet, kind: 'cup' })} className="h-5 w-5" /> Team cup</label>
+            <label className="flex min-h-[40px] items-center gap-2"><input type="radio" name="sheet-kind" checked={sheet.kind === 'places'} onChange={() => setSheet({ ...sheet, kind: 'places', title: sheet.title === 'Hackers Cup' ? '' : sheet.title })} className="h-5 w-5" /> Places only</label>
+          </div>
+          <p className="text-sm text-gray-600">{sheet.kind === 'places' ? 'An event with no Squabbit file (e.g. the 2023 Masters): one player a line, the place and the name, like "1st Josh Uberroth" or "T3 Matt Bowen". NA lines get no points.' : 'A past Hackers Cup from your score sheet: the two teams, their players and the final score. With no score, list the winning team first.'}</p>
           <div className="grid grid-cols-2 gap-2">
             <label className="block text-sm">Event name
               <input value={sheet.title} onChange={(e) => setSheet({ ...sheet, title: e.target.value })} className={field} aria-label="Event name" />
@@ -91,7 +102,10 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
               <input type="date" value={sheet.date ?? ''} onChange={(e) => setSheet({ ...sheet, date: e.target.value || null })} className={field} aria-label="Date" />
             </label>
           </div>
-          {sheet.teams.map((t, k) => (
+          {sheet.kind === 'places' && (
+            <textarea value={sheet.places ?? ''} rows={10} onChange={(e) => setSheet({ ...sheet, places: e.target.value })} placeholder={'1st Josh Uberroth\n2nd Zach Gruman\nT3 Matt Bowen\nT3 Shannon Hagarty'} className="w-full rounded border p-2 font-mono text-sm" aria-label="Places" />
+          )}
+          {sheet.kind !== 'places' && sheet.teams.map((t, k) => (
             <fieldset key={k} className="space-y-1">
               <legend className="text-sm font-semibold">Team {k + 1}</legend>
               <div className="grid grid-cols-2 gap-2">
@@ -157,6 +171,8 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
                   <legend className="font-semibold">Finishing order</legend>
                   <label className="flex min-h-[40px] items-center gap-2"><input type="radio" name="order" checked={order === 'app'} onChange={() => setOrder('app')} className="h-5 w-5" /> The app&rsquo;s scoring of the cards</label>
                   <label className="flex min-h-[40px] items-center gap-2"><input type="radio" name="order" checked={order === 'squabbit'} onChange={() => setOrder('squabbit')} className="h-5 w-5" /> Squabbit&rsquo;s results as they were (rain-out, storm, penalty, head start)</label>
+                  <label className="flex min-h-[40px] items-center gap-2"><input type="radio" name="order" checked={order === 'list'} onChange={() => setOrder('list')} className="h-5 w-5" /> Places I type in (from my own sheet)</label>
+                  {order === 'list' && <textarea value={places} rows={8} onChange={(e) => setPlaces(e.target.value)} placeholder={'1st Josh Uberroth\nT2 Stephen Bonuchi\nT2 Matt Brittain'} className="w-full rounded border p-2 font-mono" aria-label="Places as typed" />}
                   {pv.oddities.length > 0 && (
                     <div className="rounded bg-amber-50 p-2 text-amber-900">
                       <p className="font-semibold">Squabbit&rsquo;s results have things the cards don&rsquo;t explain:</p>
@@ -169,9 +185,10 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
               {pv.teams && pv.kind === 'stroke' && (
                 <>
                   <label className="block text-sm">Team points
-                    <select value={teamPoints} onChange={(e) => setTeamPoints(e.target.value as 'full' | 'average')} className={field} aria-label="Team points">
+                    <select value={teamPoints} onChange={(e) => setTeamPoints(e.target.value as 'full' | 'average' | 'winners_share')} className={field} aria-label="Team points">
                       <option value="full">Each player gets the team&rsquo;s place points</option>
                       <option value="average">Players share the places the team covers</option>
+                      <option value="winners_share">Winners share 1st and 2nd; other teams full points</option>
                     </select>
                   </label>
                   <h3 className="font-semibold">Teams ({pv.teams.length}), as Squabbit placed them</h3>
@@ -180,6 +197,17 @@ export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
                   </ol>
                 </>
               )}
+              <fieldset className="space-y-1 rounded bg-gray-50 p-2 text-sm">
+                <legend className="px-1 font-semibold">Points options</legend>
+                <label className="flex min-h-[40px] items-center gap-2"><input type="checkbox" checked={double} disabled={noPoints} onChange={(e) => setDouble(e.target.checked)} className="h-5 w-5" /> Double points (the last event of the year)</label>
+                {pv.teams && pv.kind === 'stroke' && (
+                  <>
+                    <label className="flex min-h-[40px] items-center gap-2"><input type="checkbox" checked={both} disabled={noPoints} onChange={(e) => setBoth(e.target.checked)} className="h-5 w-5" /> Individual points too, for each player&rsquo;s own score (LIV style)</label>
+                    {both && <input value={indList} onChange={(e) => setIndList(e.target.value)} placeholder="Points by place: 330, 110, 90, …" className={field} aria-label="Individual points by place" />}
+                  </>
+                )}
+                <label className="flex min-h-[40px] items-center gap-2"><input type="checkbox" checked={noPoints} onChange={(e) => setNoPoints(e.target.checked)} className="h-5 w-5" /> No season points (e.g. a Season Championship that only decided the champion)</label>
+              </fieldset>
               <h3 className="font-semibold">Players ({pv.people.length})</h3>
               <p className="text-sm text-gray-600">Each Squabbit name is matched to a player on the roster. Check the ones without a match: pick the player, or keep &ldquo;Add new player (no email)&rdquo;.</p>
               <ul className="divide-y">

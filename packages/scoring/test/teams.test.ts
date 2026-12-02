@@ -95,3 +95,12 @@ describe('shamble leaderboard', () => {
     expect(rows.map((r) => [r.teamId, r.thru, r.points, r.position, r.tied])).toEqual([['A', 1, 2, 1, true], ['B', 1, 2, 1, true]]);
   });
 });
+
+describe('teamAwardPoints: winners share', () => {
+  it('the winning team shares 1st and 2nd; the others get their team place in full (Squabbit 2026, Nov 8 doubled: 800, 490 …)', async () => {
+    const { teamAwardPoints, pointsTable } = await import('../src');
+    const members = { w: ['a', 'b'], x: ['c', 'd'], y: ['e', 'f'], z: ['g', 'h'] };
+    const out = teamAwardPoints([{ teamId: 'w', position: 1 }, { teamId: 'x', position: 2 }, { teamId: 'y', position: 2 }, { teamId: 'z', position: 4 }], members, pointsTable(500), 'winners_share');
+    expect(Object.fromEntries(out.map((o) => [o.playerId, o.points]))).toEqual({ a: 400, b: 400, c: 245, d: 245, e: 245, f: 245, g: 135, h: 135 });
+  });
+});

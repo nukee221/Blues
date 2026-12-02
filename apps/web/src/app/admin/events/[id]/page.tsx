@@ -1,6 +1,7 @@
 import CopyEvent from '@/components/CopyEvent';
 import TvLink from '@/components/TvLink';
 import FlightsAdmin from '@/components/FlightsAdmin';
+import PointsOptions from '@/components/PointsOptions';
 import EventChanges, { type ChangeRound, type Entrant } from '@/components/EventChanges';
 import { getTeeInfo } from '@/lib/courses';
 import { holesEveryoneFinished } from '@/lib/roundHoles';
@@ -164,7 +165,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     scoring: event.scoring === 'stableford' || event.scoring === 'quota' || event.scoring === 'best_ball' || event.scoring === 'shamble' ? event.scoring : 'strokes',
     stablefordPoints: (event.stableford_points as StablefordTable | null) ?? null,
     scoresPerHole: event.scores_per_hole === 2 ? 2 : 1,
-    teamPoints: event.team_points === 'full' ? 'full' : 'average',
+    teamPoints: event.team_points === 'full' || event.team_points === 'winners_share' ? event.team_points : 'average',
     clubLimit: event.club_limit ?? null,
     fieldLimit: event.field_limit ?? null,
     // Older team events saved before team size was on the form: a team format means teams of 2.
@@ -407,6 +408,16 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         }))}
       />
       <EventChanges eventId={id} rounds={changeRounds} tees={teeOptions} cancelled={!!event.cancelled_at} cancelReason={(event.cancel_reason as string | null) ?? null} notice={(event.notice as string | null) ?? null} entrants={entrants} />
+      {event.format !== 'ryder_cup' && (
+        <PointsOptions
+          eventId={id}
+          team={event.format !== 'match_play' && (event.scoring === 'best_ball' || event.scoring === 'shamble')}
+          multiplier={Number(event.points_multiplier ?? 1)}
+          individual={((event.individual_points as unknown[] | null) ?? null)?.map(Number) ?? null}
+          noPoints={event.no_points === true}
+          final={event.status === 'final'}
+        />
+      )}
       {flightable && <FlightsAdmin eventId={id} players={flightPlayers} />}
       {event.event_type === 'championship' && <ChampionshipPlayoff eventId={id} tied={playoffTied} winnerId={(event.playoff_winner_id as string | null) ?? null} />}
       {event.format !== 'match_play' && event.format !== 'ryder_cup' && <TvLink eventId={id} initialToken={tvToken} origin={origin} />}

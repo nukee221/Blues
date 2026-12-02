@@ -336,12 +336,21 @@ Import page: "Team cup sheet". Event page: `ImportedResults` (cup score and team
 Checked on the real files (local only): all five match play events match the standings exactly.
 Tests: squabbitMatches unit, importSquabbit.int (match play, sheet), supabase/tests/past_matches.test.sql, e2e import-cups.spec.ts.
 
+**Batch 4 step 6d done:** 0045 events.points_multiplier (2 = double), events.individual_points (numeric[]; team events,
+LIV style), events.no_points, team_points 'winners_share' (@hgt/scoring teamAwardPoints: the winning team shares 1st and
+2nd, others full). `src/lib/pointsOptions.ts` (withPointsOptions, parsePointsList) used by pointsCore.computeAwards and the
+importer; `src/actions/pointsOptions.ts` + `PointsOptions.tsx` ("Points options" on the admin event page).
+`src/lib/placesList.ts` (parsePlaces). Import: order 'list' (places typed in, cards kept), sheet kind 'places' (no file),
+multiplier / individual / noPoints. Event pages show places-only events like match play. The per-event choices that
+reproduce the standings are in docs/past-seasons.md (Import guide). Tests: placesList unit, scoring teams (winners share),
+importSquabbit.int (double + LIV, places sheet, typed places), e2e points-options.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches. Waiting: 0045 points options. Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

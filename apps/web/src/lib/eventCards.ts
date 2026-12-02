@@ -70,7 +70,7 @@ export function buildEventRows(events: EventIn[], seasonYear: number): { upcomin
         date: dates[0] ?? null,
         // Like the poster: courses are announced with the dates, so they show only once dated.
         courses: dates.length ? coursesInOrder(e.rounds) : [],
-        detail: stroke ? `${e.rounds.length * 18} holes` : e.format === 'ryder_cup' ? 'Ryder Cup' : 'Match play',
+        detail: stroke ? (e.rounds.length ? `${e.rounds.length * 18} holes` : 'Stroke play') : e.format === 'ryder_cup' ? 'Ryder Cup' : 'Match play',
         defending: defendingChampion(e.name, seasonYear),
         change: e.cancelled_at ? ('Cancelled' as const) : e.rounds.some((r) => !r.cancelled_at && !r.play_date && (r.change_note ?? '').startsWith('Postponed')) ? ('Postponed' as const) : null,
       };

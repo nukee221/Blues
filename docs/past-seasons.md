@@ -102,6 +102,70 @@ Points: winning team 150, losing team 50. Paste each team's players into the she
 Points follow Squabbit's Matchplay table order (equal totals share the average): 2024 Match Madness, Fall Match Play
 (Sep 2024, 2025 season), 2025 Spring, Fall Match Play (Aug 2025, 2026 season) and 2026 Spring all match the standings.
 
-## For step 6d (seen in the 2026 standings)
-- Nov 8 2-Man 4-Club Shamble: the standings show 800 and 490 (the 500 table gives 500 and 245).
-- Aug 2 Livin On A Prayer: two numbers per player (e.g. 330, 100).
+## Import guide (step 6d): the choices that reproduce the standings
+Checked on the real files (local only): with these choices every event's points match the commissioner's Squabbit
+standings for 2024, 2025 and 2026, and the 2023 season totals match his 2023 points race for every player.
+Pick the names in the preview: Robert Renzi = Jake Renzi, Rusty Robinson = Rustyn Robinson, BunnOmatic = James Bunn,
+Nate = Nathan Allen, Terry G = Terry Gaspich, D E (PhillyDaaaaave) = Dave Edwards.
+
+| Event | Choices |
+|---|---|
+| 2023 Open (Squabbit file) | Finishing order: "Places I type in", paste the 2023 Open places below |
+| 2023 Masters (no file) | My own sheet, Places only, paste the 2023 Masters places below; type Major |
+| Every Season Championship (2024, 2025) | No season points (the Championship only decided the champion) |
+| 2025 Masters | Squabbit's results as they were; guest: Russell Johnson |
+| 2025 Huntsville Open | Guest: Ricky Smith |
+| 2025 March Madness Classic | Guest: Judson Griffin |
+| 2026 Masters | Guest: Russell Johnson; Nate is Nathan Allen |
+| 2026 Huntsville Open | Squabbit's results as they were; guest: Zack Kamerman |
+| 2026 Kick-off Scramble | Team points: Winners share 1st and 2nd |
+| 2026 Red Tee Tussle | Team points: Players share the places the team covers |
+| 2026 Livin On A Prayer | Team points: Players share the places; Individual points too: 330, 110, 90, 70, 57.2, 51, 45, 35, 30, 25, 20, 15 |
+| 2026 2-Man 4-Club Shamble (Nov 8, last event) | Double points; Team points: Winners share 1st and 2nd (Travis Widner played) |
+| 2024 and 2025 team events | Team points: Each player gets the team's place points (the default) |
+| Hackers Cups | My own sheet, Team cup (lists above); 2026 from its Squabbit file with the score 11.5 / 8.5 |
+
+Individual points on Livin On A Prayer: Squabbit's own second table; only the sums of tied places are known (2nd+3rd =
+200, 4th+5th = 127.2, 9th+10th = 55), so any list with those sums gives the same points.
+
+**2023 Open places** (names as in the Squabbit file):
+```
+1st Josh Uberroth
+T2 Stephen Bonuchi
+T2 Matt Brittain
+T4 Michael Morgana
+T4 Matt Bowen
+6th Shannon Hagarty
+7th Timothy Smith
+T8 Zach Gruman
+T8 Josh Almond
+10th Sean Kenny
+11th Dave Edwards
+12th Walter King
+T13 Rusty Robinson
+T13 Jared Widner
+15th Benjamin Bond
+16th Travis Widner
+17th Terry Gaspich
+18th Ian Wagner
+19th Joshua Faint
+20th Jake Renzi
+```
+**2023 Masters places** (TheGrint, from the 2023 points race):
+```
+1st Josh Uberroth
+2nd Zach Gruman
+T3 Matt Bowen
+T3 Shannon Hagarty
+5th Sean Kenny
+6th Timothy Smith
+7th Travis Widner
+8th Jared Widner
+9th Jake Renzi
+10th Michael Morgana
+T11 Stephen Bonuchi
+T11 Walter King
+T11 Ian Wagner
+14th Will Bowen
+15th Thomas Jordan
+```

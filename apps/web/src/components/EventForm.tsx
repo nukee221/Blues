@@ -315,15 +315,18 @@ export default function EventForm({
               </label>
               <label className="block">
                 <span className="text-sm font-medium">Season points for each player</span>
-                <select className={input} value={ev.teamPoints ?? 'average'} onChange={(e) => set({ teamPoints: e.target.value === 'full' ? 'full' : 'average' })}>
+                <select className={input} value={ev.teamPoints ?? 'average'} onChange={(e) => set({ teamPoints: e.target.value === 'full' || e.target.value === 'winners_share' ? e.target.value : 'average' })}>
                   <option value="average">Average of the places the team covers</option>
                   <option value="full">The team place’s full points</option>
+                  <option value="winners_share">Winners share 1st and 2nd; other teams full points</option>
                 </select>
               </label>
               <p className="text-sm text-gray-600">
                 {(ev.teamPoints ?? 'average') === 'average'
                   ? 'Example: a team of 2 that wins covers 1st and 2nd, so each player gets the average of those points. Tied teams share the places they cover.'
-                  : 'Example: a team that wins gets 1st-place points for each player. Tied teams share the team places they cover.'}
+                  : ev.teamPoints === 'winners_share'
+                    ? 'Example: the winning team’s players each get the average of 1st and 2nd; the team in 2nd gets 2nd-place points for each player, and so on.'
+                    : 'Example: a team that wins gets 1st-place points for each player. Tied teams share the team places they cover.'}
               </p>
             </div>
           )}
@@ -407,9 +410,10 @@ export default function EventForm({
               })()}
               <label className="block">
                 <span className="text-sm font-medium">Season points for each player</span>
-                <select className={input} value={ev.teamPoints ?? 'average'} onChange={(e) => set({ teamPoints: e.target.value === 'full' ? 'full' : 'average' })}>
+                <select className={input} value={ev.teamPoints ?? 'average'} onChange={(e) => set({ teamPoints: e.target.value === 'full' || e.target.value === 'winners_share' ? e.target.value : 'average' })}>
                   <option value="average">Average of the places the team covers</option>
                   <option value="full">The team place’s full points</option>
+                  <option value="winners_share">Winners share 1st and 2nd; other teams full points</option>
                 </select>
               </label>
             </>

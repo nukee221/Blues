@@ -13,15 +13,18 @@ import { cardRule, individualPlacings, tableOddities, tablePlacings, teamsFromTa
 import { awardPoints, teamAwardPoints } from '@hgt/scoring';
 import { matchesOf } from '@/lib/squabbitMatches';
 import { cupAwards, cupEvent, type CupSheet } from '@/lib/teamCup';
+import { parsePlaces } from '@/lib/placesList';
+import { parsePointsList, withPointsOptions } from '@/lib/pointsOptions';
 
 type Admin = ReturnType<typeof createAdminClient>;
 const MAX_CSV = 600_000;
 /** Result tables this importer loads: individual stroke play (6a), the team formats (6b), match play and team cups (6c). */
-const SUPPORTED = new Set<string>(['Strokeplay', 'Stableford', 'Matchplay', 'Ryder Cup', ...TEAM_TABLES]);
+const SUPPORTED = new Set<string>(['Strokeplay', 'Stableford', 'Matchplay', 'Ryder Cup', 'Places', ...TEAM_TABLES]);
 const matchTable = (ev: SqEvent) => ev.tables.find((t) => t.name === 'Matchplay') ?? null;
 const cupTable = (ev: SqEvent) => ev.tables.find((t) => t.name === 'Ryder Cup') ?? null;
 /** Match play and team cups keep results only (no stroke rounds); everything else is imported card by card. */
-const kindOf = (ev: SqEvent): 'match' | 'cup' | 'stroke' => (matchTable(ev) ? 'match' : cupTable(ev) ? 'cup' : 'stroke');
+const placesTable = (ev: SqEvent) => ev.tables.find((t) => t.name === 'Places') ?? null;
+const kindOf = (ev: SqEvent): 'match' | 'cup' | 'places' | 'stroke' => (matchTable(ev) ? 'match' : cupTable(ev) ? 'cup' : placesTable(ev) ? 'places' : 'stroke');
 const teamTable = (ev: SqEvent) => ev.tables.find((t) => (TEAM_TABLES as readonly string[]).includes(t.name)) ?? null;
 
 /** What the import makes of the file: individual stroke play, or a team event and how it is scored. */
@@ -33,6 +36,7 @@ function plan(ev: SqEvent) {
     const first = ms.find((m) => m.stage === 'playoff')?.round;
     return { teams: null, scoring: 'strokes' as const, perHole: 1, table: null, mode: null, label: `Match play: ${ms.length} matches${pods ? `, ${pods} pods` : ''}${first ? `, playoffs from round ${first}` : ''} (places and points from Squabbit's table)` };
   }
+  if (kind === 'places') return { teams: null, scoring: 'strokes' as const, perHole: 1, table: null, mode: null, label: `Places only: ${placesTable(ev)!.rows.length} players, points from the places (no scorecards)` };
   if (kind === 'cup') {
     const teams = teamsFromTable(cupTable(ev)!);
     return { teams, scoring: 'strokes' as const, perHole: 1, table: null, mode: null, label: `Team cup: ${teams.map((t) => `${t.name} ${t.total || '?'}`).join(' – ')} (check the final score)` };
@@ -70,20 +74,30 @@ export type ImportPreview = {
   teams: { name: string; total: string; members: string[] }[] | null;
   /** Individual events: lines of Squabbit's table the cards do not explain (missing rounds, adjusted totals). */
   oddities: string[];
-  kind: 'match' | 'cup' | 'stroke';
+  kind: 'match' | 'cup' | 'places' | 'stroke';
 };
 
 const csvSchema = z.string().min(20, 'Choose a Squabbit export file').max(MAX_CSV, 'That file is too big');
 const sheetSchema = z.object({
   title: z.string().trim().min(2, 'Name the event').max(120),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Pick the date').nullable(),
-  teams: z.array(z.object({ name: z.string().trim().min(1, 'Name each team').max(60), score: z.number().min(0).max(99).nullable(), players: z.string().max(4000) })).length(2, 'Two teams'),
+  kind: z.enum(['cup', 'places']).default('cup'),
+  teams: z.array(z.object({ name: z.string().trim().min(1, 'Name each team').max(60), score: z.number().min(0).max(99).nullable(), players: z.string().max(4000) })).max(2).default([]),
+  places: z.string().max(8000).optional(),
 });
 
 /** The file, or a typed-in team cup sheet. */
 function readEvent(csv: string | undefined, sheet: CupSheet | undefined): SqEvent {
   if (sheet) {
-    const ev = cupEvent(sheetSchema.parse(sheet));
+    const sh = sheetSchema.parse(sheet);
+    if (sh.kind === 'places') {
+      const { places, bad } = parsePlaces(sh.places ?? '');
+      if (bad.length) throw new ActionError(ACT.invalid, `Write each line as a place and a name, like "T3 Matt Bowen": ${bad.slice(0, 3).join('; ')}`);
+      if (places.length === 0) throw new ActionError(ACT.invalid, 'Type the places, one player a line');
+      return cupEvent(sh);
+    }
+    if (sh.teams.length !== 2) throw new ActionError(ACT.invalid, 'Two teams');
+    const ev = cupEvent(sh);
     if (teamsFromTable(ev.tables[0]!).some((t) => t.members.length === 0)) throw new ActionError(ACT.invalid, 'List the players of each team');
     return ev;
   }
@@ -167,11 +181,17 @@ const importSchema = z.object({
   /** Squabbit name -> roster player id, or 'new' to add them (no email). */
   names: z.record(z.string(), z.union([z.string().uuid(), z.literal('new')])),
   /** Team events: each player gets the team place's points ('full') or the average of the places the team covers. */
-  teamPoints: z.enum(['full', 'average']).default('full'),
+  teamPoints: z.enum(['full', 'average', 'winners_share']).default('full'),
   /** Squabbit names of guests: they play but take no season points (the places behind them move up). */
   guests: z.array(z.string()).max(200).default([]),
-  /** Individual events: places from the app's scoring of the cards, or Squabbit's results table as it was. */
-  order: z.enum(['app', 'squabbit']).default('app'),
+  /** Individual events: places from the app's scoring of the cards, Squabbit's results table as it was, or places typed in. */
+  order: z.enum(['app', 'squabbit', 'list']).default('app'),
+  /** order 'list': one player a line, "1st Josh Uberroth", "T3 Matt Bowen" (names as in the file). */
+  places: z.string().max(8000).default(''),
+  /** Points options (0045): double points, individual points on top for team events (LIV style), no season points. */
+  multiplier: z.union([z.literal(1), z.literal(2)]).default(1),
+  individual: z.string().max(2000).default(''),
+  noPoints: z.boolean().default(false),
 });
 export type ImportInput = z.input<typeof importSchema>;
 export type ImportResult = { eventId: string; players: number; cards: number; final: boolean; note: string | null; incomplete: string[]; matches?: number };
@@ -217,7 +237,10 @@ async function teeFor(admin: Admin, course: string, teeName: string, g: SqGroup,
 export async function importSquabbit(input: ImportInput): Promise<ActionResult<ImportResult>> {
   const { player } = await requireCommissioner();
   return toResult(async () => {
-    const { csv, sheet, cupScores, cupPoints, seasonId, eventType, names, teamPoints, guests, order } = importSchema.parse(input);
+    const { csv, sheet, cupScores, cupPoints, seasonId, eventType, names, teamPoints, guests, order, places, multiplier, individual: indText, noPoints } = importSchema.parse(input);
+    let individual: number[] | null;
+    try { individual = parsePointsList(indText); } catch (e) { throw new ActionError(ACT.invalid, e instanceof Error ? e.message : 'Check the individual points'); }
+    const opts = { multiplier, noPoints };
     const ev = readEvent(csv, sheet as CupSheet | undefined);
     const unsupported = ev.tables.map((t) => t.name).filter((f) => !SUPPORTED.has(f));
     if (unsupported.length || (ev.rounds.length === 0 && needsCards(ev))) throw new ActionError(ACT.invalid, unsupported.length ? `${unsupported.join(', ')} events are not imported yet` : 'No scorecards in this file');
@@ -239,13 +262,22 @@ export async function importSquabbit(input: ImportInput): Promise<ActionResult<I
     if (new Set(byKey.values()).size !== byKey.size) throw new ActionError(ACT.invalid, 'Two Squabbit names are matched to the same player');
     const idOf = { get: (name: string) => byKey.get(nameKey(name)), get size() { return byKey.size; }, values: () => byKey.values() };
 
-    if (!needsCards(ev)) return importResults(admin, player.id, ev, { seasonId, eventType, guests, cupScores, cupPoints, source: sheet ? 'sheet' : 'squabbit' }, idOf);
+    if (!needsCards(ev)) return importResults(admin, player.id, ev, { seasonId, eventType, guests, cupScores, cupPoints, source: sheet ? 'sheet' : 'squabbit', ...opts }, idOf);
+    // Typed-in places: every name must be someone in the file.
+    const typed = order === 'list' ? parsePlaces(places) : null;
+    if (typed) {
+      if (typed.bad.length) throw new ActionError(ACT.invalid, `Write each line as a place and a name, like "T3 Matt Bowen": ${typed.bad.slice(0, 3).join('; ')}`);
+      const missing = typed.places.filter((p) => !idOf.get(p.name)).map((p) => p.name);
+      if (missing.length) throw new ActionError(ACT.invalid, `Not in the file (use the names as Squabbit has them): ${missing.slice(0, 5).join(', ')}`);
+      if (typed.places.length === 0) throw new ActionError(ACT.invalid, 'Type the places, one player a line');
+    }
 
     const pl = plan(ev);
     const mode = pl.mode ?? detectHandicapMode(ev);
     const size = pl.teams ? Math.min(4, Math.max(2, ...pl.teams.map((t) => t.members.length))) : null;
     const { data: evRow, error: eErr } = await admin.from('events').insert({
       season_id: seasonId, name: ev.title, event_type: eventType, format: 'stroke', scoring: pl.scoring, status: 'in_progress', handicap_mode: mode, source: 'squabbit',
+      points_multiplier: multiplier, no_points: noPoints, ...(pl.teams && individual ? { individual_points: individual } : {}),
       ...(pl.teams ? { team_size: size, scores_per_hole: pl.perHole, team_points: teamPoints } : {}),
       ...(pl.table ? { stableford_points: pl.table } : {}),
     }).select('id').single();
@@ -315,23 +347,37 @@ export async function importSquabbit(input: ImportInput): Promise<ActionResult<I
         const { table } = await eventTable(admin as never, pe);
         const members = Object.fromEntries((pl.teams).map((t) => [teamIdOf.get(t.name)!, t.members.map((m) => idOf.get(m)!)]));
         const guestIds = new Set(guests.map((g) => idOf.get(g)).filter((x): x is string => !!x));
-        const awards = teamAwardPoints(placings, members, table, teamPoints).filter((a) => !guestIds.has(a.playerId));
-        await replaceAwards(admin as never, eventId, awards);
+        const teamAwards = teamAwardPoints(placings, members, table, teamPoints).filter((a) => !guestIds.has(a.playerId));
+        // LIV style: each player's own place too, from Squabbit's individual table (or the app's stroke play of the cards).
+        let extra: { playerId: string; points: number }[] = [];
+        if (individual) {
+          const st = ev.tables.find((x) => x.name === 'Strokeplay');
+          const ind = st
+            ? individualPlacings(st).filter((x) => idOf.get(x.name)).map((x) => ({ playerId: idOf.get(x.name)!, position: x.position }))
+            : (await strokePlacings(admin as never, { ...pe, scoring: 'strokes' })).map((x) => ({ playerId: x.playerId, position: x.position }));
+          const kept = withoutGuests(ind, (p) => guestIds.has(p.playerId));
+          const n = new Map<number, number>();
+          for (const p of kept) n.set(p.position, (n.get(p.position) ?? 0) + 1);
+          extra = awardPoints(kept.map((p) => ({ ...p, tied: (n.get(p.position) ?? 0) > 1 })), individual);
+        }
+        await replaceAwards(admin as never, eventId, withPointsOptions(teamAwards, extra, opts));
       } else {
         // Individual: the app's scoring of the cards, or (the commissioner's choice for rain-outs, storms, penalties and
         // the old Championship head start) Squabbit's results table as it was.
         const t = ev.tables.find((x) => x.name === 'Strokeplay' || x.name === 'Stableford');
-        const useTheirs = order === 'squabbit' && !!t;
-        const theirs = useTheirs ? individualPlacings(t!).filter((x) => idOf.get(x.name)).map((x) => ({ playerId: idOf.get(x.name)!, position: x.position, tied: false })) : [];
+        const useTheirs = (order === 'squabbit' && !!t) || !!typed;
+        const theirs = typed
+          ? typed.places.map((x) => ({ playerId: idOf.get(x.name)!, position: x.position, tied: false }))
+          : useTheirs ? individualPlacings(t!).filter((x) => idOf.get(x.name)).map((x) => ({ playerId: idOf.get(x.name)!, position: x.position, tied: false })) : [];
         const ours = useTheirs ? [] : await strokePlacings(admin as never, pe);
         const same = !useTheirs;
-        if (useTheirs) note = "Places from Squabbit's results table, as chosen";
+        if (useTheirs) note = typed ? 'Places as typed in, as chosen' : "Places from Squabbit's results table, as chosen";
         const guestIds = new Set(guests.map((g) => idOf.get(g)).filter((x): x is string => !!x));
         const placings = withoutGuests(same ? ours : theirs, (p) => guestIds.has(p.playerId));
         const counts = new Map<number, number>();
         for (const p of placings) counts.set(p.position, (counts.get(p.position) ?? 0) + 1);
         const { table } = await eventTable(admin as never, pe);
-        await replaceAwards(admin as never, eventId, awardPoints(placings.map((p) => ({ ...p, tied: (counts.get(p.position) ?? 0) > 1 })), table));
+        await replaceAwards(admin as never, eventId, withPointsOptions(awardPoints(placings.map((p) => ({ ...p, tied: (counts.get(p.position) ?? 0) > 1 })), table), [], opts));
       }
       await admin.from('events').update({ status: 'final' }).eq('id', eventId);
       final = true;
@@ -353,14 +399,15 @@ async function importResults(
   admin: Admin,
   actor: string,
   ev: SqEvent,
-  o: { seasonId: string; eventType: string; guests: string[]; cupScores: Record<string, number>; cupPoints: { win: number; lose: number }; source: 'sheet' | 'squabbit' },
+  o: { seasonId: string; eventType: string; guests: string[]; cupScores: Record<string, number>; cupPoints: { win: number; lose: number }; source: 'sheet' | 'squabbit'; multiplier: number; noPoints: boolean },
   idOf: IdOf,
 ): Promise<ImportResult> {
   const kind = kindOf(ev);
   const matches = kind === 'match' ? matchesOf(ev, matchTable(ev)!) : [];
   const date = matches.map((m) => m.date).filter((d): d is string => !!d).sort()[0] ?? ev.date;
   const { data: evRow, error: eErr } = await admin.from('events').insert({
-    season_id: o.seasonId, name: ev.title, event_type: o.eventType, format: kind === 'match' ? 'match_play' : 'ryder_cup', status: 'in_progress', handicap_mode: 'net', source: o.source, played_on: date,
+    season_id: o.seasonId, name: ev.title, event_type: o.eventType, format: kind === 'match' ? 'match_play' : kind === 'cup' ? 'ryder_cup' : 'stroke', status: 'in_progress', handicap_mode: 'net', source: o.source, played_on: date,
+    points_multiplier: o.multiplier, no_points: o.noPoints,
     ...(kind === 'match' ? { bracket_type: matches.some((m) => m.pod != null) ? 'pods' : 'single' } : {}),
   }).select('id').single();
   if (eErr) throw new Error(eErr.message);
@@ -382,6 +429,13 @@ async function importResults(
     for (const p of placings) counts.set(p.position, (counts.get(p.position) ?? 0) + 1);
     const { table } = await eventTable(admin as never, await loadPointsEvent(admin as never, eventId));
     awards = awardPoints(placings.map((p) => ({ ...p, tied: (counts.get(p.position) ?? 0) > 1 })), table);
+  } else if (kind === 'places') {
+    // Places as typed (the commissioner's sheet): ties are the same place.
+    const placings = withoutGuests(placesTable(ev)!.rows.map((r) => ({ playerId: idOf.get(r[0]!)!, position: Number(r[1]) })).filter((p) => p.playerId), (p) => guestIds.has(p.playerId));
+    const counts = new Map<number, number>();
+    for (const p of placings) counts.set(p.position, (counts.get(p.position) ?? 0) + 1);
+    const { table } = await eventTable(admin as never, await loadPointsEvent(admin as never, eventId));
+    awards = awardPoints(placings.map((p) => ({ ...p, tied: (counts.get(p.position) ?? 0) > 1 })), table);
   } else {
     const teams = teamsFromTable(cupTable(ev)!).map((t) => ({ ...t, score: o.cupScores[t.name] ?? (t.total === '' ? null : Number(t.total)) }));
     if (teams.length !== 2) throw new ActionError(ACT.invalid, 'A team cup has two teams');
@@ -393,10 +447,10 @@ async function importResults(
     }
     awards = cupAwards(teams, o.cupPoints.win, o.cupPoints.lose).map((a) => ({ playerId: idOf.get(a.name)!, points: a.points }));
   }
-  await replaceAwards(admin as never, eventId, awards.filter((a) => !guestIds.has(a.playerId)));
+  await replaceAwards(admin as never, eventId, withPointsOptions(awards.filter((a) => !guestIds.has(a.playerId)), [], o));
   await admin.from('events').update({ status: 'final' }).eq('id', eventId);
-  await admin.from('audit_log').insert({ actor_player_id: actor, entity: 'event', entity_id: eventId, before: null, after: { action: kind === 'match' ? 'import_match_play' : 'import_team_cup', title: ev.title, source: o.source, matches: matches.length } });
-  return { eventId, players: idOf.size, cards: 0, final: true, note: null, incomplete: [], matches: matches.length };
+  await admin.from('audit_log').insert({ actor_player_id: actor, entity: 'event', entity_id: eventId, before: null, after: { action: kind === 'match' ? 'import_match_play' : kind === 'cup' ? 'import_team_cup' : 'import_places', title: ev.title, source: o.source, matches: matches.length } });
+  return { eventId, players: idOf.size, cards: 0, final: true, note: null, incomplete: [], ...(kind === 'match' ? { matches: matches.length } : {}) };
 }
 
 /** Commissioner: remove an imported event (its rounds, cards, scores and points) to import it again. Logged. */

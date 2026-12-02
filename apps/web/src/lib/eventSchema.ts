@@ -24,7 +24,7 @@ export const eventSchema = z
     /** Best ball: scores that count on each hole. */
     scoresPerHole: z.union([z.literal(1), z.literal(2)]).default(1),
     /** Team events: each player gets the average of the places the team covers, or the team place's full points. */
-    teamPoints: z.enum(['average', 'full']).default('average'),
+    teamPoints: z.enum(['average', 'full', 'winners_share']).default('average'),
     /** Stableford points table; null = the tour default (8/6/4/2/1/0/0). */
     stablefordPoints: z
       .object({
