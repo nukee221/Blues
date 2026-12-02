@@ -164,8 +164,13 @@ commissioner picks captains and first pick, lineups in the app before the day, p
   - [ ] 6c. Match play (pods read from who played whom, forfeits), Ryder Cup, the Hackers Cup sheets
   - [ ] 6d. The 2023 sheet (places and points only), the 2024 Championship head start, storm/rain-out finishes, and the
         points comparison with the commissioner's standings
-- [ ] 7. Fixes from the trials
-- [ ] 8. Switch-over to official record
+- [ ] 7. Real-world changes (commissioner 2026-12-02: "all the real world stuff that could happen"): postpone an event or a round
+      (new date, or "date to be announced"), change the course, cancel a round or the event, rain-shortened rounds (count the holes
+      played, or the rounds finished), suspend play and finish later from where each group stopped, a player out mid-event
+      (injury: withdraw with or without points), make-up rounds a player plays on another day, and every change told to the players
+      (event page banner, chat post, email) and logged
+- [ ] 8. Fixes from the trials
+- [ ] 9. Switch-over to official record
 
 ## Batch 5 — side games, club events and GHIN (after the switch-over; commissioner 2026-12-02)
 Goal: more for players, and a reason for golf courses to use the app. Order to be set together; ask before each.
