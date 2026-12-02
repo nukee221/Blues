@@ -1,0 +1,127 @@
+'use client';
+import { useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { deleteImportedEvent, importSquabbit, previewSquabbit, type ImportPreview, type ImportResult } from '@/actions/importSquabbit';
+
+type Season = { id: string; year: number };
+const TYPES: [string, string][] = [['regular', 'Regular'], ['major', 'Major'], ['championship', 'Season Championship'], ['match_play', 'Match play'], ['ryder_cup', 'Ryder Cup']];
+const guessType = (title: string) => (/champion/i.test(title) ? 'championship' : /masters|open/i.test(title) ? 'major' : 'regular');
+const guessSeason = (date: string | null, seasons: Season[]) => seasons.find((s) => date?.startsWith(String(s.year)))?.id ?? seasons[0]?.id ?? '';
+
+/** Upload a Squabbit tournament CSV, check the preview (players matched to the roster), import. */
+export default function ImportSquabbit({ seasons }: { seasons: Season[] }) {
+  const router = useRouter();
+  const [csv, setCsv] = useState('');
+  const [pv, setPv] = useState<ImportPreview | null>(null);
+  const [names, setNames] = useState<Record<string, string>>({});
+  const [seasonId, setSeasonId] = useState('');
+  const [eventType, setEventType] = useState('regular');
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<ImportResult | null>(null);
+  const [pending, start] = useTransition();
+
+  const pick = (file: File | undefined) => {
+    setError(null); setPv(null); setDone(null);
+    if (!file) return;
+    file.text().then((text) => {
+      setCsv(text);
+      start(async () => {
+        const r = await previewSquabbit(text);
+        if (!r.ok) return setError(r.error);
+        setPv(r.data);
+        setNames(Object.fromEntries(r.data.people.map((p) => [p.csvName, p.suggestion?.id ?? 'new'])));
+        setSeasonId(guessSeason(r.data.date, seasons));
+        setEventType(guessType(r.data.title));
+      });
+    });
+  };
+  const run = () => {
+    setError(null);
+    start(async () => {
+      const r = await importSquabbit({ csv, seasonId, eventType: eventType as never, names: names as never });
+      if (!r.ok) return setError(r.error);
+      setDone(r.data); setPv(null);
+      router.refresh();
+    });
+  };
+  const undo = (id: string) => {
+    if (!window.confirm('Remove this imported event (its cards and points)?')) return;
+    start(async () => {
+      const r = await deleteImportedEvent(id);
+      if (!r.ok) return setError(r.error);
+      setDone(null); router.refresh();
+    });
+  };
+
+  const field = 'min-h-[44px] w-full rounded border px-3';
+  return (
+    <div className="space-y-4">
+      <label className="block space-y-1">
+        <span className="font-semibold">Squabbit tournament export (CSV)</span>
+        <input type="file" accept=".csv,text/csv" aria-label="Squabbit export file" onChange={(e) => pick(e.target.files?.[0])} className="block w-full text-sm" />
+      </label>
+      {pending && <p role="status" className="text-sm text-gray-600">Working…</p>}
+      {error && <p role="alert" className="rounded bg-red-50 p-3 font-semibold text-red-800">{error}</p>}
+
+      {pv && (
+        <section aria-label="Preview" className="space-y-3 rounded border p-3">
+          <h2 className="text-lg font-bold">{pv.title}</h2>
+          <p className="text-sm text-gray-700">{pv.date ?? 'No date'} · {pv.formats.join(', ') || 'no results table'} · {pv.mode === 'net' ? 'Net' : 'Gross'} · {pv.rounds.length} round{pv.rounds.length === 1 ? '' : 's'}</p>
+          <ul className="text-sm text-gray-700">
+            {pv.rounds.map((r) => <li key={r.number}>Round {r.number}: {r.course}, {r.date ?? '–'} · {r.groups} group{r.groups === 1 ? '' : 's'}</li>)}
+          </ul>
+          {pv.alreadyImported && <p className="rounded bg-amber-50 p-2 text-sm font-semibold text-amber-900">An event with this name was already imported{pv.alreadyImported.season ? ` (${pv.alreadyImported.season})` : ''}. Remove it below first if you mean to import it again.</p>}
+          {!pv.supported ? (
+            <p className="rounded bg-amber-50 p-2 font-semibold text-amber-900">Not yet: {pv.why}</p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block text-sm">Season
+                  <select value={seasonId} onChange={(e) => setSeasonId(e.target.value)} className={field} aria-label="Season">
+                    {seasons.map((s) => <option key={s.id} value={s.id}>{s.year}</option>)}
+                  </select>
+                </label>
+                <label className="block text-sm">Event type
+                  <select value={eventType} onChange={(e) => setEventType(e.target.value)} className={field} aria-label="Event type">
+                    {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </label>
+              </div>
+              <h3 className="font-semibold">Players ({pv.people.length})</h3>
+              <p className="text-sm text-gray-600">Each Squabbit name is matched to a player on the roster. Check the ones without a match: pick the player, or keep &ldquo;Add new player (no email)&rdquo;.</p>
+              <ul className="divide-y">
+                {pv.people.map((p) => (
+                  <li key={p.csvName} className="space-y-1 py-2">
+                    <p className="flex justify-between gap-2 text-sm">
+                      <span className="font-semibold">{p.csvName}</span>
+                      <span className="text-gray-600">{p.complete}/{pv.rounds.length} rounds{p.rounds > p.complete ? ' · not finished' : ''}</span>
+                    </p>
+                    <select value={names[p.csvName] ?? 'new'} onChange={(e) => setNames((n) => ({ ...n, [p.csvName]: e.target.value }))} aria-label={`${p.csvName} is`}
+                      className={`${field} ${names[p.csvName] === 'new' ? 'border-amber-500' : ''}`}>
+                      <option value="new">Add new player (no email)</option>
+                      {pv.roster.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                    </select>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" disabled={pending || !seasonId} onClick={run} className="min-h-[48px] w-full rounded bg-green-700 font-semibold text-white disabled:opacity-50">Import {pv.title}</button>
+            </>
+          )}
+        </section>
+      )}
+
+      {done && (
+        <section aria-label="Imported" className="space-y-2 rounded border border-green-700 bg-green-50 p-3">
+          <p className="font-semibold text-green-900">Imported: {done.players} players, {done.cards} cards. {done.final ? 'Final, with season points.' : 'Left in progress.'}</p>
+          {done.note && <p className="text-sm text-amber-900">Points not worked out yet: {done.note}</p>}
+          {done.incomplete.length > 0 && <p className="text-sm text-gray-800">Cards not finished (no points for them until you set them on the points page): {done.incomplete.join('; ')}</p>}
+          <div className="flex gap-3">
+            <Link href={`/admin/events/${done.eventId}`} className="font-semibold text-green-800 underline">Open the event</Link>
+            <button type="button" onClick={() => undo(done.eventId)} className="font-semibold text-red-700">Remove this import</button>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

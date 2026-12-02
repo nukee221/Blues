@@ -294,6 +294,15 @@ every mailer in `skipNoAddress` (no address → no send). PlayersAdmin shows "No
 spectator account with the same email, their next sign-in links the player (player first) and the spectator row is unused.
 Tests: players/mailer unit, supabase/tests/players_email.test.sql, e2e no-email-player.spec.ts (cleans up its players).
 
+**Batch 4 step 6a done:** 0040 events.source ('squabbit' | 'sheet'). `src/lib/squabbitCsv.ts` (parseSquabbit: title/date,
+players, result tables, rounds → groups (course, tee time, par, SI) → cards (tee, index, format row playing handicap,
+gross); detectHandicapMode), `src/lib/nameMatch.ts` (suggestPlayer). `src/actions/importSquabbit.ts`: previewSquabbit,
+importSquabbit (Strokeplay only for now; course/tee matched by names + holes or created with rating = par, slope 113;
+groups locked after scores; no-score cards WD; computeAwards + replaceAwards, status final, no postAuto), deleteImportedEvent,
+addSeason. Page /admin/import (+ Admin link). Checked by hand: the app's places and points match the commissioner's 2024
+Masters and 2024 Open standings exactly (default FedEx 500 table, ties averaged). Tests: squabbitCsv unit,
+importSquabbit.int, e2e import-squabbit.spec.ts. Waiting: 0040 imported events (0039 must be applied first).
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

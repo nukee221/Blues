@@ -154,7 +154,14 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [x] 5. Players without an email (commissioner 2026-12-01): Admin > Players, email and index optional; listed as "No email
       (can't sign in)"; they get no emails; when they join, the commissioner adds their email to the same player and they sign in
       as usual, history theirs; a commissioner needs an email; emails stay unique — migration 0039
-- [ ] 6. Add the past seasons (2025 and 2026 events) and check the app's results and points against them
+- [ ] 6. Add the past seasons (2023–2026) and check the app's results and points against them (notes: docs/past-seasons.md)
+  - [x] 6a. Import page (Admin > Import past events): add a season; upload a Squabbit tournament CSV; preview; match each name to
+        the roster or add them without an email; import stroke-play events (cards signed, playing handicaps as Squabbit used
+        them); the app works out places and points (no chat posts or emails); remove an import to do it again — migration 0040
+  - [ ] 6b. Team formats: best ball, shamble, 2-man scramble, alternate shot, team quota, LIV (all scores count)
+  - [ ] 6c. Match play (pods read from who played whom, forfeits), Ryder Cup, the Hackers Cup sheets
+  - [ ] 6d. The 2023 sheet (places and points only), the 2024 Championship head start, storm/rain-out finishes, and the
+        points comparison with the commissioner's standings
 - [ ] 7. Fixes from the trials
 - [ ] 8. Switch-over to official record
 

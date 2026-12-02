@@ -36,6 +36,9 @@ export default async function AdminPage() {
       <Link href="/admin/players" className="flex min-h-[44px] items-center rounded border px-4 font-semibold">
         Players
       </Link>
+      <Link href="/admin/import" className="flex min-h-[44px] items-center rounded border px-4 font-semibold">
+        Import past events
+      </Link>
       {((seasons ?? []) as { id: string; year: number }[]).map((s) => (
         <Link key={s.id} href={`/admin/seasons/${s.id}/points`} className="flex min-h-[44px] items-center rounded border px-4 font-semibold">
           {s.year} points &amp; finalize
