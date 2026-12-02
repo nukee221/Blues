@@ -151,9 +151,9 @@ commissioner picks captains and first pick, lineups in the app before the day, p
       no photos; drafts hidden; not indexed by search engines — migration 0037
 - [x] 4b. Spectator accounts: name + email on /watch/join (while Watch is on), email sign-in link like players; stars saved to
       the account (phone stars moved over once); player pages send them back to /watch; commissioner list + Remove — migration 0038
-- [ ] 5. Players without an email (needed before the past seasons): the commissioner adds a player by name only (handicap
-      optional); they show in results, standings and past events. When that person joins the app later, the commissioner adds
-      their email to the same player (or links the new sign-up to them), so their history stays theirs. No sign-in or emails until then
+- [x] 5. Players without an email (commissioner 2026-12-01): Admin > Players, email and index optional; listed as "No email
+      (can't sign in)"; they get no emails; when they join, the commissioner adds their email to the same player and they sign in
+      as usual, history theirs; a commissioner needs an email; emails stay unique — migration 0039
 - [ ] 6. Add the past seasons (2025 and 2026 events) and check the app's results and points against them
 - [ ] 7. Fixes from the trials
 - [ ] 8. Switch-over to official record

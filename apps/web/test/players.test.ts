@@ -65,6 +65,14 @@ describe('savePlayer', () => {
     await expect(savePlayer({ ...valid, handicapSource: 'x' as never })).resolves.toMatchObject({ ok: false, code: ACT.invalid });
     expect(adminClient.from).not.toHaveBeenCalled();
   });
+  it('adds a past player with no email and no index (0039)', async () => {
+    const r = await savePlayer({ ...valid, email: '' as never, handicapIndex: null });
+    expect(r).toEqual({ ok: true, data: { id: 'new-id' } });
+    expect(calls[0]).toMatchObject({ table: 'players', op: 'insert', arg: { name: 'Al', email: null, handicap_index: null } });
+  });
+  it('a commissioner must have an email', async () => {
+    await expect(savePlayer({ ...valid, email: null, isCommissioner: true })).resolves.toMatchObject({ ok: false, code: ACT.invalid });
+  });
   it('inserts a new player with lowercased email', async () => {
     const r = await savePlayer({ ...valid, email: 'Al@X.com' });
     expect(r).toEqual({ ok: true, data: { id: 'new-id' } });

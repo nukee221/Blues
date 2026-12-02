@@ -9,7 +9,7 @@ import { HANDICAP_SOURCES, playerSchema } from '@/lib/playerSchema';
 export type PlayerListItem = {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   handicap_index: number | null;
   handicap_source: (typeof HANDICAP_SOURCES)[number] | null;
   is_commissioner: boolean;
@@ -42,7 +42,7 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
       id: draft.id,
       name: draft.name,
       email: draft.email,
-      handicapIndex: draft.index.trim() === '' ? NaN : Number(draft.index),
+      handicapIndex: draft.index.trim() === '' ? null : Number(draft.index),
       handicapSource: draft.source,
       isCommissioner: draft.commissioner,
     });
@@ -108,14 +108,14 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
                 onClick={() => {
                   setErrors([]);
                   setDraft({
-                    id: p.id, name: p.name, email: p.email,
+                    id: p.id, name: p.name, email: p.email ?? '',
                     index: p.handicap_index === null ? '' : String(p.handicap_index),
                     source: p.handicap_source ?? 'GHIN', commissioner: p.is_commissioner,
                   });
                 }}
               >
                 <div className="font-semibold">{p.name}{p.is_commissioner && <span className="ml-2 text-sm text-green-700">Commissioner</span>}</div>
-                <div className="text-sm text-gray-600">{p.email} · {fmt(p.handicap_index)} {p.handicap_source ?? ''}</div>
+                <div className="text-sm text-gray-600">{p.email ?? <span className="font-semibold text-amber-800">No email (can’t sign in)</span>} · {fmt(p.handicap_index)} {p.handicap_source ?? ''}</div>
               </button>
             </li>
           ))}
@@ -128,10 +128,10 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
           <label className="block">Name
             <input className={field} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
           </label>
-          <label className="block">Email
+          <label className="block">Email <span className="text-sm font-normal text-gray-600">(optional: leave blank for a past player; add it when they join, and their history stays theirs)</span>
             <input className={field} type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
           </label>
-          <label className="block">Handicap index (negative = plus handicap)
+          <label className="block">Handicap index (negative = plus handicap; optional)
             <input className={field} inputMode="decimal" value={draft.index} onChange={(e) => setDraft({ ...draft, index: e.target.value })} />
           </label>
           <label className="block">Source

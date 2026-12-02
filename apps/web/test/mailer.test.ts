@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createFakeMailer, createResendMailer, getMailer } from '@/lib/mailer';
+import { createFakeMailer, createResendMailer, getMailer, skipNoAddress } from '@/lib/mailer';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -100,5 +100,15 @@ describe('getMailer', () => {
     vi.stubEnv('MAILER', '');
     vi.stubEnv('RESEND_API_KEY', 'real-key');
     expect('sent' in getMailer()).toBe(false);
+  });
+});
+
+describe('skipNoAddress', () => {
+  it('drops messages for players without an email', async () => {
+    const fake = createFakeMailer();
+    const m = skipNoAddress(fake);
+    await m.send({ to: null as never, subject: 'S', html: 'h' });
+    await m.sendBatch([{ to: 'a@x.test', subject: 'S', html: 'h' }, { to: '' , subject: 'S', html: 'h' }]);
+    expect(fake.sent.map((x) => x.to)).toEqual(['a@x.test']);
   });
 });

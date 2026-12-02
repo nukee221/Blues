@@ -56,6 +56,25 @@ export function createFakeMailer(): Mailer & { sent: MailMessage[] } {
  * (no silent non-delivery); elsewhere it falls back to the fake mailer with a warning.
  */
 export function getMailer(): Mailer {
+  return skipNoAddress(pickMailer());
+}
+
+/** Players added without an email (0039) get no mail: messages with no address are dropped. */
+export function skipNoAddress(m: Mailer): Mailer {
+  const has = (msg: MailMessage) => typeof msg.to === 'string' && msg.to.includes('@');
+  return {
+    ...m,
+    async send(msg) {
+      if (has(msg)) await m.send(msg);
+    },
+    async sendBatch(msgs) {
+      const list = msgs.filter(has);
+      if (list.length) await m.sendBatch(list);
+    },
+  };
+}
+
+function pickMailer(): Mailer {
   if (process.env.MAILER === 'fake') return createFakeMailer();
   const key = process.env.RESEND_API_KEY;
   if (!key || key === 'replace-me') {

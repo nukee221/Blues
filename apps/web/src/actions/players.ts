@@ -10,7 +10,7 @@ const AUDIT_COLS = 'id, name, email, handicap_index, handicap_source, is_commiss
 type PlayerAuditRow = {
   id: string;
   name: string;
-  email: string;
+  email: string | null;
   handicap_index: number | string | null;
   handicap_source: string | null;
   is_commissioner: boolean;
@@ -39,8 +39,9 @@ export async function savePlayer(input: PlayerInput): Promise<ActionResult<{ id:
     const fields = {
       name: p.name,
       email: p.email,
-      handicap_index: Math.round(p.handicapIndex * 10) / 10,
-      handicap_source: p.handicapSource,
+      handicap_index: p.handicapIndex === null ? null : Math.round(p.handicapIndex * 10) / 10,
+      // No index yet: no source either.
+      handicap_source: p.handicapIndex === null ? null : p.handicapSource,
       is_commissioner: p.isCommissioner,
     };
 
@@ -58,11 +59,13 @@ export async function savePlayer(input: PlayerInput): Promise<ActionResult<{ id:
         if (!count) throw new ActionError(ACT.lastCommissioner, 'Cannot remove the last commissioner');
       }
       const { error } = await admin.from('players').update(fields).eq('id', p.id);
+      if (error?.code === '23505') throw new ActionError(ACT.invalid, 'That email already belongs to another player');
       if (error) throw new Error(error.message);
       await audit(admin, actor.id, p.id, auditView(current as PlayerAuditRow), { ...auditView(fields), action: 'save_player' });
       return { id: p.id };
     }
     const { data, error } = await admin.from('players').insert(fields).select('id').single();
+    if (error?.code === '23505') throw new ActionError(ACT.invalid, 'That email already belongs to another player');
     if (error || !data) throw new Error(error?.message ?? 'Could not create player');
     await audit(admin, actor.id, data.id as string, null, { ...auditView(fields), action: 'create_player' });
     return { id: data.id as string };

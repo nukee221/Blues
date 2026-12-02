@@ -288,6 +288,13 @@ also sends to spectator emails. Callbacks (/auth/callback, /auth/confirm/complet
 `WatchAccountBar`, `/watch/join`; `useWatchFollows(account)` saves via `setSpectatorFollow` (src/actions/watch.ts).
 Sign-out form `next=/watch`. Admin: `SpectatorList` + `removeSpectator` (deletes the auth user). e2e spectator-account.spec.ts.
 
+**Batch 4 step 5 done:** 0039 players.email nullable + check (commissioner needs an email). playerSchema: email blank → null,
+handicapIndex nullable (no source without an index); savePlayer maps a duplicate email to a clear error. `getMailer()` wraps
+every mailer in `skipNoAddress` (no address → no send). PlayersAdmin shows "No email (can't sign in)". If that person had a
+spectator account with the same email, their next sign-in links the player (player first) and the spectator row is unused.
+Tests: players/mailer unit, supabase/tests/players_email.test.sql, e2e no-email-player.spec.ts (cleans up its players).
+Waiting: 0039 players without email.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
