@@ -103,10 +103,10 @@ describe('Squabbit import', () => {
   });
 
   it('a format that comes later is refused clearly', async () => {
-    const r = await previewSquabbit(csv().replace('Strokeplay', 'Matchplay'));
+    const r = await previewSquabbit(csv().replace('Strokeplay', 'Skins'));
     if (!r.ok) throw new Error(r.error);
     expect(r.data.supported).toBe(false);
-    expect(r.data.why).toMatch(/Matchplay/);
+    expect(r.data.why).toMatch(/Skins/);
   });
 
   it('a guest takes no points and the places behind move up', async () => {
@@ -141,4 +141,50 @@ describe('Squabbit import', () => {
     const pts = new Map(aw!.map((a) => [a.player_id, Number(a.points)]));
     expect([pts.get(known.id), pts.get(tp!.id), pts.get(np!.id)]).toEqual([500, 500, 300]);
   });
+  it('match play: every match saved (a halved one too), places and points from the Squabbit table, no rounds', async () => {
+    const fourth = `Fourth ${stamp}`;
+    const mp = [
+      '', `MP Test ${stamp},Mar 1  2026`, '', 'Players', 'Name,Handicap,Role', `${known.name},10.0,Player`, `${newName},Not set,Player`, `${thirdName},5.0,Player`, `${fourth},5.0,Player`, '',
+      'Matchplay', 'Player,Round 1,Round 2,Total', `${known.name},W,W,2`, `${thirdName},W,L,1`, `${newName},L,AS,0.5`, `${fourth},L,AS,0.5`, '', '',
+      ...[1, 2].flatMap((rn) => [
+        `Round ${rn}`, '', '', `${course},Mar ${rn}  2026 3:00 PM`, header, `S.I.,,,${line(SI)}`, `Par,,,${line(PAR)}`,
+        ...(rn === 1 ? [known.name, newName, thirdName, fourth] : [known.name, thirdName, newName, fourth]).flatMap((n) => card(n, '10.0', [])), '', '',
+      ]),
+    ].join('\n');
+    const pv = await previewSquabbit(mp);
+    if (!pv.ok) throw new Error(pv.error);
+    expect(pv.data).toMatchObject({ kind: 'match', supported: true });
+    expect(pv.data.plan).toMatch(/^Match play: 4 matches/);
+    const ids = Object.fromEntries(pv.data.people.map((p) => [p.csvName, p.suggestion?.id ?? 'new']));
+    const r = await importSquabbit({ csv: mp, seasonId, eventType: 'regular', names: ids });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.data).toMatchObject({ final: true, matches: 4 });
+    const { data: ev } = await admin.from('events').select('format, status, source, played_on').eq('id', r.data.eventId).single();
+    expect(ev).toEqual({ format: 'match_play', status: 'final', source: 'squabbit', played_on: '2026-03-01' });
+    expect((await admin.from('rounds').select('id').eq('event_id', r.data.eventId)).data).toEqual([]);
+    const { data: ms } = await admin.from('match_results').select('round_number, winner, halved, played_on').eq('event_id', r.data.eventId).order('round_number');
+    expect(ms!.map((m) => [m.round_number, m.winner === known.id, m.halved])).toEqual([[1, true, false], [1, false, false], [2, true, false], [2, false, true]]);
+    const { data: aw } = await admin.from('points_awards').select('player_id, points').eq('event_id', r.data.eventId);
+    expect(aw!.map((a) => Number(a.points)).sort((a, b) => b - a)).toEqual([500, 300, 162.5, 162.5]);
+    expect(aw!.find((a) => a.player_id === known.id)!.points).toBe(500);
+  });
+
+  it('a team cup from a typed-in sheet: two teams, the score, 150 for the winners and 50 for the losers', async () => {
+    const sheet = { title: `Cup Test ${stamp}`, date: '2026-09-13', teams: [{ name: 'Blue', score: 11.5, players: `${known.name}, ${newName}` }, { name: 'Red', score: 8.5, players: `${thirdName}\nFourth ${stamp}` }] };
+    const pv = await previewSquabbit('', sheet);
+    if (!pv.ok) throw new Error(pv.error);
+    expect(pv.data).toMatchObject({ kind: 'cup', supported: true });
+    // Earlier tests added some names twice: the matcher leaves those for the commissioner, so pick one here.
+    const pickId = (n: string) => pv.data.people.find((p) => p.csvName === n)!.suggestion?.id ?? pv.data.roster.find((x) => x.name === n)!.id;
+    const r = await importSquabbit({ sheet, seasonId, eventType: 'regular', names: Object.fromEntries(pv.data.people.map((p) => [p.csvName, pickId(p.csvName)])) });
+    if (!r.ok) throw new Error(r.error);
+    const { data: ev } = await admin.from('events').select('format, status, source, played_on').eq('id', r.data.eventId).single();
+    expect(ev).toEqual({ format: 'ryder_cup', status: 'final', source: 'sheet', played_on: '2026-09-13' });
+    const { data: teams } = await admin.from('teams').select('name, score').eq('event_id', r.data.eventId).order('sort_order');
+    expect(teams!.map((t) => [t.name, Number(t.score)])).toEqual([['Blue', 11.5], ['Red', 8.5]]);
+    const { data: aw } = await admin.from('points_awards').select('player_id, points').eq('event_id', r.data.eventId);
+    expect(aw!.find((a) => a.player_id === known.id)!.points).toBe(150);
+    expect(aw!.map((a) => Number(a.points)).sort((a, b) => b - a)).toEqual([150, 150, 50, 50]);
+  });
+
 });

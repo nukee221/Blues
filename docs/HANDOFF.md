@@ -326,6 +326,16 @@ setPlaySuspended, withdrawPlayer (chat only), addMakeupGroup (new code, emailed)
 `src/lib/eventChangeCore.ts`. UI: Rain / storm, Make-up group, Withdraw a player in "Changes & weather"; leaderboard banners;
 tee sheet shows make-up groups. Tests: roundHoles unit, weatherChanges.int, supabase/tests/weather.test.sql, e2e weather.spec.ts.
 
+**Batch 4 step 6c done:** 0044 match_results (one row per imported match: round, stage pod/playoff, pod, players,
+winner/halved/forfeit, day, course; players read, service role writes), teams.score, events.played_on.
+`src/lib/squabbitMatches.ts` (matchesOf: cards pair in order per group, leftover W/L paired as forfeits, a blank/blank
+match decided from the table total; playoffStart; podsOf), `src/lib/teamCup.ts` (CupSheet, cupEvent, cupAwards).
+importSquabbit: kindOf 'match' | 'cup' | 'stroke'; importResults (no rounds; points from individualPlacings of the
+Matchplay table, or 150/50 by cup score); previewSquabbit(csv, sheet?) and importSquabbit({ sheet, cupScores, cupPoints }).
+Import page: "Team cup sheet". Event page: `ImportedResults` (cup score and teams; match play places and matches).
+Checked on the real files (local only): all five match play events match the standings exactly.
+Tests: squabbitMatches unit, importSquabbit.int (match play, sheet), supabase/tests/past_matches.test.sql, e2e import-cups.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

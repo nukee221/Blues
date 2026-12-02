@@ -77,3 +77,31 @@ handicaps on the cards, and team totals from the players' values:
 ## Formats the app needs for the import
 2-man scramble and alternate shot (one ball per team) for stroke events; team quota and LIV-style "all scores
 count" (sums of the players' existing scores); starting strokes per player (2024 Season Championship).
+
+## Hackers Cups for the "Team cup sheet" import (read from the commissioner's sheets)
+Points: winning team 150, losing team 50. Paste each team's players into the sheet form.
+- **Hackers Cup (2022 test event, counts in the 2023 season):** Blue 11.5 – Red 4.5.
+  Blue: Shannon Hagarty, Walter King, Matt Bowen, Don Bowen, Jake Renzi, Ian Wagner, Zach Gruman, Jared Widner.
+  Red: Stephen Bonuchi, Jessie Mitchell, Adam Kim, Will Bowen, Tim Smith, Travis Widner, Sean Kenny, Josh Almond.
+- **23 Hacker Cup (2023 season, no sheet; teams from the 2023 points sheet, score unknown: list the winners first).**
+  Winners (150): Matt Bowen, Stephen Bonuchi, Walter King, Jake Renzi, Matt Brittain, Timothy Smith, Michael Morgana,
+  Josh Almond, Will Bowen, Terry Gaspich. Losers (50): Zach Gruman, Shannon Hagarty, Jared Widner, Ian Wagner,
+  Sean Kenny, Travis Widner, Dave Edwards, Jessie Mitchell, Adam Kim, Payton Brown.
+- **2024 Hacker's Cup:** Blue 10.5 – Red 9.5.
+  Blue: Shannon Hagarty, Adam Kim, Jessie Mitchell, Jake Renzi, Walter King, Wayne O'Bannon, Ryan Johnson, Jeremy Smith,
+  Sean Kenny, Matt Brittain. Red: Stephen Bonuchi, Tim Smith, Zach Gruman, Travis Widner, Matt Bowen, Don Bowen,
+  Ian Wagner, Dave Edwards, Will Bowen, Josh Almond.
+- **2025 Hackers Cup:** Red 12.5 – Blue 11.5.
+  Blue: Ryan Johnson, Dave Edwards, Jessie Mitchell, Seth Runion, Richard Ramhold, Mike Morgana, Wayne O'Bannon,
+  Terry Gaspich, Sean Kenny, Stephen Bonuchi, Jake Renzi, Josh Almond. Red: Matt Brittain, Jake Blackburn, Walter King,
+  Shannon Hagarty, Donald Ramhold, Tim Smith, Zach Gruman, Matthew Cox, Silas Beasinger, Jeff Wolstenholme,
+  Travis Widner, Ian Wagner.
+- **2026 Hackers Cup Ryder Cup:** import the Squabbit file and enter the real score, Blue 11.5 – Red 8.5.
+
+## Match play (step 6c, checked)
+Points follow Squabbit's Matchplay table order (equal totals share the average): 2024 Match Madness, Fall Match Play
+(Sep 2024, 2025 season), 2025 Spring, Fall Match Play (Aug 2025, 2026 season) and 2026 Spring all match the standings.
+
+## For step 6d (seen in the 2026 standings)
+- Nov 8 2-Man 4-Club Shamble: the standings show 800 and 490 (the 500 table gives 500 and 245).
+- Aug 2 Livin On A Prayer: two numbers per player (e.g. 330, 100).

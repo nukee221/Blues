@@ -20,6 +20,8 @@ type EventIn = {
   format: string | null;
   /** 0042: set when the event is cancelled. */
   cancelled_at?: string | null;
+  /** 0044: the day of an imported event without rounds (match play, team cups). */
+  played_on?: string | null;
   rounds: { play_date: string | null; tees?: unknown; cancelled_at?: string | null; change_note?: string | null }[];
 };
 
@@ -57,8 +59,8 @@ export function buildEventRows(events: EventIn[], seasonYear: number): { upcomin
   const rows = events
     .filter((e) => e.status !== 'draft')
     .map((e) => {
-      const dates = e.rounds.map((r) => r.play_date).filter((d): d is string => !!d).sort();
-      const stroke = e.format !== 'match_play';
+      const dates = [...e.rounds.map((r) => r.play_date), e.played_on ?? null].filter((d): d is string => !!d).sort();
+      const stroke = e.format !== 'match_play' && e.format !== 'ryder_cup';
       return {
         id: e.id,
         name: e.name,
@@ -68,7 +70,7 @@ export function buildEventRows(events: EventIn[], seasonYear: number): { upcomin
         date: dates[0] ?? null,
         // Like the poster: courses are announced with the dates, so they show only once dated.
         courses: dates.length ? coursesInOrder(e.rounds) : [],
-        detail: stroke ? `${e.rounds.length * 18} holes` : 'Match play',
+        detail: stroke ? `${e.rounds.length * 18} holes` : e.format === 'ryder_cup' ? 'Ryder Cup' : 'Match play',
         defending: defendingChampion(e.name, seasonYear),
         change: e.cancelled_at ? ('Cancelled' as const) : e.rounds.some((r) => !r.cancelled_at && !r.play_date && (r.change_note ?? '').startsWith('Postponed')) ? ('Postponed' as const) : null,
       };

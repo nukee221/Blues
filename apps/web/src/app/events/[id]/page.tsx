@@ -15,6 +15,7 @@ import { championshipQualifiers } from '@/lib/championship';
 import { formatDistance, roundLeaders } from '@/lib/closestPin';
 import PartnerPicker from '@/components/PartnerPicker';
 import { bracketRoundIds } from '@/lib/bracketRounds';
+import ImportedResults from '@/components/ImportedResults';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,7 +28,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, ctp_holes, cancelled_at, change_note, tees(name, courses(name))), cancelled_at, cancel_reason, notice')
+    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, ctp_holes, cancelled_at, change_note, tees(name, courses(name))), cancelled_at, cancel_reason, notice, source, played_on')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -86,7 +87,9 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   // Per-match rounds (one per bracket match) are shown on the bracket page, not here.
   const matchRounds = event.format === 'match_play' ? await bracketRoundIds(supabase, id) : new Set<string>();
   const rounds = [...event.rounds].filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
-  const dates = rounds.map((r) => r.play_date).filter((d): d is string => !!d).sort();
+  // Imported match play and team cups (6c) have no rounds: their day is events.played_on, their results shown below.
+  const pastResults = !!event.source && (event.format === 'match_play' || event.format === 'ryder_cup');
+  const dates = [...rounds.map((r) => r.play_date), pastResults ? (event.played_on as string | null) : null].filter((d): d is string => !!d).sort();
   const courses = coursesInOrder(rounds);
   // Two- and three-day events can move courses: then list each round's day and course.
   const schedule = rounds.map((r) => ({
@@ -111,10 +114,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       ? []
       : ([
           ['Date', uniqueDates.length ? uniqueDates.map(formatDayDate).join(' & ') : 'TBA'],
-          ['Course', courses[0] ?? 'TBA'],
+          ...(pastResults && !courses[0] ? [] : ([['Course', courses[0] ?? 'TBA']] as [string, string][])),
         ] as [string, string][])),
-    ['Format', event.format === 'match_play' ? 'Match play' : `${rounds.length * 18} holes, stroke`],
-    ['Register by', event.registration_deadline ? formatCentral(event.registration_deadline) : 'No deadline'],
+    ['Format', event.format === 'match_play' ? 'Match play' : event.format === 'ryder_cup' ? 'Ryder Cup' : `${rounds.length * 18} holes, stroke`],
+    ...(pastResults ? [] : ([['Register by', event.registration_deadline ? formatCentral(event.registration_deadline) : 'No deadline']] as [string, string][])),
   ];
 
   return (
@@ -192,16 +195,17 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
       <ClubRuleNote limit={event.club_limit} />
 
-      {event.format === 'match_play' && (
+      {event.format === 'match_play' && !pastResults && (
         <p className="text-sm text-silver-300">Top {advanceCount(ids.length)} advance (8 at 16+ players)</p>
       )}
+      {pastResults && <ImportedResults supabase={supabase} eventId={event.id} format={event.format as 'match_play' | 'ryder_cup'} />}
 
       {champ && (
         <p className="text-sm text-silver-300">Season Championship{event.rounds?.length ? `: ${event.rounds.length * 18} holes` : ''}, {event.handicap_mode === 'net' ? 'net' : 'gross'}. The top 8 in season points (ties at 8th included) can sign up; a commissioner can add others. A tie for 1st goes to a playoff.</p>
       )}
       {playoffWinner && <p className="font-semibold text-gold-400">🏆 {playoffWinner} won the playoff for 1st</p>}
 
-      <div className="space-y-3">
+      <div className={`space-y-3 ${pastResults ? 'hidden' : ''}`}>
         {open && champ && !isRegistered && myWait === 0 && !qualified ? (
           <p className="text-center text-sm font-semibold text-silver-300">You’re not in the top 8 in season points yet. Ask a commissioner if you should be added.</p>
         ) : open ? (
@@ -275,7 +279,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         </section>
       )}
 
-      <section aria-labelledby="field">
+      <section aria-labelledby="field" className={pastResults ? 'hidden' : undefined}>
         <h2 id="field" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">
           <span>Registered</span>
           <span className="display text-2xl tracking-normal text-white">{field.length}{limit !== null && <span className="text-silver-400"> / {limit}</span>}</span>

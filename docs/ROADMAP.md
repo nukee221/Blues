@@ -161,7 +161,9 @@ commissioner picks captains and first pick, lineups in the app before the day, p
   - [x] 6b. Team formats (best ball, shamble, 2-man scramble, alternate shot, team quota, LIV all-scores-count) and individual
         Stableford; guests (no season points, places behind move up); finishing order: the app's scoring or Squabbit's results
         (rain-outs, storms, penalties, the 2024 head start) — migration 0041
-  - [ ] 6c. Match play (pods read from who played whom, forfeits), Ryder Cup, the Hackers Cup sheets
+  - [x] 6c. Match play (every match kept: pods read from who played whom, playoffs, forfeits; places and points from
+        Squabbit's table, as the standings had them), team cups (Squabbit's Ryder Cup file with the real score, or a
+        Hackers Cup typed in from the score sheet; 150 winners / 50 losers) — migration 0044
   - [ ] 6d. The 2023 sheet (places and points only), the 2024 Championship head start, storm/rain-out finishes, and the
         points comparison with the commissioner's standings
 - [x] 7. Real-world changes (commissioner 2026-12-02: "all the real world stuff that could happen")

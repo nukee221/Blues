@@ -12,7 +12,7 @@ export default async function EventsPage() {
   // User-scoped client: RLS hides draft events.
   const supabase = await createServerClient();
   const [{ data: events }, { data: seasons }] = await Promise.all([
-    supabase.from('events').select('id, name, format, status, season_id, cancelled_at, rounds(play_date, cancelled_at, change_note, tees(courses(name)))'),
+    supabase.from('events').select('id, name, format, status, season_id, cancelled_at, played_on, rounds(play_date, cancelled_at, change_note, tees(courses(name)))'),
     supabase.from('seasons').select('id, year'),
   ]);
   const season = pickCurrentSeason((seasons ?? []) as { id: string; year: number }[]);
