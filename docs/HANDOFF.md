@@ -275,6 +275,13 @@ scorecard.ts (scorer device, unsigned card, a ctp hole, a player in the group); 
 individual stroke events only, logs changes) + `FlightsAdmin` on the admin event page. RoundLeaderboard/EventLeaderboard.flights
 (empty for teams); `FlightTabs` in Live.tsx/EventLive.tsx; flight letter in the event page field list. Tests: flights unit,
 supabase/tests/flights.test.sql, e2e flights.spec.ts. 
+**Batch 4 step 4 done:** 0037 site_settings (one row; public_watch, service role only). `src/lib/watch.ts` watchOpen.
+`getWatchRound`/`getWatchEvent` (leaderboard.ts) and `getWatchStandings` (points.ts) check it and read with the service
+role (photoVersion 0). Pages `/watch`, `/watch/[id]` (Live/EventLive with `watch`: poll only, ☆ via
+`src/lib/watchFollows.ts` localStorage), `/watch/[id]/tee-sheet` (shared `src/components/TeeSheetView.tsx`),
+`/watch/standings` (StandingsTable `watch`: no links). `/watch` public in publicPaths; noindex metadata. `setPublicWatch`
+(src/actions/watch.ts) + `WatchSwitch` on /admin. e2e watch.spec.ts. Waiting: 0037 spectators.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

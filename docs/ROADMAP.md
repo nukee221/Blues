@@ -146,7 +146,10 @@ commissioner picks captains and first pick, lineups in the app before the day, p
 - [x] 3. Flights (commissioner 2026-12-02): the commissioner places each player in A–D on the admin event page (individual
       stroke-play events); round and Total leaderboards get All / Flight A / B tabs, placed within the flight, same gross/net as the
       event; season points still from the overall finish — migration 0036
-- [ ] 4. Spectators
+- [x] 4. Spectators, public pages (commissioner 2026-12-02): /watch, no sign-in, on only while a commissioner switches it on
+      (Admin > Spectators): live leaderboards (rounds, Total, flights), tee sheets, season standings; stars kept on the phone;
+      no photos; drafts hidden; not indexed by search engines — migration 0037
+- [ ] 4b. Spectator accounts (email sign-up, can't play or score; follows saved to the account)
 - [ ] 5. Players without an email (needed before the past seasons): the commissioner adds a player by name only (handicap
       optional); they show in results, standings and past events. When that person joins the app later, the commissioner adds
       their email to the same player (or links the new sign-up to them), so their history stays theirs. No sign-in or emails until then

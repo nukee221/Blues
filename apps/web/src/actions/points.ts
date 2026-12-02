@@ -1,4 +1,5 @@
 'use server';
+import { watchOpen } from '@/lib/watch';
 import { podium, postAuto } from '@/lib/chatPosts';
 import { z } from 'zod';
 import { round2, seasonStandings, type Award, type StandingsRow } from '@hgt/scoring';
@@ -199,11 +200,21 @@ export type StandingsEntry = Omit<StandingsRow, 'byEvent'> & {
  * finalized again). Position ties share; the top 8 (ties at 8th included) qualify for the
  * Season Championship. byEvent is in event date order (first round's play date).
  */
+/** Public Watch pages (no sign-in): the season standings, only while the Watch pages are switched on. */
+export async function getWatchStandings(seasonId: string): Promise<ActionResult<StandingsEntry[]>> {
+  if (!(await watchOpen())) return { ok: false, code: ACT.notFound, error: 'Not found' };
+  return standingsWith(createAdminClient() as unknown as Awaited<ReturnType<typeof createServerClient>>, seasonId);
+}
+
 export async function getStandings(seasonId: string): Promise<ActionResult<StandingsEntry[]>> {
   await requireUser();
+  return standingsWith(await createServerClient(), seasonId);
+}
+
+/** Standings read with `supabase`: the user's client, or the service role for the public Watch pages (final events only). */
+async function standingsWith(supabase: Awaited<ReturnType<typeof createServerClient>>, seasonId: string): Promise<ActionResult<StandingsEntry[]>> {
   return toResult(async () => {
     const sid = uuid.parse(seasonId);
-    const supabase = await createServerClient();
     const { data: events, error: eErr } = await supabase
       .from('events')
       .select('id, name, status, created_at')

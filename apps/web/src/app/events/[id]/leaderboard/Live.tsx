@@ -6,16 +6,17 @@ import FollowingStrip from '@/components/FollowingStrip';
 import FlightTabs from '@/components/FlightTabs';
 import { flightRows } from '@/lib/flights';
 import { isFollowed } from '@/lib/followStrip';
+import { useWatchFollows } from '@/lib/watchFollows';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
-import { getRoundLeaderboard, type RoundLeaderboard } from '@/actions/leaderboard';
+import { getRoundLeaderboard, getWatchRound, type RoundLeaderboard } from '@/actions/leaderboard';
 import { formatPos, formatThru, formatToPar } from '@/lib/leaderboardFormat';
 import { throttle } from '@/lib/throttle';
 
 const THROTTLE_MS = 2000; // at most one re-query per 2 s
 const POLL_MS = 20_000; // fallback when realtime is unavailable
 
-export default function Live({ roundId, initial }: { roundId: string; initial: RoundLeaderboard }) {
+export default function Live({ roundId, initial, watch = false }: { roundId: string; initial: RoundLeaderboard; /** Public Watch page: no sign-in, polls, stars kept on the phone. */ watch?: boolean }) {
   const [board, setBoard] = useState(initial);
   const [flight, setFlight] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -29,7 +30,7 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
       if (inflight.current) return;
       inflight.current = true;
       try {
-        const r = await getRoundLeaderboard(roundId);
+        const r = await (watch ? getWatchRound : getRoundLeaderboard)(roundId);
         if (!alive) return;
         if (r.ok) {
           setBoard(r.data);
@@ -42,9 +43,10 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
       }
     }
     const throttled = throttle(() => void refresh(), THROTTLE_MS);
-    const supabase = createBrowserClient();
+    // Signed-out spectators have no realtime access: the poll keeps their board fresh.
+    const supabase = watch ? null : createBrowserClient();
     const channel = supabase
-      .channel(`leaderboard-${roundId}`)
+      ?.channel(`leaderboard-${roundId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'scores' }, () => throttled.call())
       .subscribe();
     const poll = setInterval(() => throttled.call(), POLL_MS);
@@ -52,9 +54,9 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
       alive = false;
       throttled.cancel();
       clearInterval(poll);
-      void supabase.removeChannel(channel);
+      if (supabase && channel) void supabase.removeChannel(channel);
     };
-  }, [roundId]);
+  }, [roundId, watch]);
 
   const { mode } = board;
   // A flight shows only its players, placed among themselves (no play-in cut line).
@@ -67,7 +69,8 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
   const quota = board.scoring === 'quota';
   const shamble = board.scoring === 'shamble';
   const sf = board.scoring === 'stableford' || quota || shamble;
-  const followSet = new Set(board.following ?? []);
+  const watchFollows = useWatchFollows();
+  const followSet = new Set(watch ? watchFollows.ids : (board.following ?? []));
   const scoreText = (r: (typeof rows)[number]) => (r.thru === 0 ? '-' : quota ? signed(r.points ?? 0) : sf ? String(r.points) : formatToPar(r.toPar));
   const followed = rows.filter((r) => !r.withdrawn && isFollowed(r, followSet));
   const tapHint = board.parPoints != null && rows.some((r) => r.holePoints && r.thru > 0);
@@ -96,6 +99,7 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
               <th className="whitespace-nowrap px-1.5 py-2 text-right">{quota ? '+/−' : sf ? 'Pts' : teams ? 'To par' : net ? 'Net' : 'To par'}</th>
               {!shamble && <th className="px-1.5 py-2 text-right">{teams ? 'Score' : 'Gross'}</th>}
               <th className="w-6 px-1 py-2 text-center"><span className="sr-only">Signed</span></th>
+                {watch && <th className="w-11 px-1 py-2 text-center"><span className="sr-only">Follow</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -147,10 +151,20 @@ export default function Live({ roundId, initial }: { roundId: string; initial: R
                   <td className={`px-1.5 py-3 text-right text-lg font-bold tabular-nums ${r.thru > 0 && !sf && r.toPar < 0 ? 'text-gold-400' : 'text-white'}`}>{r.thru === 0 ? '-' : quota ? signed(r.points ?? 0) : sf ? r.points : formatToPar(r.toPar)}</td>
                   {!shamble && <td className="px-1.5 py-3 text-right tabular-nums text-silver-300">{r.thru === 0 ? '-' : r.gross}</td>}
                   <td className="w-6 px-1 py-3 text-center font-bold text-gold-400" aria-label={r.signed ? 'Card signed' : undefined}>{r.signed ? '✓' : ''}</td>
+                  {watch && (
+                    <td className="w-11 px-1 py-1 text-center">
+                      {!r.members && (
+                        <button type="button" onClick={() => watchFollows.toggle(r.playerId)} aria-pressed={followSet.has(r.playerId)} aria-label={`${followSet.has(r.playerId) ? 'Unfollow' : 'Follow'} ${r.name}`}
+                          className={`h-11 w-10 text-2xl ${followSet.has(r.playerId) ? 'text-gold-400' : 'text-silver-400'}`}>
+                          {followSet.has(r.playerId) ? '★' : '☆'}
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
                 {open === r.playerId && r.holePoints && board.parPoints != null && (
                   <tr className="border-b border-white/10 bg-navy-900">
-                    <td colSpan={6}>
+                    <td colSpan={watch ? 7 : 6}>
                       <HolePointsGrid holePoints={r.holePoints} parPoints={board.parPoints} label={r.name} />
                     </td>
                   </tr>

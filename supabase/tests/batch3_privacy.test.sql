@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(14);
 
 insert into auth.users (id, aud, role, email) values
   ('00000000-0000-0000-0000-00000000b3a1', 'authenticated', 'authenticated', 'b3-a@example.test'),
@@ -40,6 +40,8 @@ select throws_ok($$ insert into public.follows (follower_id, followee_id) values
 select throws_ok($$ insert into public.ryder_picks (event_id, player_id, team, pick_no) values ('40000000-0000-0000-0000-00000000b301', '10000000-0000-0000-0000-00000000b3a1', 'red', 1) $$, '42501', null, 'player cannot make draft picks directly');
 
 select throws_ok($$ select * from public.ctp_marks $$, '42501', null, 'player cannot read or change closest-to-the-pin marks directly');
+
+select throws_ok($$ update public.site_settings set public_watch = true $$, '42501', null, 'player cannot switch the spectator pages');
 
 -- Not signed in.
 reset role;

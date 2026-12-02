@@ -1,4 +1,5 @@
 'use server';
+import { watchOpen } from '@/lib/watch';
 import { z } from 'zod';
 import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, advanceCount, playInCut, quotaLeaderboard, stablefordLeaderboard, type LeaderboardRow, type StablefordTable } from '@hgt/scoring';
 import { playInCards } from '@/lib/playIn';
@@ -264,6 +265,28 @@ async function eventBoardWith(supabase: Db, eventId: string, viewerId: string | 
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
     return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring), following: viewerId ? await followingOf(supabase, viewerId) : [], flights: scoring === 'best_ball' || scoring === 'shamble' ? {} : await flightsOf(supabase, id) };
   });
+}
+
+/** Public Watch pages (no sign-in, switched on by a commissioner): a round board; drafts are not found. */
+export async function getWatchRound(roundId: string): Promise<ActionResult<RoundLeaderboard>> {
+  const nf = { ok: false as const, code: ACT.notFound, error: 'Not found' };
+  if (!(await watchOpen())) return nf;
+  const admin = createAdminClient() as unknown as Db;
+  const id = uuid.safeParse(roundId);
+  if (!id.success) return nf;
+  const { data: r } = await admin.from('rounds').select('event_id, events(status)').eq('id', id.data).maybeSingle();
+  const status = (r?.events as unknown as { status: string } | null)?.status;
+  if (!r || !status || status === 'draft') return nf;
+  // Profile photos stay for signed-in players: spectators see initials.
+  const r2 = await roundBoard(admin, id.data, null);
+  return r2.ok ? { ...r2, data: { ...r2.data, rows: r2.data.rows.map((x) => ({ ...x, photoVersion: 0 })) } } : r2;
+}
+
+/** Public Watch pages: the whole-event (Total) board. */
+export async function getWatchEvent(eventId: string): Promise<ActionResult<EventLeaderboard>> {
+  if (!(await watchOpen())) return { ok: false, code: ACT.notFound, error: 'Not found' };
+  const r = await eventBoardWith(createAdminClient() as unknown as Db, eventId, null);
+  return r.ok ? { ...r, data: { ...r.data, rows: r.data.rows.map((x) => ({ ...x, photoVersion: 0 })) } } : r;
 }
 
 export type TvBoard =

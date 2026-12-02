@@ -23,7 +23,7 @@ const PLAYER = 'sticky left-12 z-[1] w-52 min-w-52 max-w-52 bg-inherit px-2 shad
  * under the last qualifier (8th, or everyone tied at 8th). The viewer's own row is highlighted;
  * each name opens the player's per-event breakdown.
  */
-export default function StandingsTable({ rows, me, seasonId }: { rows: StandingsEntry[]; me: string; seasonId?: string }) {
+export default function StandingsTable({ rows, me, seasonId, watch = false }: { rows: StandingsEntry[]; me: string | null; seasonId?: string; /** Spectators: no player pages, no photos. */ watch?: boolean }) {
   if (rows.length === 0) return <p className="text-silver-300">No points awarded yet this season.</p>;
   const lastQualified = rows.reduce((at, r, i) => (r.qualified ? i : at), -1);
   const q = seasonId ? `?season=${seasonId}` : '';
@@ -61,12 +61,25 @@ export default function StandingsTable({ rows, me, seasonId }: { rows: Standings
                     <span className={r.qualified ? 'text-gold-grad' : 'text-silver-300'}>{formatPos(r.position, r.tied)}</span>
                   </td>
                   <td className={PLAYER}>
+                    {watch ? (
+                      <div className="flex min-h-[44px] items-center gap-2.5 py-1.5">
+                      <Avatar playerId={r.playerId} name={r.name} photoVersion={watch ? 0 : r.photoVersion} size={36} />
+                      <span className="min-w-0">
+                        <span data-name className="block truncate font-semibold text-white underline-offset-2 group-hover:underline">{r.name}</span>
+                        <span className="flex items-center gap-1.5 text-xs font-normal tabular-nums text-silver-400">
+                          <span data-index title="Handicap index">{formatHandicap(r.handicapIndex)}</span>
+                          {r.homeClub && <span className="truncate">· {r.homeClub}</span>}
+                          {mine && <span className="shrink-0 rounded bg-gold-400 px-1.5 font-bold text-navy-950">You</span>}
+                        </span>
+                      </span>
+                      </div>
+                    ) : (
                     <Link
                       href={`/standings/${r.playerId}${q}`}
                       aria-label={r.name}
                       className="group flex min-h-[44px] items-center gap-2.5 py-1.5"
                     >
-                      <Avatar playerId={r.playerId} name={r.name} photoVersion={r.photoVersion} size={36} />
+                      <Avatar playerId={r.playerId} name={r.name} photoVersion={watch ? 0 : r.photoVersion} size={36} />
                       <span className="min-w-0">
                         <span data-name className="block truncate font-semibold text-white underline-offset-2 group-hover:underline">{r.name}</span>
                         <span className="flex items-center gap-1.5 text-xs font-normal tabular-nums text-silver-400">
@@ -76,6 +89,7 @@ export default function StandingsTable({ rows, me, seasonId }: { rows: Standings
                         </span>
                       </span>
                     </Link>
+                    )}
                   </td>
                   <td className="px-3 text-right text-lg font-bold tabular-nums text-white">{formatPoints(r.total)}</td>
                   {events.map((e) => {

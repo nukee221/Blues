@@ -31,12 +31,13 @@ test('readable text: every page, reached by tapping in from a dark page, has no 
   await admin.from('registrations').update({ flight: 'A' }).eq('event_id', ev!.id).eq('player_id', players![0]!.id);
   await admin.from('rounds').update({ ctp_holes: [1] }).eq('id', rd!.id);
   await admin.from('ctp_marks').insert({ group_id: g!.id, hole: 1, player_id: players![0]!.id, inches: 100 });
+  await admin.from('site_settings').update({ public_watch: true }).eq('id', 1);
   await admin.from('tv_links').insert({ event_id: ev!.id, token: 'sweepTvToken_abcdefghij' });
   const urls = ['/', '/chat', '/events', `/events/${ev!.id}`, `/events/${ev!.id}/leaderboard`, `/events/${ev!.id}/tee-sheet`, `/events/${mp!.id}/bracket`,
     '/standings', `/standings/${players![0]!.id}`, '/me', '/me/pin', '/enter-code', '/c', '/c/SWP234', '/forbidden',
     '/admin', '/admin/events', '/admin/events/new', `/admin/events/${ev!.id}`, `/admin/events/${mp!.id}/bracket`, `/admin/events/${ev!.id}/rounds/${rd!.id}`, `/admin/events/${ev!.id}/teams`,
     `/admin/cards/${g!.id}`, '/admin/players', '/admin/courses', `/admin/courses/${tee!.course_id}`, `/admin/seasons/${season!.id}/points`,
-    `/events/${pd!.id}/pods`, `/admin/events/${pd!.id}/pods`, `/admin/events/${ev!.id}/rounds/${rd!.id}/scores`, `/admin/events/${ev!.id}/rounds/${rd!.id}/print`, `/events/${rc!.id}/draft`, `/events/${rc!.id}/lineups`, `/events/${rc!.id}/ryder`, '/tv/sweepTvToken_abcdefghij', `/events/${champ!.id}`, `/admin/events/${champ!.id}`];
+    `/events/${pd!.id}/pods`, `/admin/events/${pd!.id}/pods`, `/admin/events/${ev!.id}/rounds/${rd!.id}/scores`, `/admin/events/${ev!.id}/rounds/${rd!.id}/print`, `/events/${rc!.id}/draft`, `/events/${rc!.id}/lineups`, `/events/${rc!.id}/ryder`, '/tv/sweepTvToken_abcdefghij', `/events/${champ!.id}`, `/admin/events/${champ!.id}`, '/watch', `/watch/${ev!.id}`, `/watch/${ev!.id}/tee-sheet`, '/watch/standings'];
 
   const page = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   const check = () => page.evaluate(() => {

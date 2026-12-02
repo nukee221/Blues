@@ -2,7 +2,7 @@
  * Screens already restyled in the poster look: they draw straight on the dark background. Every
  * other screen still sits on a light card until it is restyled (roadmap step 13).
  */
-const DARK: RegExp[] = [/^\/$/, /^\/login$/, /^\/standings$/, /^\/me$/, /^\/events$/, /^\/tv\/[^/]+$/, /^\/chat$/, /^\/events\/[^/]+$/, /^\/events\/[^/]+\/tee-sheet$/, /^\/events\/[^/]+\/leaderboard$/, /^\/events\/[^/]+\/bracket$/, /^\/events\/[^/]+\/pods$/, /^\/events\/[^/]+\/draft$/, /^\/events\/[^/]+\/lineups$/, /^\/events\/[^/]+\/ryder$/, /^\/c$/, /^\/c\/[^/]+$/];
+const DARK: RegExp[] = [/^\/$/, /^\/login$/, /^\/standings$/, /^\/me$/, /^\/events$/, /^\/tv\/[^/]+$/, /^\/chat$/, /^\/events\/[^/]+$/, /^\/events\/[^/]+\/tee-sheet$/, /^\/events\/[^/]+\/leaderboard$/, /^\/events\/[^/]+\/bracket$/, /^\/events\/[^/]+\/pods$/, /^\/events\/[^/]+\/draft$/, /^\/events\/[^/]+\/lineups$/, /^\/events\/[^/]+\/ryder$/, /^\/c$/, /^\/c\/[^/]+$/, /^\/watch(\/.*)?$/];
 
 export function isDarkPage(path: string): boolean {
   const p = path.split('?')[0]!.replace(/(.)\/$/, '$1') || '/';

@@ -5,9 +5,10 @@ import FollowingStrip from '@/components/FollowingStrip';
 import FlightTabs from '@/components/FlightTabs';
 import { flightRows } from '@/lib/flights';
 import { isFollowed } from '@/lib/followStrip';
+import { useWatchFollows } from '@/lib/watchFollows';
 import { useEffect, useRef, useState } from 'react';
 import { createBrowserClient } from '@/lib/supabase/browser';
-import { getEventLeaderboard, type EventLeaderboard } from '@/actions/leaderboard';
+import { getEventLeaderboard, getWatchEvent, type EventLeaderboard } from '@/actions/leaderboard';
 import { formatPos, formatThru, formatToPar } from '@/lib/leaderboardFormat';
 import { throttle } from '@/lib/throttle';
 
@@ -21,7 +22,7 @@ export function shortName(name: string): string {
 const POLL_MS = 20_000;
 
 /** The whole-event board (Total tab) of a multi-round event, live like the round board. */
-export default function EventLive({ eventId, initial }: { eventId: string; initial: EventLeaderboard }) {
+export default function EventLive({ eventId, initial, watch = false }: { eventId: string; initial: EventLeaderboard; /** Public Watch page: no sign-in, polls, stars kept on the phone. */ watch?: boolean }) {
   const [board, setBoard] = useState(initial);
   const [flight, setFlight] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -33,7 +34,7 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
       if (inflight.current) return;
       inflight.current = true;
       try {
-        const r = await getEventLeaderboard(eventId);
+        const r = await (watch ? getWatchEvent : getEventLeaderboard)(eventId);
         if (!alive) return;
         if (r.ok) {
           setBoard(r.data);
@@ -46,9 +47,10 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
       }
     }
     const throttled = throttle(() => void refresh(), THROTTLE_MS);
-    const supabase = createBrowserClient();
+    // Signed-out spectators have no realtime access: the poll keeps their board fresh.
+    const supabase = watch ? null : createBrowserClient();
     const channel = supabase
-      .channel(`event-board-${eventId}`)
+      ?.channel(`event-board-${eventId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'scores' }, () => throttled.call())
       .subscribe();
     const poll = setInterval(() => throttled.call(), POLL_MS);
@@ -56,9 +58,9 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
       alive = false;
       throttled.cancel();
       clearInterval(poll);
-      void supabase.removeChannel(channel);
+      if (supabase && channel) void supabase.removeChannel(channel);
     };
-  }, [eventId]);
+  }, [eventId, watch]);
 
   const { mode, roundNumbers } = board;
   // A flight shows only its players, placed among themselves.
@@ -70,7 +72,8 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
   const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '0');
   const show = (n: number) => (quota ? signed(n) : String(n));
   const th = 'px-1.5 py-2 text-right';
-  const followSet = new Set(board.following ?? []);
+  const watchFollows = useWatchFollows();
+  const followSet = new Set(watch ? watchFollows.ids : (board.following ?? []));
   const followed = rows.filter((r) => !r.withdrawn && isFollowed(r, followSet));
   return (
     <div>
@@ -96,6 +99,7 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
                   <th key={n} className={th}>R{n}</th>
                 ))}
                 <th className={th}>Tot</th>
+                {watch && <th className="w-11 px-1 py-2 text-center"><span className="sr-only">Follow</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -129,6 +133,16 @@ export default function EventLive({ eventId, initial }: { eventId: string; initi
                     <td key={k} className="px-1.5 py-3 text-right tabular-nums text-silver-300">{s === null ? '-' : show(s)}</td>
                   ))}
                   <td className="px-1.5 py-3 text-right font-semibold tabular-nums text-white">{r.rounds.every((x) => x !== null) ? show(r.total) : '-'}</td>
+                  {watch && (
+                    <td className="w-11 px-1 py-1 text-center">
+                      {!r.members && (
+                        <button type="button" onClick={() => watchFollows.toggle(r.playerId)} aria-pressed={followSet.has(r.playerId)} aria-label={`${followSet.has(r.playerId) ? 'Unfollow' : 'Follow'} ${r.name}`}
+                          className={`h-11 w-10 text-2xl ${followSet.has(r.playerId) ? 'text-gold-400' : 'text-silver-400'}`}>
+                          {followSet.has(r.playerId) ? '★' : '☆'}
+                        </button>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
