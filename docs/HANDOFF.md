@@ -438,3 +438,16 @@ formats: most points); one finished round is enough to be placed. Read through b
 0050 is on the database. For the Season Kick-off (format changes year to year). Tests: eventBoard.test.ts,
 integration/bestRound.int.test.ts, e2e best-round.spec.ts.
 
+**Best round only on imported and final events (2026-12-03):** The switch was hidden for imported events (`source`) and
+for any final event, and setBestRoundOnly refused a final event and did not re-award points. Imported past events are
+almost always already final. The switch now shows for stroke events with 2+ rounds even when imported or final
+(Season Kick-off Scramble and other multi-round past events). The leaderboard always reads the flag and ranks from
+the stored scores. For a final event, saving also runs the existing finalizeEvent Recalculate path (non-override
+points_awards replaced from computeAwards / strokePlacings, which honors best_round_only and the event's points
+options; override rows kept). If that recalc fails, the flag is put back. In-progress events are still awarded only
+when finalized. Some imports stored Squabbit or typed-sheet places when the app could not match "better of two
+rounds" (or the commissioner chose Squabbit's table, e.g. 2026 Huntsville Open storm). Toggling overwrites those
+imported non-override awards with the app's scoring of the cards. Turning the switch back off does not restore the
+original imported rows; it awards from the cards with all rounds added up. Builder must not flip the switch on any
+live event. Do not change event data as part of a migration or handoff.
+

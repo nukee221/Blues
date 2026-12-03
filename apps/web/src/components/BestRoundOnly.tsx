@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { setBestRoundOnly } from '@/actions/bestRound';
 
 /** Admin event page (2+ rounds): add the rounds up, or only each player's best round counts. */
-export default function BestRoundOnly({ eventId, on: on0, rounds }: { eventId: string; on: boolean; rounds: number }) {
+export default function BestRoundOnly({ eventId, on: on0, rounds, alreadyFinal }: { eventId: string; on: boolean; rounds: number; alreadyFinal?: boolean }) {
   const router = useRouter();
   const [on, setOn] = useState(on0);
   const [msg, setMsg] = useState<string | null>(null);
@@ -24,7 +24,7 @@ export default function BestRoundOnly({ eventId, on: on0, rounds }: { eventId: s
   return (
     <section className="space-y-3 rounded border p-3" aria-labelledby="best-round-h">
       <h2 id="best-round-h" className="text-lg font-bold">Which rounds count</h2>
-      <p className="text-sm text-gray-600">This event has {rounds} rounds. Add them all up, or only each player’s (or team’s) best round counts, as at the Season Kick-off. Used on the leaderboard and for season points.</p>
+      <p className="text-sm text-gray-600">This event has {rounds} rounds. Add them all up, or only each player’s (or team’s) best round counts, as at the Season Kick-off. Used on the leaderboard and for season points.{alreadyFinal ? " Because this event is already final, saving also recalculates its season points from the cards (hand-set overrides are kept). Turning it back off does not restore originally imported places; it awards from the cards with all rounds added up." : ""}</p>
       <div className="grid grid-cols-2 gap-1" role="group" aria-label="Which rounds count">
         <button type="button" disabled={pending} aria-pressed={!on} onClick={() => pick(false)} className={btn(!on)}>All rounds add up</button>
         <button type="button" disabled={pending} aria-pressed={on} onClick={() => pick(true)} className={btn(on)}>Best round only</button>

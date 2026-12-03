@@ -66,4 +66,19 @@ describe('best round only', () => {
     const { data: log } = await admin.from('audit_log').select('after').eq('entity_id', eventId);
     expect(log!.some((l) => (l.after as { best_round_only?: boolean }).best_round_only === true)).toBe(true);
   });
+  it('on a final imported event, toggling recalculates season points from the cards', async () => {
+    const off = await setBestRoundOnly(eventId, false);
+    expect(off.ok).toBe(true);
+    const { error: evErr } = await admin.from('events').update({ status: 'final', source: 'squabbit' }).eq('id', eventId);
+    if (evErr) throw evErr;
+    await admin.from('points_awards').delete().eq('event_id', eventId);
+    const { error: insErr } = await admin.from('points_awards').insert({ event_id: eventId, player_id: ps[0], points: 1, override: false });
+    if (insErr) throw insErr;
+    const r = await setBestRoundOnly(eventId, true);
+    expect(r.ok).toBe(true);
+    const { data: awards } = await admin.from('points_awards').select('player_id, points, override').eq('event_id', eventId);
+    expect(awards!.map((a) => a.player_id).sort()).toEqual([...ps].sort());
+    expect(awards!.find((a) => a.player_id === ps[0])!.points).not.toBe(1);
+    expect(awards!.every((a) => a.override === false)).toBe(true);
+  });
 });
