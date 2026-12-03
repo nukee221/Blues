@@ -382,12 +382,19 @@ matched to each side's team, total checked against the score), `CupMatchesAdmin.
 ImportedResults lists them. Paste texts for 2022/2024/2025/2026 in docs/past-seasons.md (checked locally: all names
 found, all totals match). Tests: cupMatches unit, importSquabbit.int, e2e cup-matches.spec.ts.
 
+**Merge players (0048):** `merge_players(keep, drop, actor)` (service role): moves every foreign key to players (found
+from the catalog, so new tables are covered), the cup_matches arrays and the sign-in, then removes the duplicate; any
+clash refuses all. groups_scorer_change allows it on signed cards (hgt.allow_locked_edit). `mergePlayers` action and
+the "Same person as another player?" box on Admin > Players (★ = same last name, first name or nickname alike).
+`nameMatch.sameFirstName` knows common nicknames (Dave = David …). Tests: merge_players.test.sql, nicknames unit,
+e2e merge-players.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches. Waiting: 0048 merge players. Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

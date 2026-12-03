@@ -72,3 +72,16 @@ describe('name suggestions', () => {
     expect(suggestPlayer('Nobody Here', roster)).toBeNull();
   });
 });
+
+import { sameFirstName } from '@/lib/nameMatch';
+describe('nicknames', () => {
+  it('Dave is David, Mike is Michael, Tim is Timothy; different people stay apart', () => {
+    const roster = [{ id: 'd', name: 'Dave Edwards' }, { id: 'm', name: 'Michael Morgana' }, { id: 't', name: 'Timothy Smith' }, { id: 'j', name: 'Jeremy Smith' }];
+    expect(suggestPlayer('David Edwards', roster)?.id).toBe('d');
+    expect(suggestPlayer('Mike Morgana', roster)?.id).toBe('m');
+    expect(suggestPlayer('Tim Smith', roster)?.id).toBe('t');
+    expect(suggestPlayer('Kahari Smith', roster)).toBeNull();
+    expect(sameFirstName('dave', 'david')).toBe(true);
+    expect(sameFirstName('dave', 'dan')).toBe(false);
+  });
+});

@@ -1,4 +1,5 @@
 'use server';
+import { z } from 'zod';
 import { requireCommissioner } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
@@ -105,5 +106,29 @@ export async function applyHandicapUpdates(
       );
     }
     return { updated: parsed.length };
+  });
+}
+
+/**
+ * Commissioner: two player records that are one person (an import added "David Edwards" next to "Dave Edwards").
+ * Everything of `dropId` (scores, cards, points, sign-ups, teams, matches …) moves to `keepId`, then `dropId` is
+ * removed; refused with the reason on any clash (0048, one transaction). Logged by the database function.
+ */
+export async function mergePlayers(keepId: string, dropId: string): Promise<ActionResult<null>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const keep = z.string().uuid().parse(keepId);
+    const drop = z.string().uuid().parse(dropId);
+    if (keep === drop) throw new ActionError(ACT.invalid, 'Pick the other record of this player');
+    const admin = createAdminClient();
+    const { data: drp } = await admin.from('players').select('is_commissioner').eq('id', drop).maybeSingle();
+    if (!drp) throw new ActionError(ACT.notFound, 'Player not found');
+    if (drp.is_commissioner) throw new ActionError(ACT.invalid, 'Keep the commissioner’s record: open that player and merge the other one into it');
+    const { error } = await admin.rpc('merge_players', { p_keep: keep, p_drop: drop, p_actor: player.id });
+    if (error) {
+      if (error.code === 'HGMRG') throw new ActionError(ACT.invalid, error.message.replace(/^merge_\w+: /, '').replace(/^./, (c) => c.toUpperCase()));
+      throw new Error(error.message);
+    }
+    return null;
   });
 }

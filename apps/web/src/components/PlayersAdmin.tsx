@@ -2,7 +2,8 @@
 import { formatHandicap } from '@/lib/handicapFormat';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { applyHandicapUpdates, savePlayer } from '@/actions/players';
+import { applyHandicapUpdates, mergePlayers, savePlayer } from '@/actions/players';
+import { sameFirstName } from '@/lib/nameMatch';
 import { parseHandicapPaste } from '@/lib/handicapPaste';
 import { HANDICAP_SOURCES, playerSchema } from '@/lib/playerSchema';
 
@@ -29,6 +30,7 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
   const [errors, setErrors] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [savedId, setSavedId] = useState<string | null>(null);
+  const [mergeFrom, setMergeFrom] = useState('');
   const [pending, start] = useTransition();
 
   const names = useMemo(() => new Map(players.map((p) => [p.id, p.name])), [players]);
@@ -68,6 +70,29 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
       }
     });
   }
+
+  /** The other record of this person moves onto the one being edited, then is removed. */
+  function merge() {
+    if (!draft?.id || !mergeFrom) return;
+    const other = names.get(mergeFrom) ?? 'that player';
+    const kept = draft.name;
+    if (!window.confirm(`Merge ${other} into ${kept}? Every score, card, point and sign-up of ${other} moves to ${kept}, and ${other} is removed. This cannot be undone.`)) return;
+    const keep = draft.id;
+    start(async () => {
+      const r = await mergePlayers(keep, mergeFrom);
+      if (!r.ok) return setErrors([r.error]);
+      setErrors([]);
+      setMergeFrom('');
+      setDraft(null);
+      setSavedId(keep);
+      setMessage(`Merged ${other} into ${kept}`);
+      router.refresh();
+    });
+  }
+  /** Other players, likely the same person first (same last name, first name or nickname alike). */
+  const lastOf = (n: string) => n.trim().toLowerCase().split(/\s+/).slice(1).join(' ');
+  const firstOf = (n: string) => n.trim().toLowerCase().split(/\s+/)[0] ?? '';
+  const likely = (a: string, b: string) => lastOf(a) !== '' && lastOf(a) === lastOf(b) && sameFirstName(firstOf(a), firstOf(b));
 
   function apply() {
     if (!preview || preview.matched.length === 0) return;
@@ -115,6 +140,20 @@ export default function PlayersAdmin({ players }: { players: PlayerListItem[] })
               <input type="checkbox" className="h-5 w-5" checked={draft.commissioner} onChange={(e) => setDraft({ ...draft, commissioner: e.target.checked })} />
               Commissioner
             </label>
+            {draft.id && (
+              <div className="space-y-2 rounded bg-gray-50 p-2">
+                <label className="block text-sm font-semibold">Same person as another player? Merge that record into this one
+                  <select className={field} aria-label="Merge from" value={mergeFrom} onChange={(e) => setMergeFrom(e.target.value)}>
+                    <option value="">Choose the other record…</option>
+                    {[...players].filter((p) => p.id !== draft.id).sort((a, b) => Number(likely(draft.name, b.name)) - Number(likely(draft.name, a.name)) || a.name.localeCompare(b.name)).map((p) => (
+                      <option key={p.id} value={p.id}>{likely(draft.name, p.name) ? '★ ' : ''}{p.name}{p.email ? ` (${p.email})` : ''}</option>
+                    ))}
+                  </select>
+                </label>
+                <p className="text-xs text-gray-600">Its scores, cards, points, sign-ups, teams and matches move to {draft.name || 'this player'}, and it is removed. ★ = likely the same person.</p>
+                <button type="button" disabled={pending || !mergeFrom} onClick={merge} className={`${btn} w-full border border-red-700 text-red-700 disabled:opacity-50`}>Merge into {draft.name || 'this player'}</button>
+              </div>
+            )}
             <div className="flex gap-2">
               <button type="button" disabled={pending} className={`${btn} flex-1 bg-green-700 text-white`} onClick={save}>Save player</button>
               <button type="button" className={`${btn} border`} onClick={() => setDraft(null)}>Cancel</button>
