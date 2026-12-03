@@ -32,7 +32,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const supabase = await createServerClient();
   const { data: event } = await supabase
     .from('events')
-    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, ctp_holes, cancelled_at, change_note, tee_id, holes_counted, tees(name, courses(name))), cancelled_at, cancel_reason, notice, source, played_on, max_score_kind, max_score_value, scoring, skins_mode, skins_carry, skins_buy_in_cents')
+    .select('id, name, format, event_type, season_id, playoff_winner_id, handicap_mode, status, registration_deadline, partner_choice, club_limit, bracket_type, field_limit, team_match, seasons(year), rounds(id, round_number, play_date, ctp_holes, cancelled_at, change_note, tee_id, holes_counted, tees(name, courses(name))), cancelled_at, cancel_reason, notice, source, played_on, max_score_kind, max_score_value, scoring')
     .eq('id', id)
     .maybeSingle();
   if (!event) notFound();
@@ -77,7 +77,10 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       .map(async (r) => ({ round: r.round_number, holes: await roundLeaders(createAdminClient(), r.id, (r.ctp_holes ?? []).map(Number)) })),
   );
   // Skins (0049): who is in, my own opt-in, and each round's results so far (service role).
-  const skinsMode = ((event as { skins_mode?: SkinsMode }).skins_mode ?? 'off') as SkinsMode;
+  // Read on its own so the page still works before 0049 is on the database (then: no skins).
+  const { data: skinsRow } = await supabase.from('events').select('skins_mode, skins_carry, skins_buy_in_cents').eq('id', id).maybeSingle();
+  const sk0 = (skinsRow ?? {}) as { skins_mode?: SkinsMode; skins_carry?: boolean; skins_buy_in_cents?: number };
+  const skinsMode = (sk0.skins_mode ?? 'off') as SkinsMode;
   const skinsOn = skinsMode !== 'off' && skinsAllowed(event as { format: string | null; scoring: string | null });
   let skinsIn: string[] = [];
   let skinsRounds: RoundSkins[] = [];
@@ -86,13 +89,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     const { data: sk } = await adm.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered').eq('in_skins', true);
     skinsIn = ((sk ?? []) as { player_id: string }[]).map((r) => r.player_id);
     try {
-      skinsRounds = await eventSkins(adm, { id, status: event.status as string, skins_mode: skinsMode, skins_carry: event.skins_carry as boolean, skins_buy_in_cents: Number(event.skins_buy_in_cents ?? 0) },
+      skinsRounds = await eventSkins(adm, { id, status: event.status as string, skins_mode: skinsMode, skins_carry: sk0.skins_carry !== false, skins_buy_in_cents: Number(sk0.skins_buy_in_cents ?? 0) },
         (event.rounds ?? []) as { id: string; round_number: number; tee_id: string | null; holes_counted?: number[] | null; cancelled_at?: string | null }[]);
     } catch {
       skinsRounds = [];
     }
   }
-  const skinsBuyIn = Number((event as { skins_buy_in_cents?: number }).skins_buy_in_cents ?? 0);
+  const skinsBuyIn = Number(sk0.skins_buy_in_cents ?? 0);
   const skinsLabel = `${skinsMode === 'both' ? 'gross and net' : skinsMode}${skinsBuyIn > 0 ? `, ${dollars(skinsBuyIn)} a round${skinsMode === 'both' ? ' each' : ''}` : ''} · ${skinsIn.length} in`;
   // Season Championship: who may sign themselves up (top 8 now), and the playoff winner once recorded.
   const champ = event.event_type === 'championship';
@@ -303,7 +306,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         </section>
       )}
 
-      {skinsOn && skinsRounds.length > 0 && <SkinsBoard rounds={skinsRounds} carry={!!event.skins_carry} players={skinsIn.length} />}
+      {skinsOn && skinsRounds.length > 0 && <SkinsBoard rounds={skinsRounds} carry={sk0.skins_carry !== false} players={skinsIn.length} />}
 
       <section aria-labelledby="field" className={pastResults ? 'hidden' : undefined}>
         <h2 id="field" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">

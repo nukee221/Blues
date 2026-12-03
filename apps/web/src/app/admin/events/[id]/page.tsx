@@ -239,7 +239,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     flightPlayers = ((fp ?? []) as { id: string; name: string; handicap_index: unknown }[]).map((p) => ({ id: p.id, name: p.name, index: p.handicap_index == null ? null : Number(p.handicap_index), flight: fOf.get(p.id) ?? null }));
   }
   // Skins (0049): individual stroke-play events; registered players and who is in.
-  const skinsable = skinsAllowed(event) && event.status !== 'final' && !event.source;
+  // 'skins_mode' in event: only once 0049 is on the database.
+  const skinsable = 'skins_mode' in event && skinsAllowed(event) && event.status !== 'final' && !event.source;
   let skinsPlayers: { id: string; name: string; inSkins: boolean }[] = [];
   if (skinsable) {
     const { data: sr } = await createAdminClient().from('registrations').select('player_id, in_skins').eq('event_id', id).eq('status', 'registered');
