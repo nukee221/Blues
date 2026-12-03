@@ -12,3 +12,4 @@ export * from './teams';
 export * from './teamHandicap';
 export * from './pods';
 export * from './ryderCup';
+export * from './skins';

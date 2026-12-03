@@ -197,11 +197,13 @@ commissioner picks captains and first pick, lineups in the app before the day, p
         page lists each tee time's best ball, alt shot and singles — migration 0047
   - [x] Merge two records of one player (Admin > Players: "Same person as another player?"), and imports match common
         nicknames (Dave = David) — migration 0048
-  - [ ] Import the 2026 Season Championship once it is played (Sunday Dec 6, 2026; GolfXI final results needed)
+  - [ ] Import the 2026 Season Championship once it is played (Sunday Dec 6, 2026): the commissioner is entering it by hand to learn the app (decided 2026-12-03); keep the Round 1 test event as their starting point
 
 ## Batch 5 — side games, club events and GHIN (after the switch-over; commissioner 2026-12-02)
-Goal: more for players, and a reason for golf courses to use the app. Order to be set together; ask before each.
-- [ ] 1. Skins (gross/net, carry-overs, birdie-wins-ties option), tracked per round with payouts
+Goal: more for players, and a reason for golf courses to use the app. Order to be set together; ask before each. Skins first (commissioner 2026-12-03); ask for the rest.
+- [x] 1. Skins (2026-12-03, migration 0049): per event Off/Gross/Net/Both, ties carry over or win nothing, buy-in per
+      player per round; players opt in on the event page while sign-up is open, commissioner ticks anyone until final;
+      event page shows each round's winners, payouts and hole by hole. Birdie-wins-ties not built (not asked for).
 - [ ] 2. Nassau (front / back / overall, presses) between players or teams
 - [ ] 3. Calcutta pool for tournaments (auction teams or players; payouts by finish) — money tracked, paid outside the app
 - [ ] 4. Member/guest and member/member tournaments: two-person teams, guests without accounts, flights by team

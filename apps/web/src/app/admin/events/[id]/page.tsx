@@ -1,6 +1,8 @@
 import CopyEvent from '@/components/CopyEvent';
 import TvLink from '@/components/TvLink';
 import FlightsAdmin from '@/components/FlightsAdmin';
+import SkinsAdmin from '@/components/SkinsAdmin';
+import { skinsAllowed, type SkinsMode } from '@/lib/skins';
 import PointsOptions from '@/components/PointsOptions';
 import CupMatchesAdmin from '@/components/CupMatchesAdmin';
 import { cupMatchesText } from '@/lib/cupMatches';
@@ -236,6 +238,14 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     const fOf = new Map(((fr ?? []) as { player_id: string; flight: string | null }[]).map((r) => [r.player_id, r.flight]));
     flightPlayers = ((fp ?? []) as { id: string; name: string; handicap_index: unknown }[]).map((p) => ({ id: p.id, name: p.name, index: p.handicap_index == null ? null : Number(p.handicap_index), flight: fOf.get(p.id) ?? null }));
   }
+  // Skins (0049): individual stroke-play events; registered players and who is in.
+  const skinsable = skinsAllowed(event) && event.status !== 'final' && !event.source;
+  let skinsPlayers: { id: string; name: string; inSkins: boolean }[] = [];
+  if (skinsable) {
+    const { data: sr } = await createAdminClient().from('registrations').select('player_id, in_skins').eq('event_id', id).eq('status', 'registered');
+    const inOf = new Map(((sr ?? []) as { player_id: string; in_skins: boolean }[]).map((r) => [r.player_id, r.in_skins]));
+    skinsPlayers = rosterList.filter((p) => inOf.has(p.id)).map((p) => ({ id: p.id, name: p.name, inSkins: !!inOf.get(p.id) }));
+  }
   // Changes & weather (0042): each round's state, its groups' tee times and players.
   const adm2 = createAdminClient();
   const { data: rstate } = await adm2.from('rounds').select('id, cancelled_at, change_note, holes_counted, suspended_at').in('id', formRounds.map((r) => r.id));
@@ -457,6 +467,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         />
       )}
       {flightable && <FlightsAdmin eventId={id} players={flightPlayers} />}
+      {skinsable && <SkinsAdmin eventId={id} mode={(event.skins_mode ?? 'off') as SkinsMode} carry={event.skins_carry !== false} buyInCents={Number(event.skins_buy_in_cents ?? 0)} players={skinsPlayers} />}
       {event.event_type === 'championship' && <ChampionshipPlayoff eventId={id} tied={playoffTied} winnerId={(event.playoff_winner_id as string | null) ?? null} />}
       {event.format !== 'match_play' && event.format !== 'ryder_cup' && <TvLink eventId={id} initialToken={tvToken} origin={origin} />}
       <CopyEvent eventId={id} seasons={seasonOptions} current={event.season_id} />
