@@ -2,6 +2,7 @@ import CopyEvent from '@/components/CopyEvent';
 import TvLink from '@/components/TvLink';
 import FlightsAdmin from '@/components/FlightsAdmin';
 import SkinsAdmin from '@/components/SkinsAdmin';
+import BestRoundOnly from '@/components/BestRoundOnly';
 import { skinsAllowed, type SkinsMode } from '@/lib/skins';
 import PointsOptions from '@/components/PointsOptions';
 import CupMatchesAdmin from '@/components/CupMatchesAdmin';
@@ -468,6 +469,9 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         />
       )}
       {flightable && <FlightsAdmin eventId={id} players={flightPlayers} />}
+      {'best_round_only' in event && event.format === 'stroke' && event.status !== 'final' && !event.source && formRounds.length >= 2 && (
+        <BestRoundOnly eventId={id} on={event.best_round_only === true} rounds={formRounds.length} />
+      )}
       {skinsable && <SkinsAdmin eventId={id} mode={(event.skins_mode ?? 'off') as SkinsMode} carry={event.skins_carry !== false} buyInCents={Number(event.skins_buy_in_cents ?? 0)} players={skinsPlayers} />}
       {event.event_type === 'championship' && <ChampionshipPlayoff eventId={id} tied={playoffTied} winnerId={(event.playoff_winner_id as string | null) ?? null} />}
       {event.format !== 'match_play' && event.format !== 'ryder_cup' && <TvLink eventId={id} initialToken={tvToken} origin={origin} />}

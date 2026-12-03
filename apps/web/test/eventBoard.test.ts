@@ -70,3 +70,30 @@ describe('event board in Stableford', () => {
     ]);
   });
 });
+
+describe('event leaderboard, only the best round counts', () => {
+  const rounds: RoundRows[] = [
+    { roundNumber: 1, rows: [r('a', 18, -2, 70), r('b', 18, 1, 73), r('c', 18, 0, 72), r('d', 0, 0, 0), r('e', 9, -1, 35)] },
+    { roundNumber: 2, rows: [r('a', 18, 3, 75), r('b', 9, -3, 33), r('c', 18, -1, 71), r('d', 0, 0, 0), r('e', 0, 0, 0)] },
+  ];
+
+  it('ranks by each player’s best finished round; a round in play only counts until one is finished', () => {
+    // a: best -2 (70); c: best -1 (71); b: +1 finished (the -3 thru 9 is not finished yet); e: no finished round, -1 thru 9
+    const rows = eventBoard(rounds, 'net', 'strokes', true);
+    expect(rows.map((x) => [x.playerId, x.position, x.toPar, x.total])).toEqual([
+      ['a', 1, -2, 70],
+      ['c', 2, -1, 71],
+      ['e', 2, -1, 0],
+      ['b', 4, 1, 73],
+      ['d', 0, 0, 0],
+    ]);
+    expect(rows.find((x) => x.playerId === 'a')!.best).toBe(0);
+    expect(rows.find((x) => x.playerId === 'c')!.best).toBe(1);
+  });
+
+  it('Stableford: the round with the most points counts', () => {
+    const p = (id: string, points: number) => ({ ...r(id, 18, 0, 72), points });
+    const rows = eventBoard([{ roundNumber: 1, rows: [p('a', 30), p('b', 36)] }, { roundNumber: 2, rows: [p('a', 40), p('b', 20)] }], 'net', 'stableford', true);
+    expect(rows.map((x) => [x.playerId, x.points, x.best])).toEqual([['a', 40, 1], ['b', 36, 0]]);
+  });
+});

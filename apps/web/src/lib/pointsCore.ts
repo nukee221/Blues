@@ -54,6 +54,8 @@ export type PointsEvent = {
   points_multiplier?: number | string | null;
   individual_points?: (number | string)[] | null;
   no_points?: boolean | null;
+  /** 0050: only each player's (or team's) best finished round counts. */
+  best_round_only?: boolean | null;
 };
 export type Computed = { playerId: string; points: number };
 export type AwardRow = { player_id: string; points: number; override: boolean };
@@ -66,7 +68,13 @@ export async function loadPointsEvent(admin: SupabaseClient, eventId: string): P
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) throw new ActionError(ACT.notFound, 'Event not found');
-  return data as PointsEvent;
+  return { ...(data as PointsEvent), best_round_only: await bestRoundOnly(admin, eventId) };
+}
+
+/** The event's best-round-only setting (0050); false when the column is not on the database yet. */
+export async function bestRoundOnly(client: SupabaseClient, eventId: string): Promise<boolean> {
+  const { data, error } = await client.from('events').select('best_round_only').eq('id', eventId).maybeSingle();
+  return !error && (data as { best_round_only?: boolean } | null)?.best_round_only === true;
 }
 
 /**
@@ -151,6 +159,9 @@ export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Pr
   const teams = bestBall ? await eventTeams(admin, ev.id) : [];
   const totals = new Map<string, number>();
   const out = new Set<string>();
+  // Best round only (0050): the better finished round counts (to par, so different courses compare fairly);
+  // anyone with at least one finished round is placed.
+  const best = ev.best_round_only === true;
   for (const [k, round] of roundList.entries()) {
     const tee = await teeOf(round.tee_id);
     const inRound = new Set(groupList.filter((g) => g.round_id === round.id).map((g) => g.id));
@@ -170,7 +181,7 @@ export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Pr
         }
       } else {
         for (const r of bestBallLeaderboard(teams, cards, tee, mode, perHole)) {
-          if (r.thru === need) complete.set(r.teamId, r.strokes);
+          if (r.thru === need) complete.set(r.teamId, best ? r.toPar : r.strokes);
         }
       }
     }
@@ -190,9 +201,13 @@ export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Pr
         }
       } else {
         for (const r of strokePlayLeaderboard(cards, tee, mode)) {
-          if (r.thru === need) complete.set(r.playerId, mode === 'net' ? r.net : r.gross);
+          if (r.thru === need) complete.set(r.playerId, best ? r.toPar : mode === 'net' ? r.net : r.gross);
         }
       }
+    }
+    if (best) {
+      for (const [p, t] of complete) totals.set(p, Math.min(totals.get(p) ?? Infinity, t));
+      continue;
     }
     if (k === 0) for (const [p, t] of complete) totals.set(p, t);
     for (const p of [...totals.keys()]) {

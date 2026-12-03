@@ -11,6 +11,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { playInBoard } from '@/lib/playIn';
 import { eventBoard, type EventRow, type RoundRows } from '@/lib/eventBoard';
+import { bestRoundOnly } from '@/lib/pointsCore';
 import { bracketRoundIds } from '@/lib/bracketRounds';
 import { teamBoardRows, type TeamMemberView } from '@/lib/teamBoard';
 import { countedScores, holesToFinish } from '@/lib/roundHoles';
@@ -252,6 +253,8 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
 export type EventLeaderboard = {
   eventName: string;
   mode: 'gross' | 'net';
+  /** 0050: only each player's best finished round counts. */
+  bestOnly: boolean;
   roundNumbers: number[];
   scoring: Scoring;
   rows: EventRow[];
@@ -287,7 +290,8 @@ async function eventBoardWith(supabase: Db, eventId: string, viewerId: string | 
       scoring = res.data.scoring;
     }
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
-    return { eventName: event.name as string, mode, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring), following: viewerId ? await followingOf(supabase, viewerId) : [], flights: scoring === 'best_ball' || scoring === 'shamble' ? {} : await flightsOf(supabase, id) };
+    const bestOnly = await bestRoundOnly(supabase, id);
+    return { eventName: event.name as string, mode, bestOnly, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring, bestOnly), following: viewerId ? await followingOf(supabase, viewerId) : [], flights: scoring === 'best_ball' || scoring === 'shamble' ? {} : await flightsOf(supabase, id) };
   });
 }
 

@@ -78,7 +78,7 @@ export default function EventLive({ eventId, initial, watch = false, account = n
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${shamble ? 'shamble' : teams ? 'best ball (teams)' : sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds · updates live{stale ? ' · connection lost, retrying' : ''}
+        {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${shamble ? 'shamble' : teams ? 'best ball (teams)' : sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds{board.bestOnly ? ' · only the best round counts' : ''} · updates live{stale ? ' · connection lost, retrying' : ''}
       </p>
       <FlightTabs flights={board.flights} value={flight} onChange={setFlight} />
       <div className="mb-3">
@@ -98,7 +98,7 @@ export default function EventLive({ eventId, initial, watch = false, account = n
                 {roundNumbers.map((n) => (
                   <th key={n} className={th}>R{n}</th>
                 ))}
-                <th className={th}>Tot</th>
+                <th className={th}>{board.bestOnly ? 'Best' : 'Tot'}</th>
                 {watch && <th className="w-11 px-1 py-2 text-center"><span className="sr-only">Follow</span></th>}
               </tr>
             </thead>
@@ -130,9 +130,9 @@ export default function EventLive({ eventId, initial, watch = false, account = n
                     {r.started ? (sf ? show(r.points) : formatToPar(r.toPar)) : '-'}
                   </td>
                   {r.rounds.map((s, k) => (
-                    <td key={k} className="px-1.5 py-3 text-right tabular-nums text-silver-300">{s === null ? '-' : show(s)}</td>
+                    <td key={k} className={`px-1.5 py-3 text-right tabular-nums ${board.bestOnly && r.best === k ? 'font-bold text-gold-400' : 'text-silver-300'}`}>{s === null ? '-' : show(s)}</td>
                   ))}
-                  <td className="px-1.5 py-3 text-right font-semibold tabular-nums text-white">{r.rounds.every((x) => x !== null) ? show(r.total) : '-'}</td>
+                  <td className="px-1.5 py-3 text-right font-semibold tabular-nums text-white">{(board.bestOnly ? r.best != null : r.rounds.every((x) => x !== null)) ? show(r.total) : '-'}</td>
                   {watch && (
                     <td className="w-11 px-1 py-1 text-center">
                       {!r.members && (
@@ -149,7 +149,7 @@ export default function EventLive({ eventId, initial, watch = false, account = n
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-silver-400">Round columns show {quota ? 'each round’s result against quota' : sf ? `${shamble ? 'team ' : ''}points`   : `${mode === 'net' ? 'net' : 'gross'} ${teams ? 'team ' : ''}strokes`} once a round is finished; Tot once every round is.</p>
+      <p className="mt-2 text-xs text-silver-400">Round columns show {quota ? 'each round’s result against quota' : sf ? `${shamble ? 'team ' : ''}points`   : `${mode === 'net' ? 'net' : 'gross'} ${teams ? 'team ' : ''}strokes`} once a round is finished; {board.bestOnly ? 'Best is the round that counts (in gold).' : 'Tot once every round is.'}</p>
     </div>
   );
 }

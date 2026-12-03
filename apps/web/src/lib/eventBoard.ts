@@ -44,6 +44,8 @@ export type EventRow = {
   /** Best ball: the team's players and playing handicaps (latest round). */
   members?: TeamMemberView[];
   handicaps?: string;
+  /** Best round only (0050): index of the round that counts (null until a round is finished). */
+  best?: number | null;
 };
 
 const HOLES = 18;
@@ -53,11 +55,14 @@ const HOLES = 18;
  * total to par over all holes played so far, ties sharing a position. Not started and withdrawn
  * players are listed after, without a position.
  */
-export function eventBoard(rounds: RoundRows[], mode: 'gross' | 'net', scoring: 'strokes' | 'stableford' | 'quota' = 'strokes'): EventRow[] {
+export function eventBoard(rounds: RoundRows[], mode: 'gross' | 'net', scoring: 'strokes' | 'stableford' | 'quota' = 'strokes', bestOnly = false): EventRow[] {
   // Stableford points and quota results (points − quota) both rank highest first.
   const sf = scoring !== 'strokes';
   const ordered = [...rounds].sort((a, b) => a.roundNumber - b.roundNumber);
   const byPlayer = new Map<string, EventRow>();
+  // Best round only: each finished round's to par / points, and the round in play's so far.
+  const finished = new Map<string, { i: number; toPar: number; points: number; strokes: number }[]>();
+  const playing = new Map<string, { toPar: number; points: number }>();
   ordered.forEach((round, i) => {
     for (const row of round.rows) {
       let e = byPlayer.get(row.playerId);
@@ -84,10 +89,22 @@ export function eventBoard(rounds: RoundRows[], mode: 'gross' | 'net', scoring: 
         const strokes = sf ? (row.points ?? 0) : mode === 'net' ? row.net : row.gross;
         e.rounds[i] = strokes;
         e.total += strokes;
-      }
+        finished.set(row.playerId, [...(finished.get(row.playerId) ?? []), { i, toPar: row.toPar, points: row.points ?? 0, strokes }]);
+      } else playing.set(row.playerId, { toPar: row.toPar, points: row.points ?? 0 });
     }
   });
   const all = [...byPlayer.values()];
+  if (bestOnly) {
+    for (const e of all) {
+      const done = finished.get(e.playerId) ?? [];
+      const top = done.reduce<(typeof done)[number] | null>((b, x) => (!b || (sf ? x.points > b.points : x.toPar < b.toPar) ? x : b), null);
+      const now = playing.get(e.playerId);
+      e.best = top ? top.i : null;
+      e.total = top ? top.strokes : 0;
+      e.toPar = top ? top.toPar : now?.toPar ?? 0;
+      e.points = top ? top.points : now?.points ?? 0;
+    }
+  }
   const ranked = all.filter((e) => e.started && !e.withdrawn).sort((a, b) => (sf ? b.points - a.points : a.toPar - b.toPar) || a.name.localeCompare(b.name));
   ranked.forEach((e, i) => {
     const prev = ranked[i - 1];
