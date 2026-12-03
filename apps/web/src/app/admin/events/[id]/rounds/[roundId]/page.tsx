@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import LockHandicaps from '@/components/LockHandicaps';
 import { notFound } from 'next/navigation';
 import { requireCommissioner } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -46,7 +47,7 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
   if (!event) notFound();
   const groupList = groups ?? [];
   const { data: members } = groupList.length
-    ? await admin.from('group_players').select('group_id, player_id').in('group_id', groupList.map((g) => g.id))
+    ? await admin.from('group_players').select('group_id, player_id, index_snapshot').in('group_id', groupList.map((g) => g.id))
     : { data: [] as { group_id: string; player_id: string }[] };
 
   const ids = [...new Set([...(regs ?? []).map((r) => r.player_id), ...(members ?? []).map((m) => m.player_id)])];
@@ -85,6 +86,10 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
         ← {event.name}
       </Link>
       <h1 className="text-2xl font-bold">Round {round.round_number} groups</h1>
+      {event.handicap_mode !== 'gross' && (() => {
+        const missing = ((members ?? []) as { index_snapshot?: number | null }[]).filter((m) => m.index_snapshot == null).length;
+        return missing > 0 ? <LockHandicaps roundId={roundId} missing={missing} /> : null;
+      })()}
       <p className="text-gray-600">{formatRoundDate(round.play_date)} · times are Central</p>
       {(groups ?? []).length > 0 && (
         <Link href={`/admin/events/${id}/rounds/${roundId}/scores`} className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800">

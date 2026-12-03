@@ -1,5 +1,6 @@
 'use server';
 import bcrypt from 'bcryptjs';
+import { lockInHandicaps } from '@/lib/handicapSnapshot';
 import { maxOnHole, maxScoreLabel } from '@/lib/maxScore';
 import { z } from 'zod';
 import { requireCommissioner, requireUser } from '@/lib/auth';
@@ -212,6 +213,8 @@ export async function adminEditScore(groupId: string, playerId: string, hole: nu
     const g = z.number().int('Gross must be a whole number').min(1, 'Gross must be 1–15').max(15, 'Gross must be 1–15').parse(gross);
     const admin = createAdminClient();
     const group = await groupBy(admin, 'id', gid);
+    // Scores typed before the tee sheet went out: lock in the round's handicaps first, or net would be gross.
+    await lockInHandicaps(admin, group.round_id);
     const card = await loadCard(admin, group);
     if (!card.players.some((p) => p.id === pid)) throw new ActionError(SG.notInGroup, 'That player is not in this group');
     if (h > 18 && card.round.kind !== 'match') throw new ActionError(SG.invalid, 'Extra holes are for match play only');
@@ -300,6 +303,8 @@ export async function adminSaveCardScores(groupId: string, entries: { playerId: 
     const list = z.array(sheetEntry).max(200).parse(entries);
     const admin = createAdminClient();
     const group = await groupBy(admin, 'id', gid);
+    // Scores typed before the tee sheet went out: lock in the round's handicaps first, or net would be gross.
+    await lockInHandicaps(admin, group.round_id);
     const card = await loadCard(admin, group);
     const inGroup = new Set(card.players.map((p) => p.id));
     const holes = new Set(card.holes.map((h) => h.number));
@@ -320,5 +325,17 @@ export async function adminSaveCardScores(groupId: string, entries: { playerId: 
       saved += 1;
     }
     return { saved };
+  });
+}
+
+/** Commissioner: lock in a round's missing handicaps now (scores typed before the tee sheet was sent). */
+export async function lockRoundHandicaps(roundId: string): Promise<ActionResult<{ locked: number; noIndex: string[] }>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const id = uuid.parse(roundId);
+    const admin = createAdminClient();
+    const r = await lockInHandicaps(admin, id);
+    if (r.locked) await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'round', entity_id: id, before: null, after: { action: 'lock_in_handicaps', locked: r.locked } });
+    return r;
   });
 }

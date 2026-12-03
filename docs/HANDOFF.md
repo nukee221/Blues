@@ -389,6 +389,12 @@ the "Same person as another player?" box on Admin > Players (★ = same last nam
 `nameMatch.sameFirstName` knows common nicknames (Dave = David …). Tests: merge_players.test.sql, nicknames unit,
 e2e merge-players.spec.ts.
 
+**Net without a tee sheet (fix):** handicaps were only locked in when the tee sheet was sent, so scores typed on the
+score sheet first were net = gross. `src/lib/handicapSnapshot.ts` lockInHandicaps (same rule as the tee sheet: event
+override first, this course, allowance, basis; already-locked players untouched) now runs before adminSaveCardScores /
+adminEditScore; the admin round page shows "N players without a handicap" with a Lock in handicaps button
+(lockRoundHandicaps). No database change. Test: e2e net-handicaps.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
