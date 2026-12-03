@@ -321,8 +321,23 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const counts = event.status === 'in_progress' ? eventDayCounts(await dayGroups(formRounds)) : null;
   return (
     <div className="space-y-8">
-      <NextStepBox next={steps.find((s) => s.state === 'current')} counts={counts} />
-      <SetupSteps steps={steps} />
+      {event.source ? (
+        // An imported past event: nothing to set up (no sign-ups, groups or scoring), so no setup guide.
+        <section aria-label="Imported past event" className="space-y-2 rounded border-2 border-green-700 bg-green-50 p-3">
+          <h2 className="text-lg font-bold">Imported past event</h2>
+          <p className="text-sm text-gray-800">
+            From {event.source === 'sheet' ? 'your own sheet' : 'Squabbit'}, {event.status === 'final' ? 'final with its season points' : event.status}.
+            {cup ? ' Paste its matches in Cup matches just below.' : ''} To import it again, remove it on Admin &gt; Import past events.
+          </p>
+          <Link href={`/events/${id}`} className="inline-flex min-h-[44px] items-center font-semibold text-green-800 underline">See the event page</Link>
+        </section>
+      ) : (
+        <>
+          <NextStepBox next={steps.find((s) => s.state === 'current')} counts={counts} />
+          <SetupSteps steps={steps} />
+        </>
+      )}
+      {cup && <CupMatchesAdmin eventId={id} initial={cup.text} teams={cup.teams} />}
       <EventForm
         initial={initial}
         status={event.status as EventStatus}
@@ -431,7 +446,6 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         }))}
       />
       <EventChanges eventId={id} rounds={changeRounds} tees={teeOptions} cancelled={!!event.cancelled_at} cancelReason={(event.cancel_reason as string | null) ?? null} notice={(event.notice as string | null) ?? null} entrants={entrants} />
-      {cup && <CupMatchesAdmin eventId={id} initial={cup.text} teams={cup.teams} />}
       {event.format !== 'ryder_cup' && (
         <PointsOptions
           eventId={id}

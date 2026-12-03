@@ -18,6 +18,13 @@ test('a past Hackers Cup: the commissioner pastes its matches; players see every
 
     const cm = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
     await cm.goto(`/admin/events/${ev!.id}`);
+    // A past event has no setup guide (its "Courses and dates" link went nowhere).
+    await expect(cm.getByRole('region', { name: 'Imported past event' })).toContainText('Paste its matches in Cup matches just below');
+    await expect(cm.getByRole('link', { name: /Courses and dates/ })).toHaveCount(0);
+    if (shots) {
+      await cm.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await cm.screenshot({ path: `${shots}/cup-admin.png` });
+    }
     const box = cm.getByRole('region', { name: 'Cup matches' });
     await box.getByLabel('Cup matches').fill([
       `9:20 | Best ball | ${a} & ${b} | ${c} & ${d} | 1-0 | 3&1`,
