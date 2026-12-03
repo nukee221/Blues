@@ -395,6 +395,14 @@ override first, this course, allowance, basis; already-locked players untouched)
 adminEditScore; the admin round page shows "N players without a handicap" with a Lock in handicaps button
 (lockRoundHandicaps). No database change. Test: e2e net-handicaps.spec.ts.
 
+**Session end 2026-12-03 — where things stand:** all work committed on `claude/golf-league-app-jftcbi` and live at
+https://huntsville.golfformatclub.com (old blues-web.vercel.app still works). Migrations through 0047 applied on live;
+0048 (merge players) was given to Builder (check "Applied on live" before assuming). The commissioner is importing
+2023–2026 on the live site with docs/past-seasons.md (Import guide, 2023 places, Hackers Cup teams and match texts).
+The real Squabbit CSVs and standings PDFs were only in the old session's scratchpad (not in the repo: they hold emails
+and phones); ask the commissioner to upload again if needed. Next: import the 2026 Season Championship (GolfXI results
+after Dec 6; a places list via "My own sheet" works if there are no cards), then Batch 5 (ask for the order).
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

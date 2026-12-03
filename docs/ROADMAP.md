@@ -1,6 +1,6 @@
 # Huntsville Golf Tour app — roadmap and working notes
 
-Updated 2026-12-01. Read this first at the start of every work session. Batch 2 is done (step 15, phone login, on hold); next is Batch 3.
+Updated 2026-12-03. Read this first at the start of every work session. Batches 1–4 are done except Batch 4 step 9's last item (import the 2026 Season Championship from GolfXI, played Dec 6). Live at https://huntsville.golfformatclub.com. Next: that import, then Batch 5 (order set with the commissioner).
 
 ## Where things stand
 - Phase 1 is built and reviewed on branch `claude/golf-league-app-jftcbi`: the match-play opener
