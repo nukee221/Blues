@@ -451,3 +451,9 @@ imported non-override awards with the app's scoring of the cards. Turning the sw
 original imported rows; it awards from the cards with all rounds added up. Builder must not flip the switch on any
 live event. Do not change event data as part of a migration or handoff.
 
+
+**OpenGolfAPI (2026-12-04):** the commissioner found opengolfapi.org (free, no key, community-built US course data
+with ties to OpenStreetMap, ODbL license: credit it in the app, and data built on it is shared under the same terms). Builder is
+trying it for Sunday Dec 6 at Goose Pond. Next session: ask how it went; compare its rating/slope/par/stroke index
+with the scorecard and GolfCourseAPI before using it (backup for course lookup; hole locations for the pace-of-play
+map). opengolfapi.org is blocked by this workspace's network unless allowed.
