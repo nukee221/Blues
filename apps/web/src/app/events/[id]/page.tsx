@@ -17,7 +17,9 @@ import SkinsBoard from '@/components/SkinsBoard';
 import SkinsOptIn from '@/components/SkinsOptIn';
 import NassauBoard from '@/components/NassauBoard';
 import CalcuttaBoard from '@/components/CalcuttaBoard';
-import { calcuttaSettings, eventCalcutta, type CalcuttaView } from '@/lib/calcutta';
+import { biddingOpen, calcuttaSettings, closeIfDue, eventCalcutta, highBids, type CalcuttaView } from '@/lib/calcutta';
+import CalcuttaBids, { type BidRow } from '@/components/CalcuttaBids';
+import { playerNames } from '@/lib/skins';
 import { eventNassau, type NassauResult, type NassauType } from '@/lib/nassau';
 import { eventSkins, skinsAllowed, dollars, type RoundSkins, type SkinsMode } from '@/lib/skins';
 import PartnerPicker from '@/components/PartnerPicker';
@@ -124,8 +126,22 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const nassauLabel = `${nassauType === 'match' ? 'head-to-head in your group' : 'field pool'}, ${nassauMode === 'both' ? 'gross and net' : nassauMode}${nassauCents > 0 ? `, ${dollars(nassauCents)} ${nassauType === 'match' ? 'a bet' : 'a round'}` : ''} · ${nassauIn.length} in`;
   // Calcutta (0053): settings read on their own (null before 0053 is on the database).
   let calcutta: CalcuttaView | null = null;
-  const calSettings = skinsAllowed(event as { format: string | null; scoring: string | null }) ? await calcuttaSettings(supabase, id) : null;
-  if (calSettings && calSettings.mode !== 'off') {
+  let calSettings = skinsAllowed(event as { format: string | null; scoring: string | null }) ? await calcuttaSettings(supabase, id) : null;
+  // Silent bids (0054): close at the deadline; while open, each player's high bid (not the bidder) for the bid list.
+  let bidRows: BidRow[] = [];
+  if (calSettings) calSettings = await closeIfDue(createAdminClient(), id, calSettings).catch(() => calSettings);
+  const bidding = !!calSettings && biddingOpen(calSettings) && event.status !== 'final';
+  if (bidding) {
+    const adm = createAdminClient();
+    const [highs, names] = await Promise.all([highBids(adm, id).catch(() => new Map()), playerNames(adm, ids)]);
+    bidRows = ids
+      .map((pid) => {
+        const h = highs.get(pid) as { bidderId: string; amountCents: number; bids: number } | undefined;
+        return { playerId: pid, name: names[pid] ?? 'Player', highCents: h ? h.amountCents : null, mine: h?.bidderId === player.id, bids: h?.bids ?? 0 };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+  if (calSettings && calSettings.mode !== 'off' && !bidding) {
     try {
       calcutta = await eventCalcutta(createAdminClient(), id, calSettings);
     } catch {
@@ -343,6 +359,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       )}
 
       {skinsOn && skinsRounds.length > 0 && <SkinsBoard rounds={skinsRounds} carry={sk0.skins_carry !== false} players={skinsIn.length} />}
+      {bidding && calSettings && bidRows.length > 0 && <CalcuttaBids eventId={event.id} rows={bidRows} minBidCents={calSettings.minBidCents} raiseCents={calSettings.raiseCents} closes={formatCentral(calSettings.deadline!)} />}
       {calcutta && calcutta.lots.length > 0 && <CalcuttaBoard view={calcutta} final={event.status === 'final'} />}
       {nassauOn && nassau.rounds.length > 0 && <NassauBoard result={nassau} type={nassauType} cents={nassauCents} players={nassauIn.length} />}
 

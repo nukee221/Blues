@@ -211,7 +211,7 @@ Goal: more for players, and a reason for golf courses to use the app. Order to b
 - [~] 3. Calcutta (commissioner 2026-12-06: the commissioner picks the auction type per event; % per place with cuts
       for the club and/or a person off the top; buyers are tour players or typed names; a buyer may sell half back).
       - [x] a. Live auction typed in by the commissioner, payouts, cuts, half buy-back (2026-12-06, migration 0053)
-      - [ ] b. Silent bids in the app until a deadline (calcutta_mode 'silent')
+      - [x] b. Silent bids in the app until a deadline (2026-12-06, migration 0054)
       - [ ] c. Live bidding in the app, one player at a time (calcutta_mode 'auction')
 - [ ] 4. Member/guest and member/member tournaments: two-person teams, guests without accounts, flights by team
       handicap, round-robin "matches" within flights then a shoot-out, team results and prizes

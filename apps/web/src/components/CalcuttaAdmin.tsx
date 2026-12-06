@@ -1,21 +1,26 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { saveLot, setCalcutta } from '@/actions/calcutta';
+import { closeBidding, saveLot, setCalcutta } from '@/actions/calcutta';
+import { formatCentral, isoToCentralInput } from '@/lib/time';
 import { dollars } from '@/lib/money';
 import type { CalcuttaSettings, LotRow } from '@/lib/calcutta';
 
 type P = { id: string; name: string };
-type Props = { eventId: string; settings: CalcuttaSettings; lots: LotRow[]; field: P[]; buyers: P[] };
+type High = { playerId: string; bidderName: string; amountCents: number; bids: number };
+type Props = { eventId: string; settings: CalcuttaSettings; lots: LotRow[]; field: P[]; buyers: P[]; open: boolean; highs: High[] };
 
 const OTHER = 'other';
 const ord = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`;
 const toCents = (s: string) => (s.trim() === '' ? 0 : Math.round(Number(s) * 100));
 
 /** Admin event page: the Calcutta — settings (places, cuts) and the auction results typed in player by player. */
-export default function CalcuttaAdmin({ eventId, settings, lots, field, buyers }: Props) {
+export default function CalcuttaAdmin({ eventId, settings, lots, field, buyers, open, highs }: Props) {
   const router = useRouter();
-  const [mode, setMode] = useState(settings.mode === 'off' ? 'off' : 'live');
+  const [mode, setMode] = useState<'off' | 'live' | 'silent'>(settings.mode === 'silent' ? 'silent' : settings.mode === 'off' ? 'off' : 'live');
+  const [deadline, setDeadline] = useState(settings.deadline ? isoToCentralInput(settings.deadline) : '');
+  const [minBid, setMinBid] = useState(settings.minBidCents ? String(settings.minBidCents / 100) : '');
+  const [raise, setRaise] = useState(String(settings.raiseCents / 100));
   const [places, setPlaces] = useState(settings.places.map(String));
   const [cuts, setCuts] = useState(settings.cuts.map((c) => ({ name: c.name, pct: String(c.pct) })));
   const [msg, setMsg] = useState<string | null>(null);
@@ -30,7 +35,7 @@ export default function CalcuttaAdmin({ eventId, settings, lots, field, buyers }
   const save = () => {
     setMsg(null);
     start(async () => {
-      const r = await setCalcutta(eventId, { mode: mode as 'off' | 'live', places: places.map((p) => Number(p) || 0), cuts: cuts.filter((c) => c.name.trim()).map((c) => ({ name: c.name.trim(), pct: Number(c.pct) || 0 })) });
+      const r = await setCalcutta(eventId, { mode, deadline, minBidCents: toCents(minBid), raiseCents: Math.max(100, toCents(raise) || 100), places: places.map((p) => Number(p) || 0), cuts: cuts.filter((c) => c.name.trim()).map((c) => ({ name: c.name.trim(), pct: Number(c.pct) || 0 })) });
       setMsg(r.ok ? 'Saved' : r.error);
       if (r.ok) router.refresh();
     });
@@ -40,13 +45,33 @@ export default function CalcuttaAdmin({ eventId, settings, lots, field, buyers }
     <section className="space-y-3 rounded border p-3" aria-labelledby="calcutta-h">
       <h2 id="calcutta-h" className="text-lg font-bold">Calcutta</h2>
       <p className="text-sm text-gray-600">Players are auctioned; the pot is every winning bid added up. Cuts come off the top, then the places are paid. Money is paid outside the app.</p>
-      <div className="grid grid-cols-2 gap-1" role="group" aria-label="Calcutta">
+      <div className="grid grid-cols-3 gap-1" role="group" aria-label="Calcutta">
         <button type="button" aria-pressed={mode === 'off'} onClick={() => setMode('off')} className={btn(mode === 'off')}>Off</button>
-        <button type="button" aria-pressed={mode === 'live'} onClick={() => setMode('live')} className={btn(mode === 'live')}>Live auction</button>
+        <button type="button" aria-pressed={mode === 'live'} onClick={() => setMode('live')} className={`${btn(mode === 'live')} leading-tight`}>Live auction</button>
+        <button type="button" aria-pressed={mode === 'silent'} onClick={() => setMode('silent')} className={`${btn(mode === 'silent')} leading-tight`}>Silent bids</button>
       </div>
-      {mode === 'live' && (
+      {mode !== 'off' && (
         <>
-          <p className="text-sm text-gray-600">Run the auction in person, then type each winning bid below. (Silent bids and bidding in the app are coming.)</p>
+          {mode === 'live' && <p className="text-sm text-gray-600">Run the auction in person, then type each winning bid below. (Bidding live in the app is coming.)</p>}
+          {mode === 'silent' && (
+            <div className="space-y-2">
+              <p className="text-sm text-gray-600">Players bid on their phones from the event page until the deadline. The high bid on each player becomes the sale; you can still fix sales and half buy-backs after.</p>
+              <label className="block">
+                <span className="font-semibold">Bidding closes (Central time)</span>
+                <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label="Bidding closes" className={`${input} w-full`} />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-sm font-semibold">Minimum bid $</span>
+                  <input inputMode="decimal" value={minBid} onChange={(e) => setMinBid(e.target.value)} placeholder="0" aria-label="Minimum bid in dollars" className={`${input} w-full`} />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-semibold">Each bid beats by $</span>
+                  <input inputMode="decimal" value={raise} onChange={(e) => setRaise(e.target.value)} aria-label="Raise in dollars" className={`${input} w-full`} />
+                </label>
+              </div>
+            </div>
+          )}
           <fieldset className="space-y-2">
             <legend className="font-semibold">Payouts (% of the pot after cuts)</legend>
             <div className="grid grid-cols-2 gap-x-4 gap-y-2">
@@ -83,7 +108,25 @@ export default function CalcuttaAdmin({ eventId, settings, lots, field, buyers }
         <button type="button" disabled={pending} onClick={save} className="min-h-[44px] rounded bg-green-700 px-4 font-semibold text-white disabled:opacity-50">Save Calcutta</button>
         {msg && <p role="status" className="text-sm font-semibold text-gray-800">{msg}</p>}
       </div>
-      {settings.mode === 'live' && (
+      {settings.mode === 'silent' && open && (
+        <div className="space-y-2 border-t pt-3">
+          <p className="font-semibold">Bidding open until {settings.deadline ? formatCentral(settings.deadline) : '—'}</p>
+          <p className="text-sm text-gray-700">High bids · total {dollars(highs.reduce((t, h) => t + h.amountCents, 0))} · {highs.length} of {field.length} players bid on</p>
+          <ul className="divide-y">
+            {[...field].sort((a, b) => a.name.localeCompare(b.name)).map((p) => {
+              const h = highs.find((x) => x.playerId === p.id);
+              return (
+                <li key={p.id} className="flex min-h-[44px] items-center justify-between gap-2 py-1">
+                  <span className="font-semibold">{p.name}</span>
+                  <span className="text-right text-sm text-gray-700">{h ? `${h.bidderName} · ${dollars(h.amountCents)} · ${h.bids} bid${h.bids === 1 ? '' : 's'}` : 'No bids'}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <CloseNow eventId={eventId} />
+        </div>
+      )}
+      {(settings.mode === 'live' || (settings.mode === 'silent' && !open && settings.closedAt)) && (
         <div className="space-y-2 border-t pt-3">
           <p className="font-semibold">Auction results · pot {dollars(pot)} · {lots.length} of {field.length} sold</p>
           {field.length === 0 && <p className="text-sm text-gray-600">Nobody is registered yet.</p>}
@@ -153,5 +196,32 @@ function LotEditor({ eventId, player, lot, buyers, buyerName }: { eventId: strin
         </div>
       )}
     </li>
+  );
+}
+
+function CloseNow({ eventId }: { eventId: string }) {
+  const router = useRouter();
+  const [sure, setSure] = useState(false);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const go = () =>
+    start(async () => {
+      const r = await closeBidding(eventId);
+      if (!r.ok) return setMsg(r.error);
+      router.refresh();
+    });
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      {!sure ? (
+        <button type="button" onClick={() => setSure(true)} className="min-h-[44px] rounded border border-red-700 px-4 font-semibold text-red-700">Close bidding now</button>
+      ) : (
+        <>
+          <span className="text-sm font-semibold">Close now? The high bids become the sales.</span>
+          <button type="button" disabled={pending} onClick={go} className="min-h-[44px] rounded bg-red-700 px-4 font-semibold text-white disabled:opacity-50">Yes, close</button>
+          <button type="button" onClick={() => setSure(false)} className="min-h-[44px] font-semibold text-gray-700 underline">Cancel</button>
+        </>
+      )}
+      {msg && <p role="alert" className="text-sm font-semibold text-red-700">{msg}</p>}
+    </div>
   );
 }
