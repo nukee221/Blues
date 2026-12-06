@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { saveGroups, sendRoundTeeSheet } from '@/actions/teeSheet';
 import { ok, type ActionResult } from '@/lib/actionResult';
@@ -23,6 +23,30 @@ export type EditorGroup = {
 };
 
 const UNASSIGNED = -1;
+
+/**
+ * Move a player to group `to` (UNASSIGNED = out of groups). With `swapWith` (a player in another group, or
+ * unassigned), the two trade places. A scorer who leaves their group is cleared.
+ */
+export function movePlayer(gs: EditorGroup[], pid: string, to: number, swapWith?: string | null): EditorGroup[] {
+  const from = gs.findIndex((g) => g.playerIds.includes(pid));
+  const other = swapWith && swapWith !== pid ? gs.findIndex((g) => g.playerIds.includes(swapWith)) : -2;
+  const swap = !!swapWith && other !== -2 && other !== from;
+  return gs.map((g, k) => {
+    let ids = g.playerIds;
+    if (swap) {
+      if (k === from) ids = ids.map((x) => (x === pid ? swapWith! : x));
+      else if (k === other) ids = ids.map((x) => (x === swapWith ? pid : x));
+    } else {
+      const without = ids.filter((x) => x !== pid);
+      ids = k === to ? [...without, pid] : without;
+    }
+    return { ...g, playerIds: ids, scorerPlayerId: ids.includes(g.scorerPlayerId ?? '') ? g.scorerPlayerId : null };
+  });
+}
+
+type Drag = { pid: string; x: number; y: number; over: string | null; swap: string | null };
+type Press = { pid: string; x: number; y: number; touch: boolean; timer: number | null };
 const btn = 'min-h-[44px] rounded px-3 font-semibold disabled:opacity-50';
 
 const editable = (gs: EditorGroup[]) =>
@@ -59,6 +83,12 @@ export default function TeeSheetEditor({
   const [size, setSize] = useState(4);
   const [unmet, setUnmet] = useState<string[]>([]);
   const [madeGroups, setMadeGroups] = useState(false);
+  // Drag and drop (press and hold on a phone), with undo for every move.
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [history, setHistory] = useState<EditorGroup[][]>([]);
+  const press = useRef<Press | null>(null);
+  const dragRef = useRef<Drag | null>(null);
+  const justDragged = useRef(false);
   // Start times: a shotgun if the saved groups all share one time on different holes.
   const [plan, setPlan] = useState<StartPlan>(() => {
     const first = initialGroups[0]?.teeTime ?? '';
@@ -68,7 +98,114 @@ export default function TeeSheetEditor({
     return { mode: shotgun ? 'shotgun' : 'interval', time: first, gap: [7, 8, 9, 10, 11, 12, 15].includes(gap) ? gap : 10 };
   });
 
-  useEffect(() => setGroups(initialGroups), [initialGroups]);
+  useEffect(() => {
+    setGroups(initialGroups);
+    setHistory([]);
+  }, [initialGroups]);
+
+  function commit(next: (gs: EditorGroup[]) => EditorGroup[]) {
+    setGroups((gs) => {
+      setHistory((h) => [...h.slice(-29), gs]);
+      return next(gs);
+    });
+  }
+  function undo() {
+    setHistory((h) => {
+      const prev = h[h.length - 1];
+      if (prev) setGroups(prev);
+      return h.slice(0, -1);
+    });
+  }
+
+  // Where the finger or mouse is: a group (data-drop) and, if over a player in it, that player (data-swap).
+  function targetAt(x: number, y: number): { over: string | null; swap: string | null } {
+    const el = typeof document !== 'undefined' ? document.elementFromPoint(x, y) : null;
+    const zone = el?.closest('[data-drop]') as HTMLElement | null;
+    const chipEl = el?.closest('[data-swap]') as HTMLElement | null;
+    return { over: zone?.dataset.drop ?? null, swap: chipEl?.dataset.swap ?? null };
+  }
+  function setDragBoth(d: Drag | null) {
+    dragRef.current = d;
+    setDrag(d);
+  }
+  function beginDrag(p: Press) {
+    press.current = null;
+    justDragged.current = true;
+    setSelected(null);
+    if (p.touch && typeof navigator !== 'undefined') navigator.vibrate?.(15);
+    setDragBoth({ pid: p.pid, x: p.x, y: p.y, ...targetAt(p.x, p.y) });
+  }
+  function moveTo(x: number, y: number) {
+    const p = press.current;
+    if (p) {
+      const far = Math.hypot(x - p.x, y - p.y);
+      if (!p.touch && far > 6) beginDrag({ ...p, x, y });
+      else if (p.touch && far > 10) {
+        // a scroll, not a hold
+        if (p.timer) window.clearTimeout(p.timer);
+        press.current = null;
+      }
+      return;
+    }
+    const d = dragRef.current;
+    if (d) setDragBoth({ ...d, x, y, ...targetAt(x, y) });
+  }
+  function endDrag() {
+    const p = press.current;
+    if (p?.timer) window.clearTimeout(p.timer);
+    press.current = null;
+    const d = dragRef.current;
+    if (!d) return;
+    setDragBoth(null);
+    if (d.over === null) return;
+    const to = Number(d.over);
+    const from = groups.findIndex((g) => g.playerIds.includes(d.pid));
+    if (to === from && (!d.swap || d.swap === d.pid)) return;
+    const name = (id: string) => byId.get(id)?.name ?? 'Player';
+    commit((gs) => movePlayer(gs, d.pid, to, d.swap && d.swap !== d.pid ? d.swap : null));
+    setNotice(
+      d.swap && d.swap !== d.pid
+        ? `Swapped ${name(d.pid)} and ${name(d.swap)}. Save groups to keep it.`
+        : `Moved ${name(d.pid)} ${to === UNASSIGNED ? 'out of groups' : `to group ${to + 1}`}. Save groups to keep it.`,
+    );
+  }
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => moveTo(e.clientX, e.clientY);
+    const onUp = () => endDrag();
+    const onTouch = (e: TouchEvent) => {
+      if (!dragRef.current) return;
+      e.preventDefault(); // hold the page still while dragging
+      const t = e.touches[0];
+      if (t) moveTo(t.clientX, t.clientY);
+    };
+    const onCancel = () => {
+      if (!dragRef.current) endDrag();
+    };
+    // Near the top or bottom of the screen while dragging, the page scrolls so far-off groups come into reach.
+    const auto = window.setInterval(() => {
+      const d = dragRef.current;
+      if (!d) return;
+      const h = window.innerHeight;
+      const step = d.y < 90 ? -14 : d.y > h - 150 ? 14 : 0;
+      if (step) {
+        window.scrollBy(0, step);
+        setDragBoth({ ...d, ...targetAt(d.x, d.y) });
+      }
+    }, 30);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('touchmove', onTouch, { passive: false });
+    window.addEventListener('touchend', onUp);
+    return () => {
+      window.clearInterval(auto);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onCancel);
+      window.removeEventListener('touchmove', onTouch);
+      window.removeEventListener('touchend', onUp);
+    };
+  });
 
   const byId = useMemo(() => new Map(players.map((p) => [p.id, p])), [players]);
   const locked = initialGroups.some((g) => g.locked);
@@ -104,13 +241,7 @@ export default function TeeSheetEditor({
   function moveSelected(to: number) {
     if (!selected) return;
     const pid = selected;
-    setGroups((gs) =>
-      gs.map((g, k) => {
-        const without = g.playerIds.filter((p) => p !== pid);
-        const playerIds = k === to ? [...without, pid] : without;
-        return { ...g, playerIds, scorerPlayerId: playerIds.includes(g.scorerPlayerId ?? '') ? g.scorerPlayerId : null };
-      }),
-    );
+    commit((gs) => movePlayer(gs, pid, to));
     setSelected(null);
   }
 
@@ -134,7 +265,7 @@ export default function TeeSheetEditor({
     setMadeGroups(true);
     setUnmet(made.unmet.map((r) => `${nm(r.a)} & ${nm(r.b)} ${r.kind === 'together' ? 'in the same group' : 'in different groups'}`));
     const times = startTimes(made.groups.length, plan);
-    setGroups(
+    commit(() =>
       made.groups.map((playerIds, i) => ({
         ...times[i]!,
         playerIds,
@@ -210,10 +341,27 @@ export default function TeeSheetEditor({
       <button
         key={pid}
         type="button"
+        data-swap={pid}
         disabled={locked || pending}
         aria-pressed={isSel}
-        onClick={() => setSelected(isSel ? null : pid)}
-        className={`min-h-[44px] rounded border px-3 text-left ${isSel ? 'border-green-700 bg-green-100' : 'bg-white'} ${p?.registered === false ? 'text-red-700' : ''}`}
+        onClick={() => {
+          if (justDragged.current) {
+            justDragged.current = false;
+            return;
+          }
+          setSelected(isSel ? null : pid);
+        }}
+        onPointerDown={(e) => {
+          if (locked || pending || e.button > 0) return;
+          justDragged.current = false;
+          const touch = e.pointerType !== 'mouse';
+          const pr: Press = { pid, x: e.clientX, y: e.clientY, touch, timer: null };
+          if (touch) pr.timer = window.setTimeout(() => press.current === pr && beginDrag(pr), 300);
+          press.current = pr;
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+        style={{ WebkitTouchCallout: 'none' }}
+        className={`min-h-[44px] select-none rounded border px-3 text-left ${isSel ? 'border-green-700 bg-green-100' : 'bg-white'} ${p?.registered === false ? 'text-red-700' : ''} ${drag?.pid === pid ? 'opacity-40' : ''} ${drag && drag.swap === pid && drag.pid !== pid ? 'ring-4 ring-amber-400' : ''}`}
       >
         {p?.name ?? 'Unknown player'}
         {p && p.index !== undefined && <span className="ml-1 text-sm text-gray-600">{formatHandicap(p.index)}</span>}
@@ -236,7 +384,15 @@ export default function TeeSheetEditor({
   return (
     <div className="space-y-4">
       {locked && <p className="rounded bg-yellow-100 p-3">A scorecard in this round is locked or signed; groups can no longer change.</p>}
+      {!locked && <p className="text-sm text-gray-700">Drag a player to another group, or onto a player to swap them (on a phone, press and hold the name first). Or tap a player, then a group’s “Move” button.</p>}
       {selected && <p className="text-sm text-gray-700">Tap a group&apos;s “Move” button to place the selected player.</p>}
+      {drag && (
+        <div aria-hidden="true" className="pointer-events-none fixed z-50 rounded border-2 border-green-700 bg-white px-3 py-2 font-semibold shadow-lg"
+          style={{ left: Math.max(8, Math.min(drag.x - 80, (typeof window !== 'undefined' ? window.innerWidth : 400) - 220)), top: Math.max(8, drag.y - 70), width: 200 }}>
+          {byId.get(drag.pid)?.name ?? 'Player'}
+          {drag.swap && drag.swap !== drag.pid ? <span className="block text-xs font-normal text-gray-600">Swap with {byId.get(drag.swap)?.name ?? 'player'}</span> : null}
+        </div>
+      )}
 
       <section aria-labelledby="pairings-heading" className="space-y-3 rounded border p-3">
         <h2 id="pairings-heading" className="text-lg font-semibold">Make groups</h2>
@@ -378,14 +534,14 @@ export default function TeeSheetEditor({
         </button>
       </section>
 
-      <section className="space-y-2">
+      <section data-drop={UNASSIGNED} className={`space-y-2 rounded p-1 ${drag?.over === String(UNASSIGNED) ? 'bg-green-50 ring-2 ring-green-700' : ''}`}>
         <h2 className="text-lg font-semibold">Unassigned ({unassigned.length})</h2>
         <div className="flex flex-wrap gap-2">{unassigned.map((p) => chip(p.id))}</div>
         {moveHere(UNASSIGNED, 'out of groups')}
       </section>
 
       {groups.map((g, i) => (
-        <section key={g.id ?? `new-${i}`} className="space-y-2 rounded border p-3">
+        <section key={g.id ?? `new-${i}`} data-drop={i} className={`space-y-2 rounded border p-3 ${drag?.over === String(i) ? 'border-green-700 bg-green-50 ring-2 ring-green-700' : ''}`}>
           <div className="flex items-center justify-between">
             <h3 className="font-semibold">Group {i + 1}</h3>
             {g.code && <span className="font-mono text-lg tracking-widest" aria-label="Group code">{g.code}</span>}
@@ -461,6 +617,11 @@ export default function TeeSheetEditor({
       <div className="sticky bottom-0 space-y-2 bg-white py-2">
         {error && <p className="text-red-700" role="alert">{error}</p>}
         {notice && <p className="text-green-800" role="status">{notice}</p>}
+        {history.length > 0 && !locked && (
+          <button type="button" onClick={undo} disabled={pending} className={`${btn} w-full border border-slate-900`}>
+            Undo last change
+          </button>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <button type="button" onClick={save} disabled={locked || pending || !dirty} className={`${btn} bg-green-700 text-white`}>
             Save groups

@@ -215,12 +215,13 @@ Goal: more for players, and a reason for golf courses to use the app. Order to b
       be built; course and handicap lookup first, score posting once approved
 
 ## Requests from the commissioners (2026-12-06, after the Season Championship)
-- [ ] Drag-and-drop tee pairings (Dave): move a player from one tee time to another by dragging, for last-minute
+- [x] Drag-and-drop tee pairings (Dave) — done 2026-12-06: drag to a group to move, onto a player to swap, Undo,
+      page scrolls near the edges; tap-and-Move still works. No database change.: move a player from one tee time to another by dragging, for last-minute
       changes, on the commissioner's tee sheet / groups page. Phone-friendly (press and hold, then drag), with
       undo; respects locked/started cards.
 - [ ] Sign the scorecard with your finger (Dave): after the card is submitted, each player signs on the phone screen;
-      the signature is saved with the card and shown on it. Decide with the commissioner: instead of the 4-digit PIN,
-      or in addition to it.
+      the signature is saved with the card and shown on it. Decided 2026-12-06: both (PIN, then
+      signature). Next step.
 - Rain-called rounds: already built (0043). Admin event page › Event changes › Rain / storm › "Front 9" or "The holes
   every player finished". Commissioner asked 2026-12-06 after the final round was called after 9; check it worked.
 

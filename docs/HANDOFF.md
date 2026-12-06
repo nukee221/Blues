@@ -457,3 +457,11 @@ with ties to OpenStreetMap, ODbL license: credit it in the app, and data built o
 trying it for Sunday Dec 6 at Goose Pond. Next session: ask how it went; compare its rating/slope/par/stroke index
 with the scorecard and GolfCourseAPI before using it (backup for course lookup; hole locations for the pace-of-play
 map). opengolfapi.org is blocked by this workspace's network unless allowed.
+
+**Drag-and-drop pairings (2026-12-06):** TeeSheetEditor (admin round page). Pointer events: mouse drags after 6 px,
+touch after a 300 ms hold (touchmove preventDefault while dragging); drop zones `data-drop` (group index, -1 =
+unassigned), chips `data-swap` (drop on a player = swap). `movePlayer` (exported, unit-tested) clears a scorer who
+leaves. Undo stack (30). Auto-scroll within 90 px of the top / 150 px of the bottom (sticky Save bar). Tests:
+test/movePlayer.test.ts, e2e/drag-pairings.spec.ts (CDP touch). Next: finger signature after the PIN (commissioner:
+both).
+
