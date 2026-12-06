@@ -16,3 +16,23 @@ export function yardsBetween(a: LatLon, b: LatLon): number {
 export function playsLike(yards: number, climbFt: number): number {
   return Math.round(yards + climbFt / 3);
 }
+
+export type HoleGeo = { tee?: LatLon & { elevFt: number | null }; green?: LatLon & { elevFt: number | null } };
+
+/**
+ * GPS reading for one hole: yards from the phone to the middle of the green, and "plays like" using the height
+ * change. The phone's own height is guessed along the tee-to-green line (phones' GPS heights are poor, and this
+ * works offline): at the tee it is the tee's height, halfway it is halfway between.
+ */
+export function gpsReading(me: LatLon, geo: HoleGeo): { toGreen: number; playsLike: number | null; teeToGreen: number | null } | null {
+  if (!geo.green) return null;
+  const toGreen = yardsBetween(me, geo.green);
+  const teeToGreen = geo.tee ? yardsBetween(geo.tee, geo.green) : null;
+  let pl: number | null = null;
+  if (geo.green.elevFt != null && geo.tee?.elevFt != null && teeToGreen) {
+    const along = Math.min(1, Math.max(0, 1 - toGreen / teeToGreen));
+    const mine = geo.tee.elevFt + (geo.green.elevFt - geo.tee.elevFt) * along;
+    pl = playsLike(toGreen, geo.green.elevFt - mine);
+  }
+  return { toGreen: Math.round(toGreen), playsLike: pl, teeToGreen: teeToGreen === null ? null : Math.round(teeToGreen) };
+}

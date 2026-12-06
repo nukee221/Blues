@@ -1,4 +1,5 @@
 'use server';
+import type { HoleGeo } from '@/lib/geo';
 import type { MatchSide } from '@/lib/scorecardView';
 import { maxOnHole, maxScoreOf, type MaxScore } from '@/lib/maxScore';
 import { bigHole, noteFollowers } from '@/lib/followNotes';
@@ -71,6 +72,8 @@ export type GroupView = {
   ctp?: { holes: number[]; mine: Record<number, { playerId: string; inches: number }>; leaders: Record<number, { name: string; inches: number }> };
   eventName: string;
   roundNumber: number;
+  /** Course map (0060): each hole's tee and green for GPS. Missing/empty when the course has no map. */
+  gps?: Record<number, HoleGeo>;
 };
 
 export type ScoreInput = { playerId: string; hole: number; gross: number; clientTs: string };
@@ -184,8 +187,22 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       ctp: await ctpView(admin, group),
       eventName: card.event.name,
       roundNumber: card.round.round_number,
+      gps: await gpsView(admin, card.round.tee_id),
     };
   });
+}
+
+/** The course map behind the round's tees (see GroupView.gps); empty before migration 0060 or without a map. */
+async function gpsView(admin: Admin, teeId: string): Promise<Record<number, HoleGeo>> {
+  const { data: tee } = await admin.from('tees').select('course_id').eq('id', teeId).maybeSingle();
+  if (!tee) return {};
+  const { data, error } = await admin.from('course_points').select('hole, kind, lat, lon, elev_ft').eq('course_id', tee.course_id);
+  if (error) return {};
+  const out: Record<number, HoleGeo> = {};
+  for (const p of (data ?? []) as { hole: number; kind: 'tee' | 'green'; lat: number; lon: number; elev_ft: number | string | null }[]) {
+    (out[p.hole] ??= {})[p.kind] = { lat: Number(p.lat), lon: Number(p.lon), elevFt: p.elev_ft === null ? null : Number(p.elev_ft) };
+  }
+  return out;
 }
 
 /** The card's closest-to-the-pin part (see GroupView.ctp). */

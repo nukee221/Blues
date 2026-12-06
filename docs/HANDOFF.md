@@ -487,6 +487,14 @@ Lake", or adds "Goose Pond – Lake Course" with no tees (add them in Admin › 
 yet. Tests: test/geo.test.ts, e2e course-map.spec.ts. The cloud workspace now allows basemap.nationalmap.gov and
 epqs.nationalmap.gov for tests.
 
+GPS on the scorecard (Batch 6 step 2, no migration): openGroup adds GroupView.gps (the round's course map, by hole;
+empty without one, so the box is hidden). components/HoleGps.tsx under the hole header: "GPS distance to the green"
+turns on watchPosition (remembered on the phone, localStorage hgt_gps); shows yards to the middle of the green, "plays
+like" and GPS accuracy; over 700 yds away it says "Not on hole N yet" with tee-to-green. lib/geo.ts gpsReading guesses
+the phone's height along the tee-to-green line (works offline, phone GPS heights are poor). Middle of the green only:
+front/back need the green outlines (OSM) or two more taps per hole; not built. Credit line in the box. Tests:
+test/geo.test.ts, e2e gps.spec.ts. Known flaky under full-run load: courseForm.test.tsx "Cancel closes the confirm step".
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

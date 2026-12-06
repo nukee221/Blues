@@ -1,4 +1,5 @@
 'use client';
+import HoleGps from '@/components/HoleGps';
 import { ClubRuleNote } from '@/components/ClubRuleNote';
 import { maxOnHole, maxScoreLabel } from '@/lib/maxScore';
 import RyderPanel from '@/components/RyderPanel';
@@ -400,6 +401,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
           </p>
         </div>
         {hole.number > 18 && <p className="text-base font-semibold">Extra hole: played as hole {((hole.number - 1) % 18) + 1}.</p>}
+        <HoleGps hole={((hole.number - 1) % 18) + 1} geo={view.gps?.[((hole.number - 1) % 18) + 1]} />
 
         <ul className="space-y-3">
           {scoreRows(view).map((p) => {

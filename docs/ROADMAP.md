@@ -234,7 +234,7 @@ computer (elevation sheet, tee/green matches) for seed data. Proposed order, ask
 - [x] 1. Course map setup (2026-12-06, migration 0060): the commissioner corrects the scorecard (exists), links the course outline, taps tee and green
       for each hole on a map; elevation for each tee and green saved once from USGS. Goose Pond Lake loaded from Builder's
       files. Credit wherever map data shows: "© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI".
-- [ ] 2. GPS on the scorecard: distance from the phone to the front, middle and back of the green, plus "plays like"
+- [x] 2. GPS on the scorecard (2026-12-06, no database change): distance from the phone to the front, middle and back of the green, plus "plays like"
       with the elevation change. Works in tour events too.
 - [ ] 3. Everyday rounds: any player starts a round on any course, alone or with friends, outside tour events.
 - [ ] 4. League / club handicap (commissioner's name for it) for players without GHIN: World Handicap System math (best 8 of the last 20 score differentials
