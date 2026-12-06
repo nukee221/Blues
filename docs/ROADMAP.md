@@ -214,6 +214,16 @@ Goal: more for players, and a reason for golf courses to use the app. Order to b
       approved partners: needs an application to the USGA (and maybe the Alabama Golf Association) before it can
       be built; course and handicap lookup first, score posting once approved
 
+## Requests from the commissioners (2026-12-06, after the Season Championship)
+- [ ] Drag-and-drop tee pairings (Dave): move a player from one tee time to another by dragging, for last-minute
+      changes, on the commissioner's tee sheet / groups page. Phone-friendly (press and hold, then drag), with
+      undo; respects locked/started cards.
+- [ ] Sign the scorecard with your finger (Dave): after the card is submitted, each player signs on the phone screen;
+      the signature is saved with the card and shown on it. Decide with the commissioner: instead of the 4-digit PIN,
+      or in addition to it.
+- Rain-called rounds: already built (0043). Admin event page › Event changes › Rain / storm › "Front 9" or "The holes
+  every player finished". Commissioner asked 2026-12-06 after the final round was called after 9; check it worked.
+
 ## Later — other leagues (idea, 2028 or after; nothing decided)
 The commissioners may open the app to other leagues one day, so keep tour-specific things
 (name, shield, poster art, champions, points tables) out of shared code where it is cheap to.
