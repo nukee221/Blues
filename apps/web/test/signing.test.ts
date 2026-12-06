@@ -63,6 +63,9 @@ import type { ActionResult } from '@/lib/actionResult';
 import { SC } from '@/lib/scorecardCodes';
 import { SG } from '@/lib/signingCodes';
 
+// A drawn signature (0051): eight points or more.
+const INK = 'M10,10L20,20L30,10L40,20L50,10L60,20L70,10L80,20';
+
 function data<T>(r: ActionResult<T>): T {
   if (!r.ok) throw new Error(`expected ok, got ${r.code}: ${r.error}`);
   return r.data;
@@ -226,47 +229,48 @@ describe('setPin', () => {
 describe('signCard', () => {
   it('wrong PIN is rejected and signs nothing', async () => {
     completeStroke();
-    expect(codeOf(await signCard(CODE, A, '9999', 'scorer'))).toBe(SG.wrongPin);
+    expect(codeOf(await signCard(CODE, A, '9999', 'scorer', INK))).toBe(SG.wrongPin);
     expect(sigs()).toHaveLength(0);
     expect(h.db.tables.pin_attempts).toEqual([expect.objectContaining({ player_id: A, success: false })]);
   });
 
   it('a malformed PIN is invalid and does not count as an attempt', async () => {
     completeStroke();
-    expect(codeOf(await signCard(CODE, A, '12', 'scorer'))).toBe(SG.invalid);
+    expect(codeOf(await signCard(CODE, A, '12', 'scorer', INK))).toBe(SG.invalid);
+    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer', ''))).toBe(SG.invalid);
     expect(h.db.tables.pin_attempts).toHaveLength(0);
   });
 
   it('only the group’s scorer signs as scorer', async () => {
     completeStroke();
-    expect(codeOf(await signCard(CODE, B, PINS[B]!, 'scorer'))).toBe(SG.notGroupScorer);
+    expect(codeOf(await signCard(CODE, B, PINS[B]!, 'scorer', INK))).toBe(SG.notGroupScorer);
     expect(sigs()).toHaveLength(0);
   });
 
   it('the scorer cannot sign as attester (attester same as scorer is rejected)', async () => {
     completeStroke();
-    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'attest'))).toBe(SG.sameAsScorer);
-    data(await signCard(CODE, A, PINS[A]!, 'scorer'));
-    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'attest'))).toBe(SG.sameAsScorer);
+    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'attest', INK))).toBe(SG.sameAsScorer);
+    data(await signCard(CODE, A, PINS[A]!, 'scorer', INK));
+    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'attest', INK))).toBe(SG.sameAsScorer);
     expect(sigs()).toHaveLength(1);
     expect(grp().locked).toBe(false);
   });
 
   it('a player outside the group cannot sign', async () => {
     completeStroke();
-    expect(codeOf(await signCard(CODE, COMMISH, '1111', 'attest'))).toBe(SG.notInGroup);
+    expect(codeOf(await signCard(CODE, COMMISH, '1111', 'attest', INK))).toBe(SG.notInGroup);
   });
 
   it('an attest role already signed by someone else is refused', async () => {
     completeStroke();
-    data(await signCard(CODE, B, PINS[B]!, 'attest'));
-    expect(codeOf(await signCard(CODE, C, PINS[C]!, 'attest'))).toBe(SG.alreadySigned);
+    data(await signCard(CODE, B, PINS[B]!, 'attest', INK));
+    expect(codeOf(await signCard(CODE, C, PINS[C]!, 'attest', INK))).toBe(SG.alreadySigned);
   });
 
   it('incomplete stroke card is rejected before any PIN check', async () => {
     for (const p of [A, B]) score(p, all4());
     score(C, Array<number>(17).fill(4)); // C missing hole 18
-    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer'))).toBe(SG.incomplete);
+    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toBe(SG.incomplete);
     expect(h.db.tables.pin_attempts).toHaveLength(0);
     expect(sigs()).toHaveLength(0);
   });
@@ -274,10 +278,10 @@ describe('signCard', () => {
   it('both signatures lock the card; the attester signs from any device', async () => {
     completeStroke();
     h.jar.set('hgt_dev', DEV);
-    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer'))).toEqual({ locked: false });
+    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toEqual({ locked: false });
     expect(grp().locked).toBe(false);
     h.jar.clear(); // attester's own phone, no scorer cookie
-    expect(data(await signCard(CODE, B, PINS[B]!, 'attest'))).toEqual({ locked: true });
+    expect(data(await signCard(CODE, B, PINS[B]!, 'attest', INK))).toEqual({ locked: true });
     expect(grp()).toMatchObject({ locked: true });
     expect(grp().signed_at).toEqual(expect.any(String));
     expect(sigs().map((s) => [s.role, s.player_id])).toEqual([
@@ -285,13 +289,13 @@ describe('signCard', () => {
       ['attest', B],
     ]);
     expect(h.rpc).toHaveBeenCalledWith('sign_card', { p_group: GROUP, p_player: B, p_role: 'attest' });
-    expect(codeOf(await signCard(CODE, C, PINS[C]!, 'attest'))).toBe(SG.locked);
+    expect(codeOf(await signCard(CODE, C, PINS[C]!, 'attest', INK))).toBe(SG.locked);
   });
 
   it('saveScores after lock returns code locked', async () => {
     completeStroke();
-    data(await signCard(CODE, A, PINS[A]!, 'scorer'));
-    data(await signCard(CODE, B, PINS[B]!, 'attest'));
+    data(await signCard(CODE, A, PINS[A]!, 'scorer', INK));
+    data(await signCard(CODE, B, PINS[B]!, 'attest', INK));
     h.jar.set('hgt_dev', DEV);
     const r = await saveScores(CODE, [{ playerId: A, hole: 1, gross: 3, clientTs: new Date().toISOString() }]);
     expect(codeOf(r)).toBe(SC.locked);
@@ -313,22 +317,22 @@ describe('signCard', () => {
   it('player with no PIN gets code no_pin (and nothing is recorded)', async () => {
     seed({ pins: false });
     completeStroke();
-    expect(codeOf(await signCard(CODE, A, '1234', 'scorer'))).toBe(SG.noPin);
+    expect(codeOf(await signCard(CODE, A, '1234', 'scorer', INK))).toBe(SG.noPin);
     expect(h.db.tables.pin_attempts).toHaveLength(0);
   });
 
   it('6th PIN within 10 minutes is blocked even if correct; a success is not a failure; the block lifts after 10 minutes', async () => {
     completeStroke();
-    for (let i = 0; i < 4; i++) expect(codeOf(await signCard(CODE, B, '0001', 'attest'))).toBe(SG.wrongPin);
-    expect(codeOf(await signCard(CODE, B, '0001', 'attest'))).toBe(SG.wrongPin); // 5th failure
-    expect(codeOf(await signCard(CODE, B, PINS[B]!, 'attest'))).toBe(SG.pinLocked); // 6th, correct
+    for (let i = 0; i < 4; i++) expect(codeOf(await signCard(CODE, B, '0001', 'attest', INK))).toBe(SG.wrongPin);
+    expect(codeOf(await signCard(CODE, B, '0001', 'attest', INK))).toBe(SG.wrongPin); // 5th failure
+    expect(codeOf(await signCard(CODE, B, PINS[B]!, 'attest', INK))).toBe(SG.pinLocked); // 6th, correct
     expect(sigs()).toHaveLength(0);
     // Other players are unaffected.
-    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer'))).toEqual({ locked: false });
+    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toEqual({ locked: false });
     h.skew = 9 * 60 * 1000;
-    expect(codeOf(await signCard(CODE, B, PINS[B]!, 'attest'))).toBe(SG.pinLocked);
+    expect(codeOf(await signCard(CODE, B, PINS[B]!, 'attest', INK))).toBe(SG.pinLocked);
     h.skew = 10 * 60 * 1000 + 1000;
-    expect(data(await signCard(CODE, B, PINS[B]!, 'attest'))).toEqual({ locked: true });
+    expect(data(await signCard(CODE, B, PINS[B]!, 'attest', INK))).toEqual({ locked: true });
     expect(h.db.tables.pin_attempts!.filter((x) => x.player_id === B).map((x) => x.success)).toEqual([false, false, false, false, false, true]);
   });
 
@@ -336,15 +340,15 @@ describe('signCard', () => {
     completeStroke();
     h.rpc.mockImplementation(async (fn: string, a: Row) => (fn === 'pin_attempt_begin' ? { data: null, error: null } : fakeRpc(fn, a)));
     const spy = vi.spyOn(bcrypt, 'compare');
-    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer'))).toBe(SG.pinLocked);
+    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toBe(SG.pinLocked);
     expect(spy).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 
   it('an unknown code is not_found; a bad role or player id is invalid', async () => {
-    expect(codeOf(await signCard('ZZZ999', A, '1234', 'scorer'))).toBe(SG.notFound);
-    expect(codeOf(await signCard(CODE, A, '1234', 'boss' as 'scorer'))).toBe(SG.invalid);
-    expect(codeOf(await signCard(CODE, 'nope', '1234', 'scorer'))).toBe(SG.invalid);
+    expect(codeOf(await signCard('ZZZ999', A, '1234', 'scorer', INK))).toBe(SG.notFound);
+    expect(codeOf(await signCard(CODE, A, '1234', 'boss' as 'scorer', INK))).toBe(SG.invalid);
+    expect(codeOf(await signCard(CODE, 'nope', '1234', 'scorer', INK))).toBe(SG.invalid);
   });
 });
 
@@ -358,31 +362,31 @@ describe('signCard in match rounds', () => {
   it('the opponent attests; the card locks when the match is decided', async () => {
     seed({ kind: 'match', members: [A, B] });
     win();
-    data(await signCard(CODE, A, PINS[A]!, 'scorer'));
-    expect(data(await signCard(CODE, B, PINS[B]!, 'attest'))).toEqual({ locked: true });
+    data(await signCard(CODE, A, PINS[A]!, 'scorer', INK));
+    expect(data(await signCard(CODE, B, PINS[B]!, 'attest', INK))).toEqual({ locked: true });
   });
 
   it('an attester from the scorer’s side (no defined opponent) is rejected', async () => {
     seed({ kind: 'match', members: [A, B, C] });
     win();
     score(C, all4());
-    expect(codeOf(await signCard(CODE, C, PINS[C]!, 'attest'))).toBe(SG.notOpponent);
-    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'attest'))).toBe(SG.sameAsScorer);
+    expect(codeOf(await signCard(CODE, C, PINS[C]!, 'attest', INK))).toBe(SG.notOpponent);
+    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'attest', INK))).toBe(SG.sameAsScorer);
   });
 
   it('an undecided match is incomplete; all square after 18 is all_square; an extra-hole win completes it', async () => {
     seed({ kind: 'match', members: [A, B] });
     score(A, Array<number>(10).fill(4));
     score(B, Array<number>(10).fill(4));
-    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer'))).toBe(SG.incomplete);
+    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toBe(SG.incomplete);
 
     seed({ kind: 'match', members: [A, B] });
     score(A, all4());
     score(B, all4());
-    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer'))).toBe(SG.allSquare);
+    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toBe(SG.allSquare);
     score(A, [4], 19);
     score(B, [5], 19);
-    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer'))).toEqual({ locked: false });
+    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toEqual({ locked: false });
   });
 
   it('a match card with no scorer is no_scorer, before the opponent check', async () => {
@@ -390,8 +394,8 @@ describe('signCard in match rounds', () => {
     h.db.tables.groups![0]!.scorer_player_id = null;
     score(A, [3, ...Array<number>(17).fill(4)]);
     score(B, all4());
-    expect(codeOf(await signCard(CODE, B, PINS[B]!, 'attest'))).toBe(SG.noScorer);
-    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer'))).toBe(SG.noScorer);
+    expect(codeOf(await signCard(CODE, B, PINS[B]!, 'attest', INK))).toBe(SG.noScorer);
+    expect(codeOf(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toBe(SG.noScorer);
     expect(h.db.tables.pin_attempts).toHaveLength(0);
   });
 
@@ -399,7 +403,7 @@ describe('signCard in match rounds', () => {
     seed({ kind: 'match', members: [A, B] });
     score(A, [3, 3, 3, ...Array<number>(13).fill(4)]);
     score(B, Array<number>(16).fill(4));
-    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer'))).toEqual({ locked: false });
+    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toEqual({ locked: false });
   });
 });
 
@@ -407,8 +411,8 @@ describe('signCard in match rounds', () => {
 describe('reopenCard', () => {
   async function lock() {
     completeStroke();
-    data(await signCard(CODE, A, PINS[A]!, 'scorer'));
-    data(await signCard(CODE, B, PINS[B]!, 'attest'));
+    data(await signCard(CODE, A, PINS[A]!, 'scorer', INK));
+    data(await signCard(CODE, B, PINS[B]!, 'attest', INK));
   }
 
   it('clears signatures, unlocks, writes an audit row with the reason; saveScores then works', async () => {
@@ -446,8 +450,8 @@ describe('reopenCard', () => {
 describe('adminEditScore', () => {
   it('edits a locked card through admin_edit_score with the actor; audit has before/after', async () => {
     completeStroke();
-    data(await signCard(CODE, A, PINS[A]!, 'scorer'));
-    data(await signCard(CODE, B, PINS[B]!, 'attest'));
+    data(await signCard(CODE, A, PINS[A]!, 'scorer', INK));
+    data(await signCard(CODE, B, PINS[B]!, 'attest', INK));
     data(await adminEditScore(GROUP, C, 7, 6));
     expect(h.rpc).toHaveBeenCalledWith('admin_edit_score', { p_group: GROUP, p_player: C, p_hole: 7, p_gross: 6, p_actor: COMMISH });
     expect(h.db.tables.scores!.find((s) => s.player_id === C && s.hole === 7)!.gross).toBe(6);
@@ -512,14 +516,14 @@ describe('withdrawals (WD)', () => {
     score(A, all4());
     score(B, all4());
     wd(C);
-    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer'))).toEqual({ locked: false });
-    expect(data(await signCard(CODE, B, PINS[B]!, 'attest'))).toEqual({ locked: true });
+    expect(data(await signCard(CODE, A, PINS[A]!, 'scorer', INK))).toEqual({ locked: false });
+    expect(data(await signCard(CODE, B, PINS[B]!, 'attest', INK))).toEqual({ locked: true });
   });
 
   it('a withdrawn player cannot sign (scorer or attester) or claim the scorer phone', async () => {
     completeStroke();
     wd(C);
-    expect(codeOf(await signCard(CODE, C, PINS[C]!, 'attest'))).toBe(SG.withdrawn);
+    expect(codeOf(await signCard(CODE, C, PINS[C]!, 'attest', INK))).toBe(SG.withdrawn);
     expect(codeOf(await adminSignCard(GROUP, C, 'attest'))).toBe(SG.withdrawn);
     wd(A);
     expect(codeOf(await adminSignCard(GROUP, A, 'scorer'))).toBe(SG.withdrawn);
@@ -530,7 +534,7 @@ describe('withdrawals (WD)', () => {
 
   it('setGroupPlayerWithdrawn sets the flag, clears signatures, audits; undo reinstates', async () => {
     completeStroke();
-    data(await signCard(CODE, A, PINS[A]!, 'scorer'));
+    data(await signCard(CODE, A, PINS[A]!, 'scorer', INK));
     expect(sigs()).toHaveLength(1);
     data(await setGroupPlayerWithdrawn(GROUP, C, true));
     expect(gp(C).withdrawn).toBe(true);

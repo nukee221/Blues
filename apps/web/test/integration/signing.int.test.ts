@@ -26,6 +26,9 @@ import type { ActionResult } from '@/lib/actionResult';
 import { SC } from '@/lib/scorecardCodes';
 import { SG } from '@/lib/signingCodes';
 
+// A drawn signature (0051): eight points or more.
+const INK = 'M10,10L20,20L30,10L40,20L50,10L60,20L70,10L80,20';
+
 function data<T>(r: ActionResult<T>): T {
   if (!r.ok) throw new Error(`expected ok, got ${r.code}: ${r.error}`);
   return r.data;
@@ -110,17 +113,20 @@ describe('signing against local Supabase', () => {
     data(await openGroup(code));
     data(await claimScorer(code, scorer));
     data(await saveScores(code, [...holes(scorer, 1, 18), ...holes(marker, 1, 17)]));
-    expect(codeOf(await signCard(code, scorer, '1357', 'scorer'))).toBe(SG.incomplete);
+    expect(codeOf(await signCard(code, scorer, '1357', 'scorer', INK))).toBe(SG.incomplete);
     data(await saveScores(code, holes(marker, 18, 18, 5)));
 
-    expect(codeOf(await signCard(code, scorer, '0000', 'scorer'))).toBe(SG.wrongPin);
-    expect(data(await signCard(code, scorer, '1357', 'scorer'))).toEqual({ locked: false });
-    expect(codeOf(await signCard(code, scorer, '1357', 'attest'))).toBe(SG.sameAsScorer);
+    expect(codeOf(await signCard(code, scorer, '0000', 'scorer', INK))).toBe(SG.wrongPin);
+    expect(data(await signCard(code, scorer, '1357', 'scorer', INK))).toEqual({ locked: false });
+    expect(codeOf(await signCard(code, scorer, '1357', 'attest', INK))).toBe(SG.sameAsScorer);
 
     // The attester signs from their own phone (no scorer cookie).
     const scorerJar = new Map(h.jar);
     h.jar.clear();
-    expect(data(await signCard(code, marker, '2468', 'attest'))).toEqual({ locked: true });
+    expect(data(await signCard(code, marker, '2468', 'attest', INK))).toEqual({ locked: true });
+    // 0051: each player's drawn signature is kept with their signature.
+    const { data: inks } = await admin.from('signatures').select('role, ink').eq('group_id', groupId);
+    expect((inks ?? []).map((x) => x.ink)).toEqual([INK, INK]);
     const { data: g } = await admin.from('groups').select('locked, signed_at').eq('id', groupId).single();
     expect(g!.locked).toBe(true);
     expect(g!.signed_at).not.toBeNull();
@@ -164,9 +170,9 @@ describe('signing against local Supabase', () => {
 
   it('five wrong PINs block the 6th attempt even with the right PIN', async () => {
     await admin.from('pin_attempts').delete().eq('player_id', marker);
-    data(await signCard(code, scorer, '1357', 'scorer'));
-    for (let i = 0; i < 5; i++) expect(codeOf(await signCard(code, marker, '1111', 'attest'))).toBe(SG.wrongPin);
-    expect(codeOf(await signCard(code, marker, '2468', 'attest'))).toBe(SG.pinLocked);
+    data(await signCard(code, scorer, '1357', 'scorer', INK));
+    for (let i = 0; i < 5; i++) expect(codeOf(await signCard(code, marker, '1111', 'attest', INK))).toBe(SG.wrongPin);
+    expect(codeOf(await signCard(code, marker, '2468', 'attest', INK))).toBe(SG.pinLocked);
     const { data: g } = await admin.from('groups').select('locked').eq('id', groupId).single();
     expect(g!.locked).toBe(false);
     // Backdate the failures past the window: the block lifts.
@@ -175,12 +181,12 @@ describe('signing against local Supabase', () => {
     expect(blocks).toHaveLength(1);
     expect(Date.parse(blocks![0]!.until) - Date.parse(blocks![0]!.blocked_at)).toBe(10 * 60_000);
     await admin.from('pin_blocks').update({ blocked_at: new Date(Date.now() - 11 * 60_000).toISOString(), until: new Date(Date.now() - 60_000).toISOString() }).eq('player_id', marker);
-    expect(data(await signCard(code, marker, '2468', 'attest'))).toEqual({ locked: true });
+    expect(data(await signCard(code, marker, '2468', 'attest', INK))).toEqual({ locked: true });
   });
 
   it('changing the scorer of an unlocked card clears its signatures (as saveGroups does)', async () => {
     data(await reopenCard(groupId, 'scorer change test'));
-    data(await signCard(code, scorer, '1357', 'scorer'));
+    data(await signCard(code, scorer, '1357', 'scorer', INK));
     const { error } = await admin.from('groups').update({ scorer_player_id: marker }).eq('id', groupId);
     expect(error).toBeNull();
     const { data: left } = await admin.from('signatures').select('id').eq('group_id', groupId);

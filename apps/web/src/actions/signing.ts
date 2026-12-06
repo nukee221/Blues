@@ -14,6 +14,7 @@ import { verifyPlayerPin } from '@/lib/pinCheck';
 import { SG, type SignRole } from '@/lib/signingCodes';
 import { cardDecidesMatch, clearBracketForReopen, finalizeForGroup } from '@/lib/bracketCore';
 import { noteRoundFinished } from '@/lib/followNotes';
+import { validInk } from '@/lib/signatureInk';
 
 /**
  * Two-person card signing. The scorer (groups.scorer_player_id) and an attester (another
@@ -127,17 +128,18 @@ export async function setPin(pin: string): Promise<ActionResult<null>> {
 }
 
 /**
- * Sign a card as `role` with `playerId`'s PIN. No login: the group code opens the card,
- * the PIN proves who is signing. Five wrong PINs in ten minutes block that player for
- * ten minutes from the fifth (pin_locked), even for a correct PIN.
+ * Sign a card as `role` with `playerId`'s PIN, then their handwritten signature (`ink`, 0051: required).
+ * No login: the group code opens the card, the PIN proves who is signing. Five wrong PINs in ten minutes
+ * block that player for ten minutes from the fifth (pin_locked), even for a correct PIN.
  */
-export async function signCard(code: string, playerId: string, pin: string, role: SignRole): Promise<ActionResult<{ locked: boolean }>> {
+export async function signCard(code: string, playerId: string, pin: string, role: SignRole, ink: string): Promise<ActionResult<{ locked: boolean }>> {
   return toResult(async () => {
     const c = normalizeCode(code);
     if (!c) throw new ActionError(SG.invalid, 'That is not a valid code');
     const pid = uuid.parse(playerId);
     const r = roleSchema.parse(role);
     const p = pinSchema.parse(pin);
+    if (!validInk(ink)) throw new ActionError(SG.invalid, 'Sign with your finger in the box first');
     const admin = createAdminClient();
     const group = await groupBy(admin, 'code', c);
     await checkSignable(admin, group, pid, r);
@@ -146,6 +148,9 @@ export async function signCard(code: string, playerId: string, pin: string, role
 
     const { data: locked, error } = await admin.rpc('sign_card', { p_group: group.id, p_player: pid, p_role: r });
     if (error) throw rpcError(error);
+    // The signature itself goes with the row just written (best effort: the PIN has already signed the card).
+    const { error: inkErr } = await admin.from('signatures').update({ ink }).eq('group_id', group.id).eq('role', r).eq('player_id', pid);
+    if (inkErr) console.error('[signCard] signature ink not saved', inkErr.message);
     // A locked bracket match card records the winner (best effort; never fails the signature).
     if (locked === true) {
       await finalizeForGroup(admin, group.id, null);

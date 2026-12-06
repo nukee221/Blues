@@ -219,9 +219,9 @@ Goal: more for players, and a reason for golf courses to use the app. Order to b
       page scrolls near the edges; tap-and-Move still works. No database change.: move a player from one tee time to another by dragging, for last-minute
       changes, on the commissioner's tee sheet / groups page. Phone-friendly (press and hold, then drag), with
       undo; respects locked/started cards.
-- [ ] Sign the scorecard with your finger (Dave): after the card is submitted, each player signs on the phone screen;
-      the signature is saved with the card and shown on it. Decided 2026-12-06: both (PIN, then
-      signature). Next step.
+- [x] Sign the scorecard with your finger (Dave) — done 2026-12-06: PIN, then sign in the white box; Sign stays off
+      until both are done; the signature shows on the signed card. The commissioner signing for a player needs no
+      signature. Database: 0051_signature_ink.sql.
 - Rain-called rounds: already built (0043). Admin event page › Event changes › Rain / storm › "Front 9" or "The holes
   every player finished". Commissioner asked 2026-12-06 after the final round was called after 9; check it worked.
 

@@ -9,7 +9,7 @@ import { ActionError } from '@/lib/actionResult';
 import type { SignRole } from '@/lib/signingCodes';
 
 export type CardRound = { id: string; event_id: string; round_number: number; tee_id: string; kind: 'stroke' | 'match' };
-export type CardSignature = { role: SignRole; playerId: string; name: string; signedAt: string };
+export type CardSignature = { role: SignRole; playerId: string; name: string; signedAt: string; /** 0051: handwritten signature, if any. */ ink?: string | null };
 
 export type CardData = {
   round: CardRound;
@@ -26,6 +26,13 @@ export type CardData = {
 };
 
 const NOT_FOUND = 'not_found';
+
+/** A card's signatures, with the handwritten ink once 0051 is on the database (without it before). */
+async function signatureRows(admin: SupabaseClient, groupId: string) {
+  const withInk = await admin.from('signatures').select('player_id, role, signed_at, ink').eq('group_id', groupId);
+  if (!withInk.error) return withInk;
+  return admin.from('signatures').select('player_id, role, signed_at').eq('group_id', groupId);
+}
 
 export async function roundOf(admin: SupabaseClient, roundId: string): Promise<CardRound> {
   const { data: round, error } = await admin
@@ -95,7 +102,7 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
       admin.from('group_players').select('player_id, playing_handicap, withdrawn').eq('group_id', group.id),
       getTeeInfo(round.tee_id, admin),
       admin.from('scores').select('player_id, hole, gross').eq('group_id', group.id),
-      admin.from('signatures').select('player_id, role, signed_at').eq('group_id', group.id),
+      signatureRows(admin, group.id),
     ]);
   if (eventError) throw new Error(eventError.message);
   if (memberError) throw new Error(memberError.message);
@@ -156,7 +163,7 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
   }
 
   const signatures = sigList
-    .map((s) => ({ role: s.role, playerId: s.player_id, name: nameOf.get(s.player_id) ?? 'Player', signedAt: s.signed_at }))
+    .map((s) => ({ role: s.role, playerId: s.player_id, name: nameOf.get(s.player_id) ?? 'Player', signedAt: s.signed_at, ink: (s as { ink?: string | null }).ink ?? null }))
     .sort((a, b) => (a.role === b.role ? 0 : a.role === 'scorer' ? -1 : 1));
 
   return {

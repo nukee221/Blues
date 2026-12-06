@@ -403,12 +403,18 @@ The real Squabbit CSVs and standings PDFs were only in the old session's scratch
 and phones); ask the commissioner to upload again if needed. Next: import the 2026 Season Championship (GolfXI results
 after Dec 6; a places list via "My own sheet" works if there are no cards), then Batch 5 (ask for the order).
 
+**Finger signature (2026-12-06):** `signatures.ink` (0051) holds the drawn signature as a short path string
+(`M x,y L x,y…` on a 600×200 box, checked in lib/signatureInk.ts). signCard needs PIN + ink; the ink is saved after the
+sign_card RPC (best effort), so signing still works before 0051 is applied, just without the picture. cardData reads ink
+separately and falls back. Pad: components/SignaturePad.tsx. Admin "sign for" has no ink. Tests: signatureInk, signing
+(unit + int), e2e opener.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only. Waiting: 0051 signature ink. Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

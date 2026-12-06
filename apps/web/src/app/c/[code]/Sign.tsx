@@ -4,6 +4,8 @@ import type { GroupView } from '@/actions/scorecard';
 import { signCard } from '@/actions/signing';
 import { SG, type SignRole } from '@/lib/signingCodes';
 import { formatCentral } from '@/lib/time';
+import SignaturePad, { SignatureInk } from '@/components/SignaturePad';
+import { validInk } from '@/lib/signatureInk';
 
 const ROLE_LABEL: Record<SignRole, string> = { scorer: 'Scorer', attest: 'Attest' };
 
@@ -15,8 +17,15 @@ export function SignedBanner({ view }: { view: GroupView }) {
   return (
     <section aria-label="Card signed" className="card-dark space-y-1 border-2 border-gold-400 p-3">
       <h2 className="display text-2xl text-gold-grad">Card signed</h2>
-      <p className="text-lg font-semibold">Scorer: {who('scorer')?.name ?? 'commissioner'}</p>
-      <p className="text-lg font-semibold">Attested: {who('attest')?.name ?? 'commissioner'}</p>
+      {(['scorer', 'attest'] as const).map((role) => {
+        const s = who(role);
+        return (
+          <div key={role} className="space-y-1">
+            <p className="text-lg font-semibold">{role === 'scorer' ? 'Scorer' : 'Attested'}: {s?.name ?? 'commissioner'}</p>
+            {s?.ink && <SignatureInk ink={s.ink} name={s.name} />}
+          </div>
+        );
+      })}
       {last && <p className="text-sm font-semibold text-silver-300">{formatCentral(last)}</p>}
       <p className="text-base">Scores can no longer change. The commissioner can reopen the card.</p>
     </section>
@@ -41,6 +50,7 @@ export default function Sign({
 }) {
   const [who, setWho] = useState<{ id: string; role: SignRole } | null>(null);
   const [pin, setPin] = useState('');
+  const [ink, setInk] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -63,14 +73,15 @@ export default function Sign({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!who || !/^\d{4}$/.test(pin)) return;
+    if (!who || !/^\d{4}$/.test(pin) || !validInk(ink)) return;
     setBusy(true);
     setError(null);
     try {
-      const r = await signCard(code, who.id, pin, who.role);
+      const r = await signCard(code, who.id, pin, who.role, ink);
       if (r.ok) {
         setWho(null);
         setPin('');
+        setInk('');
         await onSigned();
         return;
       }
@@ -119,6 +130,7 @@ export default function Sign({
                 onClick={() => {
                   setWho(c);
                   setPin('');
+                  setInk('');
                   setError(null);
                 }}
                 className={`${big} rounded-lg border-2 border-white/40 bg-transparent text-white`}
@@ -144,11 +156,13 @@ export default function Sign({
               className="mt-1 block min-h-[56px] w-full rounded-lg border-2 border-white/30 bg-navy-900 text-white focus:border-gold-400 focus:outline-none px-3 text-center text-3xl tracking-[0.5em]"
             />
           </label>
+          <SignaturePad key={who.id + who.role} label={`Signature of ${nameOf(who.id)}`} onChange={setInk} />
+          {pin.length === 4 && !validInk(ink) && <p className="text-base text-silver-300">Now sign in the white box.</p>}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setWho(null)} className={`${big} rounded-lg border-2 border-white/40 bg-transparent text-white`}>
               Back
             </button>
-            <button type="submit" disabled={busy || pin.length !== 4} className={`${big} bg-gold-400 text-navy-950 disabled:opacity-50`}>
+            <button type="submit" disabled={busy || pin.length !== 4 || !validInk(ink)} className={`${big} bg-gold-400 text-navy-950 disabled:opacity-50`}>
               Sign
             </button>
           </div>

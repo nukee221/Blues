@@ -263,10 +263,22 @@ async function tapHole(page: Page, hole: number, entries: { name: string; gross:
   }
 }
 
-async function signUi(page: Page, who: string, role: 'scorer' | 'attest', pin: string) {
+/** Sign as a player: PIN, then a signature drawn with the "finger" (0051). `shot`: screenshot before tapping Sign. */
+async function signUi(page: Page, who: string, role: 'scorer' | 'attest', pin: string, shot?: string) {
   await page.getByRole('button', { name: `${who} (${role})` }).click();
   await page.getByLabel(`PIN for ${who}`).fill(pin);
-  await page.getByRole('button', { name: 'Sign', exact: true }).click();
+  const sign = page.getByRole('button', { name: 'Sign', exact: true });
+  await expect(sign).toBeDisabled();
+  const pad = page.getByRole('img', { name: new RegExp(`^Signature of ${who}`) });
+  await pad.scrollIntoViewIfNeeded();
+  const b = (await pad.boundingBox())!;
+  await page.mouse.move(b.x + 20, b.y + b.height * 0.6);
+  await page.mouse.down();
+  for (let k = 1; k <= 24; k++) await page.mouse.move(b.x + 20 + k * ((b.width - 60) / 24), b.y + b.height * (0.6 + 0.25 * Math.sin(k / 1.6)) - 10, { steps: 2 });
+  await page.mouse.up();
+  await expect(sign).toBeEnabled();
+  if (shot) await page.screenshot({ path: shot });
+  await sign.click();
 }
 
 async function insertScores(groupId: string, rows: { playerId: string; gross: number[] }[]) {
@@ -323,10 +335,15 @@ test('stage 2: scoring, PINs and signing for all three groups, then the leaderbo
     if (hole < 18) await card.getByRole('button', { name: 'Next →' }).click();
   }
   await expect(card.getByRole('region', { name: 'Sign card' })).toBeVisible({ timeout: 45_000 });
-  await signUi(card, scorer.name, 'scorer', w.pins.get(scorer.email)!);
+  await signUi(card, scorer.name, 'scorer', w.pins.get(scorer.email)!, process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/sign-pad.png` : undefined);
   await expect(card.getByText(`Scorer: ${scorer.name} ✓ signed`)).toBeVisible();
   await signUi(card, attester.name, 'attest', w.pins.get(attester.email)!);
   await expect(card.getByRole('region', { name: 'Card signed' })).toBeVisible();
+  await expect(card.getByRole('img', { name: `Signature of ${attester.name}` })).toBeVisible();
+  if (process.env.SHOT_DIR) {
+    await card.getByRole('region', { name: 'Card signed' }).scrollIntoViewIfNeeded();
+    await card.screenshot({ path: `${process.env.SHOT_DIR}/sign-done.png` });
+  }
   await expect(card.getByText(`Attested: ${attester.name}`)).toBeVisible();
   const g0 = await must(admin.from('groups').select('locked, signed_at').eq('id', uiGroup!.id).single());
   expect((g0 as { locked: boolean }).locked).toBe(true);
