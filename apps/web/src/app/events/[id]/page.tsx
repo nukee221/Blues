@@ -20,6 +20,8 @@ import CalcuttaBoard from '@/components/CalcuttaBoard';
 import { biddingOpen, calcuttaSettings, closeIfDue, eventCalcutta, highBids, type CalcuttaView } from '@/lib/calcutta';
 import CalcuttaBids, { type BidRow } from '@/components/CalcuttaBids';
 import CalcuttaLive from '@/components/CalcuttaLive';
+import MemberGuestBoard from '@/components/MemberGuestBoard';
+import { eventMemberGuest, mgSettings, type MgView } from '@/lib/memberGuest';
 import { playerNames } from '@/lib/skins';
 import { eventNassau, type NassauResult, type NassauType } from '@/lib/nassau';
 import { eventSkins, skinsAllowed, dollars, type RoundSkins, type SkinsMode } from '@/lib/skins';
@@ -147,6 +149,20 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       calcutta = await eventCalcutta(createAdminClient(), id, calSettings);
     } catch {
       calcutta = null;
+    }
+  }
+  // Member/guest (0056): best-ball events with teams of 2 and a match length set.
+  let mg: MgView | null = null;
+  if (event.format === 'stroke' && event.scoring === 'best_ball') {
+    const mgs = await mgSettings(supabase, id);
+    if (mgs?.holes) {
+      try {
+        mg = await eventMemberGuest(createAdminClient(), { id, status: event.status as string, handicap_mode: event.handicap_mode as string | null }, mgs,
+          (event.rounds ?? []) as { id: string; round_number: number; tee_id: string | null; holes_counted?: number[] | null; cancelled_at?: string | null }[]);
+        if (mg.matches.length === 0 && !mg.winnerTeamId) mg = null;
+      } catch {
+        mg = null;
+      }
     }
   }
   // Season Championship: who may sign themselves up (top 8 now), and the playoff winner once recorded.
@@ -361,6 +377,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
       {skinsOn && skinsRounds.length > 0 && <SkinsBoard rounds={skinsRounds} carry={sk0.skins_carry !== false} players={skinsIn.length} />}
       {bidding && calSettings && bidRows.length > 0 && <CalcuttaBids eventId={event.id} rows={bidRows} minBidCents={calSettings.minBidCents} raiseCents={calSettings.raiseCents} closes={formatCentral(calSettings.deadline!)} />}
+      {mg && <MemberGuestBoard view={mg} />}
       {calSettings?.mode === 'auction' && event.status !== 'final' && (calcutta?.lots.length ?? 0) < ids.length && <CalcuttaLive eventId={event.id} />}
       {calcutta && calcutta.lots.length > 0 && !(calSettings?.mode === 'auction' && (calcutta?.lots.length ?? 0) < ids.length) && <CalcuttaBoard view={calcutta} final={event.status === 'final'} />}
       {nassauOn && nassau.rounds.length > 0 && <NassauBoard result={nassau} type={nassauType} cents={nassauCents} players={nassauIn.length} />}

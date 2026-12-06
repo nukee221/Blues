@@ -414,6 +414,14 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
             Make the teams
           </Link>
         )}
+        {initial.teamSize === 2 && event.format === 'stroke' && event.scoring === 'best_ball' && 'mg_match_holes' in event && (
+          <Link
+            href={`/admin/events/${id}/member-guest`}
+            className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800"
+          >
+            Member/guest: flights, matches and winner
+          </Link>
+        )}
       </section>
       )}
       <ReminderAdmin

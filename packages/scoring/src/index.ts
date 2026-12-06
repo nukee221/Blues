@@ -15,3 +15,4 @@ export * from './ryderCup';
 export * from './skins';
 export * from './nassau';
 export * from './calcutta';
+export * from './memberGuest';
