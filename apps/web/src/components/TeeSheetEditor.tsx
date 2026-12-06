@@ -60,6 +60,7 @@ export default function TeeSheetEditor({
   rules = [],
   championIds = [],
   standings = null,
+  slowIds = [],
 }: {
   roundId: string;
   eventStatus: string;
@@ -71,6 +72,8 @@ export default function TeeSheetEditor({
   championIds?: string[];
   /** Later rounds: scores so far, for "By standings" (leaders tee off last). */
   standings?: StandingEntry[] | null;
+  /** Players whose rounds run slow (Admin → Pace by player): flagged, and kept apart by Make groups. */
+  slowIds?: string[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -80,6 +83,9 @@ export default function TeeSheetEditor({
   const [notice, setNotice] = useState<string | null>(null);
   const [method, setMethod] = useState<PairingMethod | 'standings'>(standings ? 'standings' : 'handicap');
   const [champsTogether, setChampsTogether] = useState(championIds.length > 1);
+  const slow = useMemo(() => new Set(slowIds), [slowIds]);
+  const slowInField = players.filter((p) => p.registered && slow.has(p.id));
+  const [slowApart, setSlowApart] = useState(true);
   const [size, setSize] = useState(4);
   const [unmet, setUnmet] = useState<string[]>([]);
   const [madeGroups, setMadeGroups] = useState(false);
@@ -249,21 +255,25 @@ export default function TeeSheetEditor({
     if (groups.some((g) => g.playerIds.length > 0) && !window.confirm('Replace the current groups? Nothing is saved until you tap Save groups.')) return;
     const field = players.filter((p) => p.registered).map((p) => ({ id: p.id, index: p.index ?? null }));
     let made: { groups: string[][]; unmet: PairingRule[] };
+    const slowRules: PairingRule[] = slowApart
+      ? slowInField.flatMap((x, i) => slowInField.slice(i + 1).map((y) => ({ a: x.id, b: y.id, kind: 'apart' as const })))
+      : [];
+    const all = [...rules, ...slowRules];
     if (method === 'standings') {
       const known = new Map((standings ?? []).map((e) => [e.id, e]));
       const order = standingsTeeOrder(field.map((p) => known.get(p.id) ?? { id: p.id, toPar: null, finishedAt: null }));
       // rules swap players next to each other in the standings, not by handicap
-      made = applyPairingRules(standingsGroups(order, size), rules, Object.fromEntries(order.map((id, i) => [id, i])));
+      made = applyPairingRules(standingsGroups(order, size), all, Object.fromEntries(order.map((id, i) => [id, i])));
     } else {
       made = applyPairingRules(
         pairGroups(field, { method, size, first: champsTogether ? championIds : [] }),
-        rules,
+        all,
         Object.fromEntries(field.map((p) => [p.id, p.index])),
       );
     }
     const nm = (id: string) => byId.get(id)?.name ?? 'Player';
     setMadeGroups(true);
-    setUnmet(made.unmet.map((r) => `${nm(r.a)} & ${nm(r.b)} ${r.kind === 'together' ? 'in the same group' : 'in different groups'}`));
+    setUnmet(made.unmet.filter((r) => !slowRules.includes(r)).map((r) => `${nm(r.a)} & ${nm(r.b)} ${r.kind === 'together' ? 'in the same group' : 'in different groups'}`));
     const times = startTimes(made.groups.length, plan);
     commit(() =>
       made.groups.map((playerIds, i) => ({
@@ -366,6 +376,7 @@ export default function TeeSheetEditor({
         {p?.name ?? 'Unknown player'}
         {p && p.index !== undefined && <span className="ml-1 text-sm text-gray-600">{formatHandicap(p.index)}</span>}
         {p?.registered === false ? ' (not registered)' : ''}
+        {slow.has(pid) && <span className="ml-1 rounded bg-amber-200 px-1 text-xs font-semibold text-amber-900">slow</span>}
       </button>
     );
   }
@@ -451,6 +462,15 @@ export default function TeeSheetEditor({
               <span className="block text-sm text-gray-600">
                 {championIds.map((id) => byId.get(id)?.name ?? 'Player').join(', ')}
               </span>
+            </span>
+          </label>
+        )}
+        {slowInField.length > 1 && (
+          <label className="flex min-h-[44px] items-center gap-3">
+            <input type="checkbox" checked={slowApart} disabled={locked || pending} onChange={(e) => setSlowApart(e.target.checked)} className="h-5 w-5" />
+            <span>
+              Keep slow players apart
+              <span className="block text-sm text-gray-600">{slowInField.map((p) => p.name).join(', ')}</span>
             </span>
           </label>
         )}
@@ -574,6 +594,9 @@ export default function TeeSheetEditor({
             </label>
           </div>
           <div className="flex flex-wrap gap-2">{g.playerIds.map((pid) => chip(pid))}</div>
+          {g.playerIds.filter((pid) => slow.has(pid)).length > 1 && (
+            <p className="rounded bg-amber-100 p-2 text-sm font-semibold text-amber-900">{g.playerIds.filter((pid) => slow.has(pid)).length} slow players in this group</p>
+          )}
           {g.playerIds.length === 0 && <p className="text-sm text-gray-500">Empty: removed on save.</p>}
           <label className="block text-sm">
             Scorer

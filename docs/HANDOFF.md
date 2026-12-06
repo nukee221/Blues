@@ -466,6 +466,14 @@ finished hole came in and how overdue the next one is; under 5 min on pace (gree
 client_ts (if not in the future) else created_at. Shotgun starts follow start_hole. The commissioner sets the target on
 the page (actions/pace.ts setPace, audit logged). Tests: test/pace.test.ts, e2e pace.spec.ts.
 
+Pace by player (migration 0059_pace_history): Admin → Pace by player (/admin/pace) lists every player's average round
+time over the last 12 months against each event's target, slowest first. Server-only SQL function group_finish_times(since)
+gives each timed group's finish (a score's time = earlier of client_ts and created_at, so corrections don't move it);
+lib/playerPace.ts scales 9-hole rounds to 18, skips incomplete cards and times outside 1:30–8:00, and everyone in a
+group shares its time (lib/paceHistory.ts, tested). Slow = 15+ min over on average across 2+ rounds. On the round groups
+page slow players get a "slow" tag, "Keep slow players apart" (on by default when 2+ are in the field) adds keep-apart
+rules to Make groups, and a group with 2+ slow players is flagged. Tests: test/paceHistory.test.ts, e2e pace-players.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,

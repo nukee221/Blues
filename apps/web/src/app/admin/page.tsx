@@ -36,6 +36,9 @@ export default async function AdminPage() {
       <Link href="/admin/players" className="flex min-h-[44px] items-center rounded border px-4 font-semibold">
         Players
       </Link>
+      <Link href="/admin/pace" className="flex min-h-[44px] items-center rounded border px-4 font-semibold">
+        Pace by player
+      </Link>
       <Link href="/admin/import" className="flex min-h-[44px] items-center rounded border px-4 font-semibold">
         Import past events
       </Link>

@@ -11,6 +11,7 @@ import { standingsBefore } from '@/lib/roundStandings';
 import CtpHoles from '@/components/CtpHoles';
 import { getTeeInfo } from '@/lib/courses';
 import { roundLeaders } from '@/lib/closestPin';
+import { playerPace } from '@/lib/playerPace';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,6 +70,8 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
   const ctpChosen = ((round.ctp_holes as number[] | null) ?? []).map(Number);
   const ctpTee = round.kind === 'stroke' ? (await getTeeInfo(round.tee_id, admin)).holes.map((h) => ({ number: h.number, par: h.par })) : [];
   const ctpResults = ctpChosen.length ? (await roundLeaders(admin, roundId, ctpChosen)).map((r) => ({ hole: r.hole, leader: r.leader && { name: r.leader.name, inches: r.leader.inches } })) : [];
+  // Slow players (Admin → Pace by player): flagged on the chips and kept apart by Make groups.
+  const slowIds = [...(await playerPace(admin))].filter(([, p]) => p.slow).map(([pid]) => pid);
   const initialGroups: EditorGroup[] = groupList.map((g) => ({
     id: g.id,
     teeTime: g.tee_time ? String(g.tee_time).slice(0, 5) : '',
@@ -114,6 +117,7 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
         rules={rules}
         championIds={championIds}
         standings={standings}
+        slowIds={slowIds}
       />
       <PairingRules rules={rules} people={roster ?? []} />
       {ctpTee.length > 0 && <CtpHoles roundId={roundId} holes={ctpTee} chosen={ctpChosen} results={ctpResults} />}
