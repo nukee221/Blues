@@ -457,12 +457,21 @@ points still read those rows as individual scores (scorer's own handicap, partne
 events the flight tables are the result; suggest "no season points" on such events. Tests: e2e member-guest.spec.ts
 (2 tests). Note: opener.spec.ts needs a freshly reset database (run it alone or first).
 
+Pace of play (Batch 5 step 5, migration 0058_pace): events.pace_minutes (target for 18, default 255 = 4:15, 2:00–7:00).
+Page /events/[id]/pace (dark page, anyone signed in; "Pace of play" button on the event page while in progress;
+refreshes every 30 s): an 18-tile course map with each group's tee-time chip on the hole it is playing, plus a list.
+lib/pace.ts pacePosition (tested): hole k due at tee + k × target/18; behind = the larger of how late the last
+finished hole came in and how overdue the next one is; under 5 min on pace (green), 5–14 behind (amber), 15+ slow
+(red). A hole counts as finished when everyone in the group keeping a score has one on it; its time is the score's
+client_ts (if not in the future) else created_at. Shotgun starts follow start_hole. The commissioner sets the target on
+the page (actions/pace.ts setPace, audit logged). Tests: test/pace.test.ts, e2e pace.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats. Update this line after each one. Waiting: 0058 pace.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

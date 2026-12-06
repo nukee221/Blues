@@ -218,7 +218,7 @@ Goal: more for players, and a reason for golf courses to use the app. Order to b
       - [x] a. Teams of 2 in flights (auto by team handicap), round-robin schedule of 6/9/18-hole four-ball matches
             worked out from the cards, flight tables (win 1, halve ½, then holes up), shoot-out winner (migration 0056)
       - [x] b. Shamble (like four-ball), scramble and alternate shot (one score per team on the card) (migration 0057)
-- [ ] 5. Live pace-of-play map (where each group is, against its tee time)
+- [x] 5. Live pace-of-play map (where each group is, against its tee time)
 - [ ] 6. AI recaps: event and season summaries with awards, posted to chat
 - [ ] 7. USGA GHIN: look up a player's official index and course ratings, and post scores. GHIN's API is only for
       approved partners: needs an application to the USGA (and maybe the Alabama Golf Association) before it can

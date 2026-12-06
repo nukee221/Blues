@@ -330,6 +330,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           <Link href={`/events/${event.id}/tee-sheet`} className="btn-red">
             Tee sheet
           </Link>
+          {event.status === 'in_progress' && (
+            <Link href={`/events/${event.id}/pace`} className="btn-red col-span-2">
+              Pace of play
+            </Link>
+          )}
           {event.format === 'ryder_cup' && (
             <>
               <Link href={`/events/${event.id}/ryder`} className="btn-red col-span-2">
