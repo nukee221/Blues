@@ -1,8 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { flightTable, fourBallMatch, segmentHoles, type FlightRow } from '@hgt/scoring';
+import { DEFAULT_TEAM_HCP, flightTable, fourBallMatch, oneBallMatch, segmentHoles, teamHandicap, type FlightRow, type PlayerCard, type TeamHcpRule } from '@hgt/scoring';
 import { sideGameRounds } from '@/lib/skins';
 
-export type MgFormat = 'four_ball' | 'scramble' | 'alt_shot';
+export type MgFormat = 'four_ball' | 'shamble' | 'scramble' | 'alt_shot';
+export const MG_FORMAT_LABEL: Record<MgFormat, string> = { four_ball: 'four-ball', shamble: 'shamble', scramble: 'scramble', alt_shot: 'alternate shot' };
 export type MgSettings = { holes: 6 | 9 | 18 | null; format: MgFormat; winnerTeamId: string | null };
 export type MgTeam = { id: string; name: string; flight: string | null; playerIds: string[]; members: string[]; hcp: number | null };
 export type MgMatch = { id: string; round: number; segment: number; a: string; b: string; holes: [number, number] | null; up: number; left: number; result: 1 | -1 | 0 | null; started: boolean };
@@ -72,6 +73,19 @@ export async function eventMemberGuest(
   const byRound = new Map(played.map((r) => [r.round, r]));
   const teamOf = new Map(teams.map((t) => [t.id, t]));
   const mode = ev.handicap_mode === 'gross' ? 'gross' : 'net';
+  // Scramble / alternate shot: one score per team (on whichever member's row holds it), off the team handicap.
+  const oneBall = settings.format === 'scramble' || settings.format === 'alt_shot';
+  let rule: TeamHcpRule | null = null;
+  if (oneBall) {
+    const { data: hc } = await admin.from('events').select('team_hcp_method, team_hcp_pct1, team_hcp_pct2').eq('id', ev.id).maybeSingle();
+    rule = hc?.team_hcp_method
+      ? { method: hc.team_hcp_method, pct1: hc.team_hcp_pct1 ?? 0, pct2: hc.team_hcp_pct2 ?? 0 }
+      : DEFAULT_TEAM_HCP[settings.format as 'scramble' | 'alt_shot'];
+  }
+  const teamBall = (cs: PlayerCard[]) => ({
+    gross: Array.from({ length: 18 }, (_, i) => cs.map((c) => c.gross[i]).find((g) => g !== null && g !== undefined) ?? null),
+    handicap: teamHandicap(rule!, cs.map((c) => c.playing)),
+  });
   const matches: MgMatch[] = rows.map((m) => {
     const base = { id: m.id, round: m.round_number, segment: m.segment, a: m.team_a, b: m.team_b };
     const r = byRound.get(m.round_number);
@@ -82,7 +96,7 @@ export async function eventMemberGuest(
     const B = cards(m.team_b);
     const span: [number, number] = [holes[0]!, holes[holes.length - 1]!];
     if (!A.length || !B.length) return { ...base, holes: span, up: 0, left: holes.length, result: null, started: false };
-    const res = fourBallMatch(A, B, r.tee, holes, mode, r.final);
+    const res = oneBall ? oneBallMatch(teamBall(A), teamBall(B), r.tee, holes, mode, r.final) : fourBallMatch(A, B, r.tee, holes, mode, r.final);
     return { ...base, holes: span, up: res.up, left: res.left, result: res.result, started: res.played > 0 };
   });
   const flights = [...new Set(teams.map((t) => flightKey(t.flight)))].sort();

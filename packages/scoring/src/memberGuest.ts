@@ -116,3 +116,42 @@ export function flightTable(teamIds: string[], results: { a: string; b: string; 
   }
   return [...rows.values()].sort((x, y) => y.points - x.points || y.margin - x.margin);
 }
+
+/**
+ * A one-ball match (scramble, alternate shot): each team has one score per hole, played off its team handicap;
+ * the higher team gets the difference, by stroke index. Until the round is final a hole waits for both teams'
+ * scores; scoring stops at the first hole not in yet.
+ */
+export function oneBallMatch(
+  a: { gross: (number | null)[]; handicap: number },
+  b: { gross: (number | null)[]; handicap: number },
+  tee: TeeInfo,
+  holes: number[],
+  mode: 'gross' | 'net',
+  final: boolean,
+): FourBallMatch {
+  const n = tee.holes.length;
+  const si = new Map(tee.holes.map((h) => [h.number, h.strokeIndex]));
+  const diff = mode === 'net' ? Math.abs(a.handicap - b.handicap) : 0;
+  const aGets = a.handicap > b.handicap;
+  let up = 0;
+  let played = 0;
+  for (const h of holes) {
+    let ga = a.gross[h - 1] ?? null;
+    let gb = b.gross[h - 1] ?? null;
+    if (ga === null || gb === null) {
+      if (!final) break;
+      if (ga === null && gb === null) continue;
+      up += ga === null ? -1 : 1;
+      played++;
+      continue;
+    }
+    const s = diff ? strokesOnHole(diff, si.get(h) ?? 18, n) : 0;
+    if (aGets) ga -= s;
+    else gb -= s;
+    up += ga < gb ? 1 : ga > gb ? -1 : 0;
+    played++;
+  }
+  const left = final ? 0 : holes.length - played;
+  return { up, played, left, result: left === 0 && holes.length > 0 ? ((Math.sign(up) as 1 | -1 | 0) || 0) : null };
+}

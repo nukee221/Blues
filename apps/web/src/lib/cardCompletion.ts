@@ -1,5 +1,5 @@
 import { ryderSegments, type HoleInfo, type RyderLineup } from '@hgt/scoring';
-import { liveMatch, type MatchSide } from '@/lib/scorecardView';
+import { liveMatch, oneBall, teamScorer, type MatchSide } from '@/lib/scorecardView';
 import { SG } from '@/lib/signingCodes';
 
 export type CardForCompletion = {
@@ -46,11 +46,13 @@ export function cardCompletion(card: CardForCompletion): Completion {
     }
     return { complete: false, code: SG.incomplete, message: 'The match is not finished yet' };
   }
-  const active = card.players.filter((p) => !p.withdrawn);
+  // One score per team (member/guest scramble, alternate shot): each team's row must be full.
+  const scorers = oneBall(card.sides) ? new Set(card.sides!.map(teamScorer)) : null;
+  const active = card.players.filter((p) => !p.withdrawn && (!scorers || scorers.has(p.id)));
   const full =
     active.length > 0 &&
     active.every((p) => card.holes.every((_, i) => card.scores[p.id]?.[i] != null));
   return full
     ? { complete: true }
-    : { complete: false, code: SG.incomplete, message: `Every player needs a score on all ${card.holes.length} holes` };
+    : { complete: false, code: SG.incomplete, message: `${scorers ? 'Every team' : 'Every player'} needs a score on all ${card.holes.length} holes` };
 }

@@ -2,7 +2,14 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { makeSchedule, setMemberGuest, setMgWinner, setTeamFlights } from '@/actions/memberGuest';
-import type { MgSettings, MgTeam } from '@/lib/memberGuest';
+import type { MgFormat, MgSettings, MgTeam } from '@/lib/memberGuest';
+
+const FORMATS: { value: MgFormat; label: string; help: string }[] = [
+  { value: 'four_ball', label: 'Four-ball', help: 'Each player plays their own ball; the team’s better net score wins the hole (each player’s full handicap).' },
+  { value: 'shamble', label: 'Shamble', help: 'Both tee off, the team picks the best drive, then each finishes their own ball. Each player keeps their own score; the better net score wins the hole (each player’s full handicap).' },
+  { value: 'scramble', label: 'Scramble', help: 'One team ball: both hit, pick the best shot, repeat. One score per team on the card, off the team handicap (35% of the lower + 15% of the higher); the higher team gets the difference.' },
+  { value: 'alt_shot', label: 'Alt shot', help: 'One team ball, partners take turns hitting it. One score per team on the card, off the team handicap (50% of the two added); the higher team gets the difference.' },
+];
 
 type Props = { eventId: string; settings: MgSettings; teams: MgTeam[]; matchCount: number; leaders: { flight: string; teamId: string | null }[] };
 
@@ -13,6 +20,7 @@ const go = 'min-h-[44px] rounded bg-green-700 px-4 font-semibold text-white disa
 export default function MemberGuestAdmin({ eventId, settings, teams, matchCount, leaders }: Props) {
   const router = useRouter();
   const [holes, setHoles] = useState<6 | 9 | 18 | null>(settings.holes);
+  const [format, setFormat] = useState<MgFormat>(settings.format);
   const [flights, setFlights] = useState<Record<string, string | null>>(() => Object.fromEntries(teams.map((t) => [t.id, t.flight])));
   const [count, setCount] = useState(2);
   const [winner, setWinner] = useState(settings.winnerTeamId ?? '');
@@ -39,14 +47,14 @@ export default function MemberGuestAdmin({ eventId, settings, teams, matchCount,
             <button key={h} type="button" aria-pressed={holes === h} onClick={() => setHoles(h)} className={btn(holes === h)}>{h} holes</button>
           ))}
         </div>
-        <div className="grid grid-cols-3 gap-1" role="group" aria-label="How a hole is won">
-          <button type="button" aria-pressed className={btn(true)}>Four-ball</button>
-          <button type="button" disabled className={`${btn(false)} opacity-50`}>Scramble</button>
-          <button type="button" disabled className={`${btn(false)} opacity-50`}>Alt shot</button>
+        <div className="grid grid-cols-2 gap-1" role="group" aria-label="How a hole is won">
+          {FORMATS.map((f) => (
+            <button key={f.value} type="button" aria-pressed={format === f.value} onClick={() => setFormat(f.value)} className={btn(format === f.value)}>{f.label}</button>
+          ))}
         </div>
-        <p className="text-sm text-gray-600">Four-ball: the team’s better net score wins the hole. Scramble and alternate shot are coming next.</p>
+        <p className="text-sm text-gray-600">{FORMATS.find((f) => f.value === format)?.help}</p>
         <div className="flex items-center gap-3">
-          <button type="button" disabled={pending} onClick={() => run('set', () => setMemberGuest(eventId, { holes, format: 'four_ball' }))} className={go}>Save matches</button>
+          <button type="button" disabled={pending} onClick={() => run('set', () => setMemberGuest(eventId, { holes, format }))} className={go}>Save matches</button>
           {status('set')}
         </div>
       </section>

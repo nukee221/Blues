@@ -1,4 +1,4 @@
-import type { MgView } from '@/lib/memberGuest';
+import { MG_FORMAT_LABEL, type MgView } from '@/lib/memberGuest';
 
 const pts = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.floor(n) || ''}½`);
 const SEG = ['Front', 'Back'];
@@ -14,7 +14,7 @@ export default function MemberGuestBoard({ view }: { view: MgView }) {
     <section aria-labelledby="mg">
       <h2 id="mg" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">
         <span>🤝 Member/guest</span>
-        <span className="text-xs">{view.holes}-hole matches</span>
+        <span className="text-xs">{view.holes}-hole {MG_FORMAT_LABEL[view.format]}</span>
       </h2>
       {winner && (
         <div className="mt-3 rounded-xl border-2 border-gold-400/70 bg-navy-800 p-3 text-center">

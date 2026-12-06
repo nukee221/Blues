@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flightTable, fourBallMatch, roundRobinSlots as roundRobin, segmentHoles } from '../src/memberGuest';
+import { flightTable, fourBallMatch, oneBallMatch, roundRobinSlots as roundRobin, segmentHoles } from '../src/memberGuest';
 import type { TeeInfo } from '../src/types';
 
 const tee: TeeInfo = {
@@ -62,5 +62,15 @@ describe('flightTable', () => {
       { a: 'c', b: 'b', result: null, up: 3 },
     ]);
     expect(t.map((r) => [r.teamId, r.points, r.margin])).toEqual([['a', 1.5, 2], ['b', 1, -1], ['c', 0.5, -1]]);
+  });
+});
+
+describe('oneBallMatch', () => {
+  it('the higher team handicap gets the difference on the hardest holes', () => {
+    // A off 6, B off 4: A gets a stroke on SI 1 and 2. B birdies 1 (halved after A's stroke), A bogeys 3.
+    const r = oneBallMatch({ gross: pars({ 3: 5 }), handicap: 6 }, { gross: pars({ 1: 3 }), handicap: 4 }, tee, [1, 2, 3], 'net', false);
+    // hole 1: A 4−1=3 v 3 halve; hole 2: A 4−1=3 v 4 → A; hole 3: A 5 v 4 → B
+    expect(r).toEqual({ up: 0, played: 3, left: 0, result: 0 });
+    expect(oneBallMatch({ gross: pars({ 2: null }), handicap: 0 }, { gross: pars(), handicap: 0 }, tee, [1, 2, 3], 'gross', false)).toMatchObject({ played: 1, left: 2, result: null });
   });
 });

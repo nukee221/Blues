@@ -59,7 +59,8 @@ export type MatchSide = {
 
 /** The player whose row holds a one-ball team's score. */
 export const teamScorer = (side: MatchSide) => side.playerIds[0]!;
-export const oneBall = (sides: MatchSide[] | null | undefined) => !!sides && sides.length === 2 && sides.every((s) => s.teamHandicap !== undefined);
+/** One score per team: a scramble / alternate-shot match card (two teams), or a member/guest stroke card (any teams). */
+export const oneBall = (sides: MatchSide[] | null | undefined) => !!sides && sides.length >= 1 && sides.every((s) => s.teamHandicap !== undefined);
 
 type MatchInput = {
   players: { id: string; name: string; playingHandicap: number }[];

@@ -20,12 +20,11 @@ const log = (admin: ReturnType<typeof createAdminClient>, actor: string, id: str
   admin.from('audit_log').insert({ actor_player_id: actor, entity: 'event', entity_id: id, before, after });
 
 /** Commissioner: member/guest on (match length) or off, and how a hole is won. Logged. */
-export async function setMemberGuest(eventId: string, s: { holes: 6 | 9 | 18 | null; format: 'four_ball' | 'scramble' | 'alt_shot' }): Promise<ActionResult<null>> {
+export async function setMemberGuest(eventId: string, s: { holes: 6 | 9 | 18 | null; format: 'four_ball' | 'shamble' | 'scramble' | 'alt_shot' }): Promise<ActionResult<null>> {
   const { player } = await requireCommissioner();
   return toResult(async () => {
     const id = z.string().uuid().parse(eventId);
-    const v = z.object({ holes: z.union([z.literal(6), z.literal(9), z.literal(18)]).nullable(), format: z.enum(['four_ball', 'scramble', 'alt_shot']) }).parse(s);
-    if (v.format !== 'four_ball') throw new ActionError(ACT.invalid, 'Scramble and alternate shot are coming next: use four-ball for now');
+    const v = z.object({ holes: z.union([z.literal(6), z.literal(9), z.literal(18)]).nullable(), format: z.enum(['four_ball', 'shamble', 'scramble', 'alt_shot']) }).parse(s);
     const { admin, ev } = await mgEvent(id);
     if (ev.status === 'final') throw new ActionError(ACT.eventFinal, 'The event is final');
     const { error } = await admin.from('events').update({ mg_match_holes: v.holes, mg_format: v.format }).eq('id', id);

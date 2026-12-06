@@ -49,13 +49,13 @@ export async function roundOf(admin: SupabaseClient, roundId: string): Promise<C
  * A team match card's two sides: the event's teams of the card's players, in team order. Null
  * unless the players make up exactly two teams.
  */
-async function matchSides(admin: SupabaseClient, eventId: string, playerIds: string[]): Promise<MatchSide[] | null> {
+async function matchSides(admin: SupabaseClient, eventId: string, playerIds: string[], anyCount = false): Promise<MatchSide[] | null> {
   if (playerIds.length === 0) return null;
   const { data: tm, error } = await admin.from('team_members').select('team_id, player_id').eq('event_id', eventId).in('player_id', playerIds);
   if (error) throw new Error(error.message);
   const rows = (tm ?? []) as { team_id: string; player_id: string }[];
   const teamIds = [...new Set(rows.map((r) => r.team_id))];
-  if (teamIds.length !== 2) return null;
+  if (anyCount ? teamIds.length === 0 : teamIds.length !== 2) return null;
   const { data: teams, error: tErr } = await admin.from('teams').select('id, name, sort_order').in('id', teamIds);
   if (tErr) throw new Error(tErr.message);
   return ((teams ?? []) as { id: string; name: string; sort_order: number }[])
@@ -134,17 +134,27 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
     players.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   }
   // Team match card: each team's players together, in team order (then by name).
-  const sides = ev.format === 'match_play' && ev.team_match && round.kind === 'match' ? await matchSides(admin, round.event_id, memberList.map((m) => m.player_id)) : null;
+  let sides = ev.format === 'match_play' && ev.team_match && round.kind === 'match' ? await matchSides(admin, round.event_id, memberList.map((m) => m.player_id)) : null;
+  // Member/guest scramble or alternate shot (0056/0057): one score per team on the stroke card. Read on its own so
+  // cards still load before those updates are on the database.
+  let oneBallFormat: 'scramble' | 'alt_shot' | null = ev.format === 'match_play' && (ev.team_match === 'scramble' || ev.team_match === 'alt_shot') ? ev.team_match : null;
+  if (!sides && ev.format === 'stroke' && ev.scoring === 'best_ball' && round.kind === 'stroke') {
+    const { data: mg } = await admin.from('events').select('mg_match_holes, mg_format').eq('id', round.event_id).maybeSingle();
+    if (mg?.mg_match_holes && (mg.mg_format === 'scramble' || mg.mg_format === 'alt_shot')) {
+      oneBallFormat = mg.mg_format;
+      sides = await matchSides(admin, round.event_id, memberList.map((m) => m.player_id), true);
+    }
+  }
   if (sides) {
     const sideOf = (id: string) => sides.findIndex((s) => s.playerIds.includes(id));
     players.sort((a, b) => sideOf(a.id) - sideOf(b.id));
     // Within a side, card order (by name): the first player's row holds a one-ball team's score.
     const pos = new Map(players.map((p, i) => [p.id, i]));
     for (const s of sides) s.playerIds.sort((a, b) => (pos.get(a) ?? 0) - (pos.get(b) ?? 0));
-    if (ev.team_match === 'scramble' || ev.team_match === 'alt_shot') {
+    if (oneBallFormat) {
       const rule: TeamHcpRule = ev.team_hcp_method
         ? { method: ev.team_hcp_method, pct1: ev.team_hcp_pct1 ?? 0, pct2: ev.team_hcp_pct2 ?? 0 }
-        : DEFAULT_TEAM_HCP[ev.team_match];
+        : DEFAULT_TEAM_HCP[oneBallFormat];
       const playingOf = new Map(players.map((p) => [p.id, p.playingHandicap]));
       for (const s of sides) s.teamHandicap = teamHandicap(rule, s.playerIds.map((id) => playingOf.get(id) ?? 0));
     }
