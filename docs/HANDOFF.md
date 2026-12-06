@@ -474,12 +474,25 @@ group shares its time (lib/paceHistory.ts, tested). Slow = 15+ min over on avera
 page slow players get a "slow" tag, "Keep slow players apart" (on by default when 2+ are in the field) adds keep-apart
 rules to Make groups, and a group with 2+ slow players is flagged. Tests: test/paceHistory.test.ts, e2e pace-players.spec.ts.
 
+Course map (Batch 6 step 1, migration 0060_course_map): Admin › Courses › (course) › "Course map". Satellite imagery is
+USGS The National Map (USGSImageryOnly tiles, public domain, US only; native zoom stops at 16, so closer zooms are
+stretched), drawn with Leaflet. Pick a hole, Place tee / Place green, tap the map: actions/courseMap.ts setCoursePoint
+saves the point (course_points: one tee and one green per hole) with its elevation from the USGS Elevation Point
+Query Service (lib/elevation.ts; null if USGS is down, then "Look up missing elevations"). A course with no centre
+first asks for the phone's location or typed coordinates. The hole list shows yards on the map (lib/geo.ts
+yardsBetween), tee and green elevation, the change and "plays like" (1 yard per 3 feet, playsLike). Credit line:
+"© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI". The migration loads Goose Pond Lake from Builder's hand match
+(OSM relation 3303849; medium-confidence holes show "check"); it uses the existing course named like "Goose Pond …
+Lake", or adds "Goose Pond – Lake Course" with no tees (add them in Admin › Courses). Hole yardage per tee is not stored
+yet. Tests: test/geo.test.ts, e2e course-map.spec.ts. The cloud workspace now allows basemap.nationalmap.gov and
+epqs.nationalmap.gov for tests.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history. Update this line after each one. Waiting: 0060 course map.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

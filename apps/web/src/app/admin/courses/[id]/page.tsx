@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { requireCommissioner } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
+import Link from 'next/link';
 import CourseForm, { type CourseFormValue } from '@/components/CourseForm';
 
 export const dynamic = 'force-dynamic';
@@ -32,5 +33,12 @@ export default async function EditCoursePage({ params }: { params: Promise<{ id:
         .map((h) => ({ number: h.number, par: h.par, strokeIndex: h.stroke_index })),
     })),
   };
-  return <CourseForm initial={initial} />;
+  return (
+    <div className="space-y-4">
+      <Link href={`/admin/courses/${id}/map`} className="flex min-h-[44px] items-center rounded border-2 border-green-800 px-3 font-semibold text-green-800">
+        Course map: tees, greens and elevation
+      </Link>
+      <CourseForm initial={initial} />
+    </div>
+  );
 }

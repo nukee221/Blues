@@ -1,0 +1,190 @@
+'use client';
+import 'leaflet/dist/leaflet.css';
+import { useEffect, useRef, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import type * as Leaflet from 'leaflet';
+import { fillElevations, setCourseCenter, setCoursePoint } from '@/actions/courseMap';
+import { playsLike, yardsBetween } from '@/lib/geo';
+
+export type MapPoint = { hole: number; kind: 'tee' | 'green'; lat: number; lon: number; elevFt: number | null; confidence: string | null; note: string | null };
+
+const IMAGERY = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}';
+const key = (hole: number, kind: string) => `${hole}-${kind}`;
+const ft = (n: number | null) => (n === null ? '— ft' : `${n.toFixed(1)} ft`);
+const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n).toFixed(1)} ft`;
+
+/** Admin › Courses › Course map: tap each hole's tee and green on satellite imagery; elevation is looked up on save. */
+export default function CourseMapEditor({ courseId, center, pars, initial }: { courseId: string; center: { lat: number; lon: number } | null; pars: Record<number, number>; initial: MapPoint[] }) {
+  const router = useRouter();
+  const [points, setPoints] = useState(() => new Map(initial.map((p) => [key(p.hole, p.kind), p])));
+  const [hole, setHole] = useState(() => (Array.from({ length: 18 }, (_, i) => i + 1).find((h) => !initial.some((p) => p.hole === h && p.kind === 'green')) ?? 1));
+  const [kind, setKind] = useState<'tee' | 'green'>(() => (initial.some((p) => p.hole === hole && p.kind === 'tee') ? 'green' : 'tee'));
+  const [msg, setMsg] = useState<string | null>(null);
+  const [typed, setTyped] = useState('');
+  const [pending, start] = useTransition();
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<Leaflet.Map | null>(null);
+  const layer = useRef<Leaflet.LayerGroup | null>(null);
+  const L = useRef<typeof Leaflet | null>(null);
+  const tap = useRef<(lat: number, lon: number) => void>(() => {});
+  const [ready, setReady] = useState(false);
+
+  tap.current = (lat, lon) => {
+    if (pending) return;
+    start(async () => {
+      const r = await setCoursePoint({ courseId, hole, kind, lat, lon });
+      if (!r.ok) return setMsg(r.error);
+      const saved: MapPoint = { ...r.data, confidence: null, note: null };
+      setPoints((m) => new Map(m).set(key(hole, kind), saved));
+      setMsg(`Hole ${hole} ${kind} saved · ${r.data.elevFt === null ? 'elevation not found yet' : ft(r.data.elevFt)}`);
+      if (kind === 'tee') setKind('green');
+      else if (hole < 18) {
+        setHole(hole + 1);
+        setKind('tee');
+      }
+    });
+  };
+
+  useEffect(() => {
+    if (!center || !box.current || map.current) return;
+    let cancelled = false;
+    import('leaflet').then((mod) => {
+      if (cancelled || !box.current) return;
+      const Lf = (mod as unknown as { default?: typeof Leaflet }).default ?? (mod as unknown as typeof Leaflet);
+      L.current = Lf;
+      const m = Lf.map(box.current, { zoomControl: true, attributionControl: false }).setView([center.lat, center.lon], 16);
+      Lf.tileLayer(IMAGERY, { maxZoom: 20, maxNativeZoom: 16 }).addTo(m);
+      layer.current = Lf.layerGroup().addTo(m);
+      m.on('click', (e: Leaflet.LeafletMouseEvent) => tap.current(e.latlng.lat, e.latlng.lng));
+      map.current = m;
+      setReady(true);
+    });
+    return () => {
+      cancelled = true;
+      map.current?.remove();
+      map.current = null;
+    };
+  }, [center]);
+
+  useEffect(() => {
+    const Lf = L.current;
+    const g = layer.current;
+    if (!ready || !Lf || !g) return;
+    g.clearLayers();
+    for (let h = 1; h <= 18; h++) {
+      const t = points.get(key(h, 'tee'));
+      const gr = points.get(key(h, 'green'));
+      const on = h === hole;
+      if (t && gr) Lf.polyline([[t.lat, t.lon], [gr.lat, gr.lon]], { color: on ? '#facc15' : '#ffffff', weight: on ? 3 : 1.5, opacity: on ? 1 : 0.6, interactive: false }).addTo(g);
+      for (const p of [t, gr]) {
+        if (!p) continue;
+        const bg = p.kind === 'tee' ? '#2563eb' : '#facc15';
+        const fg = p.kind === 'tee' ? '#fff' : '#0b2154';
+        const ring = on ? 'box-shadow:0 0 0 3px #fff;' : '';
+        const icon = Lf.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div style="width:26px;height:26px;border-radius:${p.kind === 'tee' ? '6px' : '50%'};background:${bg};color:${fg};font:700 13px/26px system-ui;text-align:center;border:2px solid #0b2154;${ring}">${h}</div>` });
+        Lf.marker([p.lat, p.lon], { icon, interactive: false, keyboard: false }).addTo(g);
+      }
+    }
+  }, [points, hole, ready]);
+
+  // Zoom to the chosen hole once it has a tee or green; otherwise show the whole course.
+  useEffect(() => {
+    const m = map.current;
+    const Lf = L.current;
+    if (!ready || !m || !Lf) return;
+    const here = [points.get(key(hole, 'tee')), points.get(key(hole, 'green'))].filter((p): p is MapPoint => !!p);
+    const all = here.length ? here : [...points.values()];
+    if (all.length === 1) m.setView([all[0]!.lat, all[0]!.lon], 17);
+    else if (all.length > 1) m.fitBounds(Lf.latLngBounds(all.map((p) => [p.lat, p.lon] as [number, number])), { padding: [40, 40], maxZoom: 17 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the hole changes, not on every tap
+  }, [hole, ready]);
+
+  function centerOn(lat: number, lon: number) {
+    start(async () => {
+      const r = await setCourseCenter(courseId, lat, lon);
+      if (!r.ok) return setMsg(r.error);
+      router.refresh();
+    });
+  }
+
+  if (!center) {
+    return (
+      <section className="space-y-3 rounded border p-3">
+        <h2 className="text-lg font-semibold">Find the course</h2>
+        <p className="text-sm text-gray-600">Stand on the course and use your location, or paste its latitude and longitude (from Google Maps: press and hold the spot).</p>
+        <button type="button" disabled={pending} className="min-h-[44px] w-full rounded bg-green-700 px-3 font-semibold text-white" onClick={() =>
+          navigator.geolocation?.getCurrentPosition((p) => centerOn(p.coords.latitude, p.coords.longitude), () => setMsg('Couldn’t get your location'))}>Use my location</button>
+        <div className="flex gap-2">
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="34.5865, -86.0785" aria-label="Latitude, longitude" className="min-h-[44px] min-w-0 flex-1 rounded border px-2" />
+          <button type="button" disabled={pending} className="min-h-[44px] rounded border px-3 font-semibold" onClick={() => {
+            const m = typed.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+            if (!m) return setMsg('Type it like 34.5865, -86.0785');
+            centerOn(Number(m[1]), Number(m[2]));
+          }}>Go</button>
+        </div>
+        {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
+      </section>
+    );
+  }
+
+  const missingElev = [...points.values()].some((p) => p.elevFt === null);
+  const done = (h: number) => points.has(key(h, 'tee')) && points.has(key(h, 'green'));
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Hole">
+        {Array.from({ length: 18 }, (_, i) => i + 1).map((h) => (
+          <button key={h} type="button" aria-pressed={h === hole} onClick={() => { setHole(h); setKind(points.has(key(h, 'tee')) && !points.has(key(h, 'green')) ? 'green' : 'tee'); }}
+            className={`min-h-[44px] rounded border font-semibold ${h === hole ? 'border-green-800 bg-green-700 text-white' : done(h) ? 'bg-green-50 text-green-900' : 'bg-white'}`}>
+            {h}{done(h) ? ' ✓' : ''}
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {(['tee', 'green'] as const).map((k) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
+            className={`min-h-[44px] rounded border-2 font-semibold ${kind === k ? (k === 'tee' ? 'border-blue-700 bg-blue-600 text-white' : 'border-yellow-600 bg-yellow-300 text-slate-900') : 'bg-white'}`}>
+            Place {k}
+          </button>
+        ))}
+      </div>
+      <p className="font-semibold">Tap the map to place hole {hole}’s {kind === 'tee' ? 'tee (back of the tee box you play)' : 'green (its middle)'}.</p>
+      <div ref={box} aria-label="Course map" className="h-[60vh] min-h-[320px] w-full overflow-hidden rounded border bg-slate-800" />
+      <p className="text-xs text-gray-600">Imagery: USGS The National Map. Elevation: USGS 3DEP. Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI.</p>
+      <p role="status" className="min-h-[1.5rem] text-sm font-semibold">{pending ? 'Saving…' : msg}</p>
+      {missingElev && (
+        <button type="button" disabled={pending} className="min-h-[44px] w-full rounded border px-3 font-semibold" onClick={() => start(async () => {
+          const r = await fillElevations(courseId);
+          setMsg(r.ok ? `Elevation found for ${r.data.filled}` : r.error);
+          if (r.ok) router.refresh();
+        })}>Look up missing elevations</button>
+      )}
+      <section aria-label="Holes" className="divide-y rounded border">
+        {Array.from({ length: 18 }, (_, i) => i + 1).map((h) => {
+          const t = points.get(key(h, 'tee'));
+          const g = points.get(key(h, 'green'));
+          const yds = t && g ? Math.round(yardsBetween(t, g)) : null;
+          const climb = t?.elevFt != null && g?.elevFt != null ? g.elevFt - t.elevFt : null;
+          const conf = t?.confidence ?? g?.confidence;
+          return (
+            <div key={h} className="px-3 py-2">
+              <p className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-semibold">Hole {h}</span>
+                {pars[h] && <span className="text-sm text-gray-600">Par {pars[h]}</span>}
+                {yds !== null && <span>{yds} yds on the map</span>}
+                {conf && conf !== 'high' && <span className="rounded bg-amber-200 px-1.5 text-xs font-semibold text-amber-900">check: {conf} match</span>}
+                {!t && !g && <span className="text-sm text-gray-500">not placed</span>}
+              </p>
+              {(t || g) && (
+                <p className="text-sm text-gray-700">
+                  Tee {t ? ft(t.elevFt) : 'not placed'} → green {g ? ft(g.elevFt) : 'not placed'}
+                  {climb !== null && <> · {signed(climb)}{yds !== null && <> · plays like {playsLike(yds, climb)}</>}</>}
+                </p>
+              )}
+              {t?.note && <p className="text-xs text-gray-500">{t.note}</p>}
+            </div>
+          );
+        })}
+      </section>
+    </div>
+  );
+}
