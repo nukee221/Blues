@@ -10,10 +10,7 @@ export function skinsAllowed(e: { format: string | null; scoring: string | null 
   return e.format === 'stroke' && e.scoring !== 'best_ball' && e.scoring !== 'shamble';
 }
 
-/** "$12.50", "$10". */
-export function dollars(cents: number): string {
-  return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
-}
+export { dollars } from '@/lib/money';
 
 export type SkinsGame = SkinsResult & { mode: 'gross' | 'net'; names: Record<string, string> };
 export type RoundSkins = { round: number; final: boolean; games: SkinsGame[] };

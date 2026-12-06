@@ -16,6 +16,8 @@ import { formatDistance, roundLeaders } from '@/lib/closestPin';
 import SkinsBoard from '@/components/SkinsBoard';
 import SkinsOptIn from '@/components/SkinsOptIn';
 import NassauBoard from '@/components/NassauBoard';
+import CalcuttaBoard from '@/components/CalcuttaBoard';
+import { calcuttaSettings, eventCalcutta, type CalcuttaView } from '@/lib/calcutta';
 import { eventNassau, type NassauResult, type NassauType } from '@/lib/nassau';
 import { eventSkins, skinsAllowed, dollars, type RoundSkins, type SkinsMode } from '@/lib/skins';
 import PartnerPicker from '@/components/PartnerPicker';
@@ -120,6 +122,16 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     }
   }
   const nassauLabel = `${nassauType === 'match' ? 'head-to-head in your group' : 'field pool'}, ${nassauMode === 'both' ? 'gross and net' : nassauMode}${nassauCents > 0 ? `, ${dollars(nassauCents)} ${nassauType === 'match' ? 'a bet' : 'a round'}` : ''} · ${nassauIn.length} in`;
+  // Calcutta (0053): settings read on their own (null before 0053 is on the database).
+  let calcutta: CalcuttaView | null = null;
+  const calSettings = skinsAllowed(event as { format: string | null; scoring: string | null }) ? await calcuttaSettings(supabase, id) : null;
+  if (calSettings && calSettings.mode !== 'off') {
+    try {
+      calcutta = await eventCalcutta(createAdminClient(), id, calSettings);
+    } catch {
+      calcutta = null;
+    }
+  }
   // Season Championship: who may sign themselves up (top 8 now), and the playoff winner once recorded.
   const champ = event.event_type === 'championship';
   const qualified = champ && open && !isRegistered ? (await championshipQualifiers(createAdminClient(), event.season_id as string)).has(player.id) : true;
@@ -331,6 +343,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       )}
 
       {skinsOn && skinsRounds.length > 0 && <SkinsBoard rounds={skinsRounds} carry={sk0.skins_carry !== false} players={skinsIn.length} />}
+      {calcutta && calcutta.lots.length > 0 && <CalcuttaBoard view={calcutta} final={event.status === 'final'} />}
       {nassauOn && nassau.rounds.length > 0 && <NassauBoard result={nassau} type={nassauType} cents={nassauCents} players={nassauIn.length} />}
 
       <section aria-labelledby="field" className={pastResults ? 'hidden' : undefined}>
