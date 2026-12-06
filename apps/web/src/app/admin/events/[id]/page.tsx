@@ -2,6 +2,8 @@ import CopyEvent from '@/components/CopyEvent';
 import TvLink from '@/components/TvLink';
 import FlightsAdmin from '@/components/FlightsAdmin';
 import SkinsAdmin from '@/components/SkinsAdmin';
+import NassauAdmin from '@/components/NassauAdmin';
+import type { NassauType } from '@/lib/nassau';
 import BestRoundOnly from '@/components/BestRoundOnly';
 import { skinsAllowed, type SkinsMode } from '@/lib/skins';
 import PointsOptions from '@/components/PointsOptions';
@@ -248,6 +250,14 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     const inOf = new Map(((sr ?? []) as { player_id: string; in_skins: boolean }[]).map((r) => [r.player_id, r.in_skins]));
     skinsPlayers = rosterList.filter((p) => inOf.has(p.id)).map((p) => ({ id: p.id, name: p.name, inSkins: !!inOf.get(p.id) }));
   }
+  // Nassau (0052): same events as skins; only once 0052 is on the database.
+  const nassauable = 'nassau_mode' in event && skinsAllowed(event) && event.status !== 'final' && !event.source;
+  let nassauPlayers: { id: string; name: string; inNassau: boolean }[] = [];
+  if (nassauable) {
+    const { data: nr } = await createAdminClient().from('registrations').select('player_id, in_nassau').eq('event_id', id).eq('status', 'registered');
+    const inOf = new Map(((nr ?? []) as { player_id: string; in_nassau: boolean }[]).map((r) => [r.player_id, r.in_nassau]));
+    nassauPlayers = rosterList.filter((p) => inOf.has(p.id)).map((p) => ({ id: p.id, name: p.name, inNassau: !!inOf.get(p.id) }));
+  }
   // Changes & weather (0042): each round's state, its groups' tee times and players.
   const adm2 = createAdminClient();
   const { data: rstate } = await adm2.from('rounds').select('id, cancelled_at, change_note, holes_counted, suspended_at').in('id', formRounds.map((r) => r.id));
@@ -473,6 +483,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
         <BestRoundOnly eventId={id} on={event.best_round_only === true} rounds={formRounds.length} alreadyFinal={event.status === 'final'} />
       )}
       {skinsable && <SkinsAdmin eventId={id} mode={(event.skins_mode ?? 'off') as SkinsMode} carry={event.skins_carry !== false} buyInCents={Number(event.skins_buy_in_cents ?? 0)} players={skinsPlayers} />}
+      {nassauable && <NassauAdmin eventId={id} mode={(event.nassau_mode ?? 'off') as SkinsMode} type={(event.nassau_type ?? 'match') as NassauType} cents={Number(event.nassau_cents ?? 0)} players={nassauPlayers} />}
       {event.event_type === 'championship' && <ChampionshipPlayoff eventId={id} tied={playoffTied} winnerId={(event.playoff_winner_id as string | null) ?? null} />}
       {event.format !== 'match_play' && event.format !== 'ryder_cup' && <TvLink eventId={id} initialToken={tvToken} origin={origin} />}
       <CopyEvent eventId={id} seasons={seasonOptions} current={event.season_id} />

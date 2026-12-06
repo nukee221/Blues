@@ -43,6 +43,16 @@ afterEach(cleanup);
 
 const live = (v: GroupView) => ({ ok: true as const, data: v });
 
+/** Draws a zig-zag on the signature pad (jsdom has no layout, so the box gets a fixed size). */
+function drawSignature(name: string) {
+  const svg = screen.getByRole('img', { name: `Signature of ${name}: empty` }) as unknown as SVGSVGElement & { setPointerCapture: () => void };
+  svg.getBoundingClientRect = () => ({ left: 0, top: 0, width: 600, height: 200, right: 600, bottom: 200, x: 0, y: 0, toJSON: () => ({}) });
+  svg.setPointerCapture = () => {};
+  fireEvent.pointerDown(svg, { clientX: 10, clientY: 10, pointerId: 1 });
+  for (let i = 1; i <= 10; i++) fireEvent.pointerMove(svg, { clientX: 10 + i * 30, clientY: 10 + (i % 2) * 60, pointerId: 1 });
+  fireEvent.pointerUp(svg, { pointerId: 1 });
+}
+
 describe('Scorecard', () => {
   it('first tap sets par, then +/- adjusts; entries queue, save, and the queue drains', async () => {
     h.openGroup.mockResolvedValue(live(view()));
@@ -278,8 +288,10 @@ describe('Scorecard', () => {
       fireEvent.change(input, { target: { value: '12a34' } });
       expect(input.value).toBe('1234');
       const calls = h.openGroup.mock.calls.length;
+      expect((screen.getByRole('button', { name: 'Sign' }) as HTMLButtonElement).disabled).toBe(true);
+      drawSignature('Alex Turner');
       fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
-      await waitFor(() => expect(s.signCard).toHaveBeenCalledWith('ABC234', 'a', '1234', 'scorer'));
+      await waitFor(() => expect(s.signCard).toHaveBeenCalledWith('ABC234', 'a', '1234', 'scorer', expect.stringMatching(/^M\d/)));
       await waitFor(() => expect(h.openGroup.mock.calls.length).toBeGreaterThan(calls));
     });
 
@@ -301,6 +313,7 @@ describe('Scorecard', () => {
       render(<Scorecard code="ABC234" initial={v} />);
       fireEvent.click(await screen.findByRole('button', { name: 'Blake Morgan (attest)' }));
       fireEvent.change(screen.getByLabelText('PIN for Blake Morgan'), { target: { value: '9999' } });
+      drawSignature('Blake Morgan');
       fireEvent.click(screen.getByRole('button', { name: 'Sign' }));
       expect((await screen.findByRole('alert')).textContent).toMatch(/Wrong PIN/);
       fireEvent.change(screen.getByLabelText('PIN for Blake Morgan'), { target: { value: '9999' } });

@@ -15,6 +15,8 @@ import { championshipQualifiers } from '@/lib/championship';
 import { formatDistance, roundLeaders } from '@/lib/closestPin';
 import SkinsBoard from '@/components/SkinsBoard';
 import SkinsOptIn from '@/components/SkinsOptIn';
+import NassauBoard from '@/components/NassauBoard';
+import { eventNassau, type NassauResult, type NassauType } from '@/lib/nassau';
 import { eventSkins, skinsAllowed, dollars, type RoundSkins, type SkinsMode } from '@/lib/skins';
 import PartnerPicker from '@/components/PartnerPicker';
 import { bracketRoundIds } from '@/lib/bracketRounds';
@@ -97,6 +99,27 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   }
   const skinsBuyIn = Number(sk0.skins_buy_in_cents ?? 0);
   const skinsLabel = `${skinsMode === 'both' ? 'gross and net' : skinsMode}${skinsBuyIn > 0 ? `, ${dollars(skinsBuyIn)} a round${skinsMode === 'both' ? ' each' : ''}` : ''} · ${skinsIn.length} in`;
+  // Nassau (0052): read on its own so the page still works before 0052 is on the database (then: no Nassau).
+  const { data: nassauRow } = await supabase.from('events').select('nassau_mode, nassau_type, nassau_cents').eq('id', id).maybeSingle();
+  const na0 = (nassauRow ?? {}) as { nassau_mode?: SkinsMode; nassau_type?: NassauType; nassau_cents?: number };
+  const nassauMode = (na0.nassau_mode ?? 'off') as SkinsMode;
+  const nassauType = (na0.nassau_type ?? 'match') as NassauType;
+  const nassauCents = Number(na0.nassau_cents ?? 0);
+  const nassauOn = nassauMode !== 'off' && skinsAllowed(event as { format: string | null; scoring: string | null });
+  let nassauIn: string[] = [];
+  let nassau: NassauResult = { names: {}, rounds: [] };
+  if (nassauOn) {
+    const adm = createAdminClient();
+    const { data: na } = await adm.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered').eq('in_nassau', true);
+    nassauIn = ((na ?? []) as { player_id: string }[]).map((r) => r.player_id);
+    try {
+      nassau = await eventNassau(adm, { id, status: event.status as string, nassau_mode: nassauMode, nassau_type: nassauType, nassau_cents: nassauCents },
+        (event.rounds ?? []) as { id: string; round_number: number; tee_id: string | null; holes_counted?: number[] | null; cancelled_at?: string | null }[]);
+    } catch {
+      nassau = { names: {}, rounds: [] };
+    }
+  }
+  const nassauLabel = `${nassauType === 'match' ? 'head-to-head in your group' : 'field pool'}, ${nassauMode === 'both' ? 'gross and net' : nassauMode}${nassauCents > 0 ? `, ${dollars(nassauCents)} ${nassauType === 'match' ? 'a bet' : 'a round'}` : ''} · ${nassauIn.length} in`;
   // Season Championship: who may sign themselves up (top 8 now), and the playoff winner once recorded.
   const champ = event.event_type === 'championship';
   const qualified = champ && open && !isRegistered ? (await championshipQualifiers(createAdminClient(), event.season_id as string)).has(player.id) : true;
@@ -240,6 +263,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             {!isRegistered && myWait === 0 && full && <p className="text-center text-sm text-silver-300">The field is full: sign up to join the waitlist.</p>}
             <RegisterButton eventId={event.id} state={isRegistered ? 'registered' : myWait > 0 ? 'waitlist' : 'none'} full={full} />
             {skinsOn && isRegistered && <SkinsOptIn eventId={event.id} inSkins={skinsIn.includes(player.id)} label={skinsLabel} />}
+            {nassauOn && isRegistered && <SkinsOptIn game="nassau" eventId={event.id} inSkins={nassauIn.includes(player.id)} label={nassauLabel} />}
           </>
         ) : (
           <p className="eyebrow text-center text-silver-400">Registration is closed</p>
@@ -307,6 +331,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       )}
 
       {skinsOn && skinsRounds.length > 0 && <SkinsBoard rounds={skinsRounds} carry={sk0.skins_carry !== false} players={skinsIn.length} />}
+      {nassauOn && nassau.rounds.length > 0 && <NassauBoard result={nassau} type={nassauType} cents={nassauCents} players={nassauIn.length} />}
 
       <section aria-labelledby="field" className={pastResults ? 'hidden' : undefined}>
         <h2 id="field" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">

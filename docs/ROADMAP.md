@@ -204,7 +204,10 @@ Goal: more for players, and a reason for golf courses to use the app. Order to b
 - [x] 1. Skins (2026-12-03, migration 0049): per event Off/Gross/Net/Both, ties carry over or win nothing, buy-in per
       player per round; players opt in on the event page while sign-up is open, commissioner ticks anyone until final;
       event page shows each round's winners, payouts and hole by hole. Birdie-wins-ties not built (not asked for).
-- [ ] 2. Nassau (front / back / overall, presses) between players or teams
+- [x] 2. Nassau (2026-12-06, migration 0052): per event Off/Gross/Net/Both and Head-to-head or Field pool. Head-to-head:
+      every pair in the same tee group, front/back/overall a bet each, automatic press at 2 down (presses can be
+      pressed); net = the difference. Pool: low front/back/18 each win a third of the pot, ties split. Players opt in
+      like skins. Teams not built (not asked for).
 - [ ] 3. Calcutta pool for tournaments (auction teams or players; payouts by finish) — money tracked, paid outside the app
 - [ ] 4. Member/guest and member/member tournaments: two-person teams, guests without accounts, flights by team
       handicap, round-robin "matches" within flights then a shoot-out, team results and prizes

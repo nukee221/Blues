@@ -409,12 +409,18 @@ sign_card RPC (best effort), so signing still works before 0051 is applied, just
 separately and falls back. Pad: components/SignaturePad.tsx. Admin "sign for" has no ink. Tests: signatureInk, signing
 (unit + int), e2e opener.spec.ts.
 
+**Nassau (2026-12-06, 0052):** events.nassau_mode/nassau_type ('match'|'pool')/nassau_cents, registrations.in_nassau.
+Scoring: packages/scoring/src/nassau.ts (nassauMatch, nassauPool). lib/skins.ts now has sideGameRounds() (cards per
+round, shared by skins and Nassau) and playerNames(). lib/nassau.ts, actions/nassau.ts, NassauAdmin, NassauBoard;
+SkinsOptIn takes game="nassau". Pages read the columns separately, so nothing breaks before 0052. Tests: scoring
+nassau.test.ts, e2e nassau.spec.ts. scorecardUi.test.tsx now draws a signature before Sign (fix after 0051).
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only. Waiting: 0051 signature ink. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only. Waiting: 0051 signature ink, 0052 Nassau. Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others
