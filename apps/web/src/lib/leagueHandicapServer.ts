@@ -1,0 +1,107 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { HoleInfo, TeeInfo } from '@hgt/scoring';
+import { getTeeInfo } from '@/lib/courses';
+import { roundHoles } from '@/lib/casualRound';
+import { leagueHandicap, type HcpRound, type LeagueHandicap } from '@/lib/leagueHandicap';
+
+type Admin = SupabaseClient;
+const chunks = <T,>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
+
+/** The holes a player finished: all 18, else a full front or back 9; null if neither. */
+export function finishedHoles(tee: HoleInfo[], gross: Map<number, number>): HoleInfo[] | null {
+  const all = [...tee].sort((a, b) => a.number - b.number);
+  const done = (hs: HoleInfo[]) => hs.length > 0 && hs.every((h) => gross.has(h.number));
+  if (done(all)) return all;
+  if (all.length <= 9) return null;
+  const front = all.filter((h) => h.number <= 9);
+  const back = all.filter((h) => h.number >= 10);
+  return done(front) ? front : done(back) ? back : null;
+}
+
+/**
+ * Every finished round of one player that counts: tour stroke rounds (signed or locked cards, own ball; not
+ * scramble/alternate shot or shamble) and finished everyday rounds. Service-role client.
+ */
+export async function handicapRounds(admin: Admin, playerId: string): Promise<HcpRound[]> {
+  const tees = new Map<string, Promise<TeeInfo | null>>();
+  const teeOf = (id: string) => {
+    if (!tees.has(id)) tees.set(id, getTeeInfo(id, admin).catch(() => null));
+    return tees.get(id)!;
+  };
+  const out: HcpRound[] = [];
+
+  // Tour rounds.
+  const { data: gp } = await admin.from('group_players').select('group_id, withdrawn').eq('player_id', playerId);
+  const groupIds = ((gp ?? []) as { group_id: string; withdrawn: boolean | null }[]).filter((g) => !g.withdrawn).map((g) => g.group_id);
+  type G = { id: string; created_at: string; play_date: string | null; signed_at: string | null; locked: boolean; rounds: { play_date: string | null; tee_id: string; kind: string; events: { name: string; format: string; scoring: string | null; status: string; mg_format: string | null; mg_match_holes: unknown } | null } | null };
+  const groups: G[] = [];
+  for (const ids of chunks(groupIds)) {
+    const { data } = await admin.from('groups').select('id, created_at, play_date, signed_at, locked, rounds(play_date, tee_id, kind, events(name, format, scoring, status, mg_format, mg_match_holes))').in('id', ids);
+    groups.push(...((data ?? []) as unknown as G[]));
+  }
+  const counting = groups.filter((g) => {
+    const r = g.rounds, e = r?.events;
+    if (!r || !e || e.status === 'draft' || e.format !== 'stroke' || r.kind !== 'stroke') return false;
+    if (e.scoring === 'shamble' || (e.mg_match_holes && e.mg_format !== 'four_ball')) return false;
+    return !!g.signed_at || g.locked || e.status === 'final';
+  });
+  const scores = new Map<string, Map<number, number>>();
+  for (const ids of chunks(counting.map((g) => g.id))) {
+    const { data } = await admin.from('scores').select('group_id, hole, gross').eq('player_id', playerId).in('group_id', ids).lte('hole', 18);
+    for (const s of (data ?? []) as { group_id: string; hole: number; gross: number | null }[]) {
+      if (s.gross == null) continue;
+      if (!scores.has(s.group_id)) scores.set(s.group_id, new Map());
+      scores.get(s.group_id)!.set(s.hole, s.gross);
+    }
+  }
+  for (const g of counting) {
+    const tee = await teeOf(g.rounds!.tee_id);
+    const gross = scores.get(g.id);
+    const date = g.play_date ?? g.rounds!.play_date ?? g.created_at.slice(0, 10);
+    if (!tee || !gross) continue;
+    const played = finishedHoles(tee.holes, gross);
+    if (!played) continue;
+    out.push({
+      key: `tour:${g.id}`, date, order: Date.parse(g.created_at), label: g.rounds!.events!.name, holes: played,
+      gross: played.map((h) => gross.get(h.number)!), tee: { rating: tee.rating, slope: tee.slope, par: tee.par, holeCount: tee.holes.length },
+    });
+  }
+
+  // Everyday rounds.
+  const { data: mine } = await admin.from('casual_round_players').select('id, round_id').eq('player_id', playerId);
+  const rows = (mine ?? []) as { id: string; round_id: string }[];
+  type C = { id: string; created_at: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; tee_id: string; tees: { courses: { name: string } | null } | null };
+  const casual: C[] = [];
+  for (const ids of chunks(rows.map((r) => r.round_id))) {
+    const { data } = await admin.from('casual_rounds').select('id, created_at, play_date, holes, start_hole, tee_id, tees(courses(name))').in('id', ids).not('finished_at', 'is', null);
+    casual.push(...((data ?? []) as unknown as C[]));
+  }
+  const rowOf = new Map(rows.map((r) => [r.round_id, r.id]));
+  const cs = new Map<string, Map<number, number>>();
+  for (const ids of chunks(casual.map((c) => rowOf.get(c.id)!))) {
+    const { data } = await admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', ids);
+    for (const s of (data ?? []) as { round_player_id: string; hole: number; gross: number }[]) {
+      if (!cs.has(s.round_player_id)) cs.set(s.round_player_id, new Map());
+      cs.get(s.round_player_id)!.set(s.hole, s.gross);
+    }
+  }
+  for (const c of casual) {
+    const tee = await teeOf(c.tee_id);
+    const gross = cs.get(rowOf.get(c.id)!);
+    if (!tee || !gross) continue;
+    const played = roundHoles(tee.holes, c.holes, c.start_hole);
+    if (!played.length || !played.every((h) => gross.has(h.number))) continue;
+    out.push({
+      key: `everyday:${c.id}`, date: c.play_date, order: Date.parse(c.created_at), label: c.tees?.courses?.name ?? 'Everyday round', holes: played,
+      gross: played.map((h) => gross.get(h.number)!), tee: { rating: tee.rating, slope: tee.slope, par: tee.par, holeCount: tee.holes.length },
+    });
+  }
+  return out;
+}
+
+/** A player's league handicap, or null for GHIN players (they keep their index). */
+export async function playerLeagueHandicap(admin: Admin, player: { id: string; handicap_source: string | null }): Promise<LeagueHandicap | null> {
+  if (player.handicap_source === 'GHIN') return null;
+  return leagueHandicap(await handicapRounds(admin, player.id));
+}

@@ -7,6 +7,9 @@ import { getMyFollows } from '@/actions/follows';
 import FollowButton from '@/components/FollowButton';
 import { formatPos } from '@/lib/leaderboardFormat';
 import { formatPoints } from '@/lib/standings';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { playerLeagueHandicap } from '@/lib/leagueHandicapServer';
+import { MIN_ROUNDS } from '@/lib/leagueHandicap';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,6 +17,7 @@ export default async function MePage() {
   const { player } = await requireUser();
   const follows = await getMyFollows();
   const f = follows.ok ? follows.data : { following: [], suggestions: [] };
+  const league = await playerLeagueHandicap(createAdminClient(), player);
   return (
     <div className="space-y-6">
       <p className="eyebrow text-gold-400">Your profile</p>
@@ -27,6 +31,14 @@ export default async function MePage() {
             Index <span className="font-semibold text-white">{formatHandicap(player.handicap_index)}</span>
             {player.home_club && <> · {player.home_club}</>}
           </p>
+          {league && (
+            <p className="text-sm text-silver-300" data-testid="league-handicap">
+              League handicap{' '}
+              {league.value !== null
+                ? <span className="font-semibold text-white">{formatHandicap(league.value)}</span>
+                : <>after {MIN_ROUNDS - league.counted} more {MIN_ROUNDS - league.counted === 1 ? 'round' : 'rounds'}</>}
+            </p>
+          )}
         </div>
       </div>
 

@@ -11,13 +11,9 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
 - Migrations: applied on live through 0060. Waiting: **0061_everyday_rounds.sql** (tell the commissioner to give it
   to Builder if the "Applied on live" line doesn't list it yet).
-- **Next step: Batch 6 step 4, league / club handicap** for players without GHIN. Before building, ask the commissioner
-  (1) the name: "League handicap" or "Club handicap" (never "Handicap Index"; only the USGA licenses that), and
-  (2) how many rounds before a player gets one. Plan: World Handicap System math (score differential = (adjusted gross
-  − rating) × 113 / slope; best 8 of last 20; fewer rounds use the WHS table) over tour rounds (scores + group tee) and
-  everyday rounds (casual_scores; 9-hole rounds per WHS 9-hole rules, or skip them, ask). Net double bogey cap per hole.
-  Show it on Me and My rounds; GHIN players keep their index.
-- Then: Batch 6 steps 5 weather (NWS api.weather.gov, Open-Meteo backup) and 6 stats; Batch 5 step 6 AI recaps and
+- Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
+- **Next step: Batch 6 step 5, weather** (NWS api.weather.gov, Open-Meteo backup). Ask before building.
+- Then: Batch 6 step 6 stats; Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).
 - Not built yet: front/back of the green (needs green outlines), yardage per tee, players adding courses.
 - How the commissioner likes to work: short plain replies, one roadmap step per session, phone-sized screenshots of
@@ -532,6 +528,17 @@ offline queue as the tour card (localStorage hgt_queue_round_<id>); any tour pla
 refreshes every 30 s. On 9 holes strokes go to the hardest of the nine (lib/casualRound.ts rankIn). Players can't add
 courses (commissioner only). Tests: test/casualRound.test.ts, e2e everyday-round.spec.ts. Course map loader moved to
 lib/courseGeo.ts.
+
+League handicap (Batch 6 step 4, no migration; commissioner chose the name "League handicap", 3 rounds minimum, 9-hole
+rounds count): computed on each page load, not stored. Math in lib/leagueHandicap.ts (WHS: differential = (adjusted
+gross − rating) × 113 / slope; net double bogey cap per hole, par + 5 before a handicap; best 8 of the last 20 with the
+WHS table below 20; 9 holes use half the rating, plus expected 9 = 0.52 × handicap + 1.2, or two 9s in a row are added
+together before a handicap). Not done: soft/hard caps, exceptional scores, PCC. Loader lib/leagueHandicapServer.ts:
+tour stroke rounds in stroke events (not draft; card signed, locked or event final; not shamble or member/guest
+scramble/alt shot; all 18 or a full front/back 9) plus finished everyday rounds. Only for players whose source isn't
+GHIN. Shown on Me ("League handicap 4.6" or "after N more rounds") and on My rounds (card with "Scores used", ★ =
+counted; each everyday round shows its Diff). Not used yet for event or everyday-round course handicaps (ask the
+commissioner if wanted). Tests: test/leagueHandicap.test.ts, e2e league-handicap.spec.ts.
 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it

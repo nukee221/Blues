@@ -237,7 +237,7 @@ computer (elevation sheet, tee/green matches) for seed data. Proposed order, ask
 - [x] 2. GPS on the scorecard (2026-12-06, no database change): distance from the phone to the front, middle and back of the green, plus "plays like"
       with the elevation change. Works in tour events too.
 - [x] 3. Everyday rounds (2026-12-06, migration 0061): any player starts a round on any course, alone or with friends, outside tour events.
-- [ ] 4. League / club handicap (commissioner's name for it) for players without GHIN: World Handicap System math (best 8 of the last 20 score differentials
+- [x] 4. League handicap (2026-12-06, no database change; named "League handicap", 3 rounds, 9-hole rounds count) for players without GHIN: World Handicap System math (best 8 of the last 20 score differentials
       from course rating and slope) over tour and everyday rounds. Called "League handicap" or "Club handicap", never
       "Handicap Index"; GHIN players keep theirs.
 - [ ] 5. Weather on events and rounds: National Weather Service by course location and date, Open-Meteo as backup.
