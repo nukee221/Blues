@@ -1,0 +1,55 @@
+import 'server-only';
+import { z } from 'zod';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getTeeInfo } from '@/lib/courses';
+import { courseGeoForTee } from '@/lib/courseGeo';
+import { roundHoles } from '@/lib/casualRound';
+
+type Admin = SupabaseClient;
+
+/** The round if the signed-in player is in it (any tour player in a round can keep its score). */
+export async function roundForMe(admin: Admin, roundId: string, playerId: string) {
+  if (!z.string().uuid().safeParse(roundId).success) return null;
+  const { data: r } = await admin.from('casual_rounds').select('id, created_by, tee_id, play_date, holes, start_hole, finished_at').eq('id', roundId).maybeSingle();
+  if (!r) return null;
+  const { data: me } = await admin.from('casual_round_players').select('id').eq('round_id', roundId).eq('player_id', playerId).maybeSingle();
+  return me ? (r as { id: string; created_by: string; tee_id: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; finished_at: string | null }) : null;
+}
+
+
+export type CasualPlayer = { id: string; playerId: string | null; name: string; courseHandicap: number | null };
+
+/** Everything the everyday-round card shows (service role; call after roundForMe). */
+export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<ReturnType<typeof roundForMe>>>) {
+  const [tee, { data: teeRow }, { data: rps }, gps] = await Promise.all([
+    getTeeInfo(r.tee_id, admin),
+    admin.from('tees').select('name, courses(name)').eq('id', r.tee_id).maybeSingle(),
+    admin.from('casual_round_players').select('id, player_id, guest_name, course_handicap, position').eq('round_id', r.id).order('position'),
+    courseGeoForTee(admin, r.tee_id),
+  ]);
+  const list = (rps ?? []) as { id: string; player_id: string | null; guest_name: string | null; course_handicap: number | null }[];
+  const ids = list.map((x) => x.player_id).filter((x): x is string => !!x);
+  const { data: ppl } = ids.length ? await admin.from('players').select('id, name').in('id', ids) : { data: [] };
+  const nameOf = new Map(((ppl ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  const holes = roundHoles(tee.holes, r.holes, r.start_hole);
+  const { data: sc } = list.length ? await admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', list.map((x) => x.id)) : { data: [] };
+  const scores: Record<string, (number | null)[]> = Object.fromEntries(list.map((x) => [x.id, holes.map(() => null)]));
+  for (const s of (sc ?? []) as { round_player_id: string; hole: number; gross: number }[]) {
+    const i = holes.findIndex((h) => h.number === s.hole);
+    if (i >= 0 && scores[s.round_player_id]) scores[s.round_player_id]![i] = s.gross;
+  }
+  const t = teeRow as unknown as { name: string; courses: { name: string } | null } | null;
+  return {
+    id: r.id,
+    playDate: r.play_date,
+    finished: !!r.finished_at,
+    createdBy: r.created_by,
+    courseName: t?.courses?.name ?? 'Course',
+    teeName: t?.name ?? '',
+    holes,
+    players: list.map((x): CasualPlayer => ({ id: x.id, playerId: x.player_id, name: x.player_id ? (nameOf.get(x.player_id) ?? 'Player') : (x.guest_name ?? 'Guest'), courseHandicap: x.course_handicap })),
+    scores,
+    gps,
+  };
+}
+export type CasualRoundView = Awaited<ReturnType<typeof casualRoundView>>;

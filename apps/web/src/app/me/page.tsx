@@ -30,6 +30,11 @@ export default async function MePage() {
         </div>
       </div>
 
+      <section aria-label="Everyday rounds" className="grid grid-cols-2 gap-3">
+        <Link href="/rounds/new" className="btn-gold min-h-[56px]">Start a round</Link>
+        <Link href="/rounds" className="btn-red min-h-[56px]">My rounds</Link>
+      </section>
+
       <section className="card-dark space-y-3 p-4">
         <h2 className="eyebrow text-silver-300">Photo and club</h2>
         <p className="text-sm text-silver-300">Shown next to your name on the standings and leaderboards.</p>

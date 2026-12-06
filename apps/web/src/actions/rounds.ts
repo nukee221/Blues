@@ -1,0 +1,106 @@
+'use server';
+import { z } from 'zod';
+import { requireUser } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
+import { ACT } from '@/lib/actionCodes';
+import { getTeeInfo } from '@/lib/courses';
+import { casualCourseHandicap, roundHoles } from '@/lib/casualRound';
+import { roundForMe } from '@/lib/casualRoundServer';
+
+const startSchema = z.object({
+  teeId: z.string().uuid(),
+  playDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  holes: z.union([z.literal(9), z.literal(18)]),
+  startHole: z.union([z.literal(1), z.literal(10)]),
+  playerIds: z.array(z.string().uuid()).max(3),
+  guests: z.array(z.string().trim().min(1).max(60)).max(3),
+});
+
+/** Start an everyday round: me plus up to 3 tour players or guests. Course handicaps are locked in now. */
+export async function startRound(input: z.input<typeof startSchema>): Promise<ActionResult<{ id: string }>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const p = startSchema.parse(input);
+    const others = [...new Set(p.playerIds.filter((id) => id !== player.id))];
+    if (others.length + p.guests.length > 3) throw new ActionError(ACT.invalid, 'Up to 4 players in a round');
+    const admin = createAdminClient();
+    const tee = await getTeeInfo(p.teeId, admin);
+    const { data: people } = await admin.from('players').select('id, handicap_index').in('id', [player.id, ...others]);
+    const idx = new Map(((people ?? []) as { id: string; handicap_index: number | string | null }[]).map((x) => [x.id, x.handicap_index === null ? null : Number(x.handicap_index)]));
+    if (others.some((id) => !idx.has(id))) throw new ActionError(ACT.notFound, 'Player not found');
+    const count = tee.holes.length <= 9 ? 9 : p.holes;
+    const { data: r, error } = await admin.from('casual_rounds').insert({ created_by: player.id, tee_id: p.teeId, play_date: p.playDate, holes: count, start_hole: count === 9 ? p.startHole : 1 }).select('id').single();
+    if (error || !r) throw new Error(error?.message ?? 'Could not start the round');
+    const rows = [
+      ...[player.id, ...others].map((id) => ({ player_id: id, guest_name: null, course_handicap: casualCourseHandicap(idx.get(id) ?? null, tee, count) })),
+      ...p.guests.map((g) => ({ player_id: null, guest_name: g, course_handicap: null })),
+    ].map((x, i) => ({ ...x, round_id: r.id, position: i }));
+    const { error: e2 } = await admin.from('casual_round_players').insert(rows);
+    if (e2) throw new Error(e2.message);
+    return { id: r.id };
+  });
+}
+
+const entry = z.object({ playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string() });
+
+/** Score queue send: `playerId` is the round player's row. Newest client time wins per hole. */
+export async function saveRoundScores(roundId: string, entries: unknown[]): Promise<ActionResult<{ accepted: number; rejected: { playerId: string; hole: number; reason: string }[] }>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    const r = await roundForMe(admin, roundId, player.id);
+    if (!r) throw new ActionError(ACT.notFound, 'Round not found');
+    if (r.finished_at) throw new ActionError(ACT.invalid, 'This round is finished');
+    if (!Array.isArray(entries) || entries.length > 200) throw new ActionError(ACT.invalid, 'Too many scores');
+    const { data: rps } = await admin.from('casual_round_players').select('id').eq('round_id', roundId);
+    const members = new Set(((rps ?? []) as { id: string }[]).map((x) => x.id));
+    const played = new Set(roundHoles((await getTeeInfo(r.tee_id, admin)).holes, r.holes, r.start_hole).map((h) => h.number));
+    const rejected: { playerId: string; hole: number; reason: string }[] = [];
+    const newest = new Map<string, { round_player_id: string; hole: number; gross: number; client_ts: string }>();
+    const now = Date.now();
+    for (const raw of entries) {
+      const e = entry.safeParse(raw);
+      const x = raw as { playerId?: string; hole?: number };
+      if (!e.success || !members.has(e.data.playerId) || !played.has(e.data.hole)) {
+        rejected.push({ playerId: String(x?.playerId ?? ''), hole: Number(x?.hole ?? 0), reason: 'invalid' });
+        continue;
+      }
+      const t = Math.min(now, Date.parse(e.data.clientTs) || now);
+      const k = `${e.data.playerId}:${e.data.hole}`;
+      const prev = newest.get(k);
+      if (!prev || Date.parse(prev.client_ts) <= t) newest.set(k, { round_player_id: e.data.playerId, hole: e.data.hole, gross: e.data.gross, client_ts: new Date(t).toISOString() });
+    }
+    const rows = [...newest.values()];
+    if (rows.length) {
+      const { error } = await admin.from('casual_scores').upsert(rows, { onConflict: 'round_player_id,hole' });
+      if (error) throw new Error(error.message);
+    }
+    return { accepted: rows.length, rejected };
+  });
+}
+
+/** Finish (locks the card) or reopen it. */
+export async function finishRound(roundId: string, finished = true): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    if (!(await roundForMe(admin, roundId, player.id))) throw new ActionError(ACT.notFound, 'Round not found');
+    const { error } = await admin.from('casual_rounds').update({ finished_at: finished ? new Date().toISOString() : null }).eq('id', roundId);
+    if (error) throw new Error(error.message);
+    return null;
+  });
+}
+
+/** The player who started it can delete the round. */
+export async function deleteRound(roundId: string): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    const r = await roundForMe(admin, roundId, player.id);
+    if (!r || r.created_by !== player.id) throw new ActionError(ACT.notFound, 'Only the player who started it can delete it');
+    const { error } = await admin.from('casual_rounds').delete().eq('id', roundId);
+    if (error) throw new Error(error.message);
+    return null;
+  });
+}

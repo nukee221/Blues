@@ -495,12 +495,23 @@ the phone's height along the tee-to-green line (works offline, phone GPS heights
 front/back need the green outlines (OSM) or two more taps per hole; not built. Credit line in the box. Tests:
 test/geo.test.ts, e2e gps.spec.ts. Known flaky under full-run load: courseForm.test.tsx "Cancel closes the confirm step".
 
+Everyday rounds (Batch 6 step 3, migration 0061_everyday_rounds): Me › "Start a round" / "My rounds" (/rounds,
+/rounds/new, /rounds/[id], dark pages). Any tour course with tees; 18, front 9 or back 9; me plus up to 3 tour players
+or typed guests. Tables casual_rounds, casual_round_players (course handicap locked in at the start: index × slope / 113
++ rating − par, half for 9; guests none), casual_scores; RLS on, no policies: actions/rounds.ts (startRound,
+saveRoundScores, finishRound/reopen, deleteRound by the starter) and lib/casualRoundServer.ts check the player is in the
+round. Card (components/CasualCard.tsx): one hole at a time, GPS, +/−, totals with net; scores go through the same
+offline queue as the tour card (localStorage hgt_queue_round_<id>); any tour player in the round can keep score, the page
+refreshes every 30 s. On 9 holes strokes go to the hardest of the nine (lib/casualRound.ts rankIn). Players can't add
+courses (commissioner only). Tests: test/casualRound.test.ts, e2e everyday-round.spec.ts. Course map loader moved to
+lib/courseGeo.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history, 0060 course map. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history, 0060 course map. Update this line after each one. Waiting: 0061 everyday rounds.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

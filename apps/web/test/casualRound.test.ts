@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { casualCourseHandicap, rankIn, roundHoles, strokesOn, toParText, totals } from '@/lib/casualRound';
+
+const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: ((i * 7) % 18) + 1 }));
+
+describe('everyday rounds', () => {
+  it('picks the holes played', () => {
+    expect(roundHoles(holes, 18, 1)).toHaveLength(18);
+    expect(roundHoles(holes, 9, 1).map((h) => h.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(roundHoles(holes, 9, 10)[0]!.number).toBe(10);
+  });
+  it('course handicap from index, half for 9', () => {
+    expect(casualCourseHandicap(12.1, { rating: 70.1, slope: 125, par: 72 }, 18)).toBe(11);
+    expect(casualCourseHandicap(12.1, { rating: 70.1, slope: 125, par: 72 }, 9)).toBe(6);
+    expect(casualCourseHandicap(null, { rating: 70, slope: 113, par: 72 }, 18)).toBeNull();
+  });
+  it('strokes by stroke index, plus handicaps give back', () => {
+    expect(strokesOn(18, 5, 18)).toBe(1);
+    expect(strokesOn(3, 3, 18)).toBe(1);
+    expect(strokesOn(3, 4, 18)).toBe(0);
+    expect(strokesOn(-1, 18, 18)).toBe(-1);
+  });
+  it('9 holes: strokes go to the hardest of the nine played', () => {
+    const front = roundHoles(holes, 9, 1);
+    const sis = front.map((h) => h.strokeIndex).sort((a, b) => a - b);
+    expect(rankIn(front, sis[0]!)).toBe(1);
+    expect(rankIn(front, sis[8]!)).toBe(9);
+    // 8 strokes over nine holes: 8, not 9
+    expect(totals(front, front.map((h) => h.par), 8).net).toBe(front.reduce((a, h) => a + h.par, 0) - 8);
+  });
+  it('totals', () => {
+    const t = totals(holes, [5, 4, null], 18);
+    expect(t).toEqual({ gross: 9, toPar: 1, net: 7, netToPar: -1, thru: 2 });
+    expect(toParText(0)).toBe('E');
+    expect(toParText(3)).toBe('+3');
+  });
+});

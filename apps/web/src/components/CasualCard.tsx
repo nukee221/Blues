@@ -1,0 +1,179 @@
+'use client';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { unwrap } from '@/lib/actionResult';
+import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
+import { deleteRound, finishRound, saveRoundScores } from '@/actions/rounds';
+import { rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
+import { formatRoundDate } from '@/lib/time';
+import type { CasualRoundView } from '@/lib/casualRoundServer';
+import HoleGps from '@/components/HoleGps';
+
+type Grid = Record<string, (number | null)[]>;
+const btn = 'flex min-h-[56px] min-w-[56px] items-center justify-center rounded-lg text-2xl font-bold';
+
+function storage(): Storage | null {
+  try {
+    window.localStorage.setItem('__p', '1');
+    window.localStorage.removeItem('__p');
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Server scores with this phone's unsent ones on top. */
+function merge(view: CasualRoundView, q: ScoreQueue | null): Grid {
+  const g: Grid = Object.fromEntries(Object.entries(view.scores).map(([k, v]) => [k, [...v]]));
+  for (const e of q?.entries() ?? []) {
+    const i = view.holes.findIndex((h) => h.number === e.hole);
+    if (i >= 0 && g[e.playerId]) g[e.playerId]![i] = e.gross;
+  }
+  return g;
+}
+
+/** The everyday-round scorecard: one hole at a time, GPS, +/− per player, saved on the phone first. */
+export default function CasualCard({ view, me }: { view: CasualRoundView; me: string }) {
+  const router = useRouter();
+  const queue = useRef<ScoreQueue | null>(null);
+  const [grid, setGrid] = useState<Grid>(() => merge(view, null));
+  const [qs, setQs] = useState<QueueState | null>(null);
+  const [idx, setIdx] = useState(() => {
+    const i = view.holes.findIndex((_, k) => view.players.some((p) => view.scores[p.id]?.[k] == null));
+    return i < 0 ? 0 : i;
+  });
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<string | null>(null);
+  const hole = view.holes[idx]!;
+  const n = view.holes.length;
+
+  useEffect(() => {
+    const s = storage();
+    if (!s) return;
+    const q = createScoreQueue(s, async (entries) => unwrap(await saveRoundScores(view.id, entries)), { code: `round_${view.id}`, onChange: setQs });
+    queue.current = q;
+    setGrid(merge(view, q));
+    const flush = () => void q.flush().catch(() => {});
+    flush();
+    const t = window.setInterval(flush, 15000);
+    window.addEventListener('online', flush);
+    return () => { window.clearInterval(t); window.removeEventListener('online', flush); queue.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one queue per round
+  }, [view.id]);
+
+  // Another player in the group may be keeping score too: pick up the server's copy now and then.
+  useEffect(() => setGrid(merge(view, queue.current)), [view]);
+  useEffect(() => {
+    if (view.finished) return;
+    const t = window.setInterval(() => router.refresh(), 30000);
+    return () => window.clearInterval(t);
+  }, [view.finished, router]);
+
+  function bump(pid: string, delta: number) {
+    const cur = grid[pid]?.[idx] ?? null;
+    const gross = cur == null ? hole.par : Math.min(20, Math.max(1, cur + delta));
+    setGrid((g) => ({ ...g, [pid]: (g[pid] ?? []).map((v, k) => (k === idx ? gross : v)) }));
+    if (queue.current) queue.current.enqueue({ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString() });
+    else void saveRoundScores(view.id, [{ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString() }]);
+  }
+
+  const sums = useMemo(() => Object.fromEntries(view.players.map((p) => [p.id, totals(view.holes, grid[p.id] ?? [], p.courseHandicap)])), [grid, view]);
+  const allIn = view.players.every((p) => (grid[p.id] ?? []).every((g) => g != null));
+  const unsent = qs?.pending ?? 0;
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="eyebrow text-gold-400">Everyday round · {formatRoundDate(view.playDate)}</p>
+        <h1 className="display text-3xl">{view.courseName}</h1>
+        <p className="text-silver-300">{view.teeName} tees · {n} holes{view.finished ? ' · finished' : ''}</p>
+        {unsent > 0 && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
+      </div>
+
+      <section aria-label={`Hole ${hole.number}`} className="space-y-3">
+        <div className="flex items-baseline justify-between rounded-xl border-b-4 border-gold-400 bg-navy-950 px-4 py-3 text-white">
+          <h2 className="display text-5xl">Hole <span className="text-gold-grad">{hole.number}</span></h2>
+          <p className="font-label text-xl font-semibold uppercase tracking-wider text-silver-300">Par {hole.par} · SI {hole.strokeIndex}</p>
+        </div>
+        {!view.finished && <HoleGps hole={hole.number} geo={view.gps[hole.number]} />}
+        <ul className="space-y-3">
+          {view.players.map((p) => {
+            const g = grid[p.id]?.[idx] ?? null;
+            const t = sums[p.id]!;
+            const st = p.courseHandicap === null ? 0 : strokesOn(p.courseHandicap, rankIn(view.holes, hole.strokeIndex), n);
+            return (
+              <li key={p.id} className="row-card space-y-2 p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-xl font-bold">{p.name}{p.playerId === me ? ' (you)' : ''}</p>
+                  <p className="text-sm font-semibold text-silver-300">
+                    {p.courseHandicap !== null ? `HCP ${p.courseHandicap}${st ? ` · ${st > 0 ? '+' : ''}${st} here` : ''} · ` : ''}
+                    {t.thru ? `${t.gross} (${toParText(t.toPar)})${p.courseHandicap !== null ? ` · net ${toParText(t.netToPar)}` : ''} thru ${t.thru}` : 'No scores yet'}
+                  </p>
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <button type="button" disabled={view.finished} onClick={() => bump(p.id, -1)} aria-label={`${p.name} minus one`} className={`${btn} border-2 border-white/50 text-white disabled:opacity-30`}>−</button>
+                  <span className="display min-w-[3ch] text-center text-5xl" aria-label={`${p.name} score`}>{g ?? '–'}</span>
+                  <button type="button" disabled={view.finished} onClick={() => bump(p.id, 1)} aria-label={`${p.name} plus one`} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <nav aria-label="Holes" className="space-y-3">
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => setIdx((idx - 1 + n) % n)} className={`${btn} border-2 border-white/50 font-label text-xl uppercase tracking-wider text-white`}>← Prev</button>
+          <button type="button" onClick={() => setIdx((idx + 1) % n)} className={`${btn} bg-gold-400 font-label text-xl uppercase tracking-wider text-navy-950`}>Next →</button>
+        </div>
+        <div className="grid grid-cols-6 gap-2">
+          {view.holes.map((h, i) => {
+            const done = view.players.every((p) => grid[p.id]?.[i] != null);
+            return (
+              <button key={h.number} type="button" onClick={() => setIdx(i)} aria-current={i === idx ? 'true' : undefined} aria-label={`Hole ${h.number}${done ? ', scored' : ''}`}
+                className={`min-h-[48px] rounded text-lg font-bold ${i === idx ? 'bg-gold-400 text-navy-950' : done ? 'border-2 border-gold-400/70 bg-navy-600 text-white' : 'border-2 border-white/20 text-silver-300'}`}>{h.number}</button>
+            );
+          })}
+        </div>
+      </nav>
+
+      <section aria-label="Totals" className="row-card divide-y divide-white/10 p-3">
+        {view.players.map((p) => {
+          const t = sums[p.id]!;
+          return (
+            <p key={p.id} className="flex min-h-[44px] items-center justify-between gap-2">
+              <span className="truncate font-semibold">{p.name}</span>
+              <span>{t.thru ? <><strong className="text-xl">{t.gross}</strong> {toParText(t.toPar)}{p.courseHandicap !== null ? ` · net ${t.net}` : ''}{t.thru < n ? ` · thru ${t.thru}` : ''}</> : '—'}</span>
+            </p>
+          );
+        })}
+      </section>
+
+      {view.finished ? (
+        <button type="button" disabled={pending} className="min-h-[48px] w-full rounded-lg border-2 border-white/30 font-semibold" onClick={() => start(async () => {
+          const r = await finishRound(view.id, false);
+          if (!r.ok) return setMsg(r.error);
+          router.refresh();
+        })}>Reopen to fix a score</button>
+      ) : (
+        <button type="button" disabled={pending || !allIn || unsent > 0} className="btn-gold min-h-[56px] w-full disabled:opacity-50" onClick={() => start(async () => {
+          const r = await finishRound(view.id, true);
+          if (!r.ok) return setMsg(r.error);
+          router.refresh();
+        })}>{allIn ? 'Finish round' : 'Finish round (every hole needs a score)'}</button>
+      )}
+      {view.createdBy === me && (
+        <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
+          if (!window.confirm('Delete this round and its scores?')) return;
+          start(async () => {
+            const r = await deleteRound(view.id);
+            if (!r.ok) return setMsg(r.error);
+            queue.current?.clear();
+            router.push('/rounds');
+          });
+        }}>Delete round</button>
+      )}
+      {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}
+    </div>
+  );
+}
