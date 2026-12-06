@@ -2,6 +2,33 @@
 
 Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next unticked step.
 
+## Start here: latest state (2026-12-06, end of session)
+- Branch `claude/golf-league-app-jftcbi`, live at https://huntsville.golfformatclub.com (deploys on push). Always
+  `git pull --no-rebase origin claude/golf-league-app-jftcbi` first: Builder (a bot that runs migrations on the live
+  Supabase) pushes doc notes to this branch.
+- Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
+  player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
+  scorecard, everyday rounds. Details are in the notes further down (search for each name).
+- Migrations: applied on live through 0060. Waiting: **0061_everyday_rounds.sql** (tell the commissioner to give it
+  to Builder if the "Applied on live" line doesn't list it yet).
+- **Next step: Batch 6 step 4, league / club handicap** for players without GHIN. Before building, ask the commissioner
+  (1) the name: "League handicap" or "Club handicap" (never "Handicap Index"; only the USGA licenses that), and
+  (2) how many rounds before a player gets one. Plan: World Handicap System math (score differential = (adjusted gross
+  − rating) × 113 / slope; best 8 of last 20; fewer rounds use the WHS table) over tour rounds (scores + group tee) and
+  everyday rounds (casual_scores; 9-hole rounds per WHS 9-hole rules, or skip them, ask). Net double bogey cap per hole.
+  Show it on Me and My rounds; GHIN players keep their index.
+- Then: Batch 6 steps 5 weather (NWS api.weather.gov, Open-Meteo backup) and 6 stats; Batch 5 step 6 AI recaps and
+  step 7 GHIN (needs USGA approval).
+- Not built yet: front/back of the green (needs green outlines), yardage per tee, players adding courses.
+- How the commissioner likes to work: short plain replies, one roadmap step per session, phone-sized screenshots of
+  every change (SendUserFile), and the migration file name to pass to Builder at the end.
+- Keep the Squabbit files and standings PDFs (players' emails and phone numbers) out of the repo.
+- Local testing: start Docker (`dockerd`; if it says a stale pid, remove /var/run/docker.pid), then
+  `SUPABASE_INTERNAL_IMAGE_REGISTRY=docker.io npx -y supabase@2 start -x studio,imgproxy,edge-runtime,logflare,vector,supabase-pooler,storage-api,postgres-meta`;
+  e2e from apps/web: `SHOT_DIR=<scratchpad>/shots E2E_RESET=1 pnpm e2e <name>`; unit `npx vitest run`; types
+  `npx tsc --noEmit -p .`; stop with `npx -y supabase@2 stop`. Known flaky under full load (pass alone):
+  courseForm.test.tsx and eventForm.test.tsx "Cancel closes the confirm step", courseLookupUi.test.tsx.
+
 ## The person you're working with
 One of the tour's three commissioners. Not a programmer: explain in plain language, keep
 replies short, and ask before anything that changes scope. They work about 15 minutes a day
