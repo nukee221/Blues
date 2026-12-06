@@ -1,5 +1,7 @@
 'use server';
 import type { HoleGeo } from '@/lib/geo';
+import { weatherNowAtTee } from '@/lib/weatherServer';
+import type { WeatherNow } from '@/lib/weather';
 import { courseGeoForTee } from '@/lib/courseGeo';
 import type { MatchSide } from '@/lib/scorecardView';
 import { maxOnHole, maxScoreOf, type MaxScore } from '@/lib/maxScore';
@@ -75,6 +77,8 @@ export type GroupView = {
   roundNumber: number;
   /** Course map (0060): each hole's tee and green for GPS. Missing/empty when the course has no map. */
   gps?: Record<number, HoleGeo>;
+  /** Weather now at the course, on the day of play (Batch 6 step 5). */
+  weather?: WeatherNow | null;
 };
 
 export type ScoreInput = { playerId: string; hole: number; gross: number; clientTs: string };
@@ -161,6 +165,12 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
     const admin = createAdminClient();
     const group = await groupByCode(admin, c);
     const card = await loadCard(admin, group);
+    // Weather now (Batch 6 step 5): only on the day the round is played, and not on a signed card.
+    const { data: dates } = await admin.from('groups').select('play_date, rounds(play_date)').eq('id', group.id).maybeSingle();
+    const d = dates as unknown as { play_date: string | null; rounds: { play_date: string | null } | null } | null;
+    const playDay = d?.play_date ?? d?.rounds?.play_date ?? null;
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+    const weather = playDay === today && !isSigned(group) ? await weatherNowAtTee(admin, card.round.tee_id) : null;
 
     return {
       asOf,
@@ -189,6 +199,7 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       eventName: card.event.name,
       roundNumber: card.round.round_number,
       gps: await courseGeoForTee(admin, card.round.tee_id),
+      weather,
     };
   });
 }

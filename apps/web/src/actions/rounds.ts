@@ -1,5 +1,9 @@
 'use server';
 import { z } from 'zod';
+import { after } from 'next/server';
+import { forecastFor, HUNTSVILLE, saveCasualRoundWeather } from '@/lib/weatherServer';
+import { FORECAST_DAYS, forecastText } from '@/lib/weather';
+import { centralInputToIso, TOUR_TZ } from '@/lib/time';
 import { requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
@@ -86,8 +90,11 @@ export async function finishRound(roundId: string, finished = true): Promise<Act
   return toResult(async () => {
     const admin = createAdminClient();
     if (!(await roundForMe(admin, roundId, player.id))) throw new ActionError(ACT.notFound, 'Round not found');
-    const { error } = await admin.from('casual_rounds').update({ finished_at: finished ? new Date().toISOString() : null }).eq('id', roundId);
+    const finishedAt = finished ? new Date().toISOString() : null;
+    const { data: row, error } = await admin.from('casual_rounds').update({ finished_at: finishedAt }).eq('id', roundId).select('id, tee_id, created_at, finished_at').single();
     if (error) throw new Error(error.message);
+    // Save the weather it was played in (Batch 6 step 5) after replying, so finishing stays quick.
+    if (finished && row) after(() => saveCasualRoundWeather(createAdminClient(), row as { id: string; tee_id: string; created_at: string; finished_at: string | null }));
     return null;
   });
 }
@@ -103,4 +110,22 @@ export async function deleteRound(roundId: string): Promise<ActionResult<null>> 
     if (error) throw new Error(error.message);
     return null;
   });
+}
+
+/**
+ * Forecast for starting a round (Batch 6 step 5): from now for 4½ hours today, 8 am–1 pm on a later day within the
+ * forecast's reach (7 days); null otherwise or if the weather services are down.
+ */
+export async function courseForecast(courseId: string, playDate: string): Promise<{ text: string; exact: boolean } | null> {
+  await requireUser();
+  if (!z.string().uuid().safeParse(courseId).success || !/^\d{4}-\d{2}-\d{2}$/.test(playDate)) return null;
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: TOUR_TZ }).format(new Date());
+  const ahead = Math.round((Date.parse(`${playDate}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 864e5);
+  if (ahead < 0 || ahead >= FORECAST_DAYS) return null;
+  const { data } = await createAdminClient().from('courses').select('lat, lon').eq('id', courseId).maybeSingle();
+  const c = data as { lat: number | null; lon: number | null } | null;
+  const loc = c?.lat != null && c?.lon != null ? { lat: c.lat, lon: c.lon } : HUNTSVILLE;
+  const from = ahead === 0 ? new Date().toISOString() : centralInputToIso(`${playDate}T08:00`);
+  const f = await forecastFor(loc, from, ahead === 0 ? 4.5 : 5).catch(() => null);
+  return f ? { text: forecastText(f), exact: loc !== HUNTSVILLE } : null;
 }

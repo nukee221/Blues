@@ -9,5 +9,5 @@ export default defineConfig({
       'server-only': path.resolve(__dirname, 'test/server-only-stub.ts'),
     },
   },
-  test: { environment: 'node', include: ['test/integration/**/*.int.test.ts', 'test/integration/**/*.live.test.ts'], testTimeout: 30000, hookTimeout: 30000 },
+  test: { environment: 'node', env: { WEATHER_FAKE: '1' }, include: ['test/integration/**/*.int.test.ts', 'test/integration/**/*.live.test.ts'], testTimeout: 30000, hookTimeout: 30000 },
 });

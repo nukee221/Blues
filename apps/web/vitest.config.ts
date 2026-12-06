@@ -9,5 +9,5 @@ export default defineConfig({
     },
   },
   esbuild: { jsx: 'automatic' },
-  test: { environment: 'node', include: ['test/**/*.test.{ts,tsx}'], exclude: ['test/integration/**', 'node_modules/**'] },
+  test: { environment: 'node', env: { WEATHER_FAKE: '1' }, include: ['test/**/*.test.{ts,tsx}'], exclude: ['test/integration/**', 'node_modules/**'] },
 });

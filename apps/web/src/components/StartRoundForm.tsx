@@ -1,7 +1,7 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { startRound } from '@/actions/rounds';
+import { courseForecast, startRound } from '@/actions/rounds';
 
 type Course = { id: string; name: string; tees: { id: string; name: string; par: number; holes: number }[] };
 const field = 'min-h-[48px] w-full rounded-lg border-2 border-white/25 bg-navy-900 px-3 text-lg text-white';
@@ -19,6 +19,13 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
   const [pick, setPick] = useState('');
   const [guest, setGuest] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [forecast, setForecast] = useState<{ text: string; exact: boolean } | null>(null);
+  useEffect(() => {
+    let live = true;
+    setForecast(null);
+    if (courseId && date) courseForecast(courseId, date).then((f) => live && setForecast(f)).catch(() => {});
+    return () => { live = false; };
+  }, [courseId, date]);
   const [pending, start] = useTransition();
   const full = ids.length + guests.length >= 3;
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? 'Player';
@@ -42,6 +49,13 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
         <span className="eyebrow text-silver-300">Date</span>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
       </label>
+      {forecast && (
+        <p className="rounded-lg border border-white/15 bg-navy-900/60 p-3 text-sm text-silver-300" data-testid="round-forecast">
+          <span className="eyebrow block text-[10px] text-gold-400">Forecast{date === today ? ', next few hours' : ', 8 am – 1 pm'}</span>
+          <span className="block font-semibold text-white">{forecast.text}</span>
+          <span className="block text-xs">National Weather Service{forecast.exact ? '' : ' · Huntsville (this course has no map location)'}</span>
+        </p>
+      )}
       {(tee?.holes ?? 18) > 9 && (
         <fieldset className="space-y-1">
           <legend className="eyebrow text-silver-300">Holes</legend>

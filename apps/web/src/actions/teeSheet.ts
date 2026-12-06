@@ -1,5 +1,7 @@
 'use server';
 import { z } from 'zod';
+import { forecastHours, teeLocation } from '@/lib/weatherServer';
+import { forecastText, summarize } from '@/lib/weather';
 import { playingHandicap, type HandicapBasis } from '@hgt/scoring';
 import { requireCommissioner } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -8,7 +10,7 @@ import { ACT } from '@/lib/actionCodes';
 import { getTeeInfo } from '@/lib/courses';
 import { assignCode } from '@/lib/groupCode';
 import { getMailer, type MailMessage, type Mailer } from '@/lib/mailer';
-import { formatRoundDate, formatTeeTime } from '@/lib/time';
+import { centralInputToIso, formatRoundDate, formatTeeTime } from '@/lib/time';
 import { renderTeeSheetEmail, teeSheetSubject } from '@/emails/teeSheet';
 import { clubRule } from '@/lib/clubRule';
 import { withEventIndexes } from '@/lib/handicapOverrides';
@@ -351,6 +353,15 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
       ? await admin.from('courses').select('name').eq('id', teeRow.course_id).maybeSingle()
       : { data: null };
     const eventUrl = `${appUrl}/events/${event.id}`;
+    // Forecast for each tee time (Batch 6 step 5), when the round is within the forecast's reach; never blocks sending.
+    const soon = !!round.play_date && Date.parse(`${round.play_date}T23:59:59Z`) >= Date.now() - 864e5 && Date.parse(`${round.play_date}T00:00:00Z`) <= Date.now() + 7 * 864e5;
+    const hours = soon ? await teeLocation(admin, round.tee_id).then((l) => forecastHours(l.lat, l.lon)).catch(() => null) : null;
+    const weatherAt = (teeTime: string | null) => {
+      if (!hours || !round.play_date) return null;
+      const from = Date.parse(centralInputToIso(`${round.play_date}T${teeTime?.slice(0, 5) ?? '08:00'}`));
+      const f = summarize(hours, from, from + 5 * 3_600_000);
+      return f ? forecastText(f) : null;
+    };
     const messages: MailMessage[] = [];
     for (const g of groups) {
       const code = codes.get(g.id)!;
@@ -374,6 +385,7 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
             mode: event.handicap_mode,
             teeName: (teeRow?.name as string | undefined) ?? null,
             courseName: (courseRow?.name as string | undefined) ?? null,
+            weather: weatherAt(g.tee_time),
             clubRule: clubRule(event.club_limit),
             leaderboardUrl: `${eventUrl}/leaderboard`,
             teeSheetUrl: `${eventUrl}/tee-sheet`,

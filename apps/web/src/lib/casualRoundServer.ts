@@ -4,6 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getTeeInfo } from '@/lib/courses';
 import { courseGeoForTee } from '@/lib/courseGeo';
 import { roundHoles } from '@/lib/casualRound';
+import { saveCasualRoundWeather, weatherNowAtTee } from '@/lib/weatherServer';
+import type { PlayedWeather } from '@/lib/weather';
 
 type Admin = SupabaseClient;
 
@@ -39,6 +41,13 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     if (i >= 0 && scores[s.round_player_id]) scores[s.round_player_id]![i] = s.gross;
   }
   const t = teeRow as unknown as { name: string; courses: { name: string } | null } | null;
+  // Weather (0062): now while playing; once finished, what it was played in (saved now if it was missed).
+  let played: PlayedWeather | null = null;
+  if (r.finished_at) {
+    const { data: w, error: wErr } = await admin.from('casual_rounds').select('weather, created_at').eq('id', r.id).maybeSingle();
+    const ww = w as { weather: PlayedWeather | null; created_at: string } | null;
+    if (!wErr && ww) played = ww.weather ?? (await saveCasualRoundWeather(admin, { id: r.id, tee_id: r.tee_id, created_at: ww.created_at, finished_at: r.finished_at }));
+  }
   return {
     id: r.id,
     playDate: r.play_date,
@@ -50,6 +59,8 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     players: list.map((x): CasualPlayer => ({ id: x.id, playerId: x.player_id, name: x.player_id ? (nameOf.get(x.player_id) ?? 'Player') : (x.guest_name ?? 'Guest'), courseHandicap: x.course_handicap })),
     scores,
     gps,
+    weather: r.finished_at ? null : await weatherNowAtTee(admin, r.tee_id),
+    played,
   };
 }
 export type CasualRoundView = Awaited<ReturnType<typeof casualRoundView>>;

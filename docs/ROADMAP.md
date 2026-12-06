@@ -240,7 +240,8 @@ computer (elevation sheet, tee/green matches) for seed data. Proposed order, ask
 - [x] 4. League handicap (2026-12-06, no database change; named "League handicap", 3 rounds, 9-hole rounds count) for players without GHIN: World Handicap System math (best 8 of the last 20 score differentials
       from course rating and slope) over tour and everyday rounds. Called "League handicap" or "Club handicap", never
       "Handicap Index"; GHIN players keep theirs.
-- [ ] 5. Weather on events and rounds: National Weather Service by course location and date, Open-Meteo as backup.
+- [x] 5. Weather (2026-12-06, migration 0062): forecast on the event page, scorecards (weather now), tee-sheet email and round start;
+      the weather each round was played in is saved. National Weather Service by course location and date, Open-Meteo as backup.
 - [ ] 6. Stats: putts, fairways, greens in regulation, trends.
 
 ## Requests from the commissioners (2026-12-06, after the Season Championship)

@@ -21,6 +21,8 @@ export type TeeSheetEmailInput = {
   mode?: 'gross' | 'net' | null;
   teeName?: string | null;
   courseName?: string | null;
+  /** Forecast for the tee time (e.g. "65–72°F · 20% rain · Wind 12 mph SSW · Partly Sunny"), if within reach. */
+  weather?: string | null;
   /** Club-limit honor rule text (e.g. 4-club), shown under the tees. */
   clubRule?: string | null;
   /** Absolute URLs. */
@@ -96,6 +98,7 @@ export function renderTeeSheetEmail(i: TeeSheetEmailInput): string {
     `<tr>${cell('Date', e(i.roundDate), 20, false).replace('<td ', '<td colspan="2" ')}</tr>`,
     `<tr>${cell('Tee time', e(i.teeTime))}${cell('Start', `Hole ${i.startHole}`)}</tr>`,
     tees ? `<tr><td colspan="2" style="padding:0 8px 12px;color:${SILVER};font-size:14px">${e(tees)}</td></tr>` : '',
+    i.weather ? `<tr><td colspan="2" style="padding:0 8px 12px"><div style="${LABEL}">Forecast</div><div style="color:#fff;font-weight:700;margin-top:2px">${e(i.weather)}</div><div style="color:${SILVER};font-size:11px;margin-top:2px">National Weather Service</div></td></tr>` : '',
     `</table></td></tr>`,
     i.clubRule ? `<tr><td style="padding:8px 12px"><div style="background:${PANEL};border-left:4px solid ${GOLD};border-radius:0 8px 8px 0;padding:12px;color:#fff;font-weight:700">${e(i.clubRule)}</div></td></tr>` : '',
     // Locked-in handicap.

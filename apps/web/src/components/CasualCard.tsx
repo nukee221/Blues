@@ -8,6 +8,8 @@ import { rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
 import { formatRoundDate } from '@/lib/time';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
 import HoleGps from '@/components/HoleGps';
+import WeatherNowLine from '@/components/WeatherNowLine';
+import { playedText } from '@/lib/weather';
 
 type Grid = Record<string, (number | null)[]>;
 const btn = 'flex min-h-[56px] min-w-[56px] items-center justify-center rounded-lg text-2xl font-bold';
@@ -87,6 +89,7 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
         <p className="eyebrow text-gold-400">Everyday round · {formatRoundDate(view.playDate)}</p>
         <h1 className="display text-3xl">{view.courseName}</h1>
         <p className="text-silver-300">{view.teeName} tees · {n} holes{view.finished ? ' · finished' : ''}</p>
+        {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">Played in <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
         {unsent > 0 && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
       </div>
 
@@ -96,6 +99,7 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
           <p className="font-label text-xl font-semibold uppercase tracking-wider text-silver-300">Par {hole.par} · SI {hole.strokeIndex}</p>
         </div>
         {!view.finished && <HoleGps hole={hole.number} geo={view.gps[hole.number]} />}
+        {!view.finished && <WeatherNowLine w={view.weather} />}
         <ul className="space-y-3">
           {view.players.map((p) => {
             const g = grid[p.id]?.[idx] ?? null;

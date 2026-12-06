@@ -11,8 +11,9 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
 - Migrations: applied on live through **0061 everyday rounds**.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
-- **Next step: Batch 6 step 5, weather** (NWS api.weather.gov, Open-Meteo backup). Ask before building.
-- Then: Batch 6 step 6 stats; Batch 5 step 6 AI recaps and
+- Batch 6 step 5 Weather done (migration **0062_round_weather.sql**, waiting for Builder; notes below, search "Weather (Batch 6 step 5").
+- **Next step: Batch 6 step 6, stats** (putts, fairways, greens in regulation, trends). Ask before building.
+- Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).
 - Not built yet: front/back of the green (needs green outlines), yardage per tee, players adding courses.
 - How the commissioner likes to work: short plain replies, one roadmap step per session, phone-sized screenshots of
@@ -539,12 +540,26 @@ GHIN. Shown on Me ("League handicap 4.6" or "after N more rounds") and on My rou
 counted; each everyday round shows its Diff). Not used yet for event or everyday-round course handicaps (ask the
 commissioner if wanted). Tests: test/leagueHandicap.test.ts, e2e league-handicap.spec.ts.
 
+Weather (Batch 6 step 5, migration 0062_round_weather: rounds.weather, casual_rounds.weather jsonb; the commissioner
+wanted all four places and saved weather). lib/weather.ts (pure, tested with real NWS fixtures in test/fixtures):
+parse NWS hourly forecast / station observations and Open-Meteo, summarize, wording. lib/weatherServer.ts: forecastHours
+(NWS points → forecastHourly, cached 30 min via fetch revalidate; Open-Meteo backup), playedWeather (NWS nearest station
+observations, kept ~a week; Open-Meteo backup), teeLocation (courses.lat/lon from the course map, else Huntsville with a
+note), saveDueRoundWeather (tour rounds played in the last 6 days: window first tee time → last + 5 h; run on the event
+page and after the 15-minute cron), saveCasualRoundWeather (on Finish via after(), and when a finished round is opened),
+weatherNowAtTee. Shown: event page WeatherBox (forecast within 7 days, "Forecast closer to the day" up to 30 days,
+"Played in" once saved), tour and everyday scorecards WeatherNowLine (only on the day of play, not on signed cards),
+Start a round (server action courseForecast), tee-sheet email "Forecast" row. Reading weather before 0062 is applied is
+harmless (errors ignored). Tests set WEATHER_FAKE=1 (vitest configs, playwright webServer): fixed fake data, no network.
+Open-Meteo's free tier is non-commercial and its daily limit was used up from the cloud workspace (shared IP); the cloud
+workspace now allows api.weather.gov and api.open-meteo.com. Tests: test/weather.test.ts, e2e weather-forecast.spec.ts.
+
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history, 0060 course map, 0061 everyday rounds. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history, 0060 course map, 0061 everyday rounds. Update this line after each one. Waiting: 0062 round weather.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others

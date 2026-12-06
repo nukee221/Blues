@@ -29,6 +29,8 @@ import PartnerPicker from '@/components/PartnerPicker';
 import { bracketRoundIds } from '@/lib/bracketRounds';
 import ImportedResults from '@/components/ImportedResults';
 import { maxScoreLabel, maxScoreOf } from '@/lib/maxScore';
+import { eventWeather } from '@/lib/eventWeather';
+import { WeatherBox } from '@/components/WeatherBox';
 
 export const dynamic = 'force-dynamic';
 
@@ -195,6 +197,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   }));
   // Changes (0042): notes on rounds that moved, were postponed or cancelled.
   const roundNotes = schedule.filter((r) => r.note);
+  // Weather (Batch 6 step 5): forecast for the tee times, or what the round was played in.
+  const weather = pastResults ? [] : await eventWeather(createAdminClient(), id, rounds as { id: string; round_number: number; play_date: string | null; tee_id: string | null; cancelled_at?: string | null }[]).catch(() => []);
   const multiRound = schedule.length > 1;
 
   const year = (event.seasons as unknown as { year: number } | null)?.year ?? null;
@@ -271,6 +275,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           </div>
         )}
       </dl>
+
+      <WeatherBox items={weather} />
 
       {cancelled && (
         <p role="alert" className="rounded-lg border-2 border-brandred-500 bg-brandred-700/30 p-3 font-semibold text-white">This event is cancelled{event.cancel_reason ? `: ${event.cancel_reason}` : ''}.</p>
