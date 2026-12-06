@@ -19,6 +19,7 @@ import NassauBoard from '@/components/NassauBoard';
 import CalcuttaBoard from '@/components/CalcuttaBoard';
 import { biddingOpen, calcuttaSettings, closeIfDue, eventCalcutta, highBids, type CalcuttaView } from '@/lib/calcutta';
 import CalcuttaBids, { type BidRow } from '@/components/CalcuttaBids';
+import CalcuttaLive from '@/components/CalcuttaLive';
 import { playerNames } from '@/lib/skins';
 import { eventNassau, type NassauResult, type NassauType } from '@/lib/nassau';
 import { eventSkins, skinsAllowed, dollars, type RoundSkins, type SkinsMode } from '@/lib/skins';
@@ -360,7 +361,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
       {skinsOn && skinsRounds.length > 0 && <SkinsBoard rounds={skinsRounds} carry={sk0.skins_carry !== false} players={skinsIn.length} />}
       {bidding && calSettings && bidRows.length > 0 && <CalcuttaBids eventId={event.id} rows={bidRows} minBidCents={calSettings.minBidCents} raiseCents={calSettings.raiseCents} closes={formatCentral(calSettings.deadline!)} />}
-      {calcutta && calcutta.lots.length > 0 && <CalcuttaBoard view={calcutta} final={event.status === 'final'} />}
+      {calSettings?.mode === 'auction' && event.status !== 'final' && (calcutta?.lots.length ?? 0) < ids.length && <CalcuttaLive eventId={event.id} />}
+      {calcutta && calcutta.lots.length > 0 && !(calSettings?.mode === 'auction' && (calcutta?.lots.length ?? 0) < ids.length) && <CalcuttaBoard view={calcutta} final={event.status === 'final'} />}
       {nassauOn && nassau.rounds.length > 0 && <NassauBoard result={nassau} type={nassauType} cents={nassauCents} players={nassauIn.length} />}
 
       <section aria-labelledby="field" className={pastResults ? 'hidden' : undefined}>

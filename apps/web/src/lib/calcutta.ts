@@ -16,6 +16,8 @@ export type CalcuttaSettings = {
   minBidCents: number;
   raiseCents: number;
   closedAt: string | null;
+  /** Live bidding in the app (0055): the player up for auction now. */
+  upPlayerId: string | null;
 };
 export type CalcuttaView = CalcuttaSettings & {
   lots: LotRow[];
@@ -43,7 +45,13 @@ export async function calcuttaSettings(client: SupabaseClient, eventId: string):
     minBidCents: Number(si?.calcutta_min_bid_cents ?? 0),
     raiseCents: Number(si?.calcutta_raise_cents ?? 500),
     closedAt: (si?.calcutta_closed_at as string | null) ?? null,
+    upPlayerId: await upPlayer(client, eventId),
   };
+}
+
+async function upPlayer(client: SupabaseClient, eventId: string): Promise<string | null> {
+  const { data } = await client.from('events').select('calcutta_up_player_id').eq('id', eventId).maybeSingle();
+  return (data?.calcutta_up_player_id as string | null) ?? null;
 }
 
 /** Silent bidding is open: mode 'silent', a deadline still ahead, not closed early. */

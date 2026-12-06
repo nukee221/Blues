@@ -23,7 +23,7 @@ test('calcutta: commissioner sets payouts and a club cut, types the sales, the e
   const c = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   await c.goto(`/admin/events/${ev!.id}`);
   const box = c.getByRole('region', { name: 'Calcutta' });
-  await box.getByRole('button', { name: 'Live auction' }).click();
+  await box.getByRole('button', { name: 'In person' }).click();
   await expect(box).toContainText('Total 100%');
   await box.getByRole('button', { name: 'Add a cut' }).click();
   await box.getByLabel('Cut 1 name').fill('Club');

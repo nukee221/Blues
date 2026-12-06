@@ -208,11 +208,11 @@ Goal: more for players, and a reason for golf courses to use the app. Order to b
       every pair in the same tee group, front/back/overall a bet each, automatic press at 2 down (presses can be
       pressed); net = the difference. Pool: low front/back/18 each win a third of the pot, ties split. Players opt in
       like skins. Teams not built (not asked for).
-- [~] 3. Calcutta (commissioner 2026-12-06: the commissioner picks the auction type per event; % per place with cuts
+- [x] 3. Calcutta (commissioner 2026-12-06: the commissioner picks the auction type per event; % per place with cuts
       for the club and/or a person off the top; buyers are tour players or typed names; a buyer may sell half back).
       - [x] a. Live auction typed in by the commissioner, payouts, cuts, half buy-back (2026-12-06, migration 0053)
       - [x] b. Silent bids in the app until a deadline (2026-12-06, migration 0054)
-      - [ ] c. Live bidding in the app, one player at a time (calcutta_mode 'auction')
+      - [x] c. Live bidding in the app, one player at a time (2026-12-06, migration 0055)
 - [ ] 4. Member/guest and member/member tournaments: two-person teams, guests without accounts, flights by team
       handicap, round-robin "matches" within flights then a shoot-out, team results and prizes
 - [ ] 5. Live pace-of-play map (where each group is, against its tee time)

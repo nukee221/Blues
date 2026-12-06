@@ -3,6 +3,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { closeBidding, saveLot, setCalcutta } from '@/actions/calcutta';
 import { formatCentral, isoToCentralInput } from '@/lib/time';
+import Auctioneer from '@/components/Auctioneer';
 import { dollars } from '@/lib/money';
 import type { CalcuttaSettings, LotRow } from '@/lib/calcutta';
 
@@ -17,7 +18,7 @@ const toCents = (s: string) => (s.trim() === '' ? 0 : Math.round(Number(s) * 100
 /** Admin event page: the Calcutta — settings (places, cuts) and the auction results typed in player by player. */
 export default function CalcuttaAdmin({ eventId, settings, lots, field, buyers, open, highs }: Props) {
   const router = useRouter();
-  const [mode, setMode] = useState<'off' | 'live' | 'silent'>(settings.mode === 'silent' ? 'silent' : settings.mode === 'off' ? 'off' : 'live');
+  const [mode, setMode] = useState<'off' | 'live' | 'silent' | 'auction'>(settings.mode);
   const [deadline, setDeadline] = useState(settings.deadline ? isoToCentralInput(settings.deadline) : '');
   const [minBid, setMinBid] = useState(settings.minBidCents ? String(settings.minBidCents / 100) : '');
   const [raise, setRaise] = useState(String(settings.raiseCents / 100));
@@ -45,14 +46,16 @@ export default function CalcuttaAdmin({ eventId, settings, lots, field, buyers, 
     <section className="space-y-3 rounded border p-3" aria-labelledby="calcutta-h">
       <h2 id="calcutta-h" className="text-lg font-bold">Calcutta</h2>
       <p className="text-sm text-gray-600">Players are auctioned; the pot is every winning bid added up. Cuts come off the top, then the places are paid. Money is paid outside the app.</p>
-      <div className="grid grid-cols-3 gap-1" role="group" aria-label="Calcutta">
+      <div className="grid grid-cols-2 gap-1" role="group" aria-label="Calcutta">
         <button type="button" aria-pressed={mode === 'off'} onClick={() => setMode('off')} className={btn(mode === 'off')}>Off</button>
-        <button type="button" aria-pressed={mode === 'live'} onClick={() => setMode('live')} className={`${btn(mode === 'live')} leading-tight`}>Live auction</button>
-        <button type="button" aria-pressed={mode === 'silent'} onClick={() => setMode('silent')} className={`${btn(mode === 'silent')} leading-tight`}>Silent bids</button>
+        <button type="button" aria-pressed={mode === 'live'} onClick={() => setMode('live')} className={btn(mode === 'live')}>In person</button>
+        <button type="button" aria-pressed={mode === 'silent'} onClick={() => setMode('silent')} className={btn(mode === 'silent')}>Silent bids</button>
+        <button type="button" aria-pressed={mode === 'auction'} onClick={() => setMode('auction')} className={btn(mode === 'auction')}>Live in the app</button>
       </div>
       {mode !== 'off' && (
         <>
-          {mode === 'live' && <p className="text-sm text-gray-600">Run the auction in person, then type each winning bid below. (Bidding live in the app is coming.)</p>}
+          {mode === 'live' && <p className="text-sm text-gray-600">Run the auction in person, then type each winning bid below.</p>}
+          {mode === 'auction' && <p className="text-sm text-gray-600">You put players up one at a time from this page; everyone bids on their phone from the event page and sees the high bid live. Tap Sold or Pass, then the next player.</p>}
           {mode === 'silent' && (
             <div className="space-y-2">
               <p className="text-sm text-gray-600">Players bid on their phones from the event page until the deadline. The high bid on each player becomes the sale; you can still fix sales and half buy-backs after.</p>
@@ -60,6 +63,10 @@ export default function CalcuttaAdmin({ eventId, settings, lots, field, buyers, 
                 <span className="font-semibold">Bidding closes (Central time)</span>
                 <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} aria-label="Bidding closes" className={`${input} w-full`} />
               </label>
+            </div>
+          )}
+          {(mode === 'silent' || mode === 'auction') && (
+            <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
                   <span className="text-sm font-semibold">Minimum bid $</span>
@@ -126,7 +133,8 @@ export default function CalcuttaAdmin({ eventId, settings, lots, field, buyers, 
           <CloseNow eventId={eventId} />
         </div>
       )}
-      {(settings.mode === 'live' || (settings.mode === 'silent' && !open && settings.closedAt)) && (
+      {settings.mode === 'auction' && <Auctioneer eventId={eventId} />}
+      {(settings.mode === 'live' || settings.mode === 'auction' || (settings.mode === 'silent' && !open && settings.closedAt)) && (
         <div className="space-y-2 border-t pt-3">
           <p className="font-semibold">Auction results · pot {dollars(pot)} · {lots.length} of {field.length} sold</p>
           {field.length === 0 && <p className="text-sm text-gray-600">Nobody is registered yet.</p>}
