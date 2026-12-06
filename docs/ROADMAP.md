@@ -224,6 +224,25 @@ Goal: more for players, and a reason for golf courses to use the app. Order to b
       approved partners: needs an application to the USGA (and maybe the Alabama Golf Association) before it can
       be built; course and handicap lookup first, score posting once approved
 
+## Batch 6 — everyday golf app, like TheGrint / 18Birdies (commissioner 2026-12-06)
+Goal: players use the app for every round, not just tour events: GPS, scores, stats and a handicap without GHIN.
+Builder's Goose Pond Lake Course test (2026-12-06): OpenGolfAPI has no Lake Course (only Plantation, and its card was
+wrong), so the scorecard came from the club; the outline is OpenStreetMap relation 3303849 (tees, greens, fairways, no
+hole numbers; matched by hand, holes 5, 7, 9, 10, 11, 14, 15 have alternate tees, 14 least sure); elevation from USGS
+3DEP 1 m; weather from api.weather.gov (grid HUN/82,37) with Open-Meteo as backup. Results are on the commissioner's
+computer (elevation sheet, tee/green matches) for seed data. Proposed order, ask before each:
+- [ ] 1. Course map setup: the commissioner corrects the scorecard (exists), links the course outline, taps tee and green
+      for each hole on a map; elevation for each tee and green saved once from USGS. Goose Pond Lake loaded from Builder's
+      files. Credit wherever map data shows: "© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI".
+- [ ] 2. GPS on the scorecard: distance from the phone to the front, middle and back of the green, plus "plays like"
+      with the elevation change. Works in tour events too.
+- [ ] 3. Everyday rounds: any player starts a round on any course, alone or with friends, outside tour events.
+- [ ] 4. Tour handicap for players without GHIN: World Handicap System math (best 8 of the last 20 score differentials
+      from course rating and slope) over tour and everyday rounds. Not an official USGA Handicap Index and not called
+      one; GHIN players keep theirs.
+- [ ] 5. Weather on events and rounds: National Weather Service by course location and date, Open-Meteo as backup.
+- [ ] 6. Stats: putts, fairways, greens in regulation, trends.
+
 ## Requests from the commissioners (2026-12-06, after the Season Championship)
 - [x] Drag-and-drop tee pairings (Dave) — done 2026-12-06: drag to a group to move, onto a player to swap, Undo,
       page scrolls near the edges; tap-and-Move still works. No database change.: move a player from one tee time to another by dragging, for last-minute
