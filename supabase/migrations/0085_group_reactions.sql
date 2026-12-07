@@ -11,3 +11,5 @@ alter table public.round_reactions add constraint round_reactions_one_target che
 alter table public.round_reactions add constraint round_reactions_sender check (from_player is not null or from_group is not null);
 create index round_reactions_group_idx on public.round_reactions (group_id, created_at);
 create index round_reactions_from_group_idx on public.round_reactions (from_group, created_at);
+-- 0084's from_round link had no index (the database's performance checker noted it).
+create index round_reactions_from_round_idx on public.round_reactions (from_round);
