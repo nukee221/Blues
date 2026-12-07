@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { adminClient } from './support/env';
 import { phoneAs } from './support/auth';
+import { chooseCourse } from './support/course';
 
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
@@ -21,8 +22,9 @@ test('everyday round: start at Goose Pond with a tour player and a guest, score 
   const p = await ctx.newPage();
   await p.goto('/me');
   await p.getByRole('link', { name: 'Start a round' }).click();
-  await p.getByLabel('Course').selectOption({ label: 'Goose Pond – Lake Course' });
-  await p.getByRole('button', { name: 'Front 9' }).click();
+  await chooseCourse(p, 'Goose Pond – Lake Course');
+  await p.getByRole('button', { name: /^Blue/ }).first().click();
+  await p.getByRole('button', { name: /^Front 9/ }).click();
   await p.getByLabel('Tour player').selectOption(friend!.id);
   await p.getByRole('button', { name: 'Add' }).first().click();
   await p.getByLabel('Guest’s name').fill('Uncle Ray');

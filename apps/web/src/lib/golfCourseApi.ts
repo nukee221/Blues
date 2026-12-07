@@ -12,7 +12,7 @@ import { ACT } from '@/lib/actionCodes';
 const BASE = 'https://api.golfcourseapi.com';
 const TIMEOUT_MS = 10_000;
 
-export type LookupCourseSummary = { id: string; clubName: string; courseName: string; city: string; state: string };
+export type LookupCourseSummary = { id: string; clubName: string; courseName: string; city: string; state: string; address: string; lat: number | null; lon: number | null };
 
 export type LookupTee = {
   /** Stable key within one course: `<gender>:<tee_name>`. */
@@ -23,12 +23,12 @@ export type LookupTee = {
   slope: number;
   par: number;
   yards: number | null;
-  holes: { number: number; par: number; strokeIndex: number }[];
+  holes: { number: number; par: number; strokeIndex: number; yards: number | null }[];
   /** Problems that would fail the course form's validation; empty when the tee is clean. */
   issues: string[];
 };
 
-export type LookupCourse = { id: string; clubName: string; courseName: string; city: string; state: string; tees: LookupTee[] };
+export type LookupCourse = { id: string; clubName: string; courseName: string; city: string; state: string; address: string; lat: number | null; lon: number | null; tees: LookupTee[] };
 
 const num = z.number().nullish();
 const str = z.string().nullish();
@@ -39,7 +39,7 @@ const searchSchema = z.object({
       id: z.union([z.string(), z.number()]).transform(String),
       club_name: str,
       course_name: str,
-      location: z.object({ city: str, state: str }).partial().nullish(),
+      location: z.object({ city: str, state: str, address: str, latitude: num, longitude: num }).partial().nullish(),
     }),
   ),
 });
@@ -51,14 +51,14 @@ const apiTee = z.object({
   total_yards: num,
   number_of_holes: num,
   par_total: num,
-  holes: z.array(z.object({ par: num, handicap: num })).nullish(),
+  holes: z.array(z.object({ par: num, handicap: num, yardage: num })).nullish(),
 });
 const courseSchemaApi = z.object({
   course: z.object({
     id: z.union([z.string(), z.number()]).transform(String),
     club_name: str,
     course_name: str,
-    location: z.object({ city: str, state: str }).partial().nullish(),
+    location: z.object({ city: str, state: str, address: str, latitude: num, longitude: num }).partial().nullish(),
     tees: z.object({ male: z.array(apiTee).nullish(), female: z.array(apiTee).nullish() }).nullish(),
   }),
 });
@@ -80,6 +80,7 @@ export function mapTee(raw: ApiTee, gender: 'male' | 'female'): LookupTee {
     number: i + 1,
     par: src[i]?.par ?? 0,
     strokeIndex: src[i]?.handicap ?? 0,
+    yards: src[i]?.yardage && src[i]!.yardage! > 0 ? src[i]!.yardage! : null,
   }));
   if (src.length === 18) {
     if (holes.some((h) => !Number.isInteger(h.par) || h.par < 3 || h.par > 6)) issues.push('A hole par is missing or not 3-6');
@@ -103,6 +104,7 @@ export function mapTee(raw: ApiTee, gender: 'male' | 'female'): LookupTee {
 }
 
 async function call(path: string): Promise<unknown> {
+  if (process.env.GOLFCOURSE_FAKE === '1') return (await import('@/lib/golfCourseFake')).fakeCall(path);
   const key = process.env.GOLFCOURSE_API_KEY?.trim();
   if (!key) throw new ActionError(ACT.lookupNotConfigured, 'Course lookup is not set up.');
   let res: Response;
@@ -146,6 +148,9 @@ export async function searchCourses(query: string): Promise<LookupCourseSummary[
     courseName: c.course_name ?? '',
     city: c.location?.city ?? '',
     state: c.location?.state ?? '',
+    address: c.location?.address ?? '',
+    lat: c.location?.latitude ?? null,
+    lon: c.location?.longitude ?? null,
   }));
 }
 
@@ -157,6 +162,9 @@ export async function getCourse(id: string): Promise<LookupCourse> {
     courseName: c.course_name ?? '',
     city: c.location?.city ?? '',
     state: c.location?.state ?? '',
+    address: c.location?.address ?? '',
+    lat: c.location?.latitude ?? null,
+    lon: c.location?.longitude ?? null,
     tees: [
       ...(c.tees?.male ?? []).map((t) => mapTee(t, 'male')),
       ...(c.tees?.female ?? []).map((t) => mapTee(t, 'female')),

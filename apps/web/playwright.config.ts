@@ -34,6 +34,8 @@ export default defineConfig({
       SUPABASE_SERVICE_ROLE_KEY: supabase.serviceKey,
       MAILER: 'fake',
       WEATHER_FAKE: '1',
+      GOLFCOURSE_FAKE: '1',
+      COURSE_LOCATE_OFF: '1',
       APP_URL: baseURL,
     },
   },

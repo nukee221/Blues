@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { adminClient } from './support/env';
 import { phoneAs } from './support/auth';
+import { chooseCourse } from './support/course';
 
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
@@ -63,7 +64,7 @@ test('a past round: practice, the whole card at once, counts for stats only', as
   const { data: me } = await admin.from('players').select('id, name').eq('email', 'player11@example.test').single();
   const p = await (await phoneAs(browser, baseURL, 'player11@example.test')).newPage();
   await p.goto('/rounds/new');
-  await p.getByLabel('Course').selectOption({ label: 'Cherokee Ridge Country Club' });
+  await chooseCourse(p, 'Cherokee Ridge Country Club');
   await p.locator('input[type="date"]').fill('2026-11-15');
   await expect(p.getByRole('button', { name: 'Whole card' })).toHaveAttribute('aria-pressed', 'true');
   await p.getByRole('button', { name: 'Practice' }).click();

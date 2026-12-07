@@ -1,0 +1,561 @@
+{
+	"course": {
+		"id": "vrv2g9ze",
+		"club_name": "Goose Pond Colony",
+		"course_name": "Goose Pond Colony",
+		"location": {
+			"address": "Goose Pond Colony Resort, 417 Ed Hembree Dr, Scottsboro, AL 35769, USA",
+			"city": "Scottsboro",
+			"state": "AL",
+			"country": "United States",
+			"latitude": 34.5885942,
+			"longitude": -86.0817067
+		},
+		"tees": {
+			"female": [
+				{
+					"tee_name": "Red",
+					"course_rating": 70.2,
+					"slope_rating": 117,
+					"bogey_rating": 97.3,
+					"total_yards": 5338,
+					"total_meters": 4881,
+					"number_of_holes": 18,
+					"par_total": 72,
+					"front_course_rating": 34.9,
+					"front_slope_rating": 111,
+					"front_bogey_rating": 48,
+					"back_course_rating": 35.3,
+					"back_slope_rating": 119,
+					"back_bogey_rating": 49.3,
+					"holes": [
+						{
+							"par": 4,
+							"yardage": 303,
+							"handicap": 16
+						},
+						{
+							"par": 5,
+							"yardage": 406,
+							"handicap": 8
+						},
+						{
+							"par": 3,
+							"yardage": 100,
+							"handicap": 18
+						},
+						{
+							"par": 4,
+							"yardage": 312,
+							"handicap": 2
+						},
+						{
+							"par": 4,
+							"yardage": 301,
+							"handicap": 4
+						},
+						{
+							"par": 4,
+							"yardage": 311,
+							"handicap": 10
+						},
+						{
+							"par": 5,
+							"yardage": 441,
+							"handicap": 14
+						},
+						{
+							"par": 3,
+							"yardage": 114,
+							"handicap": 12
+						},
+						{
+							"par": 4,
+							"yardage": 336,
+							"handicap": 6
+						},
+						{
+							"par": 5,
+							"yardage": 451,
+							"handicap": 9
+						},
+						{
+							"par": 4,
+							"yardage": 335,
+							"handicap": 1
+						},
+						{
+							"par": 4,
+							"yardage": 307,
+							"handicap": 13
+						},
+						{
+							"par": 3,
+							"yardage": 151,
+							"handicap": 11
+						},
+						{
+							"par": 4,
+							"yardage": 293,
+							"handicap": 17
+						},
+						{
+							"par": 5,
+							"yardage": 406,
+							"handicap": 15
+						},
+						{
+							"par": 3,
+							"yardage": 139,
+							"handicap": 3
+						},
+						{
+							"par": 4,
+							"yardage": 321,
+							"handicap": 7
+						},
+						{
+							"par": 4,
+							"yardage": 311,
+							"handicap": 5
+						}
+					]
+				}
+			],
+			"male": [
+				{
+					"tee_name": "Black",
+					"course_rating": 73.1,
+					"slope_rating": 129,
+					"bogey_rating": 97,
+					"total_yards": 7100,
+					"total_meters": 6492,
+					"number_of_holes": 18,
+					"par_total": 72,
+					"front_course_rating": 36.4,
+					"front_slope_rating": 129,
+					"front_bogey_rating": 48.4,
+					"back_course_rating": 36.7,
+					"back_slope_rating": 128,
+					"back_bogey_rating": 48.6,
+					"holes": [
+						{
+							"par": 4,
+							"yardage": 432,
+							"handicap": 16
+						},
+						{
+							"par": 5,
+							"yardage": 550,
+							"handicap": 8
+						},
+						{
+							"par": 3,
+							"yardage": 175,
+							"handicap": 18
+						},
+						{
+							"par": 4,
+							"yardage": 395,
+							"handicap": 2
+						},
+						{
+							"par": 4,
+							"yardage": 375,
+							"handicap": 4
+						},
+						{
+							"par": 4,
+							"yardage": 435,
+							"handicap": 10
+						},
+						{
+							"par": 5,
+							"yardage": 525,
+							"handicap": 14
+						},
+						{
+							"par": 3,
+							"yardage": 183,
+							"handicap": 12
+						},
+						{
+							"par": 4,
+							"yardage": 445,
+							"handicap": 6
+						},
+						{
+							"par": 5,
+							"yardage": 595,
+							"handicap": 9
+						},
+						{
+							"par": 4,
+							"yardage": 450,
+							"handicap": 1
+						},
+						{
+							"par": 4,
+							"yardage": 397,
+							"handicap": 13
+						},
+						{
+							"par": 3,
+							"yardage": 190,
+							"handicap": 11
+						},
+						{
+							"par": 4,
+							"yardage": 409,
+							"handicap": 17
+						},
+						{
+							"par": 5,
+							"yardage": 491,
+							"handicap": 15
+						},
+						{
+							"par": 3,
+							"yardage": 223,
+							"handicap": 3
+						},
+						{
+							"par": 4,
+							"yardage": 400,
+							"handicap": 7
+						},
+						{
+							"par": 4,
+							"yardage": 430,
+							"handicap": 5
+						}
+					]
+				},
+				{
+					"tee_name": "Blue",
+					"course_rating": 71.6,
+					"slope_rating": 125,
+					"bogey_rating": 94.7,
+					"total_yards": 6756,
+					"total_meters": 6178,
+					"number_of_holes": 18,
+					"par_total": 72,
+					"front_course_rating": 35.6,
+					"front_slope_rating": 125,
+					"front_bogey_rating": 47.2,
+					"back_course_rating": 36,
+					"back_slope_rating": 124,
+					"back_bogey_rating": 47.5,
+					"holes": [
+						{
+							"par": 4,
+							"yardage": 395,
+							"handicap": 16
+						},
+						{
+							"par": 5,
+							"yardage": 545,
+							"handicap": 8
+						},
+						{
+							"par": 3,
+							"yardage": 168,
+							"handicap": 18
+						},
+						{
+							"par": 4,
+							"yardage": 380,
+							"handicap": 2
+						},
+						{
+							"par": 4,
+							"yardage": 365,
+							"handicap": 4
+						},
+						{
+							"par": 4,
+							"yardage": 374,
+							"handicap": 10
+						},
+						{
+							"par": 5,
+							"yardage": 515,
+							"handicap": 14
+						},
+						{
+							"par": 3,
+							"yardage": 178,
+							"handicap": 12
+						},
+						{
+							"par": 4,
+							"yardage": 411,
+							"handicap": 6
+						},
+						{
+							"par": 5,
+							"yardage": 560,
+							"handicap": 9
+						},
+						{
+							"par": 4,
+							"yardage": 433,
+							"handicap": 1
+						},
+						{
+							"par": 4,
+							"yardage": 390,
+							"handicap": 13
+						},
+						{
+							"par": 3,
+							"yardage": 180,
+							"handicap": 11
+						},
+						{
+							"par": 4,
+							"yardage": 375,
+							"handicap": 17
+						},
+						{
+							"par": 5,
+							"yardage": 478,
+							"handicap": 15
+						},
+						{
+							"par": 3,
+							"yardage": 214,
+							"handicap": 3
+						},
+						{
+							"par": 4,
+							"yardage": 390,
+							"handicap": 7
+						},
+						{
+							"par": 4,
+							"yardage": 405,
+							"handicap": 5
+						}
+					]
+				},
+				{
+					"tee_name": "White",
+					"course_rating": 69.6,
+					"slope_rating": 122,
+					"bogey_rating": 92.2,
+					"total_yards": 6326,
+					"total_meters": 5784,
+					"number_of_holes": 18,
+					"par_total": 72,
+					"front_course_rating": 34.5,
+					"front_slope_rating": 123,
+					"front_bogey_rating": 45.9,
+					"back_course_rating": 35.1,
+					"back_slope_rating": 122,
+					"back_bogey_rating": 46.3,
+					"holes": [
+						{
+							"par": 4,
+							"yardage": 365,
+							"handicap": 16
+						},
+						{
+							"par": 5,
+							"yardage": 515,
+							"handicap": 8
+						},
+						{
+							"par": 3,
+							"yardage": 135,
+							"handicap": 18
+						},
+						{
+							"par": 4,
+							"yardage": 365,
+							"handicap": 2
+						},
+						{
+							"par": 4,
+							"yardage": 346,
+							"handicap": 4
+						},
+						{
+							"par": 4,
+							"yardage": 345,
+							"handicap": 10
+						},
+						{
+							"par": 5,
+							"yardage": 495,
+							"handicap": 14
+						},
+						{
+							"par": 3,
+							"yardage": 170,
+							"handicap": 12
+						},
+						{
+							"par": 4,
+							"yardage": 379,
+							"handicap": 6
+						},
+						{
+							"par": 5,
+							"yardage": 540,
+							"handicap": 9
+						},
+						{
+							"par": 4,
+							"yardage": 415,
+							"handicap": 1
+						},
+						{
+							"par": 4,
+							"yardage": 367,
+							"handicap": 13
+						},
+						{
+							"par": 3,
+							"yardage": 165,
+							"handicap": 11
+						},
+						{
+							"par": 4,
+							"yardage": 353,
+							"handicap": 17
+						},
+						{
+							"par": 5,
+							"yardage": 458,
+							"handicap": 15
+						},
+						{
+							"par": 3,
+							"yardage": 191,
+							"handicap": 3
+						},
+						{
+							"par": 4,
+							"yardage": 360,
+							"handicap": 7
+						},
+						{
+							"par": 4,
+							"yardage": 362,
+							"handicap": 5
+						}
+					]
+				},
+				{
+					"tee_name": "Gold",
+					"course_rating": 66.1,
+					"slope_rating": 113,
+					"bogey_rating": 87.1,
+					"total_yards": 5411,
+					"total_meters": 4948,
+					"number_of_holes": 18,
+					"par_total": 72,
+					"front_course_rating": 32.9,
+					"front_slope_rating": 109,
+					"front_bogey_rating": 43,
+					"back_course_rating": 33.2,
+					"back_slope_rating": 117,
+					"back_bogey_rating": 44.1,
+					"holes": [
+						{
+							"par": 4,
+							"yardage": 307,
+							"handicap": 16
+						},
+						{
+							"par": 5,
+							"yardage": 410,
+							"handicap": 8
+						},
+						{
+							"par": 3,
+							"yardage": 105,
+							"handicap": 18
+						},
+						{
+							"par": 4,
+							"yardage": 316,
+							"handicap": 2
+						},
+						{
+							"par": 4,
+							"yardage": 305,
+							"handicap": 4
+						},
+						{
+							"par": 4,
+							"yardage": 315,
+							"handicap": 10
+						},
+						{
+							"par": 5,
+							"yardage": 445,
+							"handicap": 14
+						},
+						{
+							"par": 3,
+							"yardage": 118,
+							"handicap": 12
+						},
+						{
+							"par": 4,
+							"yardage": 340,
+							"handicap": 6
+						},
+						{
+							"par": 5,
+							"yardage": 455,
+							"handicap": 9
+						},
+						{
+							"par": 4,
+							"yardage": 339,
+							"handicap": 1
+						},
+						{
+							"par": 4,
+							"yardage": 311,
+							"handicap": 13
+						},
+						{
+							"par": 3,
+							"yardage": 155,
+							"handicap": 11
+						},
+						{
+							"par": 4,
+							"yardage": 297,
+							"handicap": 17
+						},
+						{
+							"par": 5,
+							"yardage": 410,
+							"handicap": 15
+						},
+						{
+							"par": 3,
+							"yardage": 143,
+							"handicap": 3
+						},
+						{
+							"par": 4,
+							"yardage": 325,
+							"handicap": 7
+						},
+						{
+							"par": 4,
+							"yardage": 315,
+							"handicap": 5
+						}
+					]
+				}
+			]
+		}
+	}
+}

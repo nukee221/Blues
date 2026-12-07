@@ -2,18 +2,21 @@
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { courseForecast, startRound } from '@/actions/rounds';
+import CourseFinder, { type Which } from '@/components/CourseFinder';
+import { recommendTee } from '@/lib/courseFinder';
+import type { FinderCourseRow } from '@/lib/courseFinderServer';
 
-type Course = { id: string; name: string; tees: { id: string; name: string; par: number; holes: number }[] };
 const field = 'min-h-[48px] w-full rounded-lg border-2 border-white/25 bg-navy-900 px-3 text-lg text-white';
 
-export default function StartRoundForm({ courses, people, today }: { courses: Course[]; people: { id: string; name: string }[]; today: string }) {
+export default function StartRoundForm({ courses, people, today, handicap }: { courses: FinderCourseRow[]; people: { id: string; name: string }[]; today: string; handicap: number | null }) {
   const router = useRouter();
-  const [courseId, setCourseId] = useState(courses[0]?.id ?? '');
+  const [courseId, setCourseId] = useState('');
   const course = courses.find((c) => c.id === courseId);
-  const [teeId, setTeeId] = useState(course?.tees[0]?.id ?? '');
-  const tee = course?.tees.find((t) => t.id === teeId) ?? course?.tees[0];
+  const [teeId, setTeeId] = useState('');
+  const recId = course ? recommendTee(course.tees, handicap)?.teeId : undefined;
+  const tee = course?.tees.find((t) => t.id === teeId) ?? course?.tees.find((t) => t.id === recId) ?? course?.tees[0];
   const [date, setDate] = useState(today);
-  const [which, setWhich] = useState<'18' | 'front' | 'back'>('18');
+  const [which, setWhich] = useState<Which>('18');
   const [ids, setIds] = useState<string[]>([]);
   const [guests, setGuests] = useState<string[]>([]);
   const [pick, setPick] = useState('');
@@ -33,21 +36,10 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
   const full = ids.length + guests.length >= 4;
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? 'Player';
 
-  if (!courses.length) return <p className="text-silver-300">No courses yet.</p>;
   return (
     <div className="space-y-4">
-      <label className="block space-y-1">
-        <span className="eyebrow text-silver-300">Course</span>
-        <select value={courseId} onChange={(e) => { setCourseId(e.target.value); setTeeId(courses.find((c) => c.id === e.target.value)?.tees[0]?.id ?? ''); }} className={field}>
-          {courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
-      <label className="block space-y-1">
-        <span className="eyebrow text-silver-300">Tees</span>
-        <select value={tee?.id ?? ''} onChange={(e) => setTeeId(e.target.value)} className={field}>
-          {course?.tees.map((t) => <option key={t.id} value={t.id}>{t.name} (par {t.par})</option>)}
-        </select>
-      </label>
+      <CourseFinder courses={courses} handicap={handicap} courseId={courseId} teeId={tee?.id ?? ''} which={which}
+        onChange={(v) => { setCourseId(v.courseId); setTeeId(v.teeId); setWhich(v.which); }} />
       <label className="block space-y-1">
         <span className="eyebrow text-silver-300">Date</span>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
@@ -58,17 +50,6 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
           <span className="block font-semibold text-white">{forecast.text}</span>
           <span className="block text-xs">National Weather Service{forecast.exact ? '' : ' · Huntsville (this course has no map location)'}</span>
         </p>
-      )}
-      {(tee?.holes ?? 18) > 9 && (
-        <fieldset className="space-y-1">
-          <legend className="eyebrow text-silver-300">Holes</legend>
-          <div className="grid grid-cols-3 gap-2">
-            {([['18', '18 holes'], ['front', 'Front 9'], ['back', 'Back 9']] as const).map(([v, l]) => (
-              <button key={v} type="button" aria-pressed={which === v} onClick={() => setWhich(v)}
-                className={`min-h-[48px] rounded-lg border-2 font-semibold ${which === v ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/25'}`}>{l}</button>
-            ))}
-          </div>
-        </fieldset>
       )}
       <section className="space-y-2" aria-label="Players">
         <p className="eyebrow text-silver-300">Playing with (up to 4)</p>
@@ -118,7 +99,7 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
         </div>
       </fieldset>
       <button type="button" disabled={pending || !tee} className="btn-gold min-h-[56px] w-full disabled:opacity-50" onClick={() => start(async () => {
-        const nine = (tee?.holes ?? 18) > 9 && which !== '18';
+        const nine = (tee?.holes.length ?? 18) > 9 && which !== '18';
         const r = await startRound({ teeId: tee!.id, playDate: date, holes: nine ? 9 : 18, startHole: which === 'back' ? 10 : 1, playerIds: ids, guests, practice });
         if (!r.ok) return setErr(r.error);
         router.push(whole || past ? `/rounds/${r.data.id}/card` : `/rounds/${r.data.id}`);

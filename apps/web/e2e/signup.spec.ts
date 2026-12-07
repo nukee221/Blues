@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { adminClient } from './support/env';
 import { anonymousPhone, phoneAs } from './support/auth';
+import { chooseCourse } from './support/course';
 
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
@@ -42,7 +43,7 @@ test('open sign-up: anyone makes an account; not on the tour roster until a club
   // Start a round: friends go in by name (no tour list).
   await me.goto('/rounds/new');
   await expect(me.getByLabel('Tour player')).toHaveCount(0);
-  await me.getByLabel('Course').selectOption({ label: 'Cherokee Ridge Country Club' });
+  await chooseCourse(me, 'Cherokee Ridge Country Club');
   await me.getByLabel('Guest’s name').fill('Pat');
   await me.getByRole('button', { name: 'Add' }).click();
   await expect(me.getByText('Pat (guest)')).toBeVisible();

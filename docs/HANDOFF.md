@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0078 hole map**.
+- Migrations: applied on live through **0078 hole map**. Waiting for Builder: **0079_course_finder.sql**.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -52,7 +52,17 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   e2e hole-map.spec.ts. After 0078 is live, Builder: run "Bring in outlines from OpenStreetMap" for Goose Pond Lake
   (Overpass would not connect from the cloud workspace, so the e2e uses drawn outlines).
 - Hole map motion plan saved for later (ROADMAP, end of file). Not built.
-- **Next step:** Batch 7 step 8, Course finder. Ask its questions first. Also talk through the course library
+- Batch 7 step 8 Course finder done (migration **0079_course_finder.sql**, waiting for Builder): courses.gcapi_id /
+  city / state / address / location_checked_at / added_by, tees.yards, holes.yards, course_favorites (service role).
+  lib/courseFinder.ts (pure: nines, targetYards, recommendTee, courseHistory, sortCourses, bestMatch, sameTee),
+  lib/courseFinderServer.ts (finderCourses, locateCourses), actions/courseFinder.ts (setFavorite, courseExtras,
+  searchAllCourses, addCourseFromLookup, locateCoursesNow), components/CourseFinder.tsx in StartRoundForm,
+  LocateCoursesButton on Admin › Courses. GOLFCOURSE_FAKE=1 (e2e) answers from test/fixtures; COURSE_LOCATE_OFF=1
+  turns off the background lookup. e2e course-finder.spec.ts (+ support/course.ts chooseCourse). After 0079 is live,
+  Builder: press "Look up locations and yards" once (uses up to 16 of the day's 35 GolfCourseAPI calls).
+- Known: in a full e2e run, feed, opener (login), stats and trophies fail from test order (shared players and counts);
+  each passes alone. Same before step 8. Worth fixing with per-test players.
+- **Next step:** Batch 7 step 9, Goals. Ask its questions first. Also talk through the course library
   (ROADMAP, after step 7): state-by-state weekly batches starting with Alabama, Panama, Georgia, Missouri, South Carolina.
 - Hole map imagery (Stephen, 2026-12-06): use **USGS NAIP only** for now. Good follow-up, not now: add an Esri World
   Imagery switch if a course looks blurry or out of date on USGS. Builder would make the free ArcGIS Location Platform

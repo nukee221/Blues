@@ -3,6 +3,7 @@ import { adminClient } from './support/env';
 import { anonymousPhone, phoneAs } from './support/auth';
 import { generateGroupCode } from '../src/lib/codes';
 import { bearing, frame, greenDepth, hazardYards, type Ring } from '../src/lib/holeMap';
+import { chooseCourse } from './support/course';
 
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
@@ -44,8 +45,8 @@ test('hole map: satellite view, front/middle/back, tap to measure, hazards and a
   const p = await ctx.newPage();
   await p.goto('/me');
   await p.getByRole('link', { name: 'Start a round' }).click();
-  await p.getByLabel('Course').selectOption({ label: 'Goose Pond – Lake Course' });
-  await p.getByLabel('Tees').selectOption({ label: 'Map (par 72)' });
+  await chooseCourse(p, 'Goose Pond – Lake Course');
+  await p.getByRole('button', { name: /^Map/ }).click();
   await p.getByRole('button', { name: 'Tee off' }).click();
   await expect(p.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
 

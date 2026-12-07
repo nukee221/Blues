@@ -320,7 +320,15 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
 - [ ] Course library (Stephen, 2026-12-07, separate effort, with step 8 and Builder): add courses state by state, each
   state split into 4 to 8 parts, a batch each week; check each course still exists and catch new ones. Order:
   Alabama, Panama (the country), Georgia, Missouri, South Carolina, then the rest of the Southeast, then the Midwest.
-- [ ] 8. Course finder (nearest, 18/front/back, recommended tee, history at the course)
+- [x] 8. Course finder (nearest, 18/front/back, recommended tee, history at the course). Done (0079_course_finder.sql):
+  on Start a round. Starred courses first, then nearest (📍 once; remembered), filter by name, "Search all US courses"
+  (GolfCourseAPI) and Add for everyone (tees with rating, slope, par, stroke index, yards, location; a same-name course
+  is linked, not doubled). Chosen course: tees with one recommended for my handicap (about 6,900 yds at scratch, 55
+  shorter a stroke; by rating when no yards; women's tees only if nothing else), 18 / Front 9 / Back 9 with par and
+  yards, My history here (best and average 18, best 9, last played, my average on each hole, my notes, best 18 of
+  people I follow). Locations and yards for existing courses are looked up from GolfCourseAPI (2 a page view after
+  it's sent, each course once a month; Admin › Courses › "Look up locations and yards" does 8). Limits per player a
+  day: 8 searches, 3 adds (the free plan has about 35 calls a day for the whole app).
 - [ ] 9. Goals (target handicap; fairways, greens, putts, up-and-down targets)
 Left out unless asked: strokes gained, AI coach, swing videos, green reader, collectibles, paid tiers.
 

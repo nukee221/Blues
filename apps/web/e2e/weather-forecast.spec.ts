@@ -3,6 +3,7 @@ import { adminClient } from './support/env';
 import { anonymousPhone, phoneAs } from './support/auth';
 import { generateGroupCode } from '../src/lib/codes';
 import { renderTeeSheetEmail } from '../src/emails/teeSheet';
+import { chooseCourse } from './support/course';
 
 // The web server runs with WEATHER_FAKE=1: forecasts are 20% rain, wind 9 mph SSW, Partly Sunny; a played round
 // was 68°F, wind 9 mph W, gusts 18, Partly Cloudy.
@@ -65,7 +66,7 @@ test('weather: event forecast, played-in weather saved, scorecard now, round sta
 
   // Starting an everyday round: forecast for the course and date.
   await p.goto('/rounds/new');
-  await p.getByLabel('Course').selectOption({ label: 'Cherokee Ridge Country Club' });
+  await chooseCourse(p, 'Cherokee Ridge Country Club');
   await expect(p.getByTestId('round-forecast')).toContainText('Forecast, next few hours');
   await expect(p.getByTestId('round-forecast')).toContainText('Wind 9 mph SSW');
   if (shots) await p.screenshot({ path: `${shots}/weather-round-start.png` });

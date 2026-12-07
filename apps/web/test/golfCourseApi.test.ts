@@ -65,7 +65,7 @@ describe('mapping', () => {
   it('search maps summaries', async () => {
     fetchMock.mockResolvedValue(json(search));
     const r = await searchCourses('cherokee');
-    expect(r[0]).toEqual({ id: '25bbvpqb', clubName: 'Cherokee Ridge Country Club', courseName: 'Cherokee Ridge Country Club', city: 'Union Grove', state: 'AL' });
+    expect(r[0]).toEqual({ id: '25bbvpqb', clubName: 'Cherokee Ridge Country Club', courseName: 'Cherokee Ridge Country Club', city: 'Union Grove', state: 'AL', address: '4000 Cherokee Ridge Dr, Union Grove, AL 35175, USA', lat: 34.4219733, lon: -86.5655938 });
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe('https://api.golfcourseapi.com/v1/search?search_query=cherokee');
     expect(init.headers.Authorization).toBe('Bearer test-key');

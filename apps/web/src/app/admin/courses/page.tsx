@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireCommissioner } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
+import LocateCoursesButton from '@/components/LocateCoursesButton';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,7 @@ export default async function CoursesPage() {
       <Link href="/admin/courses/new" className="flex min-h-[44px] items-center justify-center rounded bg-green-700 px-4 font-semibold text-white">
         Add course
       </Link>
+      <LocateCoursesButton />
       <ul className="space-y-2">
         {(courses ?? []).map((c) => (
           <li key={c.id}>

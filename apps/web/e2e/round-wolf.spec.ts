@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { adminClient } from './support/env';
 import { phoneAs } from './support/auth';
+import { chooseCourse } from './support/course';
 
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
@@ -67,7 +68,7 @@ test('round wolf: order, partner, lone and blind wolf, points and settle up', as
 test('a round can have 5 players, and wolf is offered', async ({ browser }) => {
   const p = await (await phoneAs(browser, baseURL, 'player05@example.test')).newPage();
   await p.goto('/rounds/new');
-  await p.getByLabel('Course').selectOption({ label: 'Cherokee Ridge Country Club' });
+  await chooseCourse(p, 'Cherokee Ridge Country Club');
   for (const g of ['Ava', 'Ben', 'Cal', 'Dee']) {
     await p.getByLabel('Guest’s name').fill(g);
     await p.getByRole('button', { name: 'Add', exact: true }).last().click();
