@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { STANDARD_STABLEFORD, stablefordBoard, stablefordPoints } from '@/lib/games/stableford';
 import { money, payments, settlePoints } from '@/lib/games/settle';
 import { settleSkins, skinsBoard } from '@/lib/games/skins';
+import { betText, nassauBoard, settleNassau } from '@/lib/games/nassau';
 
 const holes = [
   { number: 1, par: 4, strokeIndex: 1 },
@@ -70,5 +71,43 @@ describe('skins', () => {
     const odd = settleSkins({ a: 1, b: 1, c: 1 }, 'pot', 1000);
     expect(Object.values(odd).reduce((x, y) => x + y, 0)).toBe(0);
     expect(settleSkins({ a: 0, b: 0 }, 'pot', 500)).toEqual({ a: 0, b: 0 });
+  });
+});
+
+describe('nassau', () => {
+  const h18 = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 }));
+  const par = Array(18).fill(4);
+  const base = { counts: 'gross' as const, strokes: {} };
+  it('match play: front, back and total; presses when 2 down in the latest bet on a nine', () => {
+    // a wins 1–2 (2 up: press from 3); b wins 3–6: the press is 2 down after 4 (press from 5), that one after 6 (from 7).
+    const a = [3, 3, 4, 4, 4, 4, ...par.slice(6)];
+    const b = [4, 4, 3, 3, 3, 3, ...par.slice(6)];
+    const [p] = nassauBoard(h18, [{ id: 'a' }, { id: 'b' }], { a, b }, { ...base, format: 'match', presses: true });
+    const front = p!.bets.filter((x) => x.from <= 9 && x.name !== 'Total');
+    expect(front.map((x) => [x.name, x.from, x.status])).toEqual([['Front', 1, -2], ['Press', 3, -4], ['Press', 5, -2], ['Press', 7, 0]]);
+    expect(p!.bets.find((x) => x.name === 'Back')).toMatchObject({ status: 0, done: true });
+    expect(p!.bets.find((x) => x.name === 'Total')).toMatchObject({ status: -2, done: true });
+  });
+  it('no presses unless the group allows them; stroke play counts strokes', () => {
+    const a = [3, 3, ...par.slice(2)];
+    const [p] = nassauBoard(h18, [{ id: 'a' }, { id: 'b' }], { a, b: par }, { ...base, format: 'stroke', presses: false });
+    expect(p!.bets.map((x) => [x.name, x.status])).toEqual([['Front', 2], ['Back', 0], ['Total', 2]]);
+  });
+  it('everyone against everyone; a bet stops at the first hole someone has not scored', () => {
+    const r = nassauBoard(h18, [{ id: 'a' }, { id: 'b' }, { id: 'c' }], { a: par, b: par, c: [4, null, ...par.slice(2)] }, { ...base, format: 'match', presses: false });
+    expect(r.map((p) => `${p.a}${p.b}`)).toEqual(['ab', 'ac', 'bc']);
+    expect(r[1]!.bets[0]).toMatchObject({ thru: 1, done: false });
+  });
+  it('settle: each bet won is worth the stake; halved pays nothing', () => {
+    const pairs = [{ a: 'a', b: 'b', bets: [
+      { name: 'Front' as const, from: 1, to: 9, status: 2, thru: 9, done: true },
+      { name: 'Back' as const, from: 10, to: 18, status: 0, thru: 9, done: true },
+      { name: 'Total' as const, from: 1, to: 18, status: -1, thru: 18, done: true },
+      { name: 'Press' as const, from: 5, to: 9, status: 1, thru: 5, done: true },
+    ] }];
+    expect(settleNassau(pairs, ['a', 'b'], 500)).toEqual({ won: { a: 2, b: 1 }, cents: { a: 500, b: -500 } });
+    expect(betText(-2, 'match')).toBe('2 up');
+    expect(betText(1, 'stroke')).toBe('1 stroke');
+    expect(betText(0, 'match')).toBe('All square');
   });
 });

@@ -9,6 +9,7 @@ import type { PlayedWeather } from '@/lib/weather';
 import { EMPTY_STATS, type HoleStats } from '@/lib/golfStats';
 import type { StablefordSettings } from '@/lib/games/stableford';
 import type { SkinsSettings } from '@/lib/games/skins';
+import type { NassauSettings } from '@/lib/games/nassau';
 
 type Admin = SupabaseClient;
 
@@ -48,6 +49,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   const games = (gmErr ? [] : (gm ?? [])) as { kind: string; settings: unknown; stake_cents: number }[];
   const sf = games.find((g) => g.kind === 'stableford');
   const sk = games.find((g) => g.kind === 'skins');
+  const na = games.find((g) => g.kind === 'nassau');
   const t = teeRow as unknown as { name: string; courses: { name: string } | null } | null;
   // My own hole stats (0063); empty before that update is on the database.
   const myRow = playerId ? list.find((x) => x.player_id === playerId)?.id ?? null : null;
@@ -84,6 +86,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     gamesReady: !gmErr,
     stableford: sf ? { settings: sf.settings as StablefordSettings, stakeCents: sf.stake_cents } : null,
     skins: sk ? { settings: sk.settings as SkinsSettings, stakeCents: sk.stake_cents } : null,
+    nassau: na ? { settings: na.settings as NassauSettings, stakeCents: na.stake_cents } : null,
   };
 }
 export type CasualRoundView = Awaited<ReturnType<typeof casualRoundView>>;

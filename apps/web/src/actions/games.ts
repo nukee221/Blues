@@ -20,7 +20,13 @@ const skinsSchema = z.object({
   money: z.enum(['per_skin', 'pot']),
   strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
 });
-const KINDS = ['stableford', 'skins'] as const;
+const nassauSchema = z.object({
+  format: z.enum(['match', 'stroke']),
+  counts: z.enum(['net', 'gross']),
+  presses: z.boolean(),
+  strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+});
+const KINDS = ['stableford', 'skins', 'nassau'] as const;
 const stakeSchema = z.number().int().min(0).max(100000);
 
 async function myRound(roundId: string, playerId: string) {
@@ -36,6 +42,10 @@ export async function saveStableford(roundId: string, settings: unknown, stakeCe
 
 export async function saveSkins(roundId: string, settings: unknown, stakeCents: number): Promise<ActionResult<null>> {
   return saveGame(roundId, 'skins', () => skinsSchema.parse(settings), stakeCents);
+}
+
+export async function saveNassau(roundId: string, settings: unknown, stakeCents: number): Promise<ActionResult<null>> {
+  return saveGame(roundId, 'nassau', () => nassauSchema.parse(settings), stakeCents);
 }
 
 async function saveGame(roundId: string, kind: (typeof KINDS)[number], parse: () => { strokes: Record<string, number> }, stakeCents: number): Promise<ActionResult<null>> {

@@ -277,6 +277,8 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
             shown, the group picks which settles up; strokes per player (guests typed in); $ a point or points only.
       - [x] Skins (0069): carry over or lost (asked at setup), net or gross, a set amount a skin or a pot split by
             skins won, or skins only.
+      - [x] Nassau (0070): every pair plays front, back and total; match or stroke play; net or gross; presses at
+            2 down if the group allows them (to the end of that nine); $ a bet or points only; 18-hole rounds only.
 - [ ] 5. Trophy room (records, counts, streaks)
 - [ ] 6. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
 - [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)
