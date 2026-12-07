@@ -11,6 +11,7 @@ import type { StablefordSettings } from '@/lib/games/stableford';
 import type { SkinsSettings } from '@/lib/games/skins';
 import type { NassauSettings } from '@/lib/games/nassau';
 import type { BestBallSettings } from '@/lib/games/bestBall';
+import type { ScrambleScores, ScrambleSettings } from '@/lib/games/scramble';
 
 type Admin = SupabaseClient;
 
@@ -46,12 +47,23 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     if (i >= 0 && scores[s.round_player_id]) scores[s.round_player_id]![i] = s.gross;
   }
   // Games (0068); none before that update is on the database.
-  const { data: gm, error: gmErr } = await admin.from('casual_round_games').select('kind, settings, stake_cents').eq('round_id', r.id);
-  const games = (gmErr ? [] : (gm ?? [])) as { kind: string; settings: unknown; stake_cents: number }[];
+  const { data: gm, error: gmErr } = await admin.from('casual_round_games').select('id, kind, settings, stake_cents').eq('round_id', r.id);
+  const games = (gmErr ? [] : (gm ?? [])) as { id: string; kind: string; settings: unknown; stake_cents: number }[];
   const sf = games.find((g) => g.kind === 'stableford');
   const sk = games.find((g) => g.kind === 'skins');
   const na = games.find((g) => g.kind === 'nassau');
   const bb = games.find((g) => g.kind === 'best_ball');
+  const scr = games.find((g) => g.kind === 'scramble');
+  const scrScores: ScrambleScores = {};
+  if (scr) {
+    const n = (scr.settings as ScrambleSettings).teams.length;
+    for (let t = 0; t < n; t++) scrScores[t] = { score: holes.map(() => null), drive: holes.map(() => null) };
+    const { data: ss } = await admin.from('casual_game_scores').select('team, hole, score, drive').eq('game_id', scr.id);
+    for (const x of (ss ?? []) as { team: number; hole: number; score: number; drive: string | null }[]) {
+      const i = holes.findIndex((h) => h.number === x.hole);
+      if (i >= 0 && scrScores[x.team]) { scrScores[x.team]!.score[i] = x.score; scrScores[x.team]!.drive[i] = x.drive; }
+    }
+  }
   const t = teeRow as unknown as { name: string; courses: { name: string } | null } | null;
   // My own hole stats (0063); empty before that update is on the database.
   const myRow = playerId ? list.find((x) => x.player_id === playerId)?.id ?? null : null;
@@ -90,6 +102,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     skins: sk ? { settings: sk.settings as SkinsSettings, stakeCents: sk.stake_cents } : null,
     nassau: na ? { settings: na.settings as NassauSettings, stakeCents: na.stake_cents } : null,
     bestBall: bb ? { settings: bb.settings as BestBallSettings, stakeCents: bb.stake_cents } : null,
+    scramble: scr ? { settings: scr.settings as ScrambleSettings, stakeCents: scr.stake_cents, scores: scrScores } : null,
   };
 }
 export type CasualRoundView = Awaited<ReturnType<typeof casualRoundView>>;

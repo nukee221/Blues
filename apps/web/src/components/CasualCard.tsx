@@ -11,6 +11,7 @@ import { StablefordGame } from '@/components/StablefordGame';
 import { SkinsGame } from '@/components/SkinsGame';
 import { NassauGame } from '@/components/NassauGame';
 import { BestBallGame } from '@/components/BestBallGame';
+import { ScrambleGame } from '@/components/ScrambleGame';
 import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
@@ -114,7 +115,9 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
   }
 
   const sums = useMemo(() => Object.fromEntries(view.players.map((p) => [p.id, totals(view.holes, grid[p.id] ?? [], p.courseHandicap)])), [grid, view]);
-  const allIn = view.players.every((p) => (grid[p.id] ?? []).every((g) => g != null));
+  // A scramble-only round finishes once every team has a score on every hole.
+  const scrambleIn = !!view.scramble && view.scramble.settings.teams.every((_, t) => (view.scramble!.scores[t]?.score ?? []).every((g) => g != null));
+  const allIn = view.players.every((p) => (grid[p.id] ?? []).every((g) => g != null)) || scrambleIn;
   const unsent = qs?.pending ?? 0;
 
   return (
@@ -194,6 +197,7 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
           <SkinsGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.skins} finished={view.finished} />
           <NassauGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.nassau} finished={view.finished} />
           <BestBallGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.bestBall} finished={view.finished} />
+          <ScrambleGame roundId={view.id} holes={view.holes} players={view.players} game={view.scramble} finished={view.finished} holeIdx={idx} />
         </section>
       )}
 

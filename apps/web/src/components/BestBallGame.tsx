@@ -96,7 +96,7 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
   return (
     <section aria-labelledby="best-ball-setup" className="row-card space-y-4 p-3">
       <h2 id="best-ball-setup" className="eyebrow text-gold-400">Best ball</h2>
-      <fieldset className="space-y-2">
+      <fieldset className="min-w-0 space-y-2">
         <legend className="eyebrow text-silver-300">Teams</legend>
         <ul className="divide-y divide-white/10">
           {players.map((p) => (

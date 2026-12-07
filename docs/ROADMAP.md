@@ -281,6 +281,10 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
             2 down if the group allows them (to the end of that nine); $ a bet or points only; 18-hole rounds only.
       - [x] Best ball (0071): two teams (picked or random), best ball or best 2 balls, match play or total score, net
             or gross; each loser pays $ a player split among the winners, or points only.
+      - [x] Scramble (0072, casual_game_scores): teams of any size (round players plus people typed in by name), one
+            score a team a hole; no handicap or a share of handicaps (20/15/10/5 by default); optional minimum drives
+            with whose drive was used; one team plays par, 2+ teams total score (or match play with exactly 2);
+            $ a player split among the winners. A scramble-only round can finish (it doesn't count for handicaps).
 - [ ] 5. Trophy room (records, counts, streaks)
 - [ ] 6. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
 - [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)

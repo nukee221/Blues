@@ -4,6 +4,7 @@ import { money, payments, settlePoints } from '@/lib/games/settle';
 import { settleSkins, skinsBoard } from '@/lib/games/skins';
 import { betText, nassauBoard, settleNassau } from '@/lib/games/nassau';
 import { bestBallBoard, randomTeams, settleTeams } from '@/lib/games/bestBall';
+import { scrambleBoard, scrambleWinner, shortOnDrives, teamHandicap, type ScrambleSettings } from '@/lib/games/scramble';
 
 const holes = [
   { number: 1, par: 4, strokeIndex: 1 },
@@ -142,5 +143,38 @@ describe('best ball', () => {
     const t = randomTeams(['w', 'x', 'y', 'z']);
     expect(Object.values(t).filter((v) => v === 'A')).toHaveLength(2);
     expect(Object.values(randomTeams(['x', 'y', 'z'])).filter((v) => v === 'B')).toHaveLength(1);
+  });
+});
+
+describe('scramble', () => {
+  const m = (key: string, hcp: number) => ({ key, name: key.toUpperCase(), hcp });
+  const teams = [{ name: 'One', members: [m('a', 4), m('b', 10), m('c', 20), m('d', 30)] }, { name: 'Two', members: [m('e', 0), m('f', 0)] }];
+  const base: ScrambleSettings = { teams, handicap: 'gross', percents: [20, 15, 10, 5], minDrives: 0, format: 'total' };
+  it('team handicap: a share of each, lowest first; extra players count 0', () => {
+    expect(teamHandicap([30, 4, 20, 10], [20, 15, 10, 5])).toBe(Math.round(0.8 + 1.5 + 2 + 1.5));
+    expect(teamHandicap([10, 10, 10, 10, 10, 10], [20, 15, 10, 5])).toBe(5);
+  });
+  it('one team plays par; totals and to par', () => {
+    const r = scrambleBoard(holes, { ...base, teams: [teams[0]!] }, { 0: { score: [3, 3, 4], drive: [null, null, null] } });
+    expect(r.lines[0]).toMatchObject({ gross: 10, par: 12, thru: 3, done: true });
+    expect(scrambleWinner({ ...base, teams: [teams[0]!] }, r)).toBeNull();
+  });
+  it('two or more teams: lowest net wins, with the team handicap on the hardest holes', () => {
+    const sc = { 0: { score: [4, 3, 5], drive: [] }, 1: { score: [3, 3, 5], drive: [] } };
+    const gross = scrambleBoard(holes, base, sc);
+    expect(scrambleWinner(base, gross)).toBe(1);
+    const pct = { ...base, handicap: 'percent' as const };
+    const net = scrambleBoard(holes, pct, sc);
+    expect(net.lines[0]!.hcp).toBe(6);
+    expect(scrambleWinner(pct, net)).toBe(0);
+  });
+  it('match play between two teams', () => {
+    const r = scrambleBoard(holes, { ...base, format: 'match' }, { 0: { score: [3, 3, 5], drive: [] }, 1: { score: [4, 3, null], drive: [] } });
+    expect(r.match).toEqual({ status: 1, thru: 2 });
+  });
+  it('minimum drives: warns once the holes left are not enough', () => {
+    const t = { name: 'x', members: [m('a', 0), m('b', 0)] };
+    expect(shortOnDrives(t, ['a', 'a', null, null], 2)).toEqual([]);
+    expect(shortOnDrives(t, ['a', 'a', 'a', null], 2)).toEqual(['B']);
   });
 });

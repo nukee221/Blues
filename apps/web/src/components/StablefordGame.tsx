@@ -110,7 +110,7 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: P
       <Choice legend="Settles up on" help="Both are shown; this one decides who wins." value={counts} onChange={setCounts}
         options={[{ value: 'net', label: 'Net' }, { value: 'gross', label: 'Gross' }]} />
 
-      <fieldset className="space-y-2">
+      <fieldset className="min-w-0 space-y-2">
         <legend className="eyebrow text-silver-300">Points</legend>
         <ul className="divide-y divide-white/10">
           {STABLEFORD_ROWS.map((r) => (

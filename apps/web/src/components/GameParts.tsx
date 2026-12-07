@@ -10,7 +10,7 @@ export function Choice<T extends string | number | boolean>({ legend, help, valu
   legend: string; help?: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
 }) {
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="min-w-0 space-y-2">
       <legend className="eyebrow text-silver-300">{legend}</legend>
       {help && <p className="text-sm text-silver-300">{help}</p>}
       <div className="grid grid-cols-2 gap-2">
@@ -36,7 +36,7 @@ export function StrokesFields({ players, strokes, onChange, prefix }: {
   players: GamePlayer[]; strokes: Record<string, string>; onChange: (s: Record<string, string>) => void; prefix: string;
 }) {
   return (
-    <fieldset className="space-y-2">
+    <fieldset className="min-w-0 space-y-2">
       <legend className="eyebrow text-silver-300">Strokes for net</legend>
       <p className="text-sm text-silver-300">Course handicaps for this round. Guests start at 0; type theirs in.</p>
       <ul className="divide-y divide-white/10">
