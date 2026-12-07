@@ -10,6 +10,7 @@ import type { CasualRoundView } from '@/lib/casualRoundServer';
 import { StablefordGame } from '@/components/StablefordGame';
 import { SkinsGame } from '@/components/SkinsGame';
 import { NassauGame } from '@/components/NassauGame';
+import { BestBallGame } from '@/components/BestBallGame';
 import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
@@ -192,6 +193,7 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
           <StablefordGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.stableford} finished={view.finished} />
           <SkinsGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.skins} finished={view.finished} />
           <NassauGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.nassau} finished={view.finished} />
+          <BestBallGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.bestBall} finished={view.finished} />
         </section>
       )}
 

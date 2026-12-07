@@ -6,7 +6,7 @@ export type GamePlayer = { id: string; name: string; courseHandicap: number | nu
 export const numField = 'min-h-[48px] w-20 rounded-lg border-2 border-white/20 bg-navy-800/80 px-2 text-center text-lg text-white focus:border-gold-400 focus:outline-none';
 
 /** Two or more side-by-side choices, one picked. */
-export function Choice<T extends string | boolean>({ legend, help, value, options, onChange }: {
+export function Choice<T extends string | number | boolean>({ legend, help, value, options, onChange }: {
   legend: string; help?: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void;
 }) {
   return (

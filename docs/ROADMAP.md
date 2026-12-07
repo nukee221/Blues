@@ -279,6 +279,8 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
             skins won, or skins only.
       - [x] Nassau (0070): every pair plays front, back and total; match or stroke play; net or gross; presses at
             2 down if the group allows them (to the end of that nine); $ a bet or points only; 18-hole rounds only.
+      - [x] Best ball (0071): two teams (picked or random), best ball or best 2 balls, match play or total score, net
+            or gross; each loser pays $ a player split among the winners, or points only.
 - [ ] 5. Trophy room (records, counts, streaks)
 - [ ] 6. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
 - [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)

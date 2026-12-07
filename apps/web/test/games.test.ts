@@ -3,6 +3,7 @@ import { STANDARD_STABLEFORD, stablefordBoard, stablefordPoints } from '@/lib/ga
 import { money, payments, settlePoints } from '@/lib/games/settle';
 import { settleSkins, skinsBoard } from '@/lib/games/skins';
 import { betText, nassauBoard, settleNassau } from '@/lib/games/nassau';
+import { bestBallBoard, randomTeams, settleTeams } from '@/lib/games/bestBall';
 
 const holes = [
   { number: 1, par: 4, strokeIndex: 1 },
@@ -109,5 +110,37 @@ describe('nassau', () => {
     expect(betText(-2, 'match')).toBe('2 up');
     expect(betText(1, 'stroke')).toBe('1 stroke');
     expect(betText(0, 'match')).toBe('All square');
+  });
+});
+
+describe('best ball', () => {
+  const four = [{ id: 'a1' }, { id: 'a2' }, { id: 'b1' }, { id: 'b2' }];
+  const teams = { a1: 'A', a2: 'A', b1: 'B', b2: 'B' } as const;
+  const sc = { a1: [4, 4, 6], a2: [5, 2, 5], b1: [4, 3, 5], b2: [4, 3, 5] };
+  const base = { teams, counts: 'gross' as const, strokes: {} };
+  it('best ball, match play', () => {
+    const r = bestBallBoard(holes, four, sc, { ...base, balls: 1, format: 'match' });
+    expect(r.holes).toEqual([{ a: 4, b: 4 }, { a: 2, b: 3 }, { a: 5, b: 5 }]);
+    expect(r).toMatchObject({ status: 1, thru: 3, done: true });
+  });
+  it('best 2 balls, total score', () => {
+    const r = bestBallBoard(holes, four, sc, { ...base, balls: 2, format: 'total' });
+    expect([r.totalA, r.totalB, r.status]).toEqual([26, 24, -2]);
+  });
+  it('a hole waits for every score; net strokes', () => {
+    const r = bestBallBoard(holes, four, { ...sc, b2: [4, null, 5] }, { ...base, balls: 1, format: 'match', counts: 'net', strokes: { a2: 1 } });
+    expect(r.holes[0]).toEqual({ a: 4, b: 4 });
+    expect(r).toMatchObject({ thru: 1, done: false });
+  });
+  it('losers each pay the stake, split among the winners', () => {
+    expect(settleTeams(['a', 'b'], ['c', 'd'], 500)).toEqual({ a: 500, b: 500, c: -500, d: -500 });
+    expect(settleTeams(['a'], ['b', 'c'], 500)).toEqual({ a: 1000, b: -500, c: -500 });
+    const odd = settleTeams(['a', 'b'], ['c'], 501);
+    expect(odd.a! + odd.b!).toBe(501);
+  });
+  it('random teams are as even as possible', () => {
+    const t = randomTeams(['w', 'x', 'y', 'z']);
+    expect(Object.values(t).filter((v) => v === 'A')).toHaveLength(2);
+    expect(Object.values(randomTeams(['x', 'y', 'z'])).filter((v) => v === 'B')).toHaveLength(1);
   });
 });
