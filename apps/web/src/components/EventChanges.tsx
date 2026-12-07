@@ -152,7 +152,7 @@ export default function EventChanges({ eventId, rounds, tees, cancelled, cancelR
                       <p className="text-sm">Storm on the course? Suspend play: scoring stops until you resume.</p>
                     )}
                     {r.stroke && (
-                      <fieldset className="space-y-1 rounded border bg-white p-2">
+                      <fieldset className="space-y-1 rounded border bg-paper p-2">
                         <legend className="px-1 text-sm font-semibold">Or end the round short: which holes count?</legend>
                         {[
                           ['front', 'Front 9', r.holes.filter((h) => h <= 9)],

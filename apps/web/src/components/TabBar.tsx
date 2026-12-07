@@ -45,7 +45,7 @@ export function TabBar({ isCommissioner, onTour = true }: { isCommissioner: bool
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-gold-400/70 bg-navy-950/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
+      className="app-tabbar fixed inset-x-0 bottom-0 z-10 border-t-2 border-gold-400/70 bg-navy-950/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
     >
       <ul className="mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
         {tabs.map((t) => {
@@ -55,7 +55,7 @@ export function TabBar({ isCommissioner, onTour = true }: { isCommissioner: bool
               <Link
                 href={t.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[56px] flex-col items-center justify-center gap-0.5 border-t-2 font-label text-[11px] font-semibold uppercase tracking-widest ${
+                className={`tab flex min-h-[56px] flex-col items-center justify-center gap-0.5 border-t-2 font-label text-[11px] font-semibold uppercase tracking-widest ${
                   active ? '-mt-0.5 border-gold-400 text-gold-400' : 'border-transparent text-silver-300'
                 }`}
               >

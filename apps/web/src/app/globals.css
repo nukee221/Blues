@@ -10,6 +10,7 @@
  * that style's background family, "gold" its highlight and "brandred" its accent.
  */
 :root, [data-theme='retro'] {
+  --ink: 255 255 255;
   --navy-950: 10 24 56; --navy-900: 11 33 84; --navy-800: 20 41 90; --navy-700: 31 58 117; --navy-600: 44 76 143;
   --brandred-700: 154 17 36; --brandred-600: 181 21 43; --brandred-500: 208 42 64;
   --gold-500: 201 162 39; --gold-400: 219 184 71; --gold-300: 232 205 114;
@@ -45,6 +46,79 @@
   --page-stripes: transparent;
 }
 [data-theme='dark'] { color-scheme: dark; }
+/*
+ * Apple style (Stephen, 2026-12-07, from the "Tour App, Apple Style" mockup): like an iPhone app. Light grey page, white
+ * grouped panels, black text, iPhone blue for highlights and buttons, the iPhone's own font. Dark when the phone is:
+ * black page, dark grey panels, white text, the brighter dark-mode blue. "white" in the class names is --ink here.
+ */
+[data-theme='apple'] {
+  --ink: 0 0 0;
+  --navy-950: 242 242 247; --navy-900: 255 255 255; --navy-800: 255 255 255; --navy-700: 229 229 234; --navy-600: 209 209 214;
+  --brandred-700: 200 30 30; --brandred-600: 215 40 40; --brandred-500: 215 40 40;
+  --gold-500: 0 100 210; --gold-400: 0 112 235; --gold-300: 0 122 255;
+  --silver-300: 99 99 104; --silver-400: 120 120 126;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Variable", system-ui, sans-serif;
+  --font-label: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, sans-serif;
+  --gold-grad: linear-gradient(180deg, rgb(var(--gold-400)) 0%, rgb(var(--gold-400)) 100%);
+  --page-glow: transparent;
+  --page-stripes: transparent;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme='apple'] {
+    --ink: 255 255 255;
+    --navy-950: 0 0 0; --navy-900: 28 28 30; --navy-800: 28 28 30; --navy-700: 44 44 46; --navy-600: 58 58 60;
+    --brandred-700: 255 69 58; --brandred-600: 255 69 58; --brandred-500: 255 105 97;
+    --gold-500: 0 122 255; --gold-400: 10 132 255; --gold-300: 64 156 255;
+    --silver-300: 174 174 178; --silver-400: 142 142 147;
+    color-scheme: dark;
+  }
+}
+[data-theme='apple'] body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Variable", system-ui, sans-serif; }
+/* White text on coloured buttons and badges stays white, as on an iPhone; text on the blue is white too. */
+[data-theme='apple'] :is(.btn-gold, .bg-gold-400, .bg-gold-500, .bg-brandred-500, .bg-brandred-600, .bg-brandred-700,
+  .bg-green-500, .bg-green-600, .bg-green-700, .bg-green-800, .bg-red-500, .bg-red-600, .bg-red-700, .bg-blue-500, .bg-blue-600,
+  .bg-blue-700, .bg-amber-500, .bg-amber-600, .bg-emerald-600, .bg-emerald-700, .bg-gray-700, .bg-gray-800, .bg-gray-900, .bg-slate-800, .bg-slate-900) {
+  --ink: 255 255 255;
+}
+[data-theme='apple'] :is(.btn-gold, .bg-gold-400, .bg-gold-500) { --navy-950: 255 255 255; }
+[data-theme='apple'] .display { font-style: normal; text-transform: none; letter-spacing: -0.02em; font-weight: 700; }
+[data-theme='apple'] .eyebrow { letter-spacing: 0.02em; font-weight: 500; }
+[data-theme='apple'] :is(.btn-red, .btn-gold) { text-transform: none; letter-spacing: 0; font-weight: 600; border-radius: 12px; box-shadow: none; }
+/* As in the mockup: the main button is filled blue; the poster's red buttons become white (dark grey at night) with blue text. */
+[data-theme='apple'] .btn-red { background-color: rgb(var(--navy-800)); color: rgb(var(--gold-400)); }
+[data-theme='apple'] .btn-red:hover { background-color: rgb(var(--navy-700)); }
+/* Grouped panels: white (dark grey at night), rounded, no border or shadow. */
+[data-theme='apple'] .card-dark { border-color: transparent; box-shadow: none; backdrop-filter: none; border-radius: 12px; }
+[data-theme='apple'] .row-card { border-left-width: 0; border-radius: 12px; }
+[data-theme='apple'] .card { border-color: transparent; box-shadow: none; border-radius: 12px; }
+[data-theme='apple'] .ribbon, [data-theme='apple'] .ribbon > * { transform: none; }
+/* Buttons and links in capitals on the poster read in normal case, as on an iPhone. */
+[data-theme='apple'] :is(button, a).uppercase { text-transform: none; letter-spacing: 0; }
+/* The event banner: an inset rounded group, without the poster's stripes and shadow. */
+[data-theme='apple'] .event-banner { margin-left: 0; margin-right: 0; border-radius: 12px; border-width: 0; box-shadow: none; }
+[data-theme='apple'] .poster-only { display: none; }
+[data-theme='apple'] .ribbon { border-radius: 8px; text-transform: none; letter-spacing: 0.02em; }
+[data-theme='apple'] .edge-slashes::before, [data-theme='apple'] .edge-slashes::after { display: none; }
+/* The top bar and tab bar: see-through, with a thin grey line, like iOS. */
+[data-theme='apple'] .app-header, [data-theme='apple'] .app-tabbar { border-color: rgb(var(--ink) / 0.15); border-width: 0; }
+[data-theme='apple'] .app-header { border-bottom-width: 0.5px; }
+[data-theme='apple'] .app-tabbar { border-top-width: 0.5px; }
+[data-theme='apple'] .app-tabbar .tab { text-transform: none; letter-spacing: 0; font-size: 10px; font-weight: 500; border-top-color: transparent; margin-top: 0; }
+
+/* The light cards (screens not yet restyled) stay light at night, form boxes included. */
+[data-theme='apple'] .card { color-scheme: light; }
+/* By day, the bright colours made for dark pages (team red and blue, on pace green, behind amber) are too pale on
+   white: use the iPhone's darker versions. */
+@media not (prefers-color-scheme: dark) {
+  [data-theme='apple'] :is(.text-red-300, .text-red-400, .text-rose-300, .text-rose-400) { color: rgb(215 0 21); }
+  [data-theme='apple'] :is(.text-sky-300, .text-sky-400, .text-blue-300, .text-blue-400) { color: rgb(0 100 210); }
+  [data-theme='apple'] :is(.text-green-300, .text-green-400, .text-emerald-300, .text-emerald-400, .text-lime-300) { color: rgb(36 138 61); }
+  [data-theme='apple'] :is(.text-amber-200, .text-amber-300, .text-amber-400, .text-yellow-200, .text-yellow-300, .text-yellow-400) { color: rgb(160 90 0); }
+  [data-theme='apple'] :is(.text-orange-300, .text-orange-400) { color: rgb(196 80 0); }
+  [data-theme='apple'] :is(.text-purple-300, .text-violet-300, .text-indigo-300) { color: rgb(110 60 190); }
+}
+
 /* Headlines: retro is slanted capitals; classic and dark stand upright in normal case. */
 [data-theme='classic'] .display, [data-theme='dark'] .display { font-style: normal; text-transform: none; letter-spacing: -0.01em; font-weight: 700; }
 [data-theme='classic'] .eyebrow { letter-spacing: 0.15em; font-style: italic; }
@@ -67,7 +141,7 @@ body {
 
 @layer components {
   /* Light card: screens not yet restyled (roadmap step 13) keep their light look inside it. */
-  .card { @apply rounded-2xl border border-silver-400/40 bg-white shadow-lg shadow-black/30; }
+  .card { @apply rounded-2xl border border-silver-400/40 bg-paper shadow-lg shadow-black/30; }
   /* Dark panel, like the event rows on the season poster. */
   .card-dark { @apply rounded-xl border border-white/10 bg-navy-800/80 text-white shadow-lg shadow-black/40 backdrop-blur-sm; }
   /* A poster row: dark panel with a gold bar down the left edge. */

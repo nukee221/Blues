@@ -371,7 +371,7 @@ export default function TeeSheetEditor({
         }}
         onContextMenu={(e) => e.preventDefault()}
         style={{ WebkitTouchCallout: 'none' }}
-        className={`min-h-[44px] select-none rounded border px-3 text-left ${isSel ? 'border-green-700 bg-green-100' : 'bg-white'} ${p?.registered === false ? 'text-red-700' : ''} ${drag?.pid === pid ? 'opacity-40' : ''} ${drag && drag.swap === pid && drag.pid !== pid ? 'ring-4 ring-amber-400' : ''}`}
+        className={`min-h-[44px] select-none rounded border px-3 text-left ${isSel ? 'border-green-700 bg-green-100' : 'bg-paper'} ${p?.registered === false ? 'text-red-700' : ''} ${drag?.pid === pid ? 'opacity-40' : ''} ${drag && drag.swap === pid && drag.pid !== pid ? 'ring-4 ring-amber-400' : ''}`}
       >
         {p?.name ?? 'Unknown player'}
         {p && p.index !== undefined && <span className="ml-1 text-sm text-gray-600">{formatHandicap(p.index)}</span>}
@@ -398,7 +398,7 @@ export default function TeeSheetEditor({
       {!locked && <p className="text-sm text-gray-700">Drag a player to another group, or onto a player to swap them (on a phone, press and hold the name first). Or tap a player, then a group’s “Move” button.</p>}
       {selected && <p className="text-sm text-gray-700">Tap a group&apos;s “Move” button to place the selected player.</p>}
       {drag && (
-        <div aria-hidden="true" className="pointer-events-none fixed z-50 rounded border-2 border-green-700 bg-white px-3 py-2 font-semibold shadow-lg"
+        <div aria-hidden="true" className="pointer-events-none fixed z-50 rounded border-2 border-green-700 bg-paper px-3 py-2 font-semibold shadow-lg"
           style={{ left: Math.max(8, Math.min(drag.x - 80, (typeof window !== 'undefined' ? window.innerWidth : 400) - 220)), top: Math.max(8, drag.y - 70), width: 200 }}>
           {byId.get(drag.pid)?.name ?? 'Player'}
           {drag.swap && drag.swap !== drag.pid ? <span className="block text-xs font-normal text-gray-600">Swap with {byId.get(drag.swap)?.name ?? 'player'}</span> : null}
@@ -503,7 +503,7 @@ export default function TeeSheetEditor({
               aria-checked={plan.mode === m}
               disabled={locked || pending}
               onClick={() => setPlan((p) => ({ ...p, mode: m }))}
-              className={`${btn} border ${plan.mode === m ? 'border-green-700 bg-green-700 text-white' : 'bg-white'}`}
+              className={`${btn} border ${plan.mode === m ? 'border-green-700 bg-green-700 text-white' : 'bg-paper'}`}
             >
               {m === 'interval' ? 'Tee times' : 'Shotgun'}
             </button>
@@ -637,7 +637,7 @@ export default function TeeSheetEditor({
         Add group
       </button>
 
-      <div className="sticky bottom-0 space-y-2 bg-white py-2">
+      <div className="sticky bottom-0 space-y-2 bg-paper py-2">
         {error && <p className="text-red-700" role="alert">{error}</p>}
         {notice && <p className="text-green-800" role="status">{notice}</p>}
         {history.length > 0 && !locked && (

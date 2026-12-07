@@ -86,7 +86,7 @@ function GroupSheet({ holes, group }: { holes: Hole[]; group: SheetGroup }) {
           <tbody>
             {group.players.map((p) => (
               <tr key={p.id} className="border-t">
-                <th scope="row" className="sticky left-0 z-10 max-w-[9rem] truncate bg-white px-2 py-1 text-left font-semibold">
+                <th scope="row" className="sticky left-0 z-10 max-w-[9rem] truncate bg-paper px-2 py-1 text-left font-semibold">
                   {p.name}
                   {p.withdrawn && <span className="ml-1 rounded bg-gray-300 px-1 text-xs">WD</span>}
                   {p.playing != null && <span className="block text-xs font-normal text-gray-500">Hcp {p.playing}</span>}

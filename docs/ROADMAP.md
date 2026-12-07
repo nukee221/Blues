@@ -267,7 +267,8 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
       "on a club with you". Feed tab for self sign-ups; Feed button on Home and Me for tour players.
       Not built: live score sharing (later, with phone notifications).
 - [x] 3. App styles (commissioner 2026-12-07; 0067, Me page picker, saved per person plus a cookie for signed-out screens; the TV board stays Retro): each person picks their own; Retro sports game (now), Classic
-      country club (dark green and cream, serif), Dark mode (plain black). A club-wide default only if asked.
+      country club (dark green and cream, serif), Dark mode (plain black), Apple style (2026-12-07, 0083: like an iPhone app, iPhone blue #007AFF, grey
+      grouped rows, white second buttons with blue text; light by day, dark when the phone is). A club-wide default only if asked.
 - [x] Name (commissioner 2026-12-07): the app is Golf Format Club. Tour members see the tour's name at the top
       (a commissioner renames it on Admin), club members their first club's, everyone else Golf Format Club; Golf Format
       Club at the bottom of every page; the sign-in page shows the last tour or club used on that phone. No migration.

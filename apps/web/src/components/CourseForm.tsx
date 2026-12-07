@@ -152,7 +152,7 @@ export default function CourseForm({ initial }: { initial: CourseFormValue }) {
           {conflicts.map((t) => (
             <div key={t.key} className="flex items-center justify-between gap-3">
               <span className="font-semibold">{t.name}</span>
-              <button type="button" className="min-h-[44px] rounded border bg-white px-4 font-semibold" onClick={() => replaceNumbers(t)}>
+              <button type="button" className="min-h-[44px] rounded border bg-paper px-4 font-semibold" onClick={() => replaceNumbers(t)}>
                 Replace numbers
               </button>
             </div>

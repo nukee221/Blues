@@ -299,7 +299,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
           role="status"
           aria-live="polite"
           className={`inline-block rounded px-2 py-1 text-sm font-bold ${
-            statusOk ? 'bg-gold-400 text-navy-950' : view.isScorerDevice && !view.locked ? (queueState.errorCode ? 'bg-brandred-600 text-white' : 'bg-white text-navy-950') : 'bg-navy-800 text-silver-300'
+            statusOk ? 'bg-gold-400 text-navy-950' : view.isScorerDevice && !view.locked ? (queueState.errorCode ? 'bg-brandred-600 text-white' : 'bg-paper text-navy-950') : 'bg-navy-800 text-silver-300'
           }`}
         >
           {status}

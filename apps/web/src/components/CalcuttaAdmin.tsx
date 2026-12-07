@@ -181,7 +181,7 @@ function LotEditor({ eventId, player, lot, buyers, buyerName }: { eventId: strin
         <div className="mt-2 space-y-2 rounded bg-gray-50 p-2">
           <label className="block">
             <span className="text-sm font-semibold">Bought by</span>
-            <select value={buyer} onChange={(e) => setBuyer(e.target.value)} aria-label={`Buyer of ${player.name}`} className={`${input} w-full bg-white`}>
+            <select value={buyer} onChange={(e) => setBuyer(e.target.value)} aria-label={`Buyer of ${player.name}`} className={`${input} w-full bg-paper`}>
               <option value="">Pick…</option>
               {buyers.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               <option value={OTHER}>Someone not on the tour…</option>

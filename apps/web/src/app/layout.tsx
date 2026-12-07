@@ -24,7 +24,9 @@ export const metadata: Metadata = {
 /** The phone's top bar follows the app style (cookie; the signed-in choice is mirrored there when saved). */
 export async function generateViewport(): Promise<Viewport> {
   const style = asAppStyle((await cookies()).get(STYLE_COOKIE)?.value);
-  return { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: STYLE_INFO[style].bar };
+  return { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: STYLE_INFO[style].barDark
+    ? [{ media: '(prefers-color-scheme: light)', color: STYLE_INFO[style].bar }, { media: '(prefers-color-scheme: dark)', color: STYLE_INFO[style].barDark }]
+    : STYLE_INFO[style].bar };
 }
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -51,7 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" data-theme={style}>
       <body className="edge-slashes">
-        <header className="relative z-10 border-b-2 border-gold-400/70 bg-navy-950/90 backdrop-blur">
+        <header className="app-header relative z-10 border-b-2 border-gold-400/70 bg-navy-950/90 backdrop-blur">
           <div className="mx-auto flex max-w-xl items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
             {/* Signed out (login, scorecard): no background load of Home, which only redirects to login. */}
             <Link href={path.startsWith('/watch') && !current?.player ? '/watch' : '/'} prefetch={current?.player ? undefined : false} className="flex min-h-[52px] items-center gap-3">

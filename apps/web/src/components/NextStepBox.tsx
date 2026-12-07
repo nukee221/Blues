@@ -6,7 +6,7 @@ import LiveRefresh from '@/components/LiveRefresh';
 function Count({ label, n, of }: { label: string; n: number; of: number }) {
   const full = of > 0 && n === of;
   return (
-    <div className="rounded border bg-white px-2 py-2 text-center">
+    <div className="rounded border bg-paper px-2 py-2 text-center">
       <div className={`text-2xl font-bold tabular-nums ${full ? 'text-green-700' : 'text-gray-900'}`}>
         {n}
         <span className="text-base font-semibold text-gray-500"> of {of}</span>

@@ -147,7 +147,7 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
       <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Hole">
         {Array.from({ length: 18 }, (_, i) => i + 1).map((h) => (
           <button key={h} type="button" aria-pressed={h === hole} onClick={() => { setHole(h); setKind(points.has(key(h, 'tee')) && !points.has(key(h, 'green')) ? 'green' : 'tee'); }}
-            className={`min-h-[44px] rounded border font-semibold ${h === hole ? 'border-green-800 bg-green-700 text-white' : done(h) ? 'bg-green-50 text-green-900' : 'bg-white'}`}>
+            className={`min-h-[44px] rounded border font-semibold ${h === hole ? 'border-green-800 bg-green-700 text-white' : done(h) ? 'bg-green-50 text-green-900' : 'bg-paper'}`}>
             {h}{done(h) ? ' ✓' : ''}
           </button>
         ))}
@@ -155,7 +155,7 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
       <div className="grid grid-cols-4 gap-2">
         {(['tee', 'green', 'front', 'back'] as const).map((k) => (
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
-            className={`min-h-[44px] rounded border-2 font-semibold ${kind === k ? (k === 'tee' ? 'border-blue-700 bg-blue-600 text-white' : 'border-yellow-600 bg-yellow-300 text-slate-900') : 'bg-white'}`}>
+            className={`min-h-[44px] rounded border-2 font-semibold ${kind === k ? (k === 'tee' ? 'border-blue-700 bg-blue-600 text-white' : 'border-yellow-600 bg-yellow-300 text-slate-900') : 'bg-paper'}`}>
             {k[0]!.toUpperCase() + k.slice(1)}
           </button>
         ))}

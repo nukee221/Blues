@@ -24,7 +24,7 @@ export default function SignaturePad({ label, onChange }: { label: string; onCha
         role="img"
         aria-label={`${label}: ${strokes.length ? 'signed' : 'empty'}`}
         viewBox={`0 0 ${INK_W} ${INK_H}`}
-        className="block h-[120px] w-full touch-none select-none rounded-lg border-2 border-white/40 bg-white"
+        className="block h-[120px] w-full touch-none select-none rounded-lg border-2 border-white/40 bg-paper"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           drawing.current = true;
@@ -57,7 +57,7 @@ export default function SignaturePad({ label, onChange }: { label: string; onCha
 /** A saved signature, drawn small. */
 export function SignatureInk({ ink, name }: { ink: string; name: string }) {
   return (
-    <svg role="img" aria-label={`Signature of ${name}`} viewBox={`0 0 ${INK_W} ${INK_H}`} className="block h-[60px] w-[180px] rounded bg-white">
+    <svg role="img" aria-label={`Signature of ${name}`} viewBox={`0 0 ${INK_W} ${INK_H}`} className="block h-[60px] w-[180px] rounded bg-paper">
       <path d={inkPath(ink)} fill="none" stroke="#0b1f4d" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );

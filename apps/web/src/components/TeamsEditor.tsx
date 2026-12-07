@@ -80,7 +80,7 @@ export default function TeamsEditor({ eventId, locked, partnerChoice, picks, ini
     const sel = selected === id;
     return (
       <button key={id} type="button" disabled={locked || pending} aria-pressed={sel} onClick={() => setSelected(sel ? null : id)}
-        className={`min-h-[44px] rounded border px-3 text-left ${sel ? 'border-green-700 bg-green-100' : 'bg-white'}`}>
+        className={`min-h-[44px] rounded border px-3 text-left ${sel ? 'border-green-700 bg-green-100' : 'bg-paper'}`}>
         {p?.name ?? 'Player'} <span className="text-sm text-gray-600">{formatHandicap(p?.index ?? null)}{method === 'standings' ? ` · ${p?.points != null ? `${p.points} pts` : 'no points yet'}` : ''}</span>
       </button>
     );
@@ -194,7 +194,7 @@ export default function TeamsEditor({ eventId, locked, partnerChoice, picks, ini
       ))}
       {moveBtn(teams.length, 'to a new team')}
 
-      <div className="sticky bottom-0 space-y-2 bg-white py-2">
+      <div className="sticky bottom-0 space-y-2 bg-paper py-2">
         {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-green-800' : 'text-red-700'}>{msg.text}</p>}
         <button type="button" onClick={save} disabled={locked || pending} className={`${btn} w-full bg-green-700 text-white`}>
           Save teams

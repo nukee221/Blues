@@ -6,7 +6,7 @@ const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 
 test('readable text: every page, reached by tapping in from a dark page, has no low-contrast text or fields', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(900_000);
   const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
   const { data: tee } = await admin.from('tees').select('id, course_id').limit(1).single();
   const { data: players } = await admin.from('players').select('id').order('email').limit(4);
@@ -59,14 +59,21 @@ test('readable text: every page, reached by tapping in from a dark page, has no 
     return [...new Set(bad)];
   });
   const problems: string[] = [];
-  for (const u of urls) {
-    // in-app navigation from a dark page, like a person tapping around
-    await page.goto('/events');
-    await page.evaluate((x) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(x), u);
-    await page.waitForURL((url) => url.pathname === u.split('?')[0] || url.pathname === '/login', { timeout: 15000 }).catch(() => {});
-    await page.waitForLoadState('networkidle');
-    const bad = await check();
-    for (const b of bad) problems.push(`${u.replace(/[0-9a-f-]{36}/g, ':id')}: ${b}`);
+  // The poster look, then Apple style by day and at night (it follows the phone).
+  const me = (await admin.from('players').select('id').eq('email', 'player01@example.test').single()).data!;
+  for (const [style, scheme] of [['retro', 'dark'], ['apple', 'light'], ['apple', 'dark']] as const) {
+    await admin.from('players').update({ app_style: style }).eq('id', me.id);
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const u of urls) {
+      // in-app navigation from a dark page, like a person tapping around
+      await page.goto('/events');
+      await page.evaluate((x) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(x), u);
+      await page.waitForURL((url) => url.pathname === u.split('?')[0] || url.pathname === '/login', { timeout: 15000 }).catch(() => {});
+      await page.waitForLoadState('networkidle');
+      const bad = await check();
+      for (const b of bad) problems.push(`${style}/${scheme} ${u.replace(/[0-9a-f-]{36}/g, ':id')}: ${b}`);
+    }
   }
+  await admin.from('players').update({ app_style: 'retro' }).eq('id', me.id);
   expect(problems).toEqual([]);
 });
