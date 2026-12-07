@@ -7,6 +7,7 @@ import { deleteRound, finishRound, saveRoundScores } from '@/actions/rounds';
 import { rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
 import { formatRoundDate } from '@/lib/time';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
+import { StablefordGame } from '@/components/StablefordGame';
 import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
@@ -183,6 +184,10 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
           );
         })}
       </section>
+
+      {view.gamesReady && (
+        <StablefordGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.stableford} finished={view.finished} />
+      )}
 
       {view.finished ? (
         <button type="button" disabled={pending} className="min-h-[48px] w-full rounded-lg border-2 border-white/30 font-semibold" onClick={() => start(async () => {

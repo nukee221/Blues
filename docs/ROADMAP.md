@@ -273,6 +273,8 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
       Club at the bottom of every page; the sign-in page shows the last tour or club used on that phone. No migration.
 - [ ] 4. Games in everyday rounds, in this order: Stableford, skins, Nassau, best ball, scramble, wolf, Vegas, Shamble.
       Settle up shows points; a group can set $ per point/skin/match, and then it shows who owes whom too.
+      - [x] Stableford (0068 casual_round_games): standard points unless the group changes them; net and gross both
+            shown, the group picks which settles up; strokes per player (guests typed in); $ a point or points only.
 - [ ] 5. Trophy room (records, counts, streaks)
 - [ ] 6. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
 - [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)
