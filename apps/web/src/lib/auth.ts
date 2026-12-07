@@ -46,10 +46,10 @@ export async function requireUser(): Promise<{ userId: string; player: PlayerRow
   return { userId: current.userId, player: current.player };
 }
 
-/** Tour pages (home, events, standings, chat): someone not on the tour roster goes to their rounds. */
+/** Tour pages (home, events, standings, chat): someone not on the tour roster goes to their feed. */
 export async function requireTourPlayer(): Promise<{ userId: string; player: PlayerRow }> {
   const result = await requireUser();
-  if (result.player.on_tour === false) redirect('/rounds');
+  if (result.player.on_tour === false) redirect('/feed');
   return result;
 }
 

@@ -1,7 +1,6 @@
 'use server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth';
-import { assertOnTour } from '@/lib/tourAccess';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
@@ -17,7 +16,6 @@ const uuid = z.string().uuid('Invalid id');
 export async function followPlayer(playerId: string): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
-    assertOnTour(player);
     const id = uuid.parse(playerId);
     if (id === player.id) throw new ActionError(ACT.samePlayer, 'You cannot follow yourself');
     const { error } = await createAdminClient().from('follows').insert({ follower_id: player.id, followee_id: id });
@@ -32,7 +30,6 @@ export async function followPlayer(playerId: string): Promise<ActionResult<null>
 export async function unfollowPlayer(playerId: string): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
-    assertOnTour(player);
     const id = uuid.parse(playerId);
     const { error } = await createAdminClient().from('follows').delete().eq('follower_id', player.id).eq('followee_id', id);
     if (error) throw new Error(error.message);
@@ -44,7 +41,6 @@ export async function unfollowPlayer(playerId: string): Promise<ActionResult<nul
 export async function getFollowInfo(playerId: string): Promise<ActionResult<{ followers: number; following: number; iFollow: boolean }>> {
   const { player } = await requireUser();
   return toResult(async () => {
-    assertOnTour(player);
     const id = uuid.parse(playerId);
     const supabase = await createServerClient();
     const [{ count: followers }, { count: following }, { data: mine }] = await Promise.all([
@@ -63,7 +59,6 @@ export type Suggestion = { playerId: string; name: string; photoVersion: number;
 export async function getMyFollows(): Promise<ActionResult<{ following: FollowingRow[]; suggestions: Suggestion[] }>> {
   const { player } = await requireUser();
   return toResult(async () => {
-    assertOnTour(player);
     const supabase = await createServerClient();
     const admin = createAdminClient();
     const { data: f } = await supabase.from('follows').select('followee_id').eq('follower_id', player.id);
@@ -122,8 +117,23 @@ export async function getMyFollows(): Promise<ActionResult<{ following: Followin
       for (const m of (same ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'event' });
     }
 
+    // Everyday rounds played together, and players on the same (non-tour) clubs.
+    const { data: myCasual } = await admin.from('casual_round_players').select('round_id').eq('player_id', player.id);
+    const rids = ((myCasual ?? []) as { round_id: string }[]).map((r) => r.round_id);
+    if (rids.length) {
+      const { data: mates } = await admin.from('casual_round_players').select('player_id').in('round_id', rids).not('player_id', 'is', null);
+      for (const m of (mates ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'round' });
+    }
+    const { data: myClubRows } = await admin.from('club_members').select('club_id, clubs(is_tour)').eq('player_id', player.id).eq('status', 'active');
+    const cids = ((myClubRows ?? []) as unknown as { club_id: string; clubs: { is_tour: boolean } | null }[]).filter((c) => !c.clubs?.is_tour).map((c) => c.club_id);
+    if (cids.length) {
+      const { data: mates } = await admin.from('club_members').select('player_id').in('club_id', cids).eq('status', 'active');
+      for (const m of (mates ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'clubmate' });
+    }
+
     const ids = [...new Set([...followIds, ...links.map((l) => l.playerId)])];
-    const { data: people } = ids.length ? await supabase.from('public_players').select('id, name, photo_version').in('id', ids) : { data: [] };
+    // Names for anyone followed (self sign-ups are not in public_players); suggestions stay tour players.
+    const { data: people } = ids.length ? await admin.from('players').select('id, name, photo_version').in('id', ids) : { data: [] };
     const personOf = new Map(((people ?? []) as { id: string; name: string; photo_version: number | null }[]).map((p) => [p.id, p]));
     const nameOf = (id: string) => personOf.get(id)?.name ?? 'Player';
 

@@ -1,11 +1,13 @@
-export type Reason = 'group' | 'club' | 'team' | 'event';
+export type Reason = 'group' | 'club' | 'team' | 'event' | 'round' | 'clubmate';
 export const REASON_TEXT: Record<Reason, string> = {
   group: 'Played in your group',
   club: 'Same home club',
   team: 'Teammate',
   event: 'Same upcoming event',
+  round: 'Played a round with you',
+  clubmate: 'On a club with you',
 };
-const WEIGHT: Record<Reason, number> = { group: 3, team: 3, club: 2, event: 1 };
+const WEIGHT: Record<Reason, number> = { group: 3, team: 3, round: 3, club: 2, clubmate: 2, event: 1 };
 
 /**
  * "People you may know": everyone linked to the player by any reason, not the player and not already
@@ -25,7 +27,7 @@ export function suggestPeople(
     const s = score.get(l.playerId) ?? { score: 0, times: 0, reasons: new Set<Reason>() };
     if (!s.reasons.has(l.reason)) s.score += WEIGHT[l.reason];
     s.reasons.add(l.reason);
-    if (l.reason === 'group' || l.reason === 'team') s.times += 1;
+    if (l.reason === 'group' || l.reason === 'team' || l.reason === 'round') s.times += 1;
     score.set(l.playerId, s);
   }
   return [...score.entries()]

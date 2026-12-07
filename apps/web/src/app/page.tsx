@@ -82,6 +82,7 @@ export default async function Home() {
       <Link href="/c" className="btn-gold w-full text-xl">
         Enter group code
       </Link>
+      <Link href="/feed" className="btn-red w-full">Feed: friends’ rounds</Link>
 
       <section aria-labelledby="my-standing" className="card-dark p-4">
         <h2 id="my-standing" className="eyebrow text-silver-300">

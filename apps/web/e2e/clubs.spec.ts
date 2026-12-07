@@ -10,7 +10,7 @@ const flow = 'nav[aria-label="Primary"] { position: static !important; }';
 test('clubs: start one, commissioner approves, invite a player, a player asks to join, admin sees handicap and rounds, tour invite', async ({ browser }) => {
   const stamp = Date.now();
   const signup = async (name: string, findable = true) => {
-    const email = `club${name.split(' ')[0]!.toLowerCase()}${stamp}@example.test`;
+    const email = `zclub${name.split(' ')[0]!.toLowerCase()}${stamp}@example.test`;
     await admin.from('players').insert({ name, email, on_tour: false, findable });
     return email;
   };

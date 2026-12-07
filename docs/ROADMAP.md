@@ -259,13 +259,21 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
             ask to join, start a club, "Clubs can find me" switch, commissioners approve new clubs); club page (asked
             to join → Let in, invite by name, roster, make admin, remove); admins open a member's League handicap and
             scores. The tour is the first club: joining it = on the tour roster (kept in step both ways).
-- [ ] 2. Friends and a feed (rounds with score, course, highlights, weather; likes and comments; live score sharing)
-- [ ] 3. Games in everyday rounds (Stableford, skins, Nassau, best ball, scramble, wolf, Vegas; settle up at the end)
-- [ ] 4. Trophy room (records, counts, streaks)
-- [ ] 5. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
-- [ ] 6. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)
-- [ ] 7. Course finder (nearest, 18/front/back, recommended tee, history at the course)
-- [ ] 8. Goals (target handicap; fairways, greens, putts, up-and-down targets)
+- [x] 2. Friends and a feed (2026-12-07, migration 0066; commissioner: follow like now, with followers and following
+      lists; feed = people you follow; likes and comments). Feed page (me + people I follow: finished tour and
+      everyday rounds that count for the handicap, score, to par, best hole, counts, played-in weather; like,
+      comment, delete own / on own round / commissioner). Player page /players/[id] (handicap, followers/following
+      lists, follow, recent rounds). Following open to everyone; suggestions add "played a round with you" and
+      "on a club with you". Feed tab for self sign-ups; Feed button on Home and Me for tour players.
+      Not built: live score sharing (later, with phone notifications).
+- [ ] 3. App styles (commissioner 2026-12-07): each person picks their own; Retro sports game (now), Classic
+      country club (dark green and cream, serif), Dark mode (plain black). A club-wide default only if asked.
+- [ ] 4. Games in everyday rounds (Stableford, skins, Nassau, best ball, scramble, wolf, Vegas; settle up at the end)
+- [ ] 5. Trophy room (records, counts, streaks)
+- [ ] 6. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
+- [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)
+- [ ] 8. Course finder (nearest, 18/front/back, recommended tee, history at the course)
+- [ ] 9. Goals (target handicap; fairways, greens, putts, up-and-down targets)
 Left out unless asked: strokes gained, AI coach, swing videos, green reader, collectibles, paid tiers.
 
 ## Requests from the commissioners (2026-12-06, after the Season Championship)

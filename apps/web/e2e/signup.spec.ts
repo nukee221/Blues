@@ -8,7 +8,7 @@ const shots = process.env.SHOT_DIR;
 const flow = 'nav[aria-label="Primary"] { position: static !important; }';
 
 test('open sign-up: anyone makes an account; not on the tour roster until a club adds them', async ({ browser }) => {
-  const email = `newgolfer${Date.now()}@example.test`;
+  const email = `znewgolfer${Date.now()}@example.test`;
   const p = await (await anonymousPhone(browser, baseURL)).newPage();
   await p.goto('/login');
   await p.getByRole('button', { name: 'New here? Create an account' }).click();
@@ -23,17 +23,17 @@ test('open sign-up: anyone makes an account; not on the tour roster until a club
   // Signed in: their own rounds, stats and profile; tour pages send them to their rounds.
   const me = await (await phoneAs(browser, baseURL, email)).newPage();
   await me.goto('/');
-  await expect(me).toHaveURL(/\/rounds$/);
+  await expect(me).toHaveURL(/\/feed$/);
   const nav = me.getByRole('navigation', { name: 'Primary' });
-  await expect(nav.getByRole('link')).toHaveText(['Rounds', 'Stats', 'Clubs', 'Me']);
+  await expect(nav.getByRole('link')).toHaveText(['Feed', 'Rounds', 'Stats', 'Clubs', 'Me']);
   if (shots) await me.screenshot({ path: `${shots}/signup-rounds.png` });
   for (const path of ['/events', '/standings', '/chat']) {
     await me.goto(path);
-    await expect(me).toHaveURL(/\/rounds$/);
+    await expect(me).toHaveURL(/\/feed$/);
   }
   await me.goto('/me');
   await expect(me.getByTestId('no-club')).toContainText('You’re not on the tour roster');
-  await expect(me.getByRole('heading', { name: 'Following' })).toHaveCount(0);
+  await expect(me.getByRole('heading', { name: 'Following' })).toBeVisible();
   if (shots) {
     await me.addStyleTag({ content: flow });
     await me.screenshot({ path: `${shots}/signup-me.png`, fullPage: true });

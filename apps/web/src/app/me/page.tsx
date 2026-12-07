@@ -15,10 +15,14 @@ export const dynamic = 'force-dynamic';
 
 export default async function MePage() {
   const { player } = await requireUser();
-  const follows = player.on_tour ? await getMyFollows() : null;
+  const follows = await getMyFollows();
   const f = follows?.ok ? follows.data : { following: [], suggestions: [] };
   const league = await playerLeagueHandicap(createAdminClient(), player);
-  const { count: invites } = await createAdminClient().from('club_members').select('club_id', { count: 'exact', head: true }).eq('player_id', player.id).eq('status', 'invited');
+  const admin = createAdminClient();
+  const [{ count: followerCount }, { count: invites }] = await Promise.all([
+    admin.from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', player.id),
+    admin.from('club_members').select('club_id', { count: 'exact', head: true }).eq('player_id', player.id).eq('status', 'invited'),
+  ]);
   return (
     <div className="space-y-6">
       <p className="eyebrow text-gold-400">Your profile</p>
@@ -34,6 +38,11 @@ export default async function MePage() {
               {player.home_club && <>{(player.on_tour || player.handicap_index !== null) ? ' · ' : ''}{player.home_club}</>}
             </p>
           )}
+          <p className="text-sm text-silver-300">
+            <Link href={`/players/${player.id}/follows?tab=followers`} className="font-semibold text-white underline">{followerCount ?? 0} followers</Link>
+            {' · '}
+            <Link href={`/players/${player.id}/follows?tab=following`} className="font-semibold text-white underline">{f.following.length} following</Link>
+          </p>
           {league && (
             <p className="text-sm text-silver-300" data-testid="league-handicap">
               League handicap{' '}
@@ -52,6 +61,7 @@ export default async function MePage() {
       )}
 
       <section aria-label="Everyday rounds" className="grid grid-cols-2 gap-3">
+        <Link href="/feed" className="btn-gold col-span-2 min-h-[56px]">Feed</Link>
         <Link href="/rounds/new" className="btn-gold min-h-[56px]">Start a round</Link>
         <Link href="/rounds" className="btn-red min-h-[56px]">My rounds</Link>
         <Link href="/stats" className="btn-red min-h-[56px]">My stats</Link>
@@ -64,19 +74,19 @@ export default async function MePage() {
         <ProfileForm homeClub={player.home_club} hasPhoto={player.photo_version > 0} />
       </section>
 
-      {player.on_tour && <section aria-labelledby="following" className="space-y-2">
+      <section aria-labelledby="following" className="space-y-2">
         <h2 id="following" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">
           <span>Following</span>
           <span className="display text-2xl tracking-normal text-white">{f.following.length}</span>
         </h2>
         {f.following.length === 0 ? (
-          <p className="text-sm text-silver-300">Follow players from their page on the Standings, or from the suggestions below.</p>
+          <p className="text-sm text-silver-300">Follow players from their page, or from the suggestions below. Their rounds show in your Feed.</p>
         ) : (
           <ul className="divide-y divide-white/10">
             {f.following.map((p) => (
               <li key={p.playerId} className="flex min-h-[60px] items-center gap-3 py-2">
                 <Avatar playerId={p.playerId} name={p.name} photoVersion={p.photoVersion} size={36} />
-                <Link href={`/standings/${p.playerId}`} className="min-w-0 flex-1">
+                <Link href={`/players/${p.playerId}`} className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-white">{p.name}</span>
                   <span className="block truncate text-xs text-silver-400">
                     {p.position != null ? `${formatPos(p.position, p.tied)} · ${formatPoints(p.points ?? 0)} pts` : 'No points yet'}
@@ -88,7 +98,7 @@ export default async function MePage() {
             ))}
           </ul>
         )}
-      </section>}
+      </section>
 
       {f.suggestions.length > 0 && (
         <section aria-labelledby="may-know" className="space-y-2">
@@ -97,7 +107,7 @@ export default async function MePage() {
             {f.suggestions.map((p) => (
               <li key={p.playerId} className="flex min-h-[60px] items-center gap-3 py-2">
                 <Avatar playerId={p.playerId} name={p.name} photoVersion={p.photoVersion} size={36} />
-                <Link href={`/standings/${p.playerId}`} className="min-w-0 flex-1">
+                <Link href={`/players/${p.playerId}`} className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-white">{p.name}</span>
                   <span className="block truncate text-xs text-silver-400">{p.reasons.join(' · ')}</span>
                 </Link>

@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0064 open sign-up**. Waiting: 0065 clubs.
+- Migrations: applied on live through **0064 open sign-up**. Waiting: 0065 clubs, 0066 feed.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -23,7 +23,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   (lib/clubs.ts isClubAdmin). Merging players skips a club row the kept player already has. Pages /clubs,
   /clubs/[id], /clubs/[id]/players/[playerId] (admins only: League handicap card, components/LeagueHandicapCard).
   Actions in actions/clubs.ts; ActionButton runs a bound server action. e2e: clubs.spec.ts; pgTAP clubs.test.sql.
-- **Next step:** Batch 7 step 2, friends and a feed. Ask first (see the roadmap line).
+- Batch 7 step 2 Feed done (migration **0066_feed.sql**, waiting for Builder). feed_likes / feed_comments keyed by
+  item "<playerId>|tour:<groupId>" or "|everyday:<roundId>" (lib/feed.ts, tested); lib/feedServer.ts loadFeed reuses
+  handicapRounds per person (max 40 people, 30 items). Pages /feed, /players/[id], /players/[id]/follows. e2e
+  feed.spec.ts. Test emails made by new specs start with "z" so older specs that take "first players by email" still
+  get player01…; stats.spec and league-handicap.spec share player09 and clash when run back to back (pass alone).
+- **Next step:** Batch 7 step 3, app styles (answers in the roadmap). Ask first: which pages first, and the colours.
 - Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).
 - Not built yet: front/back of the green (needs green outlines), yardage per tee, players adding courses.

@@ -1,0 +1,33 @@
+import Link from 'next/link';
+import { requireUser } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { feedPeople, loadFeed } from '@/lib/feedServer';
+import FeedCard from '@/components/FeedCard';
+
+export const dynamic = 'force-dynamic';
+
+/** The feed: finished rounds from me and the people I follow, newest first. */
+export default async function FeedPage() {
+  const { player } = await requireUser();
+  const admin = createAdminClient();
+  const people = await feedPeople(admin, player.id);
+  const items = await loadFeed(admin, player.id, people);
+  return (
+    <div className="space-y-4">
+      <div>
+        <p className="eyebrow text-gold-400">Rounds from you and the people you follow</p>
+        <h1 className="display text-4xl">Feed</h1>
+      </div>
+      {people.length === 1 && (
+        <p className="card-dark p-4 text-silver-300">
+          You’re not following anyone yet. Find people on <Link href="/me" className="font-semibold text-gold-400 underline">Me</Link> (people you may know), your clubs, or anyone’s page.
+        </p>
+      )}
+      {items.length === 0 ? (
+        <p className="text-silver-300">No finished rounds yet. Finished tour and everyday rounds show up here.</p>
+      ) : (
+        items.map((it) => <FeedCard key={it.key} item={it} viewerId={player.id} canModerate={player.is_commissioner} />)
+      )}
+    </div>
+  );
+}

@@ -16,6 +16,7 @@ const BASE_TABS: { href: string; label: string; icon: IconName }[] = [
 
 /** Someone not on the tour roster (signed up on their own): their rounds, stats and profile. */
 const OWN_TABS: { href: string; label: string; icon: IconName }[] = [
+  { href: '/feed', label: 'Feed', icon: 'home' },
   { href: '/rounds', label: 'Rounds', icon: 'events' },
   { href: '/stats', label: 'Stats', icon: 'standings' },
   { href: '/clubs', label: 'Clubs', icon: 'clubs' },
