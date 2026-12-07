@@ -45,6 +45,10 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   casual_rounds.practice (setPractice; handicapRounds leaves practice out unless { practice: true }, which playerStats
   passes), /rounds/[id]/card WholeCard, StartRoundForm practice + whole card. e2e score-entry.spec.ts.
 - **Next step:** Batch 7 step 7, Hole map. Ask its questions first.
+- Hole map imagery (Stephen, 2026-12-06): use **USGS NAIP only** for now. Good follow-up, not now: add an Esri World
+  Imagery switch if a course looks blurry or out of date on USGS. Builder would make the free ArcGIS Location Platform
+  account and put a referrer-restricted key in Vercel env only (never in code or chat). Esri tiles may not be stored and
+  stop at z19 at Goose Pond. See "Batch 7 findings" item 2.
 - Name: lib/brand.ts (APP_NAME, splitGolf), lib/brandServer.ts (tourName, clubNameFor), RememberClub cookie hgt_club, renameTour action; e2e brand.spec.ts.
 - Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).
