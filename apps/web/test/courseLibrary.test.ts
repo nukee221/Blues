@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, sameCourse } from '@/lib/courseLibrary';
+import { bothNames, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, sameCourse, searchName } from '@/lib/courseLibrary';
+import { PANAMA } from '@/data/courseLibrary/panama';
+import { GEORGIA } from '@/data/courseLibrary/georgia';
 import { ALABAMA } from '@/data/courseLibrary/alabama';
 import { LIBRARY } from '@/data/courseLibrary';
 
@@ -18,11 +20,32 @@ describe('course library', () => {
     expect(dueParts(LIBRARY, '2026-12-15').map((p) => p.part)).toEqual([1, 2]);
   });
 
-  it('the hand-made list has no name twice in a part', () => {
-    for (const p of ALABAMA.parts) {
+  it('then Panama (one week, Jan 25), then Georgia (7 parts from Feb 1)', () => {
+    expect(LIBRARY.map((l) => l.name)).toEqual(['Alabama', 'Panama', 'Georgia']);
+    expect(PANAMA.parts.length).toBe(1);
+    expect(partStartsOn(PANAMA, 1)).toBe('2027-01-25');
+    expect(GEORGIA.parts.length).toBe(7);
+    expect(partStartsOn(GEORGIA, 1)).toBe('2027-02-01');
+    expect(partStartsOn(GEORGIA, 7)).toBe('2027-03-15');
+    expect(dueParts(LIBRARY, '2027-01-25').map((p) => `${p.state}${p.part}`)).toEqual(['AL1', 'AL2', 'AL3', 'AL4', 'AL5', 'AL6', 'AL7', 'PA1']);
+    expect(osmQuery('PA')).toContain('area["ISO3166-1"="PA"][admin_level=2]');
+  });
+
+  it('Panama keeps both names; searches use the Spanish one without accents', () => {
+    expect(searchName('Club de Golf de Panamá (Panama Golf Club)')).toBe('Club de Golf de Panama');
+    expect(searchName('Hampton Cove – Highlands')).toBe('Hampton Cove');
+    expect(bothNames('Club de Golf de Panamá (Panama Golf Club)')).toBe(true);
+    expect(bothNames('Hampton Cove – Highlands')).toBe(false);
+    expect(sameCourse('Club de Golf de Panamá (Panama Golf Club)', 'Club De Golf De Panama Panama Golf Course')).toBe(true);
+    expect(sameCourse('Tucán Country Club (Tucan Golf Club)', 'Tucan Country Club')).toBe(true);
+  });
+
+  it('the hand-made lists have no name twice in a part', () => {
+    for (const p of LIBRARY.flatMap((l) => l.parts)) {
       const names = p.list.map((l) => l.name.toLowerCase());
       expect(new Set(names).size).toBe(names.length);
       expect(p.list.length).toBeGreaterThan(10);
+      expect(p.list.every((l) => !l.name.includes('?'))).toBe(true);
     }
   });
 

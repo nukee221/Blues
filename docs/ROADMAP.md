@@ -326,7 +326,11 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
   courses (public, private, military, resort); added straight into the app; a closed course is hidden from Start a round,
   past rounds kept; runs on its own each week (the 15-minute scheduler, 20 lookups a day, about 10 courses a day, on the
   free plan; Builder can upgrade the plan if a part takes longer than a week). Next states need their hand-made list in
-  src/data/courseLibrary before their first week (Panama: GolfCourseAPI may not cover it; check first).
+  src/data/courseLibrary before their first week.
+  Panama (Stephen, 2026-12-07): one week, Jan 25 (right after Alabama); both names kept, Spanish with English in
+  brackets, e.g. "Club de Golf de Panamá (Panama Golf Club)". GolfCourseAPI has Panama (by country; province numbers
+  as states, so the app shows "Panama"). Georgia's list is written: 7 parts, Feb 1 to Mar 15. Next list to write:
+  Missouri (starts Mar 22), then South Carolina.
 - [x] 8. Course finder (nearest, 18/front/back, recommended tee, history at the course). Done (0079_course_finder.sql):
   on Start a round. Starred courses first, then nearest (📍 once; remembered), filter by name, "Search all US courses"
   (GolfCourseAPI) and Add for everyone (tees with rating, slope, par, stroke index, yards, location; a same-name course

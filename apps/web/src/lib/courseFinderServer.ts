@@ -105,11 +105,11 @@ export type SaveResult = { kind: 'added'; id: string; tees: number } | { kind: '
 
 /**
  * Put a GolfCourseAPI course in the app for everyone: its tees with rating, slope, par, stroke index and yards, and its
- * location. Already here (same GolfCourseAPI id, or the same name added by hand): link it instead of adding it twice.
+ * location (named asName when given: the library's Spanish and English name). Already here (same GolfCourseAPI id, or the same name added by hand): link it instead of adding it twice.
  * Tees with incomplete scorecards are left out; with none left, nothing is added.
  */
-export async function saveLookupCourse(admin: Admin, c: LookupCourse, addedBy: string | null): Promise<SaveResult> {
-  const name = nameOf(c.clubName, c.courseName);
+export async function saveLookupCourse(admin: Admin, c: LookupCourse, addedBy: string | null, asName?: string): Promise<SaveResult> {
+  const name = asName ?? nameOf(c.clubName, c.courseName);
   const { data: have } = await admin.from('courses').select('id').eq('gcapi_id', c.id).maybeSingle();
   if (have) return { kind: 'linked', id: have.id as string };
   const { data: same } = await admin.from('courses').select('id').is('gcapi_id', null).ilike('name', name).limit(1).maybeSingle();

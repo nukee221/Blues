@@ -6,11 +6,17 @@ import { milesBetween, nameMatch } from '@/lib/courseFinder';
  */
 
 export type Access = 'public' | 'private' | 'military' | 'resort' | 'unknown';
-/** One course on the hand-made list (from public course directories). */
+/** One course on the hand-made list (from public course directories). Spanish names carry the English one: "Club de Golf de Panamá (Panama Golf Club)". */
 export type ListCourse = { name: string; city: string; access?: Access; closed?: boolean };
+
+/** What to search the course database for: the club (before " – "), without the English name in brackets or accents. */
+export const searchName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, ' ').split(/\s[–—-]\s/)[0]!.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+/** A name that carries both languages keeps them in the app. */
+export const bothNames = (name: string) => /\([^)]+\)/.test(name);
 export type Place = { lat: number; lon: number };
 export type Part = { state: string; part: number; name: string; centers: Place[]; list: ListCourse[] };
-export type StateLibrary = { state: string; name: string; osmArea: string; startsOn: string; parts: Part[] };
+/** A US state, or a country (country set: the course database lists it by country, with provinces as states). */
+export type StateLibrary = { state: string; name: string; country?: string; osmArea: string; startsOn: string; parts: Part[] };
 export type OsmCourse = { osmId: string; name: string; lat: number; lon: number; access: Access };
 export type LibraryEntry = { state: string; part: number; name: string; city: string | null; lat: number | null; lon: number | null; source: 'osm' | 'list' | 'both'; access: Access; listClosed: boolean };
 
@@ -31,7 +37,7 @@ export function dueParts(libs: StateLibrary[], today: string): Part[] {
 
 /** The Overpass query for every golf course in a state (ways and relations, with their centre). */
 export const osmQuery = (area: string) =>
-  `[out:json][timeout:90];area["ISO3166-2"="${area}"][admin_level=4]->.a;(way["leisure"="golf_course"](area.a);relation["leisure"="golf_course"](area.a););out center tags;`;
+  `[out:json][timeout:90];${area.includes('-') ? `area["ISO3166-2"="${area}"][admin_level=4]` : `area["ISO3166-1"="${area}"][admin_level=2]`}->.a;(way["leisure"="golf_course"](area.a);relation["leisure"="golf_course"](area.a););out center tags;`;
 
 /** Not a course to play 18 or 9 on. */
 const NOT_A_COURSE = /\b(driving range|range|disc|frisbee|foot ?golf|putt|mini|miniature|practice|top ?golf|par 3 range)\b/i;

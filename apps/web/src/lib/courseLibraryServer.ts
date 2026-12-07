@@ -7,7 +7,7 @@ import { ACT } from '@/lib/actionCodes';
 import { getCourse, searchCourses } from '@/lib/golfCourseApi';
 import { bestMatch, milesBetween } from '@/lib/courseFinder';
 import { saveLookupCourse } from '@/lib/courseFinderServer';
-import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, sameCourse, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
+import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, bothNames, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
 import { LIBRARY } from '@/data/courseLibrary';
 
 type Admin = SupabaseClient;
@@ -71,10 +71,11 @@ async function checkOne(admin: Admin, r: Row): Promise<{ status: string; calls: 
     if (here && r.source === 'list' && !here.closed_at) await admin.from('courses').update({ closed_at: new Date().toISOString() }).eq('id', here.id);
     return { status: 'closed', calls: 0, course_id: here?.id ?? null, note: here && r.source !== 'list' ? 'Reported closed, but still on the map: left open' : null };
   }
-  const stateName = LIBRARY.find((l) => l.state === r.state)?.name.toLowerCase();
+  const lib = LIBRARY.find((l) => l.state === r.state);
   // Search by the club (before " – "): the course database lists each of a club's courses under it.
-  const query = r.name.split(/\s[–—-]\s/)[0]!.trim();
-  const found = (await searchCourses(query)).filter((f) => f.state.toUpperCase() === r.state || f.state.toLowerCase() === stateName);
+  const found = (await searchCourses(searchName(r.name))).filter((f) => lib?.country
+    ? f.country.toLowerCase() === lib.country.toLowerCase()
+    : f.state.toUpperCase() === r.state || f.state.toLowerCase() === lib?.name.toLowerCase());
   const near = r.lat != null && r.lon != null ? { lat: Number(r.lat), lon: Number(r.lon) } : null;
   const hit = bestMatch(r.name, found, near) ?? (found.length === 1 && sameCourse(r.name, `${found[0]!.clubName} ${found[0]!.courseName}`) ? found[0]! : null);
   if (!hit) return { status: 'no_match', calls: 1 };
@@ -88,7 +89,7 @@ async function checkOne(admin: Admin, r: Row): Promise<{ status: string; calls: 
     await admin.from('courses').update({ gcapi_id: hit.id, city: hit.city || null, state: hit.state || null, address: hit.address || null }).eq('id', hand.id);
     return { status: 'linked', calls: 1, course_id: hand.id, gcapi_id: hit.id };
   }
-  const saved = await saveLookupCourse(admin, await getCourse(hit.id), null);
+  const saved = await saveLookupCourse(admin, await getCourse(hit.id), null, bothNames(r.name) ? r.name : undefined);
   if (saved.kind === 'incomplete') return { status: 'incomplete', calls: 2, gcapi_id: hit.id, note: 'No tee with a full 18-hole scorecard (rating, slope, par and stroke index)' };
   return { status: saved.kind, calls: 2, course_id: saved.id, gcapi_id: hit.id };
 }
@@ -152,9 +153,12 @@ export async function libraryOverview(admin: Admin): Promise<{ ready: boolean; p
     const at = { lat: Number(c.lat), lon: Number(c.lon) };
     for (const lib of LIBRARY) {
       const p = partFor(lib.parts, at);
-      const inState = c.state ? c.state.toUpperCase() === lib.state : Math.min(...p.centers.map((x) => milesBetween(x, at))) < 40;
+      const names = [lib.state, lib.name, lib.country].filter(Boolean).map((n) => n!.toUpperCase());
+      const inState = c.state ? names.includes(c.state.toUpperCase()) : Math.min(...p.centers.map((x) => milesBetween(x, at))) < 40;
+      if (!inState) continue;
       const view = parts.find((v) => v.state === lib.state && v.part === p.part)!;
-      if (inState && view.started && !view.counts.queued) unconfirmed.push({ id: c.id, name: c.name, city: c.city });
+      if (view.started && !view.counts.queued) unconfirmed.push({ id: c.id, name: c.name, city: c.city });
+      break;
     }
   }
   return { ready: true, parts, rows, closed: courses.filter((c) => c.closed_at).map((c) => ({ id: c.id, name: c.name })), unconfirmed };

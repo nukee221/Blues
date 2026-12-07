@@ -101,7 +101,7 @@ export function sortCourses<T extends FinderCourse>(list: T[], me: LatLon | null
 }
 
 const STOP = new Set(['golf', 'course', 'club', 'country', 'cc', 'gc', 'the', 'at', 'of', 'and', 'resort', 'links', '&']);
-const words = (s: string) => new Set(s.toLowerCase().replace(/[–—-]/g, ' ').replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter((w) => w && !STOP.has(w)));
+const words = (s: string) => new Set(s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[–—-]/g, ' ').replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter((w) => w && !STOP.has(w)));
 
 /** How well a lookup result's names match our course name: shared words over our words (0 to 1). */
 export function nameMatch(ours: string, club: string, course: string): number {

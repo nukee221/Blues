@@ -12,7 +12,7 @@ import { ACT } from '@/lib/actionCodes';
 const BASE = 'https://api.golfcourseapi.com';
 const TIMEOUT_MS = 10_000;
 
-export type LookupCourseSummary = { id: string; clubName: string; courseName: string; city: string; state: string; address: string; lat: number | null; lon: number | null };
+export type LookupCourseSummary = { id: string; clubName: string; courseName: string; city: string; state: string; country: string; address: string; lat: number | null; lon: number | null };
 
 export type LookupTee = {
   /** Stable key within one course: `<gender>:<tee_name>`. */
@@ -39,7 +39,7 @@ const searchSchema = z.object({
       id: z.union([z.string(), z.number()]).transform(String),
       club_name: str,
       course_name: str,
-      location: z.object({ city: str, state: str, address: str, latitude: num, longitude: num }).partial().nullish(),
+      location: z.object({ city: str, state: str, country: str, address: str, latitude: num, longitude: num }).partial().nullish(),
     }),
   ),
 });
@@ -58,7 +58,7 @@ const courseSchemaApi = z.object({
     id: z.union([z.string(), z.number()]).transform(String),
     club_name: str,
     course_name: str,
-    location: z.object({ city: str, state: str, address: str, latitude: num, longitude: num }).partial().nullish(),
+    location: z.object({ city: str, state: str, country: str, address: str, latitude: num, longitude: num }).partial().nullish(),
     tees: z.object({ male: z.array(apiTee).nullish(), female: z.array(apiTee).nullish() }).nullish(),
   }),
 });
@@ -148,6 +148,7 @@ export async function searchCourses(query: string): Promise<LookupCourseSummary[
     courseName: c.course_name ?? '',
     city: c.location?.city ?? '',
     state: c.location?.state ?? '',
+    country: c.location?.country ?? '',
     address: c.location?.address ?? '',
     lat: c.location?.latitude ?? null,
     lon: c.location?.longitude ?? null,
@@ -161,7 +162,8 @@ export async function getCourse(id: string): Promise<LookupCourse> {
     clubName: c.club_name ?? '',
     courseName: c.course_name ?? '',
     city: c.location?.city ?? '',
-    state: c.location?.state ?? '',
+    // Outside the US the database's "state" is a province number: show the country instead.
+    state: c.location?.country && !/^united states/i.test(c.location.country) ? c.location.country : c.location?.state ?? '',
     address: c.location?.address ?? '',
     lat: c.location?.latitude ?? null,
     lon: c.location?.longitude ?? null,

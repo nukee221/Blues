@@ -74,6 +74,10 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   added), cron/reminders runs it (COURSE_LIBRARY_OFF=1 turns it off; e2e sets it plus OSM_FAKE=1),
   /admin/courses/library (Run now, Still open?, Closed/Reopen), finder hides courses.closed_at. saveLookupCourse is
   shared with "Add for everyone". e2e course-library.spec.ts. Overpass can't be reached from the dev sandbox; on Vercel it can.
+  Panama (one part, country 'Panama', osmArea 'PA') and Georgia (7 parts) added to src/data/courseLibrary/index.ts.
+  searchName strips accents, the English name in brackets and " – course"; bothNames keeps the list's two-language
+  name as the course name. Lookup summaries/courses carry the country; outside the US, courses.state is the country.
+  Next list: Missouri, starting 2027-03-22.
 - **Next step:** Batch 7 is done. Ask Stephen what is next (course library batches, the saved motion plan, or the
   full-run e2e order fix). Also talk through the course library
   (ROADMAP, after step 7): state-by-state weekly batches starting with Alabama, Panama, Georgia, Missouri, South Carolina.
