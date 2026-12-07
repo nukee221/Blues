@@ -6,7 +6,7 @@ import { chooseCourse } from './support/course';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
 
 test('full stats on the card: putt lengths, misses, penalty types, bunkers; Simple hides them and is remembered', async ({ browser }) => {

@@ -26,7 +26,7 @@ test('handicap override: the commissioner sets a player’s index for one event,
   const { data: row } = await admin.from('handicap_overrides').select('handicap_index, reason').eq('event_id', ev!.id).eq('player_id', target.id).single();
   expect([Number(row!.handicap_index), row!.reason]).toEqual([14.2, 'Revision not posted yet']);
   if (process.env.SHOT_DIR) {
-    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await box.scrollIntoViewIfNeeded();
     await box.screenshot({ path: `${process.env.SHOT_DIR}/handicap-override.png` });
   }

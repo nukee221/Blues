@@ -32,7 +32,7 @@ test('points by hole: tapping a name on a Stableford board opens the 1–9 / OUT
   await expect(grid.getByLabel('Hole 13: not played')).toBeVisible();
   await expect(grid).toContainText('OUT');
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/hole-points.png`, fullPage: true });
   }
   await page.getByRole('button', { name: `${players![0]!.name}: hide points by hole` }).click();

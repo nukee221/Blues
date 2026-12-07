@@ -35,7 +35,7 @@ test('team match play: draw the bracket from the teams, enter a result; players 
   await expect(page.getByText(`${players![2]!.name} & ${players![5]!.name}`).first()).toBeVisible(); // twice when the random draw lets this team win R1M1
   if (process.env.SHOT_DIR) {
     for (const [p, name] of [[boss, 'team-match-admin'], [page, 'team-match-bracket']] as const) {
-      await p.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await p.addStyleTag({ content: '.app-dock { position: static !important; }' });
       await p.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true });
     }
   }
@@ -79,7 +79,7 @@ test('team best-ball match card: a team member starts it; the card shows the liv
   const team1 = pairs[0]!.map((p) => last(p.name)).join('/');
   await expect(page.getByText(`${team1} 1 UP thru 2`)).toBeVisible();
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/team-match-card.png`, fullPage: true });
   }
   await page.goto(`/events/${ev!.id}/bracket`);
@@ -105,7 +105,7 @@ test('scramble: team handicap setting; the match card has one row per team', asy
   await expect(boss.getByLabel('Lower handicap %')).toHaveValue('35');
   await expect(boss.getByLabel('Higher handicap %')).toHaveValue('15');
   if (process.env.SHOT_DIR) {
-    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await boss.getByLabel('Team format').scrollIntoViewIfNeeded();
     await boss.screenshot({ path: `${process.env.SHOT_DIR}/scramble-setting.png` });
   }
@@ -127,7 +127,7 @@ test('scramble: team handicap setting; the match card has one row per team', asy
   await expect(page.getByText(team2, { exact: true })).toBeVisible();
   await expect(page.getByText(`${pairs[0]![0]!.name} & ${pairs[0]![1]!.name} · team score`)).toBeVisible();
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/scramble-card.png`, fullPage: true });
   }
 });

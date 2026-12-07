@@ -6,7 +6,7 @@ import { freshPlayer, removePlayer } from './support/players';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 
 test('stats: tap putts and fairway on the everyday card, then My stats', async ({ browser }) => {
   const { data: tee } = await admin.from('tees').select('id, holes(number, par)').eq('name', 'Blue').eq('rating', 71.8).limit(1).single();

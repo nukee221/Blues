@@ -32,7 +32,7 @@ test('TV link: the commissioner makes it, it opens with no sign-in, a new link t
   await expect(url).toContainText('/tv/');
   const first = (await url.innerText()).trim();
   if (shots) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await url.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${shots}/tv-admin.png` });
   }

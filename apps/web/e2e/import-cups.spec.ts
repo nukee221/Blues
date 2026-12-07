@@ -5,7 +5,7 @@ import { phoneAs } from './support/auth';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 
 test('a past Hackers Cup from the score sheet, and an imported match play event: results on the event page', async ({ browser }) => {
   const { data: season } = await admin.from('seasons').insert({ year: 2092 }).select('id').single();

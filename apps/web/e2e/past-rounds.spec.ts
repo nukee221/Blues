@@ -26,7 +26,7 @@ test('past seasons: pick the year on Events; on a past leaderboard tap a player 
     await expect(p.getByRole('heading', { name: /The 2026 Events/ })).toBeVisible();
     await expect(p.getByText(/^Played (in 2026|this season)$/)).toBeVisible();
     if (shots) {
-      await p.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await p.addStyleTag({ content: '.app-dock { position: static !important; }' });
       await p.screenshot({ path: `${shots}/events-season.png` });
     }
     await p.getByRole('link', { name: /Masters 2026 Replay/ }).click();
@@ -36,7 +36,7 @@ test('past seasons: pick the year on Events; on a past leaderboard tap a player 
     await expect(card.getByLabel(`Hole 1: ${pars[0]!.par + 1}, par ${pars[0]!.par}`)).toBeVisible();
     await expect(p.getByText(`Played with ${ps![0]!.name}, ${ps![2]!.name}`)).toBeVisible();
     if (shots) {
-      await p.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await p.addStyleTag({ content: '.app-dock { position: static !important; }' });
       await card.scrollIntoViewIfNeeded();
       await p.screenshot({ path: `${shots}/past-scorecard.png` });
     }

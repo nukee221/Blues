@@ -103,7 +103,10 @@
 /* The top bar and tab bar: see-through, with a thin grey line, like iOS. */
 [data-theme='apple'] .app-header, [data-theme='apple'] .app-tabbar { border-color: rgb(var(--ink) / 0.15); border-width: 0; }
 [data-theme='apple'] .app-header { border-bottom-width: 0.5px; }
-[data-theme='apple'] .app-tabbar { border-top-width: 0.5px; }
+[data-theme='apple'] .app-tabbar { border-width: 0.5px; box-shadow: 0 4px 20px rgb(0 0 0 / 0.12); }
+[data-theme='apple'] .app-tabbar .tab-on { background-color: rgb(var(--gold-400) / 0.12); }
+[data-theme='apple'] .play-button { text-transform: none; letter-spacing: 0; font-weight: 600; border-width: 0; --tw-ring-color: rgb(var(--navy-950) / 0); box-shadow: 0 4px 16px rgb(0 122 255 / 0.35); }
+[data-theme='apple'] .side-menu { font-family: inherit; }
 [data-theme='apple'] .app-tabbar .tab { text-transform: none; letter-spacing: 0; font-size: 10px; font-weight: 500; border-top-color: transparent; margin-top: 0; }
 
 /* The light cards (screens not yet restyled) stay light at night, form boxes included. */

@@ -6,7 +6,7 @@ import { chooseCourse } from './support/course';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 const PARS = [4, 5, 3, 4, 4, 4, 5, 3, 4, 5, 4, 4, 3, 4, 5, 3, 4, 4];
 
 test('everyday round: start at Goose Pond with a tour player and a guest, score 9 with GPS, finish', async ({ browser }) => {

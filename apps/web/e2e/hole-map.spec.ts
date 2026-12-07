@@ -156,7 +156,7 @@ test('admin course map: front and back buttons and the outline count', async ({ 
   await p.goto(`/admin/courses/${lake!.id}/map`);
   await expect(p.getByRole('region', { name: 'Outlines' })).toContainText(/\d+ greens, \d+ bunkers and \d+ water outlines/);
   await expect(p.getByRole('button', { name: 'Front' })).toBeVisible();
-  await p.getByRole('button', { name: 'Back' }).click();
+  await p.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(p.getByText(/back edge of the green/)).toBeVisible();
   await expect(p.getByRole('button', { name: 'Update outlines from OpenStreetMap' })).toBeVisible();
 });

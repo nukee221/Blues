@@ -6,7 +6,7 @@ import { recommendTee, type FinderTee } from '../src/lib/courseFinder';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 const PARS = [4, 5, 3, 4, 4, 4, 5, 3, 4, 5, 4, 4, 3, 4, 5, 3, 4, 4];
 const TEES = [['Black', 394, 73.1, 131], ['Blue', 375, 71.6, 125], ['White', 351, 69.6, 122], ['Gold', 300, 66.1, 113]] as const;
 

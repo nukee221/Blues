@@ -25,7 +25,7 @@ test('field limit: a full event puts the next sign-up on the waitlist; a withdra
   await expect(page.getByText('You’re #1 on the waitlist')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Leave the waitlist' })).toBeVisible();
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/waitlist-player.png`, fullPage: true });
   }
 

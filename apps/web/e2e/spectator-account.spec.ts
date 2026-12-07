@@ -5,7 +5,7 @@ import { anonymousPhone, phoneAs } from './support/auth';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 
 test('spectator account: sign up, sign in by link, stars saved to the account, no player pages, commissioner can remove', async ({ browser }) => {
   await admin.from('site_settings').update({ public_watch: true }).eq('id', 1);

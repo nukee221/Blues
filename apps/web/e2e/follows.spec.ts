@@ -31,7 +31,7 @@ test('following: people you may know (group mates first), follow one, see them o
   await expect(following).toContainText(mate.name);
   await expect(following).toContainText('next: '); // the earliest upcoming event they are signed up for (other checks may add earlier ones)
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await following.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${process.env.SHOT_DIR}/follows.png`, fullPage: true });
   }
@@ -64,7 +64,7 @@ test('leaderboard: followed players are pinned in a Following strip and starred'
   await expect(strip).toContainText('+2');
   await expect(page.locator('tbody tr').filter({ hasText: friend.name }).getByLabel('Following')).toBeVisible();
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/following-strip.png`, fullPage: true });
   }
 });

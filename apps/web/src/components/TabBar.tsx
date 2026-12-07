@@ -4,27 +4,14 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { chatHasNew } from '@/actions/chat';
-import { Icon, type IconName } from '@/components/Icons';
+import { Icon } from '@/components/Icons';
+import { tabsFor } from '@/lib/nav';
 
-const BASE_TABS: { href: string; label: string; icon: IconName }[] = [
-  { href: '/events', label: 'Events', icon: 'events' },
-  { href: '/standings', label: 'Standings', icon: 'standings' },
-  { href: '/c', label: 'Code', icon: 'code' },
-  { href: '/chat', label: 'Chat', icon: 'chat' },
-  { href: '/me', label: 'Me', icon: 'me' },
-];
-
-/** Someone not on the tour roster (signed up on their own): their rounds, stats and profile. */
-const OWN_TABS: { href: string; label: string; icon: IconName }[] = [
-  { href: '/feed', label: 'Feed', icon: 'home' },
-  { href: '/rounds', label: 'Rounds', icon: 'events' },
-  { href: '/stats', label: 'Stats', icon: 'standings' },
-  { href: '/clubs', label: 'Clubs', icon: 'clubs' },
-  { href: '/me', label: 'Me', icon: 'me' },
-];
-
-/** Bottom tabs: an icon with a short label under it, equal widths, clear of the phone's home bar. */
-export function TabBar({ isCommissioner, onTour = true }: { isCommissioner: boolean; onTour?: boolean }) {
+/**
+ * Bottom tabs: a floating rounded bar, the current tab in a soft bubble, and a round Play button beside it that starts
+ * a round from any page. Clear of the phone's home bar. Admin is in the side menu.
+ */
+export function TabBar({ onTour = true }: { onTour?: boolean }) {
   const pathname = usePathname();
   // The chat dot: anything new from someone else since the player last opened the chat (checked every minute).
   const [chatNew, setChatNew] = useState(false);
@@ -41,34 +28,45 @@ export function TabBar({ isCommissioner, onTour = true }: { isCommissioner: bool
       clearInterval(t);
     };
   }, [pathname, onTour]);
-  const tabs = !onTour ? OWN_TABS : isCommissioner ? [...BASE_TABS, { href: '/admin', label: 'Admin', icon: 'admin' as IconName }] : BASE_TABS;
+  const tabs = tabsFor(onTour);
+  const playing = pathname === '/rounds/new';
   return (
-    <nav
-      aria-label="Primary"
-      className="app-tabbar fixed inset-x-0 bottom-0 z-10 border-t-2 border-gold-400/70 bg-navy-950/95 backdrop-blur pb-[env(safe-area-inset-bottom)]"
-    >
-      <ul className="mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-        {tabs.map((t) => {
-          const active = pathname === t.href || pathname.startsWith(`${t.href}/`);
-          return (
-            <li key={t.href}>
-              <Link
-                href={t.href}
-                aria-current={active ? 'page' : undefined}
-                className={`tab flex min-h-[56px] flex-col items-center justify-center gap-0.5 border-t-2 font-label text-[11px] font-semibold uppercase tracking-widest ${
-                  active ? '-mt-0.5 border-gold-400 text-gold-400' : 'border-transparent text-silver-300'
-                }`}
-              >
-                <span className="relative">
-                  <Icon name={t.icon} />
-                  {t.href === '/chat' && chatNew && <span data-testid="chat-dot" aria-label="New messages" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brandred-500 ring-2 ring-navy-950" />}
-                </span>
-                {t.label}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+    <div className="app-dock pointer-events-none fixed inset-x-0 bottom-0 z-10 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <div className="mx-auto flex max-w-xl items-center gap-2 px-3">
+        <nav aria-label="Primary" className="app-tabbar pointer-events-auto flex-1 rounded-full border border-white/15 bg-navy-900/85 p-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md">
+          <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+            {tabs.map((t) => {
+              const active = pathname === t.href || pathname.startsWith(`${t.href}/`);
+              return (
+                <li key={t.href}>
+                  <Link
+                    href={t.href}
+                    aria-current={active ? 'page' : undefined}
+                    className={`tab flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-full font-label text-[10px] font-semibold uppercase tracking-wide ${
+                      active ? 'tab-on bg-gold-400/15 text-gold-400' : 'text-silver-300'
+                    }`}
+                  >
+                    <span className="relative">
+                      <Icon name={t.icon} />
+                      {t.href === '/chat' && chatNew && <span data-testid="chat-dot" aria-label="New messages" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brandred-500 ring-2 ring-navy-900" />}
+                    </span>
+                    {t.label}
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <Link
+          href="/rounds/new"
+          aria-label="Play"
+          aria-current={playing ? 'page' : undefined}
+          className="play-button pointer-events-auto flex h-[62px] w-[62px] shrink-0 flex-col items-center justify-center rounded-full border-2 border-white/25 bg-gold-400 font-label text-[11px] font-bold uppercase tracking-wide text-navy-950 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-4 ring-navy-950/60"
+        >
+          <Icon name="play" className="h-6 w-6" />
+          Play
+        </Link>
+      </div>
+    </div>
   );
 }

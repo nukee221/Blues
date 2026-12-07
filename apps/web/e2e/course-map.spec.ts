@@ -5,7 +5,7 @@ import { phoneAs } from './support/auth';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 
 test('course map: Goose Pond Lake loaded with elevations; a new course placed by tapping', async ({ browser }) => {
   const c = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
@@ -39,7 +39,7 @@ test('course map: Goose Pond Lake loaded with elevations; a new course placed by
   await c.goto(`/admin/courses/${course!.id}/map`);
   await expect(c.getByRole('heading', { name: 'Find the course' })).toBeVisible();
   await c.getByLabel('Latitude, longitude').fill('34.7304, -86.5861');
-  await c.getByRole('button', { name: 'Go' }).click();
+  await c.getByRole('button', { name: 'Go', exact: true }).click();
   const map = c.getByLabel('Course map');
   await expect(map.locator('.leaflet-container, .leaflet-pane').first()).toBeAttached();
   await expect(c.getByText('Tap the map to place hole 1’s tee')).toBeVisible();

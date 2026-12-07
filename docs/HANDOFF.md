@@ -60,6 +60,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   LocateCoursesButton on Admin › Courses. GOLFCOURSE_FAKE=1 (e2e) answers from test/fixtures; COURSE_LOCATE_OFF=1
   turns off the background lookup. e2e course-finder.spec.ts (+ support/course.ts chooseCourse). After 0079 is live,
   Builder: press "Look up locations and yards" once (uses up to 16 of the day's 35 GolfCourseAPI calls).
+- Getting around (2026-12-07): lib/nav.ts has the tabs (TOUR_TABS/OWN_TABS), isMainPage, pageAbove (the page list
+  there must gain any new page with no page one level up) and visit (the back stack, kept in sessionStorage
+  hgt_visits). components/TabBar.tsx (floating bar in .app-dock, Play link to /rounds/new), SideMenu.tsx (portalled
+  to body: the header's blur would trap a fixed panel, and the closed panel must not widen the page),
+  BackButton.tsx. Full-page screenshots unpin the bar with `.app-dock { position: static !important; }`.
+  e2e navigation.spec.ts.
 - Apple style (2026-12-07, 0083 adds 'apple' to players.app_style): globals.css [data-theme='apple'] plus a
   prefers-color-scheme dark block, so it follows the phone. Tailwind `white` is now `--ink` (black text in Apple
   light, white elsewhere); solid white backgrounds use `bg-paper`. Hooks: header .app-header, nav .app-tabbar/.tab,

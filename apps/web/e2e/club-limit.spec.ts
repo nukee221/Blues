@@ -17,7 +17,7 @@ test('4-club: set on the event form; the rule shows on the event page, tee sheet
   await boss.goto(`/admin/events/${ev!.id}`);
   await boss.getByLabel('Club limit').selectOption('4');
   if (process.env.SHOT_DIR) {
-    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await boss.getByLabel('Club limit').scrollIntoViewIfNeeded();
     await boss.screenshot({ path: `${process.env.SHOT_DIR}/club-limit-setting.png` });
   }

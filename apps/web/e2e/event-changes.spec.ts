@@ -5,7 +5,7 @@ import { phoneAs } from './support/auth';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 
 test('changes & weather: move tee times up, postpone a round, post a notice; players see it on the event page', async ({ browser }) => {
   const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();

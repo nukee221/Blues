@@ -6,7 +6,7 @@ import { freshPlayer, removePlayer } from './support/players';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 
 test('app style: each person picks retro, classic, dark or Apple; it sticks and is only theirs', async ({ browser }) => {
   const email = `zstyle${Date.now()}@example.test`;

@@ -32,7 +32,7 @@ test('pods: draw the pods, enter results; players see standings and matches', as
   await podA.getByRole('button', { name: 'Save' }).nth(1).click();
   await expect(boss.getByRole('status')).toHaveText('Result saved');
   if (process.env.SHOT_DIR) {
-    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await boss.screenshot({ path: `${process.env.SHOT_DIR}/pods-admin.png`, fullPage: true });
   }
 
@@ -43,7 +43,7 @@ test('pods: draw the pods, enter results; players see standings and matches', as
   await expect(page.getByText('3&2')).toBeVisible();
   await expect(page.getByText(/top 7 go to the knockout/)).toBeVisible();
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/pods-player.png`, fullPage: true });
   }
 });
@@ -73,7 +73,7 @@ test('pods knockout: suggested seeds, draw; the bracket shows seeds and the 1st 
   await expect(boss.getByLabel('Seed 4')).toHaveValue(players![1]!.id);
   await expect(boss.getByLabel('Seed 7')).toHaveValue(players![2]!.id);
   if (process.env.SHOT_DIR) {
-    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await boss.screenshot({ path: `${process.env.SHOT_DIR}/pods-seeds.png` });
   }
   await boss.getByRole('button', { name: 'Draw knockout' }).click();
@@ -86,7 +86,7 @@ test('pods knockout: suggested seeds, draw; the bracket shows seeds and the 1st 
   await expect(first).toContainText(players![0]!.name);
   await expect(page.getByTestId('match-status').first()).toHaveText('Bye');
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/pods-knockout.png`, fullPage: true });
   }
 });
@@ -123,7 +123,7 @@ test('pod match card: a player starts it from the Pods page; the live status sho
   const first = players![2]!.name.split(' ')[0];
   await expect(row.getByTestId('pod-match-status')).toContainText('1 UP thru 3');
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/pod-card-live.png`, fullPage: true });
   }
   await page.goto(`/c/${g!.code}`);

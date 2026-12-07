@@ -40,7 +40,7 @@ test('score sheet: the commissioner types a whole card for a group, saves it, an
   await first.getByRole('button', { name: 'Save 1 change' }).click();
   await expect(first.getByRole('status')).toHaveText('Saved 1 score');
   if (process.env.SHOT_DIR) {
-    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await boss.screenshot({ path: `${process.env.SHOT_DIR}/score-sheet.png` });
   }
 

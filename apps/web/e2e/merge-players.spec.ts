@@ -22,7 +22,7 @@ test('merge players: "David Edwardson" from an import is the same person as Dave
     await expect(box.getByLabel('Merge from').locator('option').nth(1)).toHaveText('★ David Edwardson');
     await box.getByLabel('Merge from').selectOption(david!.id);
     if (shots) {
-      await c.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await c.addStyleTag({ content: '.app-dock { position: static !important; }' });
       await box.scrollIntoViewIfNeeded();
       await c.screenshot({ path: `${shots}/merge-players.png` });
     }

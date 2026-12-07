@@ -35,7 +35,7 @@ test('copy an event: a new draft with the same settings and courses, no dates or
   const { data: regs } = await admin.from('registrations').select('id').eq('event_id', newId);
   expect(regs).toHaveLength(0);
   if (process.env.SHOT_DIR) {
-    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await boss.screenshot({ path: `${process.env.SHOT_DIR}/copy-event.png` });
   }
 });

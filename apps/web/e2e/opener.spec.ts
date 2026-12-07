@@ -9,7 +9,7 @@ import { ADVANCERS, FIELD, grossFor, type World } from './support/world';
 const admin = adminClient();
 const COMMISSIONER = 'player01@example.test';
 const SHOTS = path.resolve(process.cwd(), '../../docs/screenshots');
-const FLOW_TABBAR = 'nav[aria-label="Primary"] { position: static !important; }'; // keep the fixed tab bar out of the middle of full-page shots
+const FLOW_TABBAR = '.app-dock { position: static !important; }'; // keep the fixed tab bar out of the middle of full-page shots
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 
 const w: World = {

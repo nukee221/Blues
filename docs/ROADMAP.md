@@ -269,6 +269,11 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
 - [x] 3. App styles (commissioner 2026-12-07; 0067, Me page picker, saved per person plus a cookie for signed-out screens; the TV board stays Retro): each person picks their own; Retro sports game (now), Classic
       country club (dark green and cream, serif), Dark mode (plain black), Apple style (2026-12-07, 0083: like an iPhone app, iPhone blue #007AFF, grey
       grouped rows, white second buttons with blue text; light by day, dark when the phone is). A club-wide default only if asked.
+- [x] Getting around (Stephen, 2026-12-07; no migration): the bottom tabs float as a rounded bar with the current tab in a
+      soft bubble, in every style, and a round Play button beside them starts a round from any page. A menu button
+      (top right, where the house was) slides in a side menu: your profile, then Home, My stats, Goals, Trophy room,
+      My rounds; Clubs, Friends, Chat; Admin for commissioners (no longer a sixth tab). A back arrow (top left) on every
+      page but home and the tabs: to the page you came from, or the page above when opened straight from a link.
 - [x] Name (commissioner 2026-12-07): the app is Golf Format Club. Tour members see the tour's name at the top
       (a commissioner renames it on Admin), club members their first club's, everyone else Golf Format Club; Golf Format
       Club at the bottom of every page; the sign-in page shows the last tour or club used on that phone. No migration.

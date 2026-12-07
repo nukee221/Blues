@@ -39,7 +39,7 @@ test('league chat: a sign-up posts tour news; players post, react and delete; th
 
   if (process.env.SHOT_DIR) {
     await me.reload();
-    await me.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await me.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await me.screenshot({ path: `${process.env.SHOT_DIR}/chat.png`, fullPage: true });
   }
   // The author deletes their own message.
@@ -57,7 +57,7 @@ test('private follow notes: only the follower sees them, marked "only you see th
   await expect(note).toContainText('Hunter Lane finished round 1 of the Masters: 74 (+2).');
   await expect(note).toContainText('only you see this');
   if (process.env.SHOT_DIR) {
-    await me.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await me.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await me.screenshot({ path: `${process.env.SHOT_DIR}/follow-note.png`, fullPage: true });
   }
   const other = await (await phoneAs(browser, baseURL, 'player04@example.test')).newPage();

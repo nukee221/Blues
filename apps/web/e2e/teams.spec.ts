@@ -59,7 +59,7 @@ test('teams based on points: by season standings, 1st plays with last', async ({
     await expect(page.getByText(`${players![0]!.name}`).first()).toBeVisible();
     await expect(page.getByText('500 pts').first()).toBeVisible();
     if (shots) {
-      await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
       await page.screenshot({ path: `${shots}/teams-standings.png`, fullPage: true });
     }
   } finally {

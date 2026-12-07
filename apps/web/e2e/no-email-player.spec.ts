@@ -5,7 +5,7 @@ import { phoneAs } from './support/auth';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 
 test.afterEach(async () => {
   // Other specs expect the seeded roster: remove the players this one adds.

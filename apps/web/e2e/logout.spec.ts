@@ -7,7 +7,7 @@ test('log out: the Me page button ends the session', async ({ browser }) => {
   const page = await (await phoneAs(browser, baseURL, 'player05@example.test')).newPage();
   await page.goto('/me');
   await expect(page.getByRole('heading', { name: 'Me' })).toBeVisible();
-  await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+  await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login$/);
   // the session is gone: a signed-in page sends you back to sign in

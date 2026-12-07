@@ -5,7 +5,7 @@ import { anonymousPhone, phoneAs } from './support/auth';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 
 test('name: Golf Format Club for the public, the tour or club name for members, renamed by a commissioner', async ({ browser }) => {
   // Signed out, first visit: Golf Format Club.

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 const h = vi.hoisted(() => ({ path: '/events', getCurrentPlayer: vi.fn(), club: 'Huntsville Golf Tour' as string | null }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-hgt-path': h.path }), cookies: async () => ({ get: () => undefined }) }));
-vi.mock('next/navigation', () => ({ usePathname: () => h.path }));
+vi.mock('next/navigation', () => ({ usePathname: () => h.path, useRouter: () => ({ back() {}, push() {} }) }));
 vi.mock('@/lib/auth', () => ({ getCurrentPlayer: h.getCurrentPlayer }));
 vi.mock('@/components/TabBar', () => ({ TabBar: () => <nav aria-label="Primary">tabs</nav> }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({}) }));
@@ -64,13 +64,18 @@ describe('root layout brand header', () => {
   });
 });
 
-describe('root layout Home button', () => {
-  it('signed-in pages get a Home button in the header', async () => {
-    expect(await html()).toContain('aria-label="Home"');
+describe('root layout menu and back arrow', () => {
+  it('signed-in pages get the side menu button; pages under a tab get a back arrow', async () => {
+    h.path = '/events/abc';
+    const page = await html();
+    expect(page).toContain('aria-label="Menu"');
+    expect(page).toContain('aria-label="Go back"');
+    h.path = '/events';
+    expect(await html()).not.toContain('aria-label="Go back"');
   });
-  it('the scorecard has no Home button (no account there)', async () => {
+  it('the scorecard has no menu (no account there)', async () => {
     h.path = '/c/ABC234';
-    expect(await html()).not.toContain('aria-label="Home"');
+    expect(await html()).not.toContain('aria-label="Menu"');
     h.path = '/events';
   });
 });

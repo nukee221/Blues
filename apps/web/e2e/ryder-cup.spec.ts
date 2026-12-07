@@ -23,7 +23,7 @@ test('Ryder Cup setup: format, Red and Blue captains, first pick and season poin
   await boss.getByLabel('Season points per match point').fill('25');
   await boss.getByLabel('Bonus for each winner').fill('50');
   if (process.env.SHOT_DIR) {
-    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await boss.getByRole('region', { name: 'Ryder Cup: Red v Blue' }).screenshot({ path: `${process.env.SHOT_DIR}/ryder-setup.png` });
   }
   await boss.getByRole('button', { name: 'Save event' }).click();
@@ -69,7 +69,7 @@ test('Ryder Cup draft room: the commissioner starts it, the captain on the clock
   await expect(captain.getByRole('status')).toContainText('Pick 2: Red');
   await expect(captain.getByRole('button', { name: 'Pick' })).toHaveCount(0); // not Blue's turn now
   if (process.env.SHOT_DIR) {
-    await captain.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await captain.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await captain.screenshot({ path: `${process.env.SHOT_DIR}/ryder-draft.png`, fullPage: true });
   }
 });
@@ -109,7 +109,7 @@ test('Ryder Cup lineups: Blue sends a pair; the Red captain sees it and answers 
   await expect(rc.getByRole('region', { name: 'Tee time 1' })).toContainText(/\(\+?\d+(\.\d)?\)/); // handicaps next to names
   await expect(rc.getByLabel('Singles v first player')).toBeVisible();
   if (process.env.SHOT_DIR) {
-    await rc.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await rc.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await rc.screenshot({ path: `${process.env.SHOT_DIR}/ryder-lineups.png`, fullPage: true });
   }
   await rc.getByLabel('Singles v first player').selectOption({ index: 1 });
@@ -149,7 +149,7 @@ test('6-6-6 card: Red and Blue on the card, the four matches live, and the tee t
   await expect(panel).toContainText('Not started');
   await expect(page.getByText('Ryder Cup 6-6-6', { exact: false })).toBeVisible();
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/ryder-card.png`, fullPage: true });
   }
 });
@@ -189,7 +189,7 @@ test('Ryder Cup board: live total; a tie goes to the chipping playoff and the co
   await boss.getByRole('button', { name: 'Red won the playoff' }).click();
   await expect(boss.getByRole('status')).toHaveText('Red wins the cup (chipping playoff)');
   if (process.env.SHOT_DIR) {
-    await boss.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await boss.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await boss.screenshot({ path: `${process.env.SHOT_DIR}/ryder-board.png`, fullPage: true });
   }
   const { data: saved } = await admin.from('events').select('rc_playoff_winner').eq('id', ev!.id).single();

@@ -24,7 +24,7 @@ test('max score: the commissioner sets it on the event; the phone scorecard stop
     await c.getByLabel('Max score per hole').selectOption('gross');
     await expect(c.getByLabel('Over par')).toHaveValue('2');
     if (shots) {
-      await c.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await c.addStyleTag({ content: '.app-dock { position: static !important; }' });
       await c.getByLabel('Max score per hole').scrollIntoViewIfNeeded();
       await c.screenshot({ path: `${shots}/max-score-form.png` });
     }

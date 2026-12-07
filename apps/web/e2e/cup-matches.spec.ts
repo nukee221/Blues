@@ -22,7 +22,7 @@ test('a past Hackers Cup: the commissioner pastes its matches; players see every
     await expect(cm.getByRole('region', { name: 'Imported past event' })).toContainText('Paste its matches in Cup matches just below');
     await expect(cm.getByRole('link', { name: /Courses and dates/ })).toHaveCount(0);
     if (shots) {
-      await cm.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await cm.addStyleTag({ content: '.app-dock { position: static !important; }' });
       await cm.screenshot({ path: `${shots}/cup-admin.png` });
     }
     const box = cm.getByRole('region', { name: 'Cup matches' });
@@ -44,7 +44,7 @@ test('a past Hackers Cup: the commissioner pastes its matches; players see every
     await expect(list).toContainText(`Alt shot: ${a} & ${b} halved with ${c} & ${d}`);
     await expect(list).toContainText(`Singles: ${c} (Red) beat ${a}`);
     if (shots) {
-      await p.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await p.addStyleTag({ content: '.app-dock { position: static !important; }' });
       await list.scrollIntoViewIfNeeded();
       await p.screenshot({ path: `${shots}/cup-matches.png` });
     }

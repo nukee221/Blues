@@ -5,7 +5,7 @@ import { phoneAs } from './support/auth';
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
-const flow = 'nav[aria-label="Primary"] { position: static !important; }';
+const flow = '.app-dock { position: static !important; }';
 
 /** A finished everyday round: `over` strokes over par spread from hole 1, 2 putts a hole (3 on the first `three`), fairways hit on the first `fir` par 4s and 5s. */
 async function round(playerId: string, teeId: string, pars: number[], date: string, over: number, three = 0, fir = 7) {

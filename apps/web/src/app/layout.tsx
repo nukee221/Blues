@@ -3,7 +3,6 @@ import Link from 'next/link';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { TabBar } from '@/components/TabBar';
-import { Icon } from '@/components/Icons';
 import { getCurrentPlayer } from '@/lib/auth';
 import { PageFrame } from '@/components/PageFrame';
 import { STYLE_COOKIE, STYLE_INFO, asAppStyle } from '@/lib/appStyle';
@@ -11,6 +10,8 @@ import { APP_NAME, splitGolf } from '@/lib/brand';
 import { clubNameFor, tourName } from '@/lib/brandServer';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { RememberClub } from '@/components/RememberClub';
+import { SideMenu } from '@/components/SideMenu';
+import { BackButton } from '@/components/BackButton';
 import '@fontsource-variable/inter';
 import '@fontsource/anton/400.css';
 import '@fontsource/oswald/500.css';
@@ -55,27 +56,28 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="edge-slashes">
         <header className="app-header relative z-10 border-b-2 border-gold-400/70 bg-navy-950/90 backdrop-blur">
           <div className="mx-auto flex max-w-xl items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
-            {/* Signed out (login, scorecard): no background load of Home, which only redirects to login. */}
-            <Link href={path.startsWith('/watch') && !current?.player ? '/watch' : '/'} prefetch={current?.player ? undefined : false} className="flex min-h-[52px] items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element -- small static mark, no optimizer needed */}
-              <img src="/brand/flag-icon.png" alt="" width={36} height={36} className="h-9 w-9" />
-              <span className="display text-xl text-white" data-testid="top-name">
-                {before}{golf && <span className="text-gold-grad">{golf}</span>}{after}
-              </span>
-            </Link>
-            {current?.player && (
-              <Link href="/" aria-label="Home" className="flex h-11 w-11 items-center justify-center rounded-full text-silver-300 hover:text-gold-400">
-                <Icon name="home" className="h-7 w-7" />
+            <div className="flex min-w-0 items-center gap-1">
+              {current?.player && <BackButton onTour={current.player.on_tour !== false} />}
+              {/* Signed out (login, scorecard): no background load of Home, which only redirects to login. */}
+              <Link href={path.startsWith('/watch') && !current?.player ? '/watch' : '/'} prefetch={current?.player ? undefined : false} className="flex min-h-[52px] min-w-0 items-center gap-3">
+                {/* eslint-disable-next-line @next/next/no-img-element -- small static mark, no optimizer needed */}
+                <img src="/brand/flag-icon.png" alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
+                <span className="display truncate pr-1 text-xl text-white" data-testid="top-name">
+                  {before}{golf && <span className="text-gold-grad">{golf}</span>}{after}
+                </span>
               </Link>
+            </div>
+            {current?.player && (
+              <SideMenu me={{ id: current.player.id, name: current.player.name, photoVersion: current.player.photo_version ?? null, handicap: current.player.handicap_index == null ? null : Number(current.player.handicap_index), isCommissioner: current.player.is_commissioner, onTour: current.player.on_tour !== false }} />
             )}
           </div>
         </header>
-        <main className="relative z-[1] mx-auto max-w-xl px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4">
+        <main className="relative z-[1] mx-auto max-w-xl px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-4">
           <PageFrame initialPath={path}>{children}</PageFrame>
           <p className="eyebrow mt-12 text-center text-[11px] text-silver-400" data-testid="app-name">{APP_NAME}</p>
         </main>
         {current?.player && <RememberClub name={club} />}
-        {current?.player && <TabBar isCommissioner={current.player.is_commissioner} onTour={current.player.on_tour} />}
+        {current?.player && <TabBar onTour={current.player.on_tour !== false} />}
       </body>
     </html>
   );

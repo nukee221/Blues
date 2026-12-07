@@ -17,7 +17,7 @@ test('best ball: choose it on the event form with 2 scores a hole and full team 
   await expect(page.getByLabel('Players per team')).toHaveValue('2');
   await page.getByLabel('Let players pick their partner when they sign up').check();
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.getByLabel('Individual or teams').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${process.env.SHOT_DIR}/teams-on-form.png` });
   }
@@ -26,7 +26,7 @@ test('best ball: choose it on the event form with 2 scores a hole and full team 
   await page.getByLabel('Season points for each player').selectOption('full');
   await expect(page.getByText('the team’s best net scores count')).toBeVisible();
   if (process.env.SHOT_DIR) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.getByLabel('Scoring').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${process.env.SHOT_DIR}/best-ball-setting.png` });
   }
@@ -82,7 +82,7 @@ test('best ball: round and Total boards list teams with both handicaps, ranked b
   await expect(page.getByText('Net best ball (teams)')).toBeVisible();
   const shoot = async (name: string) => {
     if (!process.env.SHOT_DIR) return;
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true });
   };
   await shoot('best-ball-round');
@@ -139,7 +139,7 @@ test('shamble: the round board ranks teams by most Stableford points', async ({ 
   await expect(page.getByLabel(/: points by hole$/)).toContainText('OUT');
   const shoot = async (name: string) => {
     if (!process.env.SHOT_DIR) return;
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png`, fullPage: true });
   };
   await shoot('shamble-round');

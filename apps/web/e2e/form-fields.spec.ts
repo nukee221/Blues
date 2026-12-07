@@ -19,7 +19,7 @@ test('event form on a phone: the date boxes are as wide as the other boxes and s
   expect(deadline.x + deadline.width).toBeLessThanOrEqual(screen);
   expect(date.x + date.width).toBeLessThanOrEqual(screen);
   if (shots) {
-    await page.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+    await page.addStyleTag({ content: '.app-dock { position: static !important; }' });
     await page.getByLabel('Play date').scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${shots}/form-dates.png` });
   }

@@ -25,7 +25,7 @@ test('net without a tee sheet: typing scores on the score sheet locks in handica
     const warn = c.getByRole('region', { name: 'Handicaps' });
     await expect(warn).toContainText('4 players without a handicap for this round');
     if (shots) {
-      await c.addStyleTag({ content: 'nav[aria-label="Primary"] { position: static !important; }' });
+      await c.addStyleTag({ content: '.app-dock { position: static !important; }' });
       await c.screenshot({ path: `${shots}/lock-handicaps.png` });
     }
     // Typing group 1's card on the score sheet locks in that round's handicaps first.
