@@ -36,6 +36,9 @@ export type StatRound = {
   gross: number[];
   /** One per hole played (everyday rounds); missing for tour rounds. */
   stats?: (HoleStats | null)[];
+  /** Everyday practice round (0077). */
+  practice?: boolean;
+  order?: number;
 };
 
 /** Green in regulation: on in par − 2 strokes or fewer. Null without putts. */

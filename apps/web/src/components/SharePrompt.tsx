@@ -2,11 +2,12 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { answerMoment } from '@/actions/trophies';
+import { answerGoal } from '@/actions/goals';
 import { TrophyIcon } from '@/components/TrophyIcon';
 
-type Ask = { id: string; title: string; detail: string; roundKey: string };
+type Ask = { id: string; title: string; detail: string; roundKey: string; goalId?: string };
 
-/** New records, holes-in-one and eagles: the app asks before anything goes on the feed (Batch 7 step 5). */
+/** New records, holes-in-one, eagles and goals reached: the app asks before anything goes on the feed (Batch 7 step 5). */
 export default function SharePrompt({ asks }: { asks: Ask[] }) {
   const router = useRouter();
   const [gone, setGone] = useState<Set<string>>(new Set());
@@ -15,7 +16,7 @@ export default function SharePrompt({ asks }: { asks: Ask[] }) {
   const left = asks.filter((a) => !gone.has(`${a.roundKey}|${a.id}`));
   if (!left.length) return null;
   const answer = (a: Ask, share: boolean) => start(async () => {
-    const r = await answerMoment(a.roundKey, a.id, share);
+    const r = a.goalId ? await answerGoal(a.goalId, share) : await answerMoment(a.roundKey, a.id, share);
     if (!r.ok) return setMsg(r.error);
     setGone(new Set([...gone, `${a.roundKey}|${a.id}`]));
     router.refresh();

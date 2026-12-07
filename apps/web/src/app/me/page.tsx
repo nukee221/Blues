@@ -11,6 +11,8 @@ import { formatPoints } from '@/lib/standings';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { playerLeagueHandicap } from '@/lib/leagueHandicapServer';
 import { MIN_ROUNDS } from '@/lib/leagueHandicap';
+import { loadGoals } from '@/lib/goalsServer';
+import GoalsCard from '@/components/GoalsCard';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,9 +22,10 @@ export default async function MePage() {
   const f = follows?.ok ? follows.data : { following: [], suggestions: [] };
   const league = await playerLeagueHandicap(createAdminClient(), player);
   const admin = createAdminClient();
-  const [{ count: followerCount }, { count: invites }] = await Promise.all([
+  const [{ count: followerCount }, { count: invites }, goals] = await Promise.all([
     admin.from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', player.id),
     admin.from('club_members').select('club_id', { count: 'exact', head: true }).eq('player_id', player.id).eq('status', 'invited'),
+    loadGoals(admin, player),
   ]);
   return (
     <div className="space-y-6">
@@ -69,6 +72,8 @@ export default async function MePage() {
         <Link href="/trophies" className="btn-red min-h-[56px]">Trophy room</Link>
         <Link href="/clubs" className="btn-red min-h-[56px]">My clubs{invites ? ` (${invites})` : ''}</Link>
       </section>
+
+      {goals.ready && <GoalsCard goals={goals.goals} suggestion={goals.suggestions[0] ?? null} />}
 
       <section className="card-dark space-y-3 p-4">
         <h2 className="eyebrow text-silver-300">Photo and club</h2>

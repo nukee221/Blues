@@ -5,6 +5,8 @@ import { playerStats } from '@/lib/golfStatsServer';
 import { formatShortDate } from '@/lib/time';
 import { toParText } from '@/lib/casualRound';
 import { PENALTY_TYPES } from '@/lib/golfStats';
+import { loadGoals } from '@/lib/goalsServer';
+import GoalsCard from '@/components/GoalsCard';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +26,8 @@ function Tile({ label, value, note, small }: { label: string; value: string; not
 /** My stats (Batch 6 step 6): scoring from tour and everyday rounds; putts, fairways, greens etc. from everyday rounds. */
 export default async function StatsPage() {
   const { player } = await requireUser();
-  const s = await playerStats(createAdminClient(), player.id);
+  const admin = createAdminClient();
+  const [s, goals] = await Promise.all([playerStats(admin, player.id), loadGoals(admin, player)]);
   const t = s.trend;
   const trendText =
     t.recent === null || t.before === null ? null
@@ -39,6 +42,8 @@ export default async function StatsPage() {
         <h1 className="display text-4xl">My stats</h1>
         <p className="text-silver-300">{s.rounds ? `${s.rounds} finished round${s.rounds === 1 ? '' : 's'}.` : 'No finished rounds yet.'} Putts, fairways, greens and the rest come from everyday rounds where you tapped them in. Practice rounds count here only.</p>
       </div>
+
+      {goals.ready && <GoalsCard goals={goals.goals} suggestion={goals.suggestions[0] ?? null} />}
 
       {s.rounds > 0 && (
         <>

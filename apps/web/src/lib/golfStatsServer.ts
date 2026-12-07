@@ -7,6 +7,11 @@ const chunks = <T,>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.lengt
 
 /** A player's stats: every finished tour and everyday round (as for the league handicap), with everyday hole stats (0063). */
 export async function playerStats(admin: SupabaseClient, playerId: string): Promise<StatsSummary> {
+  return golfStats(await playerStatRounds(admin, playerId));
+}
+
+/** Every finished round with its hole stats, practice rounds included (marked). Labels say "(practice)". */
+export async function playerStatRounds(admin: SupabaseClient, playerId: string): Promise<StatRound[]> {
   const rounds = await handicapRounds(admin, playerId, { practice: true });
   const { data: mine } = await admin.from('casual_round_players').select('id, round_id').eq('player_id', playerId);
   const rowOf = new Map(((mine ?? []) as { id: string; round_id: string }[]).map((r) => [r.round_id, r.id]));
@@ -25,7 +30,7 @@ export async function playerStats(admin: SupabaseClient, playerId: string): Prom
   const input: StatRound[] = rounds.map((r) => {
     const everyday = r.key.startsWith('everyday:');
     const st = everyday ? byRow.get(rowOf.get(r.key.slice('everyday:'.length)) ?? '') : undefined;
-    return { key: r.key, date: r.date, label: r.practice ? `${r.label} (practice)` : r.label, everyday, holes: r.holes, gross: r.gross, stats: st ? r.holes.map((h) => st.get(h.number) ?? null) : undefined };
+    return { key: r.key, date: r.date, order: r.order, practice: !!r.practice, label: r.practice ? `${r.label} (practice)` : r.label, everyday, holes: r.holes, gross: r.gross, stats: st ? r.holes.map((h) => st.get(h.number) ?? null) : undefined };
   });
-  return golfStats(input);
+  return input;
 }

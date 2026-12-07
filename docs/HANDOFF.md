@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0078 hole map**. Waiting for Builder: **0079_course_finder.sql**.
+- Migrations: applied on live through **0078 hole map**. Waiting for Builder: **0079_course_finder.sql**, **0080_goals.sql**.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -62,7 +62,13 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   Builder: press "Look up locations and yards" once (uses up to 16 of the day's 35 GolfCourseAPI calls).
 - Known: in a full e2e run, feed, opener (login), stats and trophies fail from test order (shared players and counts);
   each passes alone. Same before step 8. Worth fixing with per-test players.
-- **Next step:** Batch 7 step 9, Goals. Ask its questions first. Also talk through the course library
+- Batch 7 step 9 Goals done (migration **0080_goals.sql**, waiting for Builder): table goals (service role only).
+  lib/goals.ts (pure: kinds, goalRounds, reading, met, progress, statusOf, suggestions), lib/goalsServer.ts
+  (loadGoals marks achieved_at/value/round the first time a goal is met; asks = reached goals with no
+  trophy_shares row, moment `g:<goalId>`), actions/goals.ts (addGoal saves start_value; max 12 open; answerGoal),
+  /goals page, GoalsCard on Me and My stats, "Goals reached" on my own /trophies only. e2e goals.spec.ts.
+- **Next step:** Batch 7 is done. Ask Stephen what is next (course library batches, the saved motion plan, or the
+  full-run e2e order fix). Also talk through the course library
   (ROADMAP, after step 7): state-by-state weekly batches starting with Alabama, Panama, Georgia, Missouri, South Carolina.
 - Hole map imagery (Stephen, 2026-12-06): use **USGS NAIP only** for now. Good follow-up, not now: add an Esri World
   Imagery switch if a course looks blurry or out of date on USGS. Builder would make the free ArcGIS Location Platform

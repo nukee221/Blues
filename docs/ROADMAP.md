@@ -329,7 +329,11 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
   people I follow). Locations and yards for existing courses are looked up from GolfCourseAPI (2 a page view after
   it's sent, each course once a month; Admin › Courses › "Look up locations and yards" does 8). Limits per player a
   day: 8 searches, 3 adds (the free plan has about 35 calls a day for the whole app).
-- [ ] 9. Goals (target handicap; fairways, greens, putts, up-and-down targets)
+- [x] 9. Goals (target handicap; fairways, greens, putts, up-and-down targets). Done (0080_goals.sql): /goals page.
+  Kinds: handicap, scoring average, break a score, fairways, greens, putts, up and down, three-putts, penalties.
+  Judged on last 5/10/20 rounds or this season; practice rounds left out or counted; optional deadline. Up to 3
+  suggestions from my stats (one tap to add). Shown on Me and My stats. Private: only I see goals. A reached goal
+  becomes a card in my Trophy room and asks once before going on my feed.
 Left out unless asked: strokes gained, AI coach, swing videos, green reader, collectibles, paid tiers.
 
 ## Requests from the commissioners (2026-12-06, after the Season Championship)
