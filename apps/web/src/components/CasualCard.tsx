@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { unwrap } from '@/lib/actionResult';
 import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
-import { deleteRound, finishRound, saveRoundScores } from '@/actions/rounds';
+import Link from 'next/link';
+import { deleteRound, finishRound, saveRoundScores, setPractice } from '@/actions/rounds';
 import { rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
 import { formatRoundDate } from '@/lib/time';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
@@ -67,6 +68,8 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
   });
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
+  const [practice, setPracticeOn] = useState(view.practice);
+  useEffect(() => setPracticeOn(view.practice), [view.practice]);
   const hole = view.holes[idx]!;
   const n = view.holes.length;
 
@@ -129,6 +132,21 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
         <p className="eyebrow text-gold-400">Everyday round · {formatRoundDate(view.playDate)}</p>
         <h1 className="display text-3xl">{view.courseName}</h1>
         <p className="text-silver-300">{view.teeName} tees · {n} holes{view.finished ? ' · finished' : ''}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <button type="button" aria-pressed={practice} disabled={pending} onClick={() => {
+            const next = !practice;
+            setPracticeOn(next);
+            start(async () => {
+              const r = await setPractice(view.id, next);
+              if (!r.ok) { setPracticeOn(!next); return setMsg(r.error); }
+              router.refresh();
+            });
+          }} className={`min-h-[44px] rounded-lg border-2 px-3 text-sm font-semibold ${practice ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>
+            {practice ? 'Practice round ✓' : 'Practice round'}
+          </button>
+          {!view.finished && <Link href={`/rounds/${view.id}/card`} className="flex min-h-[44px] items-center rounded-lg border-2 border-white/30 px-3 text-sm font-semibold">Whole card</Link>}
+        </div>
+        {practice && <p className="mt-1 text-sm text-silver-300" data-testid="practice-note">Practice: counts for your stats only, not your handicap, trophies or the feed.</p>}
         {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">Played in <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
         {unsent > 0 && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
       </div>
@@ -159,7 +177,7 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
                   <span className="display min-w-[3ch] text-center text-5xl" aria-label={`${p.name} score`}>{g ?? '–'}</span>
                   <button type="button" disabled={view.finished} onClick={() => bump(p.id, 1)} aria-label={`${p.name} plus one`} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
                 </div>
-                {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null} onChange={setStat} />}
+                {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null} onChange={setStat} mode={view.scoreEntry} />}
               </li>
             );
           })}

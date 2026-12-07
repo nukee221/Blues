@@ -11,6 +11,7 @@ import { ACT } from '@/lib/actionCodes';
 import { getTeeInfo } from '@/lib/courses';
 import { casualCourseHandicap, roundHoles } from '@/lib/casualRound';
 import { roundForMe } from '@/lib/casualRoundServer';
+import { statsToRow, type HoleStats } from '@/lib/golfStats';
 
 const startSchema = z.object({
   teeId: z.string().uuid(),
@@ -19,6 +20,7 @@ const startSchema = z.object({
   startHole: z.union([z.literal(1), z.literal(10)]),
   playerIds: z.array(z.string().uuid()).max(4),
   guests: z.array(z.string().trim().min(1).max(60)).max(4),
+  practice: z.boolean().optional(),
 });
 
 /** Start an everyday round: me plus up to 4 tour players or guests (5 makes a wolf game). Course handicaps are locked in now. */
@@ -37,7 +39,9 @@ export async function startRound(input: z.input<typeof startSchema>): Promise<Ac
     const idx = new Map(rowsFound.map((x) => [x.id, x.handicap_index === null ? null : Number(x.handicap_index)]));
     if (others.some((id) => !rowsFound.some((x) => x.id === id && x.on_tour))) throw new ActionError(ACT.notFound, 'Player not found');
     const count = tee.holes.length <= 9 ? 9 : p.holes;
-    const { data: r, error } = await admin.from('casual_rounds').insert({ created_by: player.id, tee_id: p.teeId, play_date: p.playDate, holes: count, start_hole: count === 9 ? p.startHole : 1 }).select('id').single();
+    const row: Record<string, unknown> = { created_by: player.id, tee_id: p.teeId, play_date: p.playDate, holes: count, start_hole: count === 9 ? p.startHole : 1 };
+    if (p.practice) row.practice = true;
+    const { data: r, error } = await admin.from('casual_rounds').insert(row).select('id').single();
     if (error || !r) throw new Error(error?.message ?? 'Could not start the round');
     const rows = [
       ...[player.id, ...others].map((id) => ({ player_id: id, guest_name: null, course_handicap: casualCourseHandicap(idx.get(id) ?? null, tee, count) })),
@@ -49,12 +53,19 @@ export async function startRound(input: z.input<typeof startSchema>): Promise<Ac
   });
 }
 
+const miss = z.enum(['hit', 'left', 'right', 'short', 'long']);
 const statsSchema = z.object({
   putts: z.number().int().min(0).max(10).nullable(),
-  fairway: z.enum(['hit', 'left', 'right']).nullable(),
+  fairway: miss.nullable(),
   penalties: z.number().int().min(0).max(10).nullable(),
   sand: z.boolean().nullable(),
   upDown: z.boolean().nullable(),
+  // 0077 (older phones' queued scores don't have these).
+  green: miss.nullable().default(null),
+  penaltyTypes: z.array(z.enum(['ob', 'water', 'unplayable', 'lost', 'other'])).max(10).nullable().default(null),
+  fairwayBunker: z.boolean().nullable().default(null),
+  firstPutt: z.number().int().min(0).max(300).nullable().default(null),
+  madePutt: z.number().int().min(0).max(300).nullable().default(null),
 });
 /** `stats` (0063) only from the player's own phone; without it the hole's stats are left as they are. */
 const entry = z.object({ playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string(), stats: statsSchema.optional() });
@@ -92,12 +103,13 @@ export async function saveRoundScores(roundId: string, entries: unknown[]): Prom
     const { data: mine } = await admin.from('casual_round_players').select('id').eq('round_id', roundId).eq('player_id', player.id).maybeSingle();
     const myRow = (mine as { id: string } | null)?.id;
     const plain = rows.filter((x) => !x.stats || x.round_player_id !== myRow).map(({ stats: _s, ...x }) => x);
-    const full = rows.filter((x) => x.stats && x.round_player_id === myRow).map(({ stats, ...x }) => ({
-      ...x, putts: stats!.putts, fairway: stats!.fairway, penalties: stats!.penalties, sand: stats!.sand, up_down: stats!.upDown,
-    }));
-    for (const batch of [plain, full]) {
+    const mineWith = rows.filter((x) => x.stats && x.round_player_id === myRow);
+    const full = (with77: boolean) => mineWith.map(({ stats, ...x }) => ({ ...x, ...statsToRow(stats as HoleStats, with77) }));
+    for (const batch of [plain, full(true)]) {
       if (!batch.length) continue;
-      const { error } = await admin.from('casual_scores').upsert(batch, { onConflict: 'round_player_id,hole' });
+      let { error } = await admin.from('casual_scores').upsert(batch, { onConflict: 'round_player_id,hole' });
+      // Before 0077 is on the database: save what it can hold.
+      if (error && batch !== plain && /green|penalty_types|fairway_bunker|first_putt|made_putt/.test(error.message)) ({ error } = await admin.from('casual_scores').upsert(full(false), { onConflict: 'round_player_id,hole' }));
       if (error) throw new Error(error.message);
     }
     return { accepted: rows.length, rejected };
@@ -111,10 +123,10 @@ export async function finishRound(roundId: string, finished = true): Promise<Act
     const admin = createAdminClient();
     if (!(await roundForMe(admin, roundId, player.id))) throw new ActionError(ACT.notFound, 'Round not found');
     const finishedAt = finished ? new Date().toISOString() : null;
-    const { data: row, error } = await admin.from('casual_rounds').update({ finished_at: finishedAt }).eq('id', roundId).select('id, tee_id, created_at, finished_at').single();
+    const { data: row, error } = await admin.from('casual_rounds').update({ finished_at: finishedAt }).eq('id', roundId).select('id, tee_id, created_at, finished_at, play_date').single();
     if (error) throw new Error(error.message);
     // Save the weather it was played in (Batch 6 step 5) after replying, so finishing stays quick.
-    if (finished && row) after(() => saveCasualRoundWeather(createAdminClient(), row as { id: string; tee_id: string; created_at: string; finished_at: string | null }));
+    if (finished && row) after(() => saveCasualRoundWeather(createAdminClient(), row as { id: string; tee_id: string; created_at: string; finished_at: string | null; play_date: string }));
     return null;
   });
 }
@@ -148,4 +160,26 @@ export async function courseForecast(courseId: string, playDate: string): Promis
   const from = ahead === 0 ? new Date().toISOString() : centralInputToIso(`${playDate}T08:00`);
   const f = await forecastFor(loc, from, ahead === 0 ? 4.5 : 5).catch(() => null);
   return f ? { text: forecastText(f), exact: loc !== HUNTSVILLE } : null;
+}
+
+/** Practice round (0077): counts for stats only, not the handicap, trophies or the feed. Anyone in the round can change it. */
+export async function setPractice(roundId: string, practice: boolean): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    if (!(await roundForMe(admin, roundId, player.id))) throw new ActionError(ACT.notFound, 'Round not found');
+    const { error } = await admin.from('casual_rounds').update({ practice: z.boolean().parse(practice) }).eq('id', roundId);
+    if (error) throw new Error(error.message);
+    return null;
+  });
+}
+
+/** How much I tap on the card (0077): simple (score and putts) or full (every stat). Saved for me. */
+export async function setScoreEntry(mode: 'simple' | 'full'): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const { error } = await createAdminClient().from('players').update({ score_entry: z.enum(['simple', 'full']).parse(mode) }).eq('id', player.id);
+    if (error) throw new Error(error.message);
+    return null;
+  });
 }

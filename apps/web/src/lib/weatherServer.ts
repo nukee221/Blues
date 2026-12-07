@@ -126,9 +126,11 @@ export async function saveDueRoundWeather(admin: Admin, eventId?: string): Promi
 }
 
 /** Save an everyday round's weather from its start to its finish (capped at 6 hours). */
-export async function saveCasualRoundWeather(admin: Admin, round: { id: string; tee_id: string; created_at: string; finished_at: string | null }): Promise<PlayedWeather | null> {
+export async function saveCasualRoundWeather(admin: Admin, round: { id: string; tee_id: string; created_at: string; finished_at: string | null; play_date?: string }): Promise<PlayedWeather | null> {
   try {
     if (!round.finished_at) return null;
+    // A past round typed in later (Batch 7 step 6): finishing it now says nothing about the weather it was played in.
+    if (round.play_date && Date.parse(round.finished_at) - Date.parse(`${round.play_date}T23:59:59-06:00`) > 12 * 3_600_000) return null;
     if (Date.now() - Date.parse(round.finished_at) > 6 * 864e5) return null;
     const to = round.finished_at;
     const end = Date.parse(to);

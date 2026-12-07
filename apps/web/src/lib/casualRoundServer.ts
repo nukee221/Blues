@@ -6,7 +6,7 @@ import { courseGeoForTee } from '@/lib/courseGeo';
 import { roundHoles } from '@/lib/casualRound';
 import { saveCasualRoundWeather, weatherNowAtTee } from '@/lib/weatherServer';
 import type { PlayedWeather } from '@/lib/weather';
-import { EMPTY_STATS, type HoleStats } from '@/lib/golfStats';
+import { STAT_COLS, STAT_COLS_77, statsFromRow, type HoleStats, type StatRow } from '@/lib/golfStats';
 import type { StablefordSettings } from '@/lib/games/stableford';
 import type { SkinsSettings } from '@/lib/games/skins';
 import type { NassauSettings } from '@/lib/games/nassau';
@@ -75,18 +75,24 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   const myRow = playerId ? list.find((x) => x.player_id === playerId)?.id ?? null : null;
   const myStats: (HoleStats | null)[] = holes.map(() => null);
   if (myRow) {
-    const { data: st, error: stErr } = await admin.from('casual_scores').select('hole, putts, fairway, penalties, sand, up_down').eq('round_player_id', myRow);
-    if (!stErr) for (const x of (st ?? []) as { hole: number; putts: number | null; fairway: HoleStats['fairway']; penalties: number | null; sand: boolean | null; up_down: boolean | null }[]) {
+    let { data: st, error: stErr } = await admin.from('casual_scores').select(`hole, ${STAT_COLS_77}`).eq('round_player_id', myRow);
+    if (stErr) ({ data: st, error: stErr } = await admin.from('casual_scores').select(`hole, ${STAT_COLS}`).eq('round_player_id', myRow)); // before 0077
+    if (!stErr) for (const x of (st ?? []) as unknown as (StatRow & { hole: number })[]) {
       const i = holes.findIndex((h) => h.number === x.hole);
-      if (i >= 0) myStats[i] = { ...EMPTY_STATS, putts: x.putts, fairway: x.fairway, penalties: x.penalties, sand: x.sand, upDown: x.up_down };
+      if (i >= 0) myStats[i] = statsFromRow(x);
     }
   }
+  // Practice round and my Simple / Full choice (0077); off and full before that update is on the database.
+  const { data: pr } = await admin.from('casual_rounds').select('practice').eq('id', r.id).maybeSingle();
+  const { data: se } = playerId ? await admin.from('players').select('score_entry').eq('id', playerId).maybeSingle() : { data: null };
+  const practice = !!(pr as { practice?: boolean } | null)?.practice;
+  const scoreEntry: 'simple' | 'full' = (se as { score_entry?: string } | null)?.score_entry === 'simple' ? 'simple' : 'full';
   // Weather (0062): now while playing; once finished, what it was played in (saved now if it was missed).
   let played: PlayedWeather | null = null;
   if (r.finished_at) {
     const { data: w, error: wErr } = await admin.from('casual_rounds').select('weather, created_at').eq('id', r.id).maybeSingle();
     const ww = w as { weather: PlayedWeather | null; created_at: string } | null;
-    if (!wErr && ww) played = ww.weather ?? (await saveCasualRoundWeather(admin, { id: r.id, tee_id: r.tee_id, created_at: ww.created_at, finished_at: r.finished_at }));
+    if (!wErr && ww) played = ww.weather ?? (await saveCasualRoundWeather(admin, { id: r.id, tee_id: r.tee_id, created_at: ww.created_at, finished_at: r.finished_at, play_date: r.play_date }));
   }
   return {
     id: r.id,
@@ -103,6 +109,8 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     played,
     myRow,
     myStats,
+    practice,
+    scoreEntry,
     gamesReady: !gmErr,
     stableford: sf ? { settings: sf.settings as StablefordSettings, stakeCents: sf.stake_cents } : null,
     skins: sk ? { settings: sk.settings as SkinsSettings, stakeCents: sk.stake_cents } : null,

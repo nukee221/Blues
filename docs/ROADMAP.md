@@ -302,7 +302,15 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
       under a number the player sets, tour events in a row); All / Tour / Everyday. Records board /trophies/board: the
       tour roster or one of my clubs, top 3 on each record. New records, aces and eagles from the last 30 days ask
       "Share to your feed?" (Share / Not now); shared ones show on that round in the feed.
-- [ ] 6. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
+- [x] 6. Better score entry (2026-12-07, migration 0077; commissioner: every option, a Simple / Full switch, practice
+      counts for stats). Each player picks Simple (putts) or Full on the card, saved for them. Full: first putt and
+      putt made (quick ranges or typed feet), fairway left/hit/right/short/long, green hit or missed which way, penalties
+      by type (OB, water, unplayable, lost ball, other, or none), fairway and greenside bunkers, up & down / sand save.
+      Practice round (at the start or on the card, either way): stats only, not handicap, trophies or the feed. Whole
+      card (start form, or "Whole card" on the card; a past date always uses it): every hole for every player on one
+      page, my putts optional, Save and finish; no played-in weather for a past round. My stats: misses short/long,
+      greens missed by side, penalties by type, bunkers, first-putt length with 1-putt and 3-putt % by length, putts
+      made (average, longest).
 - [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)
 - [ ] 8. Course finder (nearest, 18/front/back, recommended tee, history at the course)
 - [ ] 9. Goals (target handicap; fairways, greens, putts, up-and-down targets)

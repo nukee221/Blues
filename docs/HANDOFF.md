@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0075 shamble game** (0076 trophy shares waiting for Builder).
+- Migrations: applied on live through **0075 shamble game** (0076 trophy shares, 0077 score entry waiting for Builder).
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -39,7 +39,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   places from points_awards of final events, game wins via lib/games/winners.ts), lib/trophyPage.ts, components
   TrophyCards / TrophyIcon / TrophyFilters / SharePrompt, actions/trophies.ts answerMoment; pages /trophies,
   /trophies/board, /players/[id]/trophies (dark pages); feed items carry shared trophies. e2e trophies.spec.ts.
-- **Next step:** Batch 7 step 6, Better score entry. Ask its questions first.
+- Batch 7 step 6 Better score entry done (migration **0077_score_entry.sql**, waiting for Builder). HoleStats has
+  green, penaltyTypes, fairwayBunker, firstPutt, madePutt (lib/golfStats.ts: STAT_COLS(_77), statsFromRow/ToRow, girOf);
+  saveRoundScores falls back to the old columns before 0077. HoleStatsPanel (Simple / Full, setScoreEntry),
+  casual_rounds.practice (setPractice; handicapRounds leaves practice out unless { practice: true }, which playerStats
+  passes), /rounds/[id]/card WholeCard, StartRoundForm practice + whole card. e2e score-entry.spec.ts.
+- **Next step:** Batch 7 step 7, Hole map. Ask its questions first.
 - Name: lib/brand.ts (APP_NAME, splitGolf), lib/brandServer.ts (tourName, clubNameFor), RememberClub cookie hgt_club, renameTour action; e2e brand.spec.ts.
 - Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).

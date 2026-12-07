@@ -23,7 +23,7 @@ export function finishedHoles(tee: HoleInfo[], gross: Map<number, number>): Hole
  * Every finished round of one player that counts: tour stroke rounds (signed or locked cards, own ball; not
  * scramble/alternate shot or shamble) and finished everyday rounds. Service-role client.
  */
-export async function handicapRounds(admin: Admin, playerId: string): Promise<HcpRound[]> {
+export async function handicapRounds(admin: Admin, playerId: string, opts: { practice?: boolean } = {}): Promise<HcpRound[]> {
   const tees = new Map<string, Promise<TeeInfo | null>>();
   const teeOf = (id: string) => {
     if (!tees.has(id)) tees.set(id, getTeeInfo(id, admin).catch(() => null));
@@ -71,11 +71,15 @@ export async function handicapRounds(admin: Admin, playerId: string): Promise<Hc
   // Everyday rounds.
   const { data: mine } = await admin.from('casual_round_players').select('id, round_id').eq('player_id', playerId);
   const rows = (mine ?? []) as { id: string; round_id: string }[];
-  type C = { id: string; created_at: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; tee_id: string; tees: { courses: { name: string } | null } | null };
+  type C = { id: string; created_at: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; tee_id: string; practice?: boolean; tees: { courses: { name: string } | null } | null };
   const casual: C[] = [];
+  const cols: string = 'id, created_at, play_date, holes, start_hole, tee_id, tees(courses(name))';
   for (const ids of chunks(rows.map((r) => r.round_id))) {
-    const { data } = await admin.from('casual_rounds').select('id, created_at, play_date, holes, start_hole, tee_id, tees(courses(name))').in('id', ids).not('finished_at', 'is', null);
-    casual.push(...((data ?? []) as unknown as C[]));
+    const withPractice: string = `${cols}, practice`;
+    let { data, error } = await admin.from('casual_rounds').select(withPractice).in('id', ids).not('finished_at', 'is', null);
+    if (error) ({ data, error } = await admin.from('casual_rounds').select(cols).in('id', ids).not('finished_at', 'is', null)); // before 0077
+    // Practice rounds (0077) count for stats only.
+    casual.push(...((data ?? []) as unknown as C[]).filter((c) => opts.practice || !c.practice));
   }
   const rowOf = new Map(rows.map((r) => [r.round_id, r.id]));
   const cs = new Map<string, Map<number, number>>();
@@ -93,7 +97,7 @@ export async function handicapRounds(admin: Admin, playerId: string): Promise<Hc
     const played = roundHoles(tee.holes, c.holes, c.start_hole);
     if (!played.length || !played.every((h) => gross.has(h.number))) continue;
     out.push({
-      key: `everyday:${c.id}`, date: c.play_date, order: Date.parse(c.created_at), label: c.tees?.courses?.name ?? 'Everyday round', holes: played,
+      key: `everyday:${c.id}`, practice: !!c.practice, date: c.play_date, order: Date.parse(c.created_at), label: c.tees?.courses?.name ?? 'Everyday round', holes: played,
       gross: played.map((h) => gross.get(h.number)!), tee: { rating: tee.rating, slope: tee.slope, par: tee.par, holeCount: tee.holes.length },
     });
   }

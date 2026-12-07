@@ -1,25 +1,65 @@
 'use client';
-import { gir, type HoleStats } from '@/lib/golfStats';
+import { useState } from 'react';
+import { setScoreEntry } from '@/actions/rounds';
+import { PENALTY_TYPES, girOf, type Fairway, type HoleStats, type PenaltyType } from '@/lib/golfStats';
 
 const chip = 'min-h-[44px] min-w-[44px] rounded-lg px-2 text-base font-bold';
 const on = 'bg-gold-400 text-navy-950';
 const off = 'border-2 border-white/25 text-white';
+const feetField = 'min-h-[44px] w-20 rounded-lg border-2 border-white/20 bg-navy-800/80 px-2 text-center text-lg text-white focus:border-gold-400 focus:outline-none disabled:opacity-30';
+
+/** Quick putt lengths: the button stores a length inside its range. */
+export const PUTT_RANGES = [
+  { label: '0–3', ft: 2, max: 3 }, { label: '3–6', ft: 5, max: 6 }, { label: '6–10', ft: 8, max: 10 },
+  { label: '10–20', ft: 15, max: 20 }, { label: '20–30', ft: 25, max: 30 }, { label: '30+', ft: 35, max: Infinity },
+];
+export const puttRange = (ft: number) => PUTT_RANGES.findIndex((r) => ft <= r.max);
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-2">
-      <span className="w-20 shrink-0 text-sm font-semibold text-silver-300">{label}</span>
+    <div role="group" aria-label={label} className="flex items-start gap-2">
+      <span className="w-20 shrink-0 pt-3 text-sm font-semibold text-silver-300">{label}</span>
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>
   );
 }
 
-/** My stats for one hole on the everyday card: putts, fairway (par 4/5), penalties, bunker, up and down. */
-export default function HoleStatsPanel({ par, gross, stats, disabled, onChange }: { par: number; gross: number | null; stats: HoleStats; disabled: boolean; onChange: (p: Partial<HoleStats>) => void }) {
+const MISSES: { key: Fairway; text: string; label: string }[] = [
+  { key: 'left', text: '← Left', label: 'left' }, { key: 'hit', text: 'Hit', label: 'hit' }, { key: 'right', text: 'Right →', label: 'right' },
+  { key: 'short', text: '↓ Short', label: 'short' }, { key: 'long', text: 'Long ↑', label: 'long' },
+];
+const short = (t: PenaltyType) => (t === 'ob' ? 'OB' : PENALTY_TYPES.find((p) => p.key === t)!.label);
+
+/** My stats for one hole on the everyday card. Simple: putts. Full: putts and lengths, fairway, green, penalties by type,
+ * bunkers, up and down. Each player picks Simple or Full; it's saved for them (Batch 7 step 6). */
+export default function HoleStatsPanel({ par, gross, stats, disabled, onChange, mode: initial }: {
+  par: number; gross: number | null; stats: HoleStats; disabled: boolean; onChange: (p: Partial<HoleStats>) => void; mode: 'simple' | 'full';
+}) {
+  const [mode, setMode] = useState(initial);
   const b = (pressed: boolean, label: string, text: string, click: () => void) => (
-    <button type="button" disabled={disabled} aria-pressed={pressed} aria-label={label} onClick={click} className={`${chip} ${pressed ? on : off} disabled:opacity-30`}>{text}</button>
+    <button key={label} type="button" disabled={disabled} aria-pressed={pressed} aria-label={label} onClick={click} className={`${chip} ${pressed ? on : off} disabled:opacity-30`}>{text}</button>
   );
-  const green = gross === null ? null : gir(gross, par, stats.putts);
+  const green = gross === null ? null : girOf(gross, par, stats);
+  const pick = (m: 'simple' | 'full') => {
+    setMode(m);
+    void setScoreEntry(m);
+  };
+  const types = stats.penaltyTypes ?? [];
+  const setTypes = (t: PenaltyType[]) => onChange({ penaltyTypes: t.length ? t : null, penalties: t.length ? t.length : null });
+  const feet = (key: 'firstPutt' | 'madePutt', name: string) => {
+    const v = stats[key];
+    const set = (ft: number | null) => onChange(key === 'firstPutt' && stats.putts === 1 ? { firstPutt: ft, madePutt: ft } : { [key]: ft });
+    return (
+      <Row label={name}>
+        {PUTT_RANGES.map((r, i) => b(v !== null && puttRange(v) === i, `${name} ${r.label} feet`, r.label, () => set(v !== null && puttRange(v) === i ? null : r.ft)))}
+        <span className="flex items-center gap-1">
+          <input type="number" inputMode="numeric" min={0} max={300} disabled={disabled} aria-label={`${name} in feet`} value={v ?? ''} placeholder="ft"
+            onChange={(e) => set(e.target.value === '' ? null : Math.max(0, Math.min(300, Math.round(Number(e.target.value) || 0))))} className={feetField} />
+          <span className="text-sm text-silver-300">ft</span>
+        </span>
+      </Row>
+    );
+  };
   return (
     <details className="rounded-lg bg-navy-950/50 px-2" open={!disabled} data-testid="hole-stats">
       <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-semibold text-gold-400">
@@ -27,21 +67,43 @@ export default function HoleStatsPanel({ par, gross, stats, disabled, onChange }
         {disabled && gross === null ? ' (enter a score first)' : ''}
       </summary>
       <div className="space-y-2 pb-3">
+        <div role="group" aria-label="How much to enter" className="grid grid-cols-2 gap-1.5">
+          {(['simple', 'full'] as const).map((m) => (
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => pick(m)} className={`min-h-[40px] rounded-lg text-sm font-bold ${mode === m ? on : off}`}>
+              {m === 'simple' ? 'Simple' : 'Full stats'}
+            </button>
+          ))}
+        </div>
         <Row label="Putts">{[0, 1, 2, 3, 4].map((n) => b(stats.putts === n, `${n} putts`, n === 4 ? '4+' : String(n), () => onChange({ putts: stats.putts === n ? null : n })))}</Row>
-        {par >= 4 && (
-          <Row label="Fairway">
-            {b(stats.fairway === 'left', 'Missed left', '← Left', () => onChange({ fairway: stats.fairway === 'left' ? null : 'left' }))}
-            {b(stats.fairway === 'hit', 'Fairway hit', 'Hit', () => onChange({ fairway: stats.fairway === 'hit' ? null : 'hit' }))}
-            {b(stats.fairway === 'right', 'Missed right', 'Right →', () => onChange({ fairway: stats.fairway === 'right' ? null : 'right' }))}
-          </Row>
-        )}
-        <Row label="Penalties">{[0, 1, 2, 3].map((n) => b(stats.penalties === n, `${n} penalty strokes`, n === 3 ? '3+' : String(n), () => onChange({ penalties: stats.penalties === n ? null : n })))}</Row>
-        <Row label="Bunker">{b(!!stats.sand, 'In a greenside bunker', stats.sand ? 'In bunker ✓' : 'In bunker', () => onChange({ sand: stats.sand ? null : true }))}</Row>
-        {green !== true && (
-          <Row label="Up & down">
-            {b(stats.upDown === true, 'Up and down: yes', 'Yes', () => onChange({ upDown: stats.upDown === true ? null : true }))}
-            {b(stats.upDown === false, 'Up and down: no', 'No', () => onChange({ upDown: stats.upDown === false ? null : false }))}
-          </Row>
+        {mode === 'full' && (
+          <>
+            {stats.putts !== 0 && feet('firstPutt', 'First putt')}
+            {stats.putts !== 0 && stats.putts !== 1 && feet('madePutt', 'Putt made')}
+            {par >= 4 && (
+              <Row label="Fairway">{MISSES.map((m) => b(stats.fairway === m.key, m.key === 'hit' ? 'Fairway hit' : `Fairway missed ${m.label}`, m.text, () => onChange({ fairway: stats.fairway === m.key ? null : m.key })))}</Row>
+            )}
+            <Row label="Green">{MISSES.map((m) => b(stats.green === m.key, m.key === 'hit' ? 'Green hit' : `Green missed ${m.label}`, m.text, () => onChange({ green: stats.green === m.key ? null : m.key })))}</Row>
+            <Row label="Penalties">
+              {b(stats.penalties === 0, '0 penalty strokes', 'None', () => onChange({ penalties: stats.penalties === 0 ? null : 0, penaltyTypes: null }))}
+              {PENALTY_TYPES.map((t) => b(false, `Add a penalty: ${t.label}`, `+ ${short(t.key)}`, () => setTypes([...types, t.key].slice(0, 10))))}
+              {types.length > 0 && (
+                <span className="flex w-full items-center gap-2 text-sm">
+                  <span className="font-semibold text-white" data-testid="penalty-list">{types.map(short).join(', ')}</span>
+                  <button type="button" disabled={disabled} onClick={() => setTypes([])} className="min-h-[44px] text-silver-300 underline">Clear</button>
+                </span>
+              )}
+            </Row>
+            <Row label="Bunker">
+              {b(!!stats.fairwayBunker, 'In a fairway bunker', stats.fairwayBunker ? 'Fairway ✓' : 'Fairway', () => onChange({ fairwayBunker: stats.fairwayBunker ? null : true }))}
+              {b(!!stats.sand, 'In a greenside bunker', stats.sand ? 'Greenside ✓' : 'Greenside', () => onChange({ sand: stats.sand ? null : true }))}
+            </Row>
+            {green !== true && (
+              <Row label={stats.sand ? 'Sand save' : 'Up & down'}>
+                {b(stats.upDown === true, 'Up and down: yes', 'Yes', () => onChange({ upDown: stats.upDown === true ? null : true }))}
+                {b(stats.upDown === false, 'Up and down: no', 'No', () => onChange({ upDown: stats.upDown === false ? null : false }))}
+              </Row>
+            )}
+          </>
         )}
       </div>
     </details>

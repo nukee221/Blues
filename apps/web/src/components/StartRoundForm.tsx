@@ -19,6 +19,9 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
   const [pick, setPick] = useState('');
   const [guest, setGuest] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [practice, setPractice] = useState(false);
+  const [whole, setWhole] = useState(false);
+  const past = date < today;
   const [forecast, setForecast] = useState<{ text: string; exact: boolean } | null>(null);
   useEffect(() => {
     let live = true;
@@ -94,12 +97,32 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
           </>
         )}
       </section>
+      <fieldset className="min-w-0 space-y-2">
+        <legend className="eyebrow text-silver-300">Practice round</legend>
+        <p className="text-sm text-silver-300">{practice ? 'Counts for your stats only: not your handicap, trophies or the feed.' : 'Counts like any round.'}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {([[false, 'Counts'], [true, 'Practice']] as const).map(([v, label]) => (
+            <button key={label} type="button" aria-pressed={practice === v} onClick={() => setPractice(v)}
+              className={`min-h-[48px] rounded-lg border-2 font-semibold ${practice === v ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>{label}</button>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="min-w-0 space-y-2">
+        <legend className="eyebrow text-silver-300">Entering scores</legend>
+        <p className="text-sm text-silver-300">{whole || past ? 'The whole card on one page: type every hole at once (good for a round already played).' : 'One hole at a time as you play.'}</p>
+        <div className="grid grid-cols-2 gap-2">
+          {([[false, 'Hole by hole'], [true, 'Whole card']] as const).map(([v, label]) => (
+            <button key={label} type="button" aria-pressed={(whole || past) === v} disabled={past && !v} onClick={() => setWhole(v)}
+              className={`min-h-[48px] rounded-lg border-2 font-semibold disabled:opacity-40 ${(whole || past) === v ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>{label}</button>
+          ))}
+        </div>
+      </fieldset>
       <button type="button" disabled={pending || !tee} className="btn-gold min-h-[56px] w-full disabled:opacity-50" onClick={() => start(async () => {
         const nine = (tee?.holes ?? 18) > 9 && which !== '18';
-        const r = await startRound({ teeId: tee!.id, playDate: date, holes: nine ? 9 : 18, startHole: which === 'back' ? 10 : 1, playerIds: ids, guests });
+        const r = await startRound({ teeId: tee!.id, playDate: date, holes: nine ? 9 : 18, startHole: which === 'back' ? 10 : 1, playerIds: ids, guests, practice });
         if (!r.ok) return setErr(r.error);
-        router.push(`/rounds/${r.data.id}`);
-      })}>Tee off</button>
+        router.push(whole || past ? `/rounds/${r.data.id}/card` : `/rounds/${r.data.id}`);
+      })}>{whole || past ? 'Enter scores' : 'Tee off'}</button>
       {err && <p role="alert" className="font-semibold text-red-400">{err}</p>}
     </div>
   );

@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { playerStats } from '@/lib/golfStatsServer';
 import { formatShortDate } from '@/lib/time';
 import { toParText } from '@/lib/casualRound';
+import { PENALTY_TYPES } from '@/lib/golfStats';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,7 +37,7 @@ export default async function StatsPage() {
       <div>
         <p className="eyebrow text-gold-400">Tour and everyday rounds</p>
         <h1 className="display text-4xl">My stats</h1>
-        <p className="text-silver-300">{s.rounds ? `${s.rounds} finished round${s.rounds === 1 ? '' : 's'}.` : 'No finished rounds yet.'} Putts, fairways, greens and the rest come from everyday rounds where you tapped them in.</p>
+        <p className="text-silver-300">{s.rounds ? `${s.rounds} finished round${s.rounds === 1 ? '' : 's'}.` : 'No finished rounds yet.'} Putts, fairways, greens and the rest come from everyday rounds where you tapped them in. Practice rounds count here only.</p>
       </div>
 
       {s.rounds > 0 && (
@@ -64,13 +65,40 @@ export default async function StatsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <Tile label="Putts per round" value={show(s.puttsPerRound)} note={s.threePuttPct !== null ? `${s.threePuttPct}% three-putts` : undefined} />
                 <Tile label="Greens in regulation" value={show(s.girPct, '%')} />
-                <Tile label="Fairways hit" value={show(s.firPct, '%')} note={s.firPct !== null ? `Missed left ${s.missLeftPct}% · right ${s.missRightPct}%` : undefined} />
+                <Tile label="Fairways hit" value={show(s.firPct, '%')} note={s.firPct !== null ? `Missed left ${s.missLeftPct}% · right ${s.missRightPct}%${s.missShortPct || s.missLongPct ? ` · short ${s.missShortPct}% · long ${s.missLongPct}%` : ''}` : undefined} />
                 <Tile label="Penalties per round" value={show(s.penaltiesPerRound)} />
                 <Tile label="Up & down" value={ratio(s.scrambling).split(' ')[0]!} note={s.scrambling.tries ? `${s.scrambling.made} of ${s.scrambling.tries} missed greens` : undefined} />
-                <Tile label="Sand saves" value={ratio(s.sandSaves).split(' ')[0]!} note={s.sandSaves.tries ? `${s.sandSaves.made} of ${s.sandSaves.tries} bunkers` : undefined} />
+                <Tile label="Sand saves" value={ratio(s.sandSaves).split(' ')[0]!} note={s.sandSaves.tries ? `${s.sandSaves.made} of ${s.sandSaves.tries} greenside bunkers` : undefined} />
+                {s.greenMiss.holes > 0 && <Tile label="Greens missed" value={`${s.greenMiss.holes}`} small note={`Left ${s.greenMiss.left}% · right ${s.greenMiss.right}% · short ${s.greenMiss.short}% · long ${s.greenMiss.long}%`} />}
+                {s.fairwayBunkers + s.greensideBunkers > 0 && <Tile label="Bunkers" value={`${s.fairwayBunkers} / ${s.greensideBunkers}`} small note="Fairway / greenside" />}
               </div>
             )}
+            {Object.values(s.penaltyTypes).some((n) => n > 0) && (
+              <p className="text-sm text-silver-300" data-testid="penalty-types">
+                Penalties: {PENALTY_TYPES.filter((t) => s.penaltyTypes[t.key] > 0).map((t) => `${t.label} ${s.penaltyTypes[t.key]}`).join(' · ')}
+              </p>
+            )}
           </section>
+
+          {s.firstPuttAvg !== null && (
+            <section aria-label="Putting" className="space-y-2">
+              <h2 className="eyebrow text-silver-300">Putting</h2>
+              <div className="grid grid-cols-2 gap-3">
+                <Tile label="First putt" value={`${s.firstPuttAvg} ft`} note="Average length" small />
+                <Tile label="Putts made" value={s.madePuttAvg !== null ? `${s.madePuttAvg} ft` : '—'} note={s.longestMade !== null ? `Average · longest ${s.longestMade} ft` : 'Average'} small />
+              </div>
+              <table className="w-full text-sm" aria-label="By first putt length">
+                <thead className="text-left text-[11px] uppercase tracking-wider text-silver-400">
+                  <tr><th className="py-1 font-semibold">First putt</th><th className="text-right font-semibold">Holes</th><th className="text-right font-semibold">1-putt</th><th className="text-right font-semibold">3-putt</th></tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {s.byFirstPutt.filter((r) => r.holes > 0).map((r) => (
+                    <tr key={r.label}><td className="py-2 font-semibold">{r.label}</td><td className="text-right">{r.holes}</td><td className="text-right">{show(r.onePuttPct, '%')}</td><td className="text-right">{show(r.threePuttPct, '%')}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          )}
 
           <section aria-label="Recent rounds" className="space-y-2">
             <h2 className="eyebrow text-silver-300">Last {s.lines.length} round{s.lines.length === 1 ? '' : 's'}</h2>

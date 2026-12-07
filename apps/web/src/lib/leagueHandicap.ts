@@ -21,6 +21,7 @@ export type HcpRound = {
   date: string; // YYYY-MM-DD
   order: number; // tie-break within a day (ms)
   label: string; // "Goose Pond · everyday"
+  practice?: boolean; // everyday practice round (0077): stats only
   holes: HoleInfo[]; // the holes played (9 or 18), in order
   gross: number[]; // one per hole played
   tee: { rating: number; slope: number; par: number; holeCount: number }; // the tee's own rating and par
