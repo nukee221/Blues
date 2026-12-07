@@ -209,3 +209,19 @@ export async function setClubRole(clubId: string, playerId: string, role: 'admin
     return null;
   });
 }
+
+/** Commissioner: rename the tour (the name at the top for tour members). */
+export async function renameTour(name: string): Promise<ActionResult<null>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    const { data: tour } = await admin.from('clubs').select('id, name').eq('is_tour', true).single();
+    if (!tour) throw new ActionError(ACT.notFound, 'Tour not found');
+    const n = clubName.parse(name);
+    const { error } = await admin.from('clubs').update({ name: n }).eq('id', tour.id);
+    if (error?.code === '23505') throw new ActionError(ACT.invalid, 'There is already a club with that name');
+    if (error) throw new Error(error.message);
+    await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'club', entity_id: tour.id, before: { name: tour.name }, after: { name: n } });
+    return null;
+  });
+}

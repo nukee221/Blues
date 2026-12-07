@@ -7,6 +7,8 @@ import SpectatorList from '@/components/SpectatorList';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { watchOpen } from '@/lib/watch';
 import { originFromHeaders } from '@/lib/publicOrigin';
+import { tourName } from '@/lib/brandServer';
+import { RenameTourForm } from '@/components/RenameTourForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,6 +25,7 @@ export default async function AdminPage() {
   const followCount = new Map<string, number>();
   for (const f of (sf ?? []) as { spectator_id: string }[]) followCount.set(f.spectator_id, (followCount.get(f.spectator_id) ?? 0) + 1);
   const spectators = ((sps ?? []) as { id: string; name: string; email: string }[]).map((x) => ({ ...x, follows: followCount.get(x.id) ?? 0 }));
+  const tour = await tourName(adm);
   const origin = originFromHeaders(await headers(), 'http://localhost:3000');
   return (
     <div className="space-y-4">
@@ -50,6 +53,7 @@ export default async function AdminPage() {
           {s.year} points &amp; finalize
         </Link>
       ))}
+      {tour && <RenameTourForm name={tour} />}
       <WatchSwitch on={watchOn} url={`${origin}/watch`} />
       <SpectatorList spectators={spectators} />
     </div>

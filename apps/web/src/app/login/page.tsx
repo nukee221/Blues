@@ -1,4 +1,8 @@
+import { cookies } from 'next/headers';
 import { LoginForm } from './LoginForm';
+import { APP_NAME, CLUB_COOKIE } from '@/lib/brand';
+import { tourName } from '@/lib/brandServer';
+import { createAdminClient } from '@/lib/supabase/admin';
 
 const ERRORS: Record<string, string> = {
   'not-on-roster': 'No account for that email yet. Tap “New here? Create an account”.',
@@ -7,12 +11,23 @@ const ERRORS: Record<string, string> = {
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
+  // The tour or club this phone last signed in with, shown along with Golf Format Club.
+  const raw = (await cookies()).get(CLUB_COOKIE)?.value;
+  const club = raw ? decodeURIComponent(raw).slice(0, 60) : null;
+  const onTour = !!club && club === (await tourName(createAdminClient()));
   return (
     <div className="space-y-6">
-      {/* eslint-disable-next-line @next/next/no-img-element -- static brand art */}
-      <img src="/brand/shield-2027-transparent.png" alt="" width={512} height={504} className="mx-auto h-auto w-44 drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" />
+      {onTour ? (
+        // eslint-disable-next-line @next/next/no-img-element -- static brand art
+        <img src="/brand/shield-2027-transparent.png" alt="" width={512} height={504} className="mx-auto h-auto w-44 drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element -- static brand art
+        <img src="/brand/flag-icon.png" alt="" width={96} height={96} className="mx-auto h-24 w-24" />
+      )}
       <div className="text-center">
-        <p className="eyebrow text-gold-400">Official 2027 season</p>
+        <p className="eyebrow text-gold-400" data-testid="login-brand">{APP_NAME}</p>
+        {club && <p className="eyebrow mt-1 text-white" data-testid="login-club">{club}</p>}
+        {onTour && <p className="eyebrow mt-1 text-silver-300">Official 2027 season</p>}
         <h1 className="display mt-2 text-5xl text-white">
           Sign <span className="text-gold-grad">in</span>
         </h1>

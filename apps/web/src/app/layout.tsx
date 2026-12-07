@@ -7,6 +7,10 @@ import { Icon } from '@/components/Icons';
 import { getCurrentPlayer } from '@/lib/auth';
 import { PageFrame } from '@/components/PageFrame';
 import { STYLE_COOKIE, STYLE_INFO, asAppStyle } from '@/lib/appStyle';
+import { APP_NAME, splitGolf } from '@/lib/brand';
+import { clubNameFor, tourName } from '@/lib/brandServer';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { RememberClub } from '@/components/RememberClub';
 import '@fontsource-variable/inter';
 import '@fontsource/anton/400.css';
 import '@fontsource/oswald/500.css';
@@ -14,7 +18,7 @@ import '@fontsource/oswald/600.css';
 import '@fontsource/oswald/700.css';
 
 export const metadata: Metadata = {
-  title: 'Huntsville Golf Tour',
+  title: APP_NAME,
   icons: { icon: '/brand/flag-icon.png', apple: '/brand/flag-icon.png' },
 };
 /** The phone's top bar follows the app style (cookie; the signed-in choice is mirrored there when saved). */
@@ -38,6 +42,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   }
   const current = onScorecard ? null : await getCurrentPlayer();
   const style = current?.player ? asAppStyle(current.player.app_style) : asAppStyle((await cookies()).get(STYLE_COOKIE)?.value);
+  // The name at the top: the tour on its spectator and scorecard pages, the person's tour or club, else Golf Format Club.
+  const admin = createAdminClient();
+  const club = current?.player ? await clubNameFor(admin, current.player) : null;
+  const tourPage = !current?.player && (onScorecard || path === '/c' || path.startsWith('/watch'));
+  const topName = (current?.player ? club : tourPage ? await tourName(admin) : null) ?? APP_NAME;
+  const [before, golf, after] = splitGolf(topName);
   return (
     <html lang="en" data-theme={style}>
       <body className="edge-slashes">
@@ -47,8 +57,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <Link href={path.startsWith('/watch') && !current?.player ? '/watch' : '/'} prefetch={current?.player ? undefined : false} className="flex min-h-[52px] items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element -- small static mark, no optimizer needed */}
               <img src="/brand/flag-icon.png" alt="" width={36} height={36} className="h-9 w-9" />
-              <span className="display text-xl text-white">
-                Huntsville <span className="text-gold-grad">Golf</span> Tour
+              <span className="display text-xl text-white" data-testid="top-name">
+                {before}{golf && <span className="text-gold-grad">{golf}</span>}{after}
               </span>
             </Link>
             {current?.player && (
@@ -60,7 +70,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </header>
         <main className="relative z-[1] mx-auto max-w-xl px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4">
           <PageFrame initialPath={path}>{children}</PageFrame>
+          <p className="eyebrow mt-12 text-center text-[11px] text-silver-400" data-testid="app-name">{APP_NAME}</p>
         </main>
+        {current?.player && <RememberClub name={club} />}
         {current?.player && <TabBar isCommissioner={current.player.is_commissioner} onTour={current.player.on_tour} />}
       </body>
     </html>

@@ -268,7 +268,11 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
       Not built: live score sharing (later, with phone notifications).
 - [x] 3. App styles (commissioner 2026-12-07; 0067, Me page picker, saved per person plus a cookie for signed-out screens; the TV board stays Retro): each person picks their own; Retro sports game (now), Classic
       country club (dark green and cream, serif), Dark mode (plain black). A club-wide default only if asked.
-- [ ] 4. Games in everyday rounds (Stableford, skins, Nassau, best ball, scramble, wolf, Vegas; settle up at the end)
+- [x] Name (commissioner 2026-12-07): the app is Golf Format Club. Tour members see the tour's name at the top
+      (a commissioner renames it on Admin), club members their first club's, everyone else Golf Format Club; Golf Format
+      Club at the bottom of every page; the sign-in page shows the last tour or club used on that phone. No migration.
+- [ ] 4. Games in everyday rounds, in this order: Stableford, skins, Nassau, best ball, scramble, wolf, Vegas, Shamble.
+      Settle up shows points; a group can set $ per point/skin/match, and then it shows who owes whom too.
 - [ ] 5. Trophy room (records, counts, streaks)
 - [ ] 6. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
 - [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)

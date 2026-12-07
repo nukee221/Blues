@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-const h = vi.hoisted(() => ({ path: '/events', getCurrentPlayer: vi.fn() }));
+const h = vi.hoisted(() => ({ path: '/events', getCurrentPlayer: vi.fn(), club: 'Huntsville Golf Tour' as string | null }));
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-hgt-path': h.path }), cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/navigation', () => ({ usePathname: () => h.path }));
 vi.mock('@/lib/auth', () => ({ getCurrentPlayer: h.getCurrentPlayer }));
 vi.mock('@/components/TabBar', () => ({ TabBar: () => <nav aria-label="Primary">tabs</nav> }));
+vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({}) }));
+vi.mock('@/lib/brandServer', () => ({ clubNameFor: async () => h.club, tourName: async () => 'Huntsville Golf Tour' }));
 vi.mock('../src/app/globals.css', () => ({}));
 vi.mock('@fontsource-variable/inter', () => ({}));
 vi.mock('@fontsource/anton/400.css', () => ({}));
@@ -47,6 +49,13 @@ describe('root layout brand header', () => {
     expect(out).toContain('src="/brand/flag-icon.png"');
     expect(out.replace(/<[^>]+>/g, '')).toContain('Huntsville Golf Tour');
     expect(out).toMatch(/<a[^>]*href="\/"/);
+  });
+  it('someone with no tour or club sees Golf Format Club at the top; everyone sees it at the bottom', async () => {
+    h.club = null;
+    const text = (await html()).replace(/<[^>]+>/g, ' ');
+    expect(text).not.toContain('Huntsville');
+    expect(text.match(/Golf\s*Format Club/g)?.length).toBe(2);
+    h.club = 'Huntsville Golf Tour';
   });
   it('the scorecard keeps the brand header (it holds nothing about the account)', async () => {
     h.path = '/c/ABC234';

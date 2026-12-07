@@ -28,7 +28,8 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   handicapRounds per person (max 40 people, 30 items). Pages /feed, /players/[id], /players/[id]/follows. e2e
   feed.spec.ts. Test emails made by new specs start with "z" so older specs that take "first players by email" still
   get player01…; stats.spec and league-handicap.spec share player09 and clash when run back to back (pass alone).
-- **Next step:** Batch 7 step 4, games in everyday rounds. Ask first: which games first, and money or points.
+- **Next step:** Batch 7 step 4, games in everyday rounds (order and settle-up answers in the roadmap). Start with Stableford.
+- Name: lib/brand.ts (APP_NAME, splitGolf), lib/brandServer.ts (tourName, clubNameFor), RememberClub cookie hgt_club, renameTour action; e2e brand.spec.ts.
 - Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).
 - Not built yet: front/back of the green (needs green outlines), yardage per tee, players adding courses.
