@@ -25,14 +25,14 @@ test('open sign-up: anyone makes an account; not on the tour roster until a club
   await me.goto('/');
   await expect(me).toHaveURL(/\/rounds$/);
   const nav = me.getByRole('navigation', { name: 'Primary' });
-  await expect(nav.getByRole('link')).toHaveText(['Rounds', 'Stats', 'Me']);
+  await expect(nav.getByRole('link')).toHaveText(['Rounds', 'Stats', 'Clubs', 'Me']);
   if (shots) await me.screenshot({ path: `${shots}/signup-rounds.png` });
   for (const path of ['/events', '/standings', '/chat']) {
     await me.goto(path);
     await expect(me).toHaveURL(/\/rounds$/);
   }
   await me.goto('/me');
-  await expect(me.getByTestId('no-club')).toContainText('You’re not on a club roster yet');
+  await expect(me.getByTestId('no-club')).toContainText('You’re not on the tour roster');
   await expect(me.getByRole('heading', { name: 'Following' })).toHaveCount(0);
   if (shots) {
     await me.addStyleTag({ content: flow });

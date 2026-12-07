@@ -18,6 +18,7 @@ export default async function MePage() {
   const follows = player.on_tour ? await getMyFollows() : null;
   const f = follows?.ok ? follows.data : { following: [], suggestions: [] };
   const league = await playerLeagueHandicap(createAdminClient(), player);
+  const { count: invites } = await createAdminClient().from('club_members').select('club_id', { count: 'exact', head: true }).eq('player_id', player.id).eq('status', 'invited');
   return (
     <div className="space-y-6">
       <p className="eyebrow text-gold-400">Your profile</p>
@@ -46,14 +47,15 @@ export default async function MePage() {
 
       {!player.on_tour && (
         <p className="card-dark p-4 text-sm text-silver-300" data-testid="no-club">
-          You’re not on a club roster yet. Play rounds here to build your League handicap; a club can find you and add you later.
+          You’re not on the tour roster. Play rounds here to build your League handicap, and join clubs on the Clubs page.
         </p>
       )}
 
       <section aria-label="Everyday rounds" className="grid grid-cols-2 gap-3">
         <Link href="/rounds/new" className="btn-gold min-h-[56px]">Start a round</Link>
         <Link href="/rounds" className="btn-red min-h-[56px]">My rounds</Link>
-        <Link href="/stats" className="btn-red col-span-2 min-h-[56px]">My stats</Link>
+        <Link href="/stats" className="btn-red min-h-[56px]">My stats</Link>
+        <Link href="/clubs" className="btn-red min-h-[56px]">My clubs{invites ? ` (${invites})` : ''}</Link>
       </section>
 
       <section className="card-dark space-y-3 p-4">

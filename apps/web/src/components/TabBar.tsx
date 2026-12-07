@@ -18,6 +18,7 @@ const BASE_TABS: { href: string; label: string; icon: IconName }[] = [
 const OWN_TABS: { href: string; label: string; icon: IconName }[] = [
   { href: '/rounds', label: 'Rounds', icon: 'events' },
   { href: '/stats', label: 'Stats', icon: 'standings' },
+  { href: '/clubs', label: 'Clubs', icon: 'clubs' },
   { href: '/me', label: 'Me', icon: 'me' },
 ];
 

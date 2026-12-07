@@ -248,14 +248,17 @@ computer (elevation sheet, tee/green matches) for seed data. Proposed order, ask
 ## Batch 7 — open to everyone, like TheGrint / 18Birdies / Golf GameBook (commissioner 2026-12-07, from 66 screenshots)
 Order agreed 2026-12-07; ask before each. Builder is checking free APIs for steps 6–7 (OpenStreetMap golf shapes via
 Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings go in HANDOFF.
-- [ ] 1. Players without a club (commissioner: anyone can sign up; a player can be on several clubs' rosters; a club
+- [x] 1. Players without a club (commissioner: anyone can sign up; a player can be on several clubs' rosters; a club
       sees League handicap + the rounds behind it, not detailed stats; both ways: club invites and player asks to join)
       - [x] a. Open sign-up (2026-12-07, migration 0064): "New here? Create an account" on the sign-in page (name +
             email). Not on the tour roster (players.on_tour = false): tabs Rounds / Stats / Me; tour pages, event
             sign-up, chat, follows and side-game opt-ins are tour-only; friends added to rounds by name. Commissioner's
             Players page lists the roster only, with a count of self sign-ups.
-      - [ ] b. Clubs and rosters: the tour as the first club; club searches players and invites, player accepts;
-            player asks to join, club approves; club sees handicap + rounds; private / not findable switch
+      - [x] b. Clubs and rosters (2026-12-07, migration 0065; commissioner: anyone may ask to start a club, a
+            commissioner approves; each club has its own admins): My clubs page (invites, your clubs, find a club and
+            ask to join, start a club, "Clubs can find me" switch, commissioners approve new clubs); club page (asked
+            to join → Let in, invite by name, roster, make admin, remove); admins open a member's League handicap and
+            scores. The tour is the first club: joining it = on the tour roster (kept in step both ways).
 - [ ] 2. Friends and a feed (rounds with score, course, highlights, weather; likes and comments; live score sharing)
 - [ ] 3. Games in everyday rounds (Stableford, skins, Nassau, best ball, scramble, wolf, Vegas; settle up at the end)
 - [ ] 4. Trophy room (records, counts, streaks)

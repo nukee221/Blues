@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0063 hole stats**. Waiting: 0064 open sign-up.
+- Migrations: applied on live through **0063 hole stats**. Waiting: 0064 open sign-up, 0065 clubs.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -17,8 +17,13 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   (default true) marks the tour roster; self sign-ups are false. `requireTourPlayer()` (lib/auth) on tour pages
   sends them to /rounds; `assertOnTour()` (lib/tourAccess) in tour actions; RLS: is_tour_player() on chat and
   event sign-up; public_players lists on_tour only. Admin lists filter `.eq('on_tour', true)`. e2e: signup.spec.ts.
-- **Next step:** Batch 7 step 1b, clubs and rosters (answers in the roadmap). Ask first: who runs a club other
-  than the tour (who can create one), and whether joining the tour club makes someone on_tour.
+- Batch 7 step 1b Clubs done (migration **0065_clubs.sql**, waiting for Builder). Tables clubs (pending/active/
+  declined, one is_tour) and club_members (invited/requested/active, admin/member), players.findable. Triggers keep
+  players.on_tour = active member of the tour club; commissioners count as tour-club admins in code
+  (lib/clubs.ts isClubAdmin). Merging players skips a club row the kept player already has. Pages /clubs,
+  /clubs/[id], /clubs/[id]/players/[playerId] (admins only: League handicap card, components/LeagueHandicapCard).
+  Actions in actions/clubs.ts; ActionButton runs a bound server action. e2e: clubs.spec.ts; pgTAP clubs.test.sql.
+- **Next step:** Batch 7 step 2, friends and a feed. Ask first (see the roadmap line).
 - Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).
 - Not built yet: front/back of the green (needs green outlines), yardage per tee, players adding courses.

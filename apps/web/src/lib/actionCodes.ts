@@ -27,6 +27,8 @@ export const ACT = {
   needsConfirm: 'needs_confirm',
   /** A self sign-up (not on the tour roster) tried a tour-only action. */
   notOnTour: 'not_on_tour',
+  /** Clubs (0065): only a club's admins (or commissioners, for the tour club). */
+  notClubAdmin: 'not_club_admin',
   // registration
   registrationClosed: 'registration_closed',
   eventFinal: 'event_final',

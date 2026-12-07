@@ -4,7 +4,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /** Every players column a signed-in client may read (not pin_hash). */
-const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version, on_tour';
+const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version, on_tour, findable';
 
 export type PlayerRow = {
   id: string;
@@ -22,6 +22,8 @@ export type PlayerRow = {
   photo_version: number;
   /** On the tour roster. False for someone who signed up on their own (0064): everyday rounds, stats, handicap only. */
   on_tour: boolean;
+  /** Clubs can find this player by name (0065). */
+  findable: boolean;
 };
 
 /** Current session's user and own player row (RLS lets a player read only their own row). Null when signed out. */
