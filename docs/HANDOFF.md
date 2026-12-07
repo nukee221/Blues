@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0081 course library**.
+- Migrations: applied on live through **0081 course library**. Waiting for Builder: **0082_clear_wrong_course_match.sql**.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -78,6 +78,10 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   searchName strips accents, the English name in brackets and " – course"; bothNames keeps the list's two-language
   name as the course name. Lookup summaries/courses carry the country; outside the US, courses.state is the country.
   Next list: Missouri, starting 2027-03-22.
+- Wrong match fix (2026-12-07): the background lookup had matched Colonial to a course in Australia. Migration
+  **0082_clear_wrong_course_match.sql** clears any match with an Australian address or a location south of the equator
+  (gcapi_id, town, state, address, yards; location only when it came from the match). locateCourses now only takes
+  results within 25 miles of the course, or within 250 miles of Huntsville when it has no location (nearbyResults).
 - **Next step:** Batch 7 is done. Ask Stephen what is next (course library batches, the saved motion plan, or the
   full-run e2e order fix). Also talk through the course library
   (ROADMAP, after step 7): state-by-state weekly batches starting with Alabama, Panama, Georgia, Missouri, South Carolina.

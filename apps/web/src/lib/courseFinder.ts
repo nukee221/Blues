@@ -130,3 +130,12 @@ export function bestMatch<T extends { clubName: string; courseName: string; lat?
 /** Our tee for a lookup tee: same name (ignoring case and "(W)") and same par. */
 export const sameTee = (ours: { name: string; par: number }, theirs: { name: string; par: number }) =>
   ours.par === theirs.par && ours.name.trim().toLowerCase() === theirs.name.trim().toLowerCase();
+
+/**
+ * Lookup results that could be one of our courses: within 25 miles of it when we know where it is, otherwise within
+ * 250 miles of home (the tour plays around Huntsville). Results with no location are dropped. Stops a course named
+ * "Colonial" from matching one in Australia or Texas.
+ */
+export function nearbyResults<T extends { lat?: number | null; lon?: number | null }>(results: T[], near: LatLon | null, home: LatLon): T[] {
+  return results.filter((r) => r.lat != null && r.lon != null && milesBetween(near ?? home, { lat: r.lat, lon: r.lon }) <= (near ? 25 : 250));
+}

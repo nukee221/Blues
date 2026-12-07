@@ -3,8 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ActionError } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { getCourse, searchCourses, type LookupCourse } from '@/lib/golfCourseApi';
-import { bestMatch, courseHistory, sameTee, type CourseHistory, type FinderTee } from '@/lib/courseFinder';
+import { bestMatch, courseHistory, nearbyResults, sameTee, type CourseHistory, type FinderTee } from '@/lib/courseFinder';
 import { trophyRounds } from '@/lib/trophiesServer';
+import { HUNTSVILLE } from '@/lib/weatherServer';
 
 type Admin = SupabaseClient;
 
@@ -68,7 +69,7 @@ export async function locateCourses(admin: Admin, limit: number): Promise<{ chec
   for (const c of (data ?? []) as { id: string; name: string; lat: number | null; lon: number | null; tees: { id: string; name: string; par: number; holes: { id: string; number: number }[] }[] }[]) {
     try {
       const near = c.lat != null && c.lon != null ? { lat: Number(c.lat), lon: Number(c.lon) } : null;
-      const hit = bestMatch(c.name, await searchCourses(c.name), near);
+      const hit = bestMatch(c.name, nearbyResults(await searchCourses(c.name), near, HUNTSVILLE), near);
       checked++;
       if (!hit) {
         await admin.from('courses').update({ location_checked_at: new Date().toISOString() }).eq('id', c.id);

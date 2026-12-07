@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bestMatch, courseHistory, milesBetween, nameMatch, nines, recommendTee, sameTee, sortCourses, targetYards, type FinderTee } from '@/lib/courseFinder';
+import { bestMatch, courseHistory, milesBetween, nameMatch, nearbyResults, nines, recommendTee, sameTee, sortCourses, targetYards, type FinderTee } from '@/lib/courseFinder';
 import type { TrophyRound } from '@/lib/trophies';
 
 const PARS = [4, 5, 3, 4, 4, 4, 5, 3, 4, 5, 4, 4, 3, 4, 5, 3, 4, 4];
@@ -90,5 +90,20 @@ describe('courseFinder', () => {
     expect(bestMatch('Hampton Cove', results)).toBeNull();
     expect(sameTee({ name: 'blue ', par: 72 }, { name: 'Blue', par: 72 })).toBe(true);
     expect(sameTee({ name: 'Blue', par: 71 }, { name: 'Blue', par: 72 })).toBe(false);
+  });
+});
+
+describe('nearbyResults', () => {
+  const home = { lat: 34.7304, lon: -86.5861 };
+  const aus = { id: 'a', clubName: 'Colonial Golf Club', courseName: '', lat: -33.8, lon: 151.2 };
+  const tex = { id: 't', clubName: 'Colonial Country Club', courseName: '', lat: 32.71, lon: -97.37 };
+  const hsv = { id: 'h', clubName: 'Colonial Golf Club', courseName: '', lat: 34.85, lon: -86.56 };
+  const none = { id: 'n', clubName: 'Colonial', courseName: '', lat: null, lon: null };
+  it('no location: only within 250 miles of home (not Australia or Texas)', () => {
+    expect(nearbyResults([aus, tex, hsv, none], null, home).map((r) => r.id)).toEqual(['h']);
+    expect(bestMatch('Colonial', nearbyResults([aus, tex], null, home), null)).toBeNull();
+  });
+  it('with a location: only within 25 miles of it', () => {
+    expect(nearbyResults([aus, tex, hsv], { lat: 32.7, lon: -97.4 }, home).map((r) => r.id)).toEqual(['t']);
   });
 });
