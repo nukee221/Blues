@@ -51,6 +51,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   button, actions/holeMap.ts (importCourseFeatures, myHoleNotes, saveHoleNote), CourseMapEditor Front/Back + import.
   e2e hole-map.spec.ts. After 0078 is live, Builder: run "Bring in outlines from OpenStreetMap" for Goose Pond Lake
   (Overpass would not connect from the cloud workspace, so the e2e uses drawn outlines).
+- Hole map motion plan saved for later (ROADMAP, end of file). Not built.
 - **Next step:** Batch 7 step 8, Course finder. Ask its questions first. Also talk through the course library
   (ROADMAP, after step 7): state-by-state weekly batches starting with Alabama, Panama, Georgia, Missouri, South Carolina.
 - Hole map imagery (Stephen, 2026-12-06): use **USGS NAIP only** for now. Good follow-up, not now: add an Esri World
