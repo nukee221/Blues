@@ -5,6 +5,7 @@ import { settleSkins, skinsBoard } from '@/lib/games/skins';
 import { betText, nassauBoard, settleNassau } from '@/lib/games/nassau';
 import { bestBallBoard, randomTeams, settleTeams } from '@/lib/games/bestBall';
 import { wolfBoard } from '@/lib/games/wolf';
+import { vegasBoard, vegasNumber, vegasTeams, type VegasSettings } from '@/lib/games/vegas';
 import { scrambleBoard, scrambleWinner, shortOnDrives, teamHandicap, type ScrambleSettings } from '@/lib/games/scramble';
 
 const holes = [
@@ -205,5 +206,45 @@ describe('wolf', () => {
     const r3 = wolfBoard(holes, [{ id: 'a' }, { id: 'b' }, { id: 'c' }], { a: [3, 4, 4], b: [4, 3, 4], c: [4, 4, 4] }, { ...base, order: ['a', 'b', 'c'], lastPlaceWolf: true, picks: { '1': 'b' } });
     // Hole 1: a+b beat c; c is alone in last, so c is the wolf on 2 and 3.
     expect(r3.holes.map((h) => h.wolf)).toEqual(['a', 'c', 'c']);
+  });
+});
+
+describe('vegas', () => {
+  const four = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const base: VegasSettings = { teams: { a: 'A', b: 'A', c: 'B', d: 'B' }, switch: 'none', flip: 'birdie', big: 'high_first', counts: 'gross', strokes: {} };
+  it('makes the number low digit first; 10 or more goes first; a flip turns it', () => {
+    expect(vegasNumber(5, 4, false)).toBe(45);
+    expect(vegasNumber(4, 11, false)).toBe(114);
+    expect(vegasNumber(4, 5, true)).toBe(54);
+  });
+  it('the lower number wins the difference; a birdie flips the other team; both birdies cancel', () => {
+    // Hole 1 (par 4): 4+5 = 45 v 5+5 = 55, team 1 +10. Hole 2 (par 3): a birdies, c+d 3+4 = 34 flips to 43; 23 v 43.
+    // Hole 3 (par 5): a and c both birdie, nothing flips: 45 v 46.
+    const r = vegasBoard(holes, four, { a: [4, 2, 4], b: [5, 3, 5], c: [5, 3, 4], d: [5, 4, 6] }, base);
+    expect(r.holes.map((h) => [h.numA, h.numB, h.diff])).toEqual([[45, 55, 10], [23, 43, 20], [45, 46, 1]]);
+    expect(r.holes[1]).toMatchObject({ flippedB: true, flippedA: false });
+    expect(r.totals).toEqual({ a: 31, b: 31, c: -31, d: -31 });
+  });
+  it('eagle only, or no flip, when the group picks it', () => {
+    const sc = { a: [4, 2, 4], b: [5, 3, 5], c: [5, 3, 5], d: [5, 4, 6] };
+    expect(vegasBoard(holes, four, sc, { ...base, flip: 'eagle' }).holes[1]!.numB).toBe(34);
+    expect(vegasBoard(holes, four, sc, { ...base, flip: 'none' }).holes[1]!.numB).toBe(34);
+    // Eagle on the par 5 (3) flips: 56 becomes 65.
+    expect(vegasBoard(holes, four, { ...sc, a: [4, 2, 3] }, { ...base, flip: 'eagle' }).holes[2]).toMatchObject({ numA: 35, numB: 65, flippedB: true });
+  });
+  it('big scores: high digit first, capped at 9, or capped at double par', () => {
+    const sc = { a: [4, 3, 5], b: [11, 3, 5], c: [5, 3, 5], d: [5, 3, 5] };
+    expect(vegasBoard(holes, four, sc, base).holes[0]!.numA).toBe(114);
+    expect(vegasBoard(holes, four, sc, { ...base, big: 'cap9' }).holes[0]!.numA).toBe(49);
+    expect(vegasBoard(holes, four, sc, { ...base, big: 'double_par' }).holes[0]!.numA).toBe(48);
+  });
+  it('net strokes count; a hole waits for every score; partners change every 6 when picked', () => {
+    // a gets a stroke on hole 1 (index 1): 4 becomes 3.
+    expect(vegasBoard(holes, four, { a: [4], b: [5], c: [5], d: [5] }, { ...base, counts: 'net', strokes: { a: 1 } }).holes[0]!.numA).toBe(35);
+    expect(vegasBoard(holes, four, { a: [4], b: [null], c: [5], d: [5] }, base).holes[0]!.numA).toBeNull();
+    const s = { ...base, switch: 'six' as const };
+    expect(vegasTeams(['a', 'b', 'c', 'd'], s, 5)).toEqual({ a: ['a', 'b'], b: ['c', 'd'] });
+    expect(vegasTeams(['a', 'b', 'c', 'd'], s, 6)).toEqual({ a: ['a', 'c'], b: ['b', 'd'] });
+    expect(vegasTeams(['a', 'b', 'c', 'd'], s, 17)).toEqual({ a: ['a', 'd'], b: ['b', 'c'] });
   });
 });

@@ -50,7 +50,15 @@ const wolfSchema = z.object({
   counts: z.enum(['net', 'gross']),
   strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
 });
-const KINDS = ['stableford', 'skins', 'nassau', 'best_ball', 'scramble', 'wolf'] as const;
+const vegasSchema = z.object({
+  teams: z.record(z.string().uuid(), z.enum(['A', 'B'])),
+  switch: z.enum(['none', 'six']),
+  flip: z.enum(['none', 'birdie', 'eagle']),
+  big: z.enum(['high_first', 'cap9', 'double_par']),
+  counts: z.enum(['net', 'gross']),
+  strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+});
+const KINDS = ['stableford', 'skins', 'nassau', 'best_ball', 'scramble', 'wolf', 'vegas'] as const;
 const stakeSchema = z.number().int().min(0).max(100000);
 
 async function myRound(roundId: string, playerId: string) {
@@ -79,6 +87,15 @@ export async function saveBestBall(roundId: string, settings: unknown, stakeCent
     if ([...ids].some((id) => !t.teams[id])) throw new ActionError(ACT.invalid, 'Put every player on a team');
     if (size('A') === 0 || size('B') === 0) throw new ActionError(ACT.invalid, 'Each team needs a player');
     if (t.balls === 2 && (size('A') < 2 || size('B') < 2)) throw new ActionError(ACT.invalid, 'Best 2 balls needs two players on each team');
+  });
+}
+
+export async function saveVegas(roundId: string, settings: unknown, stakeCents: number): Promise<ActionResult<null>> {
+  return saveGame(roundId, 'vegas', () => vegasSchema.parse(settings), stakeCents, (s, ids) => {
+    const t = s as z.infer<typeof vegasSchema>;
+    if (ids.size !== 4) throw new ActionError(ACT.invalid, 'Vegas needs 4 players');
+    const size = (team: 'A' | 'B') => [...ids].filter((id) => t.teams[id] === team).length;
+    if (size('A') !== 2 || size('B') !== 2) throw new ActionError(ACT.invalid, 'Put two players on each team');
   });
 }
 

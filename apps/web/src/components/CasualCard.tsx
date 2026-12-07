@@ -13,6 +13,7 @@ import { NassauGame } from '@/components/NassauGame';
 import { BestBallGame } from '@/components/BestBallGame';
 import { ScrambleGame } from '@/components/ScrambleGame';
 import { WolfGame } from '@/components/WolfGame';
+import { VegasGame } from '@/components/VegasGame';
 import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
@@ -199,6 +200,7 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
           <NassauGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.nassau} finished={view.finished} />
           <BestBallGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.bestBall} finished={view.finished} />
           <WolfGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.wolf} finished={view.finished} holeIdx={idx} />
+          <VegasGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.vegas} finished={view.finished} />
           <ScrambleGame roundId={view.id} holes={view.holes} players={view.players} game={view.scramble} finished={view.finished} holeIdx={idx} />
         </section>
       )}

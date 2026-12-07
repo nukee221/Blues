@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0073 wolf game**.
+- Migrations: applied on live through **0073 wolf game** (0074 vegas waiting for Builder).
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -28,7 +28,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   handicapRounds per person (max 40 people, 30 items). Pages /feed, /players/[id], /players/[id]/follows. e2e
   feed.spec.ts. Test emails made by new specs start with "z" so older specs that take "first players by email" still
   get player01…; stats.spec and league-handicap.spec share player09 and clash when run back to back (pass alone).
-- **Next step:** Batch 7 step 4, games in everyday rounds. Done: Stableford, skins, Nassau, best ball, scramble, wolf (lib/games/*, actions/games.ts, components/*Game.tsx + GameParts, view loaded in lib/casualRoundServer.ts, shown in CasualCard; e2e stableford, round-skins, round-nassau, round-best-ball, round-scramble, round-wolf; skins/nassau/best-ball.spec.ts are the TOUR event games, don't overwrite them). Next: Vegas, then Shamble (last). Each new kind: new migration widening casual_round_games_kind_check. Vegas questions asked, not answered yet: flip on birdie? scores of 10+ (high digit first or cap)? teams picked or random? The user's rule for games: give the group every option at setup.
+- **Next step:** Batch 7 step 4, games in everyday rounds. Done: Stableford, skins, Nassau, best ball, scramble, wolf, Vegas (lib/games/*, actions/games.ts, components/*Game.tsx + GameParts, view loaded in lib/casualRoundServer.ts, shown in CasualCard; e2e stableford, round-skins, round-nassau, round-best-ball, round-scramble, round-wolf, round-vegas; skins/nassau/best-ball.spec.ts are the TOUR event games, don't overwrite them). Vegas done (migration **0074_vegas_game.sql**, waiting for Builder). Next: Shamble (last); ask its questions first. Each new kind: new migration widening casual_round_games_kind_check. The user's rule for games: give the group every option at setup.
 - Name: lib/brand.ts (APP_NAME, splitGolf), lib/brandServer.ts (tourName, clubNameFor), RememberClub cookie hgt_club, renameTour action; e2e brand.spec.ts.
 - Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).

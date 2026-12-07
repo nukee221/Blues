@@ -1,0 +1,173 @@
+'use client';
+import { useMemo, useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import type { HoleInfo } from '@hgt/scoring';
+import { removeGame, saveVegas } from '@/actions/games';
+import { randomTeams, type Team } from '@/lib/games/bestBall';
+import { vegasBoard, type VegasSettings } from '@/lib/games/vegas';
+import { money, payments } from '@/lib/games/settle';
+import { Choice, DollarField, StrokesFields, initialStrokes, parseStrokes, toCents, type GamePlayer } from '@/components/GameParts';
+
+type Game = { settings: VegasSettings; stakeCents: number } | null;
+
+/** Vegas in an everyday round (Batch 7 step 4): four players, two teams of two, the two scores make a number. */
+export function VegasGame({ roundId, holes, players, scores, game, finished }: {
+  roundId: string; holes: HoleInfo[]; players: GamePlayer[]; scores: Record<string, (number | null)[]>; game: Game; finished: boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  if (players.length !== 4) return null;
+  if (!game && !editing) {
+    return finished ? null : <button type="button" className="btn-red min-h-[56px] w-full" onClick={() => setEditing(true)}>Play Vegas</button>;
+  }
+  if (!game || editing) return <Setup roundId={roundId} players={players} game={game} onDone={() => setEditing(false)} />;
+  return <Board holes={holes} players={players} scores={scores} game={game} finished={finished} onEdit={() => setEditing(true)} />;
+}
+
+const teamName = (t: Team) => (t === 'A' ? 'Team 1' : 'Team 2');
+
+function rulesText(s: VegasSettings) {
+  return [
+    s.counts === 'net' ? 'Net' : 'Gross',
+    s.switch === 'six' ? 'partners change every 6 holes' : 'same partners all round',
+    s.flip === 'birdie' ? 'birdie flips' : s.flip === 'eagle' ? 'eagle flips' : 'no flip',
+    s.big === 'high_first' ? '10+ goes first' : s.big === 'cap9' ? 'scores capped at 9' : 'scores capped at double par',
+  ].join(' · ');
+}
+
+function Board({ holes, players, scores, game, finished, onEdit }: {
+  holes: HoleInfo[]; players: GamePlayer[]; scores: Record<string, (number | null)[]>; game: NonNullable<Game>; finished: boolean; onEdit: () => void;
+}) {
+  const s = game.settings;
+  const r = useMemo(() => vegasBoard(holes, players, scores, s), [holes, players, scores, s]);
+  const nameOf = new Map(players.map((p) => [p.id, p.name]));
+  const names = (ids: string[]) => ids.map((id) => nameOf.get(id)).join(' & ');
+  const played = r.holes.filter((h) => h.numA !== null);
+  const sorted = [...r.order].sort((a, b) => r.totals[b]! - r.totals[a]!);
+  const pays = game.stakeCents > 0 ? payments(Object.fromEntries(r.order.map((id) => [id, r.totals[id]! * game.stakeCents]))) : [];
+  const segments = s.switch === 'six' ? [0, 6, 12].filter((i) => i < holes.length) : [0];
+  return (
+    <section aria-labelledby="vegas" className="row-card space-y-3 p-3" data-testid="vegas">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 id="vegas" className="eyebrow text-gold-400">Vegas</h2>
+        <button type="button" onClick={onEdit} className="min-h-[44px] text-sm text-silver-300 underline">Change</button>
+      </div>
+      <p className="text-sm text-silver-300">
+        {rulesText(s)}{game.stakeCents > 0 ? ` · ${money(game.stakeCents)} a point` : ' · points only'}
+      </p>
+      <ul className="space-y-1 text-sm" aria-label="Vegas teams">
+        {segments.map((i) => {
+          const h = r.holes[i]!;
+          const last = Math.min(i + 6, holes.length);
+          return (
+            <li key={i}>
+              {segments.length > 1 && <span className="text-silver-400">Holes {holes[i]!.number}–{holes[last - 1]!.number}: </span>}
+              <span className="font-semibold">{names(h.a)}</span> v <span className="font-semibold">{names(h.b)}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <ul className="divide-y divide-white/10" aria-label="Vegas points">
+        {sorted.map((id) => (
+          <li key={id} className="flex min-h-[44px] items-center justify-between gap-2">
+            <span className="truncate font-semibold">{nameOf.get(id)}</span>
+            <span className="text-xl font-bold">{r.totals[id]! > 0 ? `+${r.totals[id]}` : r.totals[id]}</span>
+          </li>
+        ))}
+      </ul>
+      {played.length > 0 && (
+        <ul className="space-y-1 text-sm text-silver-300" data-testid="vegas-holes" aria-label="Vegas holes">
+          {played.map((h) => (
+            <li key={h.hole}>
+              <span className="font-semibold text-white">{h.hole}:</span> {h.numA}{h.flippedA ? ' (flipped)' : ''} v {h.numB}{h.flippedB ? ' (flipped)' : ''}
+              {' · '}{h.diff === 0 ? 'halved' : `${names(h.diff > 0 ? h.a : h.b)} +${Math.abs(h.diff)}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {played.length > 0 && (
+        <div className="space-y-1 border-t border-white/10 pt-2" aria-label="Settle up">
+          <h3 className="eyebrow text-silver-300">Settle up{finished ? '' : ' (so far)'}</h3>
+          {pays.length === 0 ? (
+            <p className="font-semibold">{r.totals[sorted[0]!] === 0 ? 'All square' : `${names(sorted.filter((id) => r.totals[id] === r.totals[sorted[0]!]))} ahead on points`}</p>
+          ) : (
+            <ul className="space-y-1">{pays.map((x) => <li key={`${x.from}-${x.to}`} className="font-semibold">{nameOf.get(x.from)} pays {nameOf.get(x.to)} {money(x.cents)}</li>)}</ul>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Setup({ roundId, players, game, onDone }: { roundId: string; players: GamePlayer[]; game: Game; onDone: () => void }) {
+  const router = useRouter();
+  const [teams, setTeams] = useState<Record<string, Team>>(() => game?.settings.teams ?? Object.fromEntries(players.map((p, i) => [p.id, i < 2 ? 'A' : 'B'])));
+  const [sw, setSw] = useState<VegasSettings['switch']>(game?.settings.switch ?? 'none');
+  const [flip, setFlip] = useState<VegasSettings['flip']>(game?.settings.flip ?? 'birdie');
+  const [big, setBig] = useState<VegasSettings['big']>(game?.settings.big ?? 'high_first');
+  const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
+  const [strokes, setStrokes] = useState(() => initialStrokes(players, game?.settings.strokes));
+  const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const size = (t: Team) => players.filter((p) => teams[p.id] === t).length;
+  const save = () => start(async () => {
+    if (size('A') !== 2) return setMsg('Put two players on each team');
+    const r = await saveVegas(roundId, { teams, switch: sw, flip, big, counts, strokes: parseStrokes(strokes) }, toCents(stake));
+    if (!r.ok) return setMsg(r.error);
+    onDone();
+    router.refresh();
+  });
+  return (
+    <section aria-labelledby="vegas-setup" className="row-card space-y-4 p-3">
+      <h2 id="vegas-setup" className="eyebrow text-gold-400">Vegas</h2>
+      <p className="text-sm text-silver-300">Each team puts its two scores together, low one first: a 4 and a 5 make 45. The lower number wins the difference in points.</p>
+      <fieldset className="min-w-0 space-y-2">
+        <legend className="eyebrow text-silver-300">Teams of two</legend>
+        <ul className="divide-y divide-white/10">
+          {players.map((p) => (
+            <li key={p.id} className="flex min-h-[56px] items-center justify-between gap-2">
+              <span className="min-w-0 truncate font-semibold">{p.name}</span>
+              <span className="flex shrink-0 gap-1" role="group" aria-label={`${p.name}’s team`}>
+                {(['A', 'B'] as const).map((t) => (
+                  <button key={t} type="button" aria-pressed={teams[p.id] === t} onClick={() => { setTeams({ ...teams, [p.id]: t }); setMsg(null); }}
+                    className={`min-h-[44px] rounded-lg border-2 px-3 text-sm font-semibold ${teams[p.id] === t ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>
+                    {teamName(t)}
+                  </button>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => { setTeams(randomTeams(players.map((p) => p.id))); setMsg(null); }} className="min-h-[44px] w-full rounded-lg border-2 border-white/30 font-semibold">Pick random teams</button>
+      </fieldset>
+      <Choice legend="Partners" value={sw} onChange={setSw}
+        help={sw === 'six' ? 'Everyone partners everyone: new teams on holes 7 and 13.' : 'The same teams all round.'}
+        options={[{ value: 'none', label: 'Same all round' }, { value: 'six', label: 'Change every 6' }]} />
+      <Choice legend="Flip" value={flip} onChange={setFlip}
+        help={flip === 'none' ? 'Numbers always go low digit first.' : `A ${flip === 'birdie' ? 'birdie or better' : 'eagle or better'} (real score) turns the other team’s number high digit first: 45 becomes 54. If both teams make one, nothing flips.`}
+        options={[{ value: 'birdie', label: 'Birdie flips' }, { value: 'eagle', label: 'Eagle flips' }, { value: 'none', label: 'No flip' }]} />
+      <Choice legend="Scores of 10 or more" value={big} onChange={setBig}
+        help={big === 'high_first' ? 'The big score goes first: a 4 and an 11 make 114.' : big === 'cap9' ? 'Any score over 9 counts as 9.' : 'No score counts worse than double par.'}
+        options={[{ value: 'high_first', label: 'Big one first' }, { value: 'cap9', label: 'Cap at 9' }, { value: 'double_par', label: 'Cap at double par' }]} />
+      <Choice legend="Scores" value={counts} onChange={setCounts} options={[{ value: 'net', label: 'Net' }, { value: 'gross', label: 'Gross' }]} />
+      {counts === 'net' && <StrokesFields prefix="vg" players={players} strokes={strokes} onChange={setStrokes} />}
+      <DollarField id="vegas-stake" label="Dollars a point" help="Each player on the losing team pays a winner the difference in points. Leave at 0 for points only." value={stake} onChange={setStake} />
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
+        <button type="button" disabled={pending} onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start Vegas'}</button>
+      </div>
+      {game && (
+        <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
+          if (!window.confirm('Stop playing Vegas in this round?')) return;
+          start(async () => {
+            const r = await removeGame(roundId, 'vegas');
+            if (!r.ok) return setMsg(r.error);
+            onDone();
+            router.refresh();
+          });
+        }}>Stop playing Vegas</button>
+      )}
+      {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}
+    </section>
+  );
+}
