@@ -60,6 +60,10 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   LocateCoursesButton on Admin › Courses. GOLFCOURSE_FAKE=1 (e2e) answers from test/fixtures; COURSE_LOCATE_OFF=1
   turns off the background lookup. e2e course-finder.spec.ts (+ support/course.ts chooseCourse). After 0079 is live,
   Builder: press "Look up locations and yards" once (uses up to 16 of the day's 35 GolfCourseAPI calls).
+- Hole map motion (2026-12-07): lib/motion.ts (cubicBezier, EASE, SPRING, runSpring, runTween; all instant under
+  Reduce motion). HoleMap: open/close is a clip-path animation from the GPS box (HoleGps passes `origin`); top bar
+  swipe uses inline translateY + spring; the target has a drawn spot (`shown`) separate from the real one (numbers);
+  photos preload with new Image() and fade in (a reused <image> element never fires load again); CSS .press/.fade-in.
 - Getting around (2026-12-07): lib/nav.ts has the tabs (TOUR_TABS/OWN_TABS), isMainPage, pageAbove (the page list
   there must gain any new page with no page one level up) and visit (the back stack, kept in sessionStorage
   hgt_visits). components/TabBar.tsx (floating bar in .app-dock, Play link to /rounds/new), SideMenu.tsx (portalled

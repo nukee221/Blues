@@ -221,3 +221,14 @@ input[type='time']::-webkit-date-and-time-value {
   text-align: left;
   min-height: 1.5em;
 }
+
+/* Hole map motion (docs/ROADMAP.md): buttons dip to 96% on press (60ms) and spring back (~200ms); photos fade in. */
+.press { transition: transform 200ms cubic-bezier(.3, 1.5, .6, 1); }
+.press:active { transform: scale(.96); transition: transform 60ms ease-out; }
+.fade-in { animation: fade-in 180ms cubic-bezier(.2, .8, .2, 1); }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .press, .press:active { transition: none !important; }
+  .fade-in { animation: none; }
+  .press:active { transform: none; }
+}

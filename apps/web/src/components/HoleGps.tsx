@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { gpsReading, type HoleGeo } from '@/lib/geo';
 import HoleMap, { greenYards } from '@/components/HoleMap';
 
@@ -13,6 +13,9 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
   const [pos, setPos] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [map, setMap] = useState(false);
+  const box = useRef<HTMLElement>(null);
+  const origin = useCallback(() => box.current?.getBoundingClientRect() ?? null, []);
+  const closeMap = useCallback(() => setMap(false), []);
 
   useEffect(() => setOn(read()), []);
   useEffect(() => {
@@ -41,7 +44,7 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
   ) : null;
 
   return (
-    <section aria-label="GPS" className="rounded-xl border border-white/15 bg-navy-800 px-4 py-3 text-white">
+    <section ref={box} aria-label="GPS" className="rounded-xl border border-white/15 bg-navy-800 px-4 py-3 text-white">
       {!on ? (
         <button type="button" onClick={() => toggle(true)} className="flex min-h-[48px] w-full items-center justify-center gap-2 font-label text-lg font-semibold uppercase tracking-wider text-gold-400">
           📍 GPS distance to the green
@@ -73,7 +76,7 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
         </div>
       )}
       {mapButton && <div className="mt-2">{mapButton}</div>}
-      {map && <HoleMap hole={hole} geo={geo} me={pos} onClose={() => setMap(false)} onGps={on ? null : () => toggle(true)} />}
+      {map && <HoleMap hole={hole} geo={geo} me={pos} onClose={closeMap} origin={origin} onGps={on ? null : () => toggle(true)} />}
       <p className="mt-1 text-[11px] text-silver-400">Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI · heights USGS</p>
     </section>
   );

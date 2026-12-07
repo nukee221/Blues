@@ -84,6 +84,36 @@ test('hole map: satellite view, front/middle/back, tap to measure, hazards and a
   expect(toT + toG).toBeGreaterThanOrEqual(355); // a point on (or near) the line splits the hole
   expect(toT + toG).toBeLessThan(380);
 
+  // Tap somewhere else: the numbers change at once; the target glides there over several frames and settles.
+  const glide = await svg.evaluate(async (el, at) => {
+    const r = el.getBoundingClientRect();
+    const opts = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height * at, pointerId: 1, isPrimary: true };
+    el.dispatchEvent(new PointerEvent('pointerdown', opts));
+    el.dispatchEvent(new PointerEvent('pointerup', opts));
+    const xs: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      await new Promise((f) => requestAnimationFrame(f));
+      xs.push(el.querySelector('[data-testid=map-target] circle')!.getAttribute('cy')!);
+    }
+    return { steps: new Set(xs).size, settled: xs.at(-1) === xs.at(-5) };
+  }, 0.3);
+  expect(glide.steps).toBeGreaterThan(4);
+  expect(glide.settled).toBe(true);
+  await expect(map.getByTestId('map-reading')).not.toContainText(`to target ${toT} ·`);
+
+  // A short swipe down on the top bar springs back; the map stays open.
+  const bar = (await map.getByTestId('hole-map-bar').boundingBox())!;
+  const swipe = async (dy: number, steps: number, hold: number) => {
+    await p.mouse.move(bar.x + 30, bar.y + bar.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(bar.x + 30, bar.y + bar.height / 2 + dy, { steps });
+    if (hold) await p.waitForTimeout(hold);
+    await p.mouse.up();
+  };
+  await swipe(80, 8, 150);
+  await expect.poll(() => map.evaluate((el) => (el as HTMLElement).style.transform)).toBe('');
+  await expect(map).toBeVisible();
+
   // My private note, saved and still there after a reload.
   await map.getByText(/My note for hole 1/).click();
   await map.getByLabel('My note for hole 1').fill('Aim at the right bunker; the green slopes back to front.');
@@ -120,6 +150,23 @@ test('hole map: satellite view, front/middle/back, tap to measure, hazards and a
   await pic;
   await p.waitForTimeout(300);
   if (shots) await p.screenshot({ path: `${shots}/hole-map-me.png` });
+
+  // A long swipe down closes it.
+  const bar2 = (await map.getByTestId('hole-map-bar').boundingBox())!;
+  await p.mouse.move(bar2.x + 30, bar2.y + bar2.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(bar2.x + 30, bar2.y + 500, { steps: 5 });
+  await p.mouse.up();
+  await expect(map).toHaveCount(0);
+
+  // Reduce motion: it opens and closes with no animation.
+  await p.emulateMedia({ reducedMotion: 'reduce' });
+  await gps.getByRole('button', { name: /Hole map/ }).click();
+  await expect(map).toBeVisible();
+  expect(await map.evaluate((el) => el.getAnimations().length)).toBe(0);
+  await map.getByRole('button', { name: 'Close the map' }).click();
+  await expect(map).toHaveCount(0);
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
 
   // Someone else never sees my note.
   const q = await (await phoneAs(browser, baseURL, 'player09@example.test')).newPage();

@@ -1,12 +1,24 @@
 'use client';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { HoleGeo, LatLon } from '@/lib/geo';
 import { bearing, centroid, frame, greenDepth, hazardYards, naipUrl, ringYards, USGS_CREDIT, yds } from '@/lib/holeMap';
 import { myHoleNotes, saveHoleNote } from '@/actions/holeMap';
+import { EASE, SPRING, lerp, reduceMotion, runSpring, runTween } from '@/lib/motion';
 
 const YD = 0.9144;
 type Pt = [number, number];
+type VB = { x: number; y: number; w: number; h: number };
+type Pic = { href: string; x: number; y: number; w: number; h: number };
+const glideLL = (a: LatLon, b: LatLon, k: number): LatLon => ({ lat: lerp(a.lat, b.lat, k), lon: lerp(a.lon, b.lon, k) });
+/** The clip that shows only the GPS box the map grows out of (and shrinks back into). */
+const clipTo = (o: DOMRect | null) => {
+  if (!o) return 'inset(100% 0px 0px 0px round 12px)';
+  const W = window.innerWidth, H = window.innerHeight;
+  const c = (n: number, max: number) => Math.max(0, Math.min(max, n));
+  return `inset(${c(o.top, H)}px ${c(W - o.right, W)}px ${c(H - o.bottom, H)}px ${c(o.left, W)}px round 12px)`;
+};
+const OPEN = 'inset(0px 0px 0px 0px round 0px)';
 
 /** Front, middle and back of the green from a spot: the outline first, else the commissioner's front and back points. */
 export function greenYards(from: LatLon, geo: HoleGeo): { front: number | null; middle: number; back: number | null } | null {
@@ -22,8 +34,12 @@ export function greenYards(from: LatLon, geo: HoleGeo): { front: number | null; 
  * green at the top. Tap or drag to set a target: yards from you (or the tee, when you're not on this hole) to it and
  * from it to the green. Rings every 50 yards, front/middle/back of the green, reach and carry for bunkers and water,
  * and my private note for the hole.
+ *
+ * Motion (docs/ROADMAP.md, hole map motion plan): grows out of the GPS box and shrinks back into it; a swipe down on
+ * the top bar closes it; the target glides to a tapped spot and stays under a dragging finger; Hole ↔ Green zooms;
+ * the photo fades in; the blue dot glides. Numbers never move. Reduce motion: none of it.
  */
-export default function HoleMap({ hole, geo, me, onClose, onGps }: { hole: number; geo: HoleGeo; me: LatLon | null; onClose: () => void; onGps: (() => void) | null }) {
+export default function HoleMap({ hole, geo, me, onClose, onGps, origin }: { hole: number; geo: HoleGeo; me: LatLon | null; onClose: () => void; onGps: (() => void) | null; origin?: () => DOMRect | null }) {
   const tee = geo.tee!;
   const green = geo.green!;
   const [view, setView] = useState<'hole' | 'green'>('hole');
@@ -32,7 +48,83 @@ export default function HoleMap({ hole, geo, me, onClose, onGps }: { hole: numbe
   const [imgOk, setImgOk] = useState(true);
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const drag = useRef(false);
+  const downAt = useRef<{ x: number; y: number } | null>(null);
+
+  // 1, 2. Opens out of the GPS box (280ms ease-out); ✕ and Escape shrink it back in (180ms ease-in).
+  const closing = useRef(false);
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el?.animate || reduceMotion()) return;
+    el.animate([{ clipPath: clipTo(origin?.() ?? null), opacity: 0.5 }, { clipPath: OPEN, opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const close = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    const el = root.current;
+    if (!el?.animate || reduceMotion()) return onClose();
+    const a = el.animate([{ clipPath: OPEN, opacity: 1 }, { clipPath: clipTo(origin?.() ?? null), opacity: 0.5 }], { duration: 180, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+    a.onfinish = onClose;
+    a.oncancel = onClose;
+  }, [onClose, origin]);
+
+  // 3. Swipe down on the top bar: follows the finger; let go past a third of the way or with a flick and it closes,
+  // otherwise it springs back, keeping the swipe's speed either way.
+  const sheetY = useRef(0);
+  const swipe = useRef<{ y0: number; pts: [number, number][] } | null>(null);
+  const stopSheet = useRef<() => void>(() => {});
+  const setSheet = (y: number) => {
+    sheetY.current = y;
+    if (root.current) root.current.style.transform = y > 0.5 ? `translateY(${y}px)` : '';
+  };
+  const barDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (closing.current || (e.target as Element).closest('button')) return;
+    stopSheet.current();
+    swipe.current = { y0: e.clientY - sheetY.current, pts: [[e.timeStamp, e.clientY]] };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const barMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const sw = swipe.current;
+    if (!sw) return;
+    setSheet(Math.max(0, e.clientY - sw.y0));
+    sw.pts.push([e.timeStamp, e.clientY]);
+    while (sw.pts.length > 2 && e.timeStamp - sw.pts[0]![0] > 100) sw.pts.shift();
+  };
+  const barUp = () => {
+    const sw = swipe.current;
+    if (!sw) return;
+    swipe.current = null;
+    const [t0, y0] = sw.pts[0]!;
+    const [t1, y1] = sw.pts[sw.pts.length - 1]!;
+    const v = t1 > t0 ? ((y1 - y0) / (t1 - t0)) * 1000 : 0; // px a second
+    const h = root.current?.clientHeight ?? window.innerHeight;
+    if (sheetY.current > h / 3 || v > 900) {
+      closing.current = true;
+      stopSheet.current = runSpring(sheetY.current, h, Math.max(v, 0), SPRING.sheet, setSheet, onClose, 0.01);
+    } else {
+      stopSheet.current = runSpring(sheetY.current, 0, v, SPRING.sheet, setSheet);
+    }
+  };
+  useEffect(() => () => stopSheet.current(), []);
+
+  // 5. Where the target is drawn: glides to a tapped spot, sits under a dragging finger. The numbers use the real spot.
+  const [shown, setShownState] = useState<LatLon | null>(null);
+  const shownRef = useRef<LatLon | null>(null);
+  const setShown = (p: LatLon | null) => { shownRef.current = p; setShownState(p); };
+  const stopGlide = useRef<() => void>(() => {});
+  useEffect(() => () => stopGlide.current(), []);
+
+  // 9. The blue dot glides to each new GPS reading (300ms ease-out); a jump of more than 30 yards just jumps.
+  const [dot, setDotState] = useState<LatLon | null>(me);
+  const dotRef = useRef<LatLon | null>(me);
+  const setDot = (p: LatLon | null) => { dotRef.current = p; setDotState(p); };
+  useEffect(() => {
+    const start = dotRef.current;
+    if (!me || !start || yds(start, me) > 30) return setDot(me);
+    const to = { lat: me.lat, lon: me.lon };
+    return runTween(300, EASE.out, (k) => setDot(glideLL(start, to, k)));
+  }, [me?.lat, me?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onHole = me !== null && yds(me, green) <= 700;
   const from: LatLon = onHole ? me! : tee;
@@ -55,30 +147,44 @@ export default function HoleMap({ hole, geo, me, onClose, onGps }: { hole: numbe
     return () => ro.disconnect();
   }, []);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && close();
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
-  }, [onClose]);
+  }, [close]);
 
   // The view: the whole hole (tee to just past the green), or the green close up.
   const [tx, ty] = P(tee);
   const [gx, gy] = P(green);
   const aspect = size.w / size.h;
-  let vb: { x: number; y: number; w: number; h: number };
+  let final: VB;
   if (view === 'green') {
     const h = 80;
-    vb = { x: gx - (h * aspect) / 2, y: gy - h / 2, w: h * aspect, h };
+    final = { x: gx - (h * aspect) / 2, y: gy - h / 2, w: h * aspect, h };
   } else {
     const top = gy - 45;
     const bottom = Math.max(ty, onHole ? P(me!)[1] : ty) + 40;
     const h = bottom - top;
     const w = Math.max(h * aspect, 90);
-    vb = { x: (tx + gx) / 2 - w / 2, y: top, w, h: w === h * aspect ? h : w / aspect };
+    final = { x: (tx + gx) / 2 - w / 2, y: top, w, h: w === h * aspect ? h : w / aspect };
   }
+  // 7. Hole ↔ Green: the view zooms between the two (350ms ease-in-out); the photo for the new view fades in after.
+  const [zoom, setZoom] = useState<{ from: VB; p: number } | null>(null);
+  const shownVb = useRef<VB>(final);
+  const stopZoom = useRef<() => void>(() => {});
+  useEffect(() => () => stopZoom.current(), []);
+  const vb: VB = zoom ? { x: lerp(zoom.from.x, final.x, zoom.p), y: lerp(zoom.from.y, final.y, zoom.p), w: lerp(zoom.from.w, final.w, zoom.p), h: lerp(zoom.from.h, final.h, zoom.p) } : final;
+  shownVb.current = vb;
+  const pick = (v: 'hole' | 'green') => {
+    if (v === view) return;
+    const from = shownVb.current;
+    stopZoom.current();
+    setView(v);
+    stopZoom.current = runTween(350, EASE.inOut, (p) => setZoom(p >= 1 ? null : { from, p }));
+  };
   const s = Math.min(vb.w / size.w, vb.h / size.h); // one screen pixel in metres, for text and marks
 
-  // The image: the lat/lon box around the view's corners, drawn in the turned frame.
-  const corners = [[vb.x, vb.y], [vb.x + vb.w, vb.y], [vb.x, vb.y + vb.h], [vb.x + vb.w, vb.y + vb.h]].map((c) => L(c as Pt));
+  // The image: the lat/lon box around the (final) view's corners, drawn in the turned frame.
+  const corners = [[final.x, final.y], [final.x + final.w, final.y], [final.x, final.y + final.h], [final.x + final.w, final.y + final.h]].map((c) => L(c as Pt));
   const sw = { lat: Math.min(...corners.map((c) => c.lat)), lon: Math.min(...corners.map((c) => c.lon)) };
   const ne = { lat: Math.max(...corners.map((c) => c.lat)), lon: Math.max(...corners.map((c) => c.lon)) };
   const [ex0, ny0] = f.xy(sw);
@@ -86,7 +192,23 @@ export default function HoleMap({ hole, geo, me, onClose, onGps }: { hole: numbe
   const px = Math.min(1600, Math.round(Math.max(size.w, size.h) * 2));
   const ratio = (ex1 - ex0) / (ny1 - ny0);
   const img = naipUrl(sw, ne, ratio >= 1 ? px : Math.round(px * ratio), ratio >= 1 ? Math.round(px / ratio) : px);
-  useEffect(() => setImgOk(true), [img]);
+  // 8. Each new photo loads out of sight, then fades in (180ms) over the one before, which stays until it has;
+  // nothing waits on it.
+  const [pics, setPics] = useState<Pic[]>([]);
+  useEffect(() => {
+    setImgOk(true);
+    let live = true;
+    const pic = { href: img, x: ex0, y: -ny1, w: ex1 - ex0, h: ny1 - ny0 };
+    const im = new Image();
+    im.onload = () => {
+      if (!live) return;
+      setPics((ps) => [...ps.filter((q) => q.href !== img).slice(-1), pic]);
+      setTimeout(() => live && setPics((ps) => ps.slice(-1)), 220);
+    };
+    im.onerror = () => live && setImgOk(false);
+    im.src = img;
+    return () => { live = false; };
+  }, [img]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toLocal = (ev: React.PointerEvent): LatLon | null => {
     const m = svg.current?.getScreenCTM();
@@ -94,8 +216,28 @@ export default function HoleMap({ hole, geo, me, onClose, onGps }: { hole: numbe
     const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
     return L([p.x, p.y]);
   };
-  const down = (ev: React.PointerEvent) => { drag.current = true; (ev.target as Element).setPointerCapture?.(ev.pointerId); const p = toLocal(ev); if (p) setTarget(p); };
-  const move = (ev: React.PointerEvent) => { if (!drag.current) return; const p = toLocal(ev); if (p) setTarget(p); };
+  // 4, 5. A tap: the target glides there (spring). A drag: it sits under the finger.
+  const down = (ev: React.PointerEvent) => {
+    drag.current = true;
+    downAt.current = { x: ev.clientX, y: ev.clientY };
+    (ev.target as Element).setPointerCapture?.(ev.pointerId);
+    const p = toLocal(ev);
+    if (!p) return;
+    setTarget(p);
+    stopGlide.current();
+    const start = shownRef.current;
+    if (!start) return setShown(p);
+    stopGlide.current = runSpring(0, 1, 0, SPRING.target, (k) => setShown(glideLL(start, p, k)));
+  };
+  const move = (ev: React.PointerEvent) => {
+    if (!drag.current) return;
+    const d = downAt.current;
+    if (d && Math.hypot(ev.clientX - d.x, ev.clientY - d.y) < 6) return;
+    downAt.current = null;
+    stopGlide.current();
+    const p = toLocal(ev);
+    if (p) { setTarget(p); setShown(p); }
+  };
   const up = () => { drag.current = false; };
 
   const gy3 = greenYards(from, geo)!;
@@ -112,23 +254,26 @@ export default function HoleMap({ hole, geo, me, onClose, onGps }: { hole: numbe
   const font = 13 * s;
 
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`Hole ${hole} map`} className="fixed inset-0 z-50 flex flex-col bg-navy-950 text-white" data-testid="hole-map">
-      <div className="flex items-center gap-2 px-3 py-2">
+    <div ref={root} role="dialog" aria-modal="true" aria-label={`Hole ${hole} map`} className="fixed inset-0 z-50 flex flex-col bg-navy-950 text-white" data-testid="hole-map">
+      <div className="flex touch-none items-center gap-2 px-3 py-2" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={barUp} data-testid="hole-map-bar">
+        <span aria-hidden="true" className="absolute left-1/2 top-1 h-1 w-9 -translate-x-1/2 rounded-full bg-white/30" />
         <h2 className="display text-2xl">Hole {hole}</h2>
         <div role="group" aria-label="Map view" className="ml-auto flex gap-1">
           {(['hole', 'green'] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)} className={`min-h-[44px] rounded-lg px-3 text-sm font-bold ${view === v ? 'bg-gold-400 text-navy-950' : 'border-2 border-white/25'}`}>
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => pick(v)} className={`press min-h-[44px] rounded-lg px-3 text-sm font-bold ${view === v ? 'bg-gold-400 text-navy-950' : 'border-2 border-white/25'}`}>
               {v === 'hole' ? 'Hole' : 'Green'}
             </button>
           ))}
         </div>
-        <button type="button" onClick={onClose} aria-label="Close the map" className="min-h-[44px] min-w-[44px] rounded-lg border-2 border-white/25 text-xl">✕</button>
+        <button type="button" onClick={close} aria-label="Close the map" className="press min-h-[44px] min-w-[44px] rounded-lg border-2 border-white/25 text-xl">✕</button>
       </div>
 
       <div ref={box} className="relative min-h-0 flex-1 touch-none bg-[#1f3a22]">
         <svg ref={svg} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid slice" className="h-full w-full select-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-testid="hole-map-svg">
           <g transform={`rotate(${(-B * 180) / Math.PI} ${0} ${0})`}>
-            {imgOk && <image href={img} x={ex0} y={-ny1} width={ex1 - ex0} height={ny1 - ny0} preserveAspectRatio="none" onError={() => setImgOk(false)} />}
+            {pics.map((q) => (
+              <image key={q.href} href={q.href} x={q.x} y={q.y} width={q.w} height={q.h} preserveAspectRatio="none" className="fade-in" />
+            ))}
           </g>
           {ringYards(Math.min(toGreen + 40, 400)).map((r) => {
             const rad = r * YD;
@@ -148,12 +293,12 @@ export default function HoleMap({ hole, geo, me, onClose, onGps }: { hole: numbe
               </text>
             </g>
           ))}
-          <polyline points={line(target ? [fromPt, P(target), P(green)] : [fromPt, P(green)])} fill="none" stroke="#facc15" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />
+          <polyline points={line(shown ? [fromPt, P(shown), P(green)] : [fromPt, P(green)])} fill="none" stroke="#facc15" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />
           <rect x={tx - 4 * s} y={ty - 4 * s} width={8 * s} height={8 * s} fill="#2563eb" stroke="#fff" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />
           <circle cx={gx} cy={gy} r={4 * s} fill="#facc15" stroke="#0b2154" strokeWidth={1.5} vectorEffect="non-scaling-stroke" pointerEvents="none" />
-          {onHole && <circle cx={fromPt[0]} cy={fromPt[1]} r={7 * s} fill="#38bdf8" stroke="#fff" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" data-testid="me-dot" />}
-          {target && (() => {
-            const [x, y] = P(target);
+          {onHole && dot && <circle cx={P(dot)[0]} cy={P(dot)[1]} r={7 * s} fill="#38bdf8" stroke="#fff" strokeWidth={2.5} vectorEffect="non-scaling-stroke" pointerEvents="none" data-testid="me-dot" />}
+          {target && shown && (() => {
+            const [x, y] = P(shown);
             return (
               <g pointerEvents="none" data-testid="map-target">
                 <circle cx={x} cy={y} r={11 * s} fill="#facc15" fillOpacity={0.25} stroke="#facc15" strokeWidth={2.5} vectorEffect="non-scaling-stroke" />
@@ -179,7 +324,7 @@ export default function HoleMap({ hole, geo, me, onClose, onGps }: { hole: numbe
         <p className="text-sm text-silver-300" aria-live="polite" data-testid="map-reading">
           {onHole ? 'From you' : 'From the tee'}
           {target ? <> · to target <strong className="text-white">{toTarget}</strong> · then <strong className="text-white">{targetToGreen}</strong> to the middle</> : ' · tap the map to measure'}
-          {!onHole && onGps && <> · <button type="button" onClick={onGps} className="min-h-[44px] font-semibold text-gold-400 underline">Use my GPS</button></>}
+          {!onHole && onGps && <> · <button type="button" onClick={onGps} className="press min-h-[44px] font-semibold text-gold-400 underline">Use my GPS</button></>}
         </p>
         {hazards.length > 0 && <p className="text-xs text-silver-400">Bunker and water numbers: yards to reach / to carry.</p>}
         {geo.courseId && <HoleNote courseId={geo.courseId} hole={hole} />}
@@ -213,7 +358,7 @@ function HoleNote({ courseId, hole }: { courseId: string; hole: number }) {
         placeholder="e.g. Aim at the left bunker. Green runs back to front."
         className="w-full rounded-lg border-2 border-white/20 bg-navy-950 p-2 text-base text-white placeholder:text-silver-400 focus:border-gold-400 focus:outline-none" />
       <div className="flex items-center gap-3 pb-2">
-        <button type="button" onClick={() => void save()} className="min-h-[44px] rounded-lg bg-gold-400 px-4 text-sm font-bold text-navy-950">Save note</button>
+        <button type="button" onClick={() => void save()} className="press min-h-[44px] rounded-lg bg-gold-400 px-4 text-sm font-bold text-navy-950">Save note</button>
         {saved && <span className="text-sm text-silver-300" role="status">{saved}</span>}
       </div>
     </details>

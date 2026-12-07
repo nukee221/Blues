@@ -382,9 +382,9 @@ Index-based handicaps by default; 4-digit PIN signing; play-in cut counts regist
 commissioners may sign for both players (logged); event settings and course numbers editable
 after play with confirm + log; groups can change scorer themselves with PIN; reminders at 6 PM.
 
-## Saved for later: hole map motion plan (Stephen, 2026-12-07)
+## Hole map motion (Stephen, 2026-12-07)
 
-Not built. Rules: no motion without a reason; entrances, exits and taps get their own timing; follow the finger;
+Built 2026-12-07 (swipe down to close: yes). lib/motion.ts, HoleMap.tsx; e2e hole-map.spec checks the glide, swipe and Reduce motion. Rules: no motion without a reason; entrances, exits and taps get their own timing; follow the finger;
 nothing the user waits on runs past 400ms; springs for what the user touches, easing for what the app does; honour
 "Reduce motion". No new library (a small spring helper plus CSS).
 
@@ -392,7 +392,7 @@ nothing the user waits on runs past 400ms; springs for what the user touches, ea
 |---|---|---|---|---|
 | 1 | Map opens | App | Grows out of the GPS box | 280ms ease-out `cubic-bezier(.2,.8,.2,1)` |
 | 2 | Map closes (✕) | App | Shrinks back into the GPS box | 180ms ease-in `cubic-bezier(.4,0,1,1)` |
-| 3 | Swipe down on the top bar (open question: build it?) | Finger | Follows the finger; on release closes or springs back with the swipe's speed | Spring k400 d38 |
+| 3 | Swipe down on the top bar (past a third, or a flick, closes) | Finger | Follows the finger; on release closes or springs back with the swipe's speed | Spring k400 d38 |
 | 4 | Target dragged | Finger | Exactly under the finger | none |
 | 5 | Target tapped to a new spot | Finger | Glides from the old spot, line follows; numbers change at once | Spring k500 d32 (~250ms) |
 | 6 | Buttons | Finger | 96% on press, spring back | 60ms in, ~200ms spring out |
