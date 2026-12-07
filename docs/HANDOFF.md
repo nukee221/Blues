@@ -9,11 +9,11 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0063 hole stats**. Waiting: 0064 open sign-up, 0065 clubs.
+- Migrations: applied on live through **0064 open sign-up**. Waiting: 0065 clubs.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
-- Batch 7 step 1a Open sign-up done (migration **0064_open_signup.sql**, waiting for Builder). players.on_tour
+- Batch 7 step 1a Open sign-up done (migration **0064_open_signup.sql**, applied on live). players.on_tour
   (default true) marks the tour roster; self sign-ups are false. `requireTourPlayer()` (lib/auth) on tour pages
   sends them to /rounds; `assertOnTour()` (lib/tourAccess) in tour actions; RLS: is_tour_player() on chat and
   event sign-up; public_players lists on_tour only. Admin lists filter `.eq('on_tour', true)`. e2e: signup.spec.ts.
@@ -579,7 +579,7 @@ Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history, 0060 course map, 0061 everyday rounds, 0062 round weather, 0063 hole stats. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history, 0060 course map, 0061 everyday rounds, 0062 round weather, 0063 hole stats, 0064 open sign-up. Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others
@@ -636,3 +636,248 @@ leaves. Undo stack (30). Auto-scroll within 90 px of the top / 150 px of the bot
 test/movePlayer.test.ts, e2e/drag-pairings.spec.ts (CDP touch). Next: finger signature after the PIN (commissioner:
 both).
 
+
+
+## Batch 7 findings (2026-12-06): OpenStreetMap completeness, satellite imagery, GolfCourseAPI free plan
+
+Research only. Nothing in the app, the database or OpenStreetMap was changed. Written by Grok Bot (research helper) for
+Builder. Times are Chicago time. No API key or sign-up was used anywhere;
+
+### 1. Overpass API: how complete is OpenStreetMap for Goose Pond and nearby courses?
+
+**Plain words:** the Lake Course is mapped very well (every green, most tees, fairways, bunkers and the three lakes) but
+**has no hole lines at all, so no hole numbers and no par in OSM**. The Plantation Course is only an outline: no greens,
+tees, fairways or bunkers. Hampton Cove and The Ledges have hole lines with the hole number and par; the Valley Hill
+nines have greens and fairways but no hole lines. For Goose Pond, the hole-by-hole map must come from the polygons plus
+the 18-hole hand match, not from OSM hole numbers.
+
+How it was counted: Overpass queries (overpass-api.de, with fallback mirrors) on Dec 6 2026, about 6:28 to 6:36 PM Chicago
+time. For the Lake relation 3303849, the Plantation way 244379383 and the Lakeside way 603152509, Overpass `area()` returned
+nothing (no area exists for them), so the course outline was used as a `poly:` filter. The Lake counts match an earlier
+bounding-box count (18 greens / 50 tees / 20 fairways / 51 bunkers / 3 water hazards). "Expected holes" is the hole count
+the course has, for scale only: tees and bunkers have no fixed expected number, and par 3s normally have no fairway.
+Machine-readable copy of the same numbers: `overpass_completeness.csv` on the research box (see the end of this section).
+
+**Goose Pond - Lake Course** (OSM data read Dec 6 2026, 6:34 PM Chicago time)
+
+| What | Count in OSM | Against 18 holes |
+|---|---|---|
+| golf=green | 18 | 18 of 18 |
+| golf=tee | 50 | about 2.8 per hole |
+| golf=fairway | 20 | par 3s usually have none |
+| golf=bunker | 51 | about 2.8 per hole |
+| golf=water_hazard | 3 | |
+| natural=water inside the course | 3 (0 not also tagged water_hazard) | |
+| golf=hole ways | 0 | with ref (hole number): 0; with par: 0 |
+
+**Goose Pond - Plantation Course** (OSM data read Dec 6 2026, 6:34 PM Chicago time)
+
+| What | Count in OSM | Against 18 holes |
+|---|---|---|
+| golf=green | 0 | 0 of 18 |
+| golf=tee | 0 | none mapped |
+| golf=fairway | 0 | none mapped |
+| golf=bunker | 0 | none mapped |
+| golf=water_hazard | 0 | |
+| natural=water inside the course | 0 (0 not also tagged water_hazard) | |
+| golf=hole ways | 0 | with ref (hole number): 0; with par: 0 |
+
+**RTJ Hampton Cove (3 courses)** (OSM data read Dec 6 2026, 6:28 PM Chicago time)
+
+| What | Count in OSM | Against 54 holes |
+|---|---|---|
+| golf=green | 44 | 44 of 54 |
+| golf=tee | 169 | about 3.1 per hole |
+| golf=fairway | 40 | par 3s usually have none |
+| golf=bunker | 50 | about 0.9 per hole |
+| golf=water_hazard | 27 | |
+| natural=water inside the course | 28 (1 not also tagged water_hazard) | |
+| golf=hole ways | 36 | with ref (hole number): 36; with par: 36 |
+
+**Valley Hill - Hillside (9)** (OSM data read Dec 6 2026, 6:28 PM Chicago time)
+
+| What | Count in OSM | Against 9 holes |
+|---|---|---|
+| golf=green | 9 | 9 of 9 |
+| golf=tee | 0 | none mapped |
+| golf=fairway | 9 | par 3s usually have none |
+| golf=bunker | 21 | about 2.3 per hole |
+| golf=water_hazard | 0 | |
+| natural=water inside the course | 2 (2 not also tagged water_hazard) | |
+| golf=hole ways | 0 | with ref (hole number): 0; with par: 0 |
+
+**Valley Hill - Valleyside (9)** (OSM data read Dec 6 2026, 6:36 PM Chicago time)
+
+| What | Count in OSM | Against 9 holes |
+|---|---|---|
+| golf=green | 9 | 9 of 9 |
+| golf=tee | 0 | none mapped |
+| golf=fairway | 9 | par 3s usually have none |
+| golf=bunker | 20 | about 2.2 per hole |
+| golf=water_hazard | 0 | |
+| natural=water inside the course | 2 (2 not also tagged water_hazard) | |
+| golf=hole ways | 0 | with ref (hole number): 0; with par: 0 |
+
+**Valley Hill - Lakeside (9)** (OSM data read Dec 6 2026, 6:35 PM Chicago time)
+
+| What | Count in OSM | Against 9 holes |
+|---|---|---|
+| golf=green | 9 | 9 of 9 |
+| golf=tee | 31 | about 3.4 per hole |
+| golf=fairway | 9 | par 3s usually have none |
+| golf=bunker | 16 | about 1.8 per hole |
+| golf=water_hazard | 0 | |
+| natural=water inside the course | 1 (1 not also tagged water_hazard) | |
+| golf=hole ways | 0 | with ref (hole number): 0; with par: 0 |
+
+**Huntsville Country Club** (OSM data read Dec 6 2026, 6:30 PM Chicago time)
+
+| What | Count in OSM | Against 18 holes |
+|---|---|---|
+| golf=green | 0 | 0 of 18 |
+| golf=tee | 0 | none mapped |
+| golf=fairway | 0 | none mapped |
+| golf=bunker | 28 | about 1.6 per hole |
+| golf=water_hazard | 3 | |
+| natural=water inside the course | 3 (0 not also tagged water_hazard) | |
+| golf=hole ways | 0 | with ref (hole number): 0; with par: 0 |
+
+**The Ledges** (OSM data read Dec 6 2026, 6:31 PM Chicago time)
+
+| What | Count in OSM | Against 18 holes |
+|---|---|---|
+| golf=green | 23 | 23 of 18 |
+| golf=tee | 87 | about 4.8 per hole |
+| golf=fairway | 20 | par 3s usually have none |
+| golf=bunker | 77 | about 4.3 per hole |
+| golf=water_hazard | 4 | |
+| natural=water inside the course | 4 (0 not also tagged water_hazard) | |
+| golf=hole ways | 18 | with ref (hole number): 18; with par: 18 |
+
+**Things to know about these numbers**
+
+- **Lake Course greens:** all 18 `golf=green` polygons exist, but they are not 18 holes' greens. One tagged green (the one
+  labelled G5 in my notes) matched no hole, and the hole 9 green is **not tagged golf=green**: it is the unlabelled inner ring
+  of fairway relation 18814338. So 17 of the 18 holes have a tagged green, plus one extra tagged green. Builder's hand match
+  covers all 18 holes.
+- **Lake water:** all 3 `natural=water` bodies are also tagged `golf=water_hazard` (no lake is missing a hazard tag).
+- **Plantation:** only the course outline is in OSM (way 244379383). Nothing inside it. Nothing to import for it.
+- **Hampton Cove (54 holes in 3 courses):** the 36 hole lines are the Highlands and River courses, hole numbers 1 to 18
+  twice, every one with `ref` and `par`. The Short Course has no hole lines. Greens are 44 of 54, so about 10 are missing
+  (I did not break this down per course).
+- **The Ledges:** 18 hole lines with `ref` and `par`, so it is the best-tagged course of the group. 23 greens for 18 holes
+  means it also has practice or extra greens.
+- **Valley Hill (Hillside, Valleyside, Lakeside nines):** 9 greens and 9 fairways each, nothing for hole numbers. Only
+  Lakeside has tee polygons (31). Hillside and Valleyside have none.
+- **Huntsville Country Club:** no greens, tees or fairways; only 28 bunkers and 3 water bodies.
+- **Becky Peirce:** not mapped as a golf course in OSM (a name search returned only streets named Becky). Not counted.
+
+**Recommendation (Item 1):** use OSM polygons for Goose Pond Lake (greens, tees, fairways, bunkers, water are good enough
+for a hole map) and keep the 18-hole match for numbers and par; do not expect `golf=hole ref` for it. For other courses,
+OSM can supply hole numbers only at Hampton Cove (two of three courses) and The Ledges, so any "any course" feature needs a
+fallback (scorecard yardage and par from GolfCourseAPI or the commissioner). If the commissioners want it fixed at the
+source, a person with an OSM account could add `golf=hole` lines with `ref` and `par` to the Lake Course; I did not edit OSM.
+
+### 2. Satellite imagery for a hole map at zoom 18 to 20
+
+**Spot used:** the Lake Course green on the peninsula in the lake (hole 17 in the hand match), at 34.58596, -86.07798,
+a recognizable shape. Tiles were fetched and stitched at z18, z19 and z20 (640 pixel windows centred on the green). Files
+are on the Grok research box in `/workspace/goose-pond/imagery/` (not in this repo):
+
+- `usgs_naip_z18-20.png` and `esri_world_imagery_z18-20.png` (three panels each, labelled)
+- `comparison_naip_vs_esri_z18-20.png` (both side by side, rows z18, z19, z20)
+- `raw/` (the unlabelled crops), `fetch_imagery.py` (the script, no keys in it), `naip_identify.json` (USGS image dates)
+
+| | USGS NAIP | Esri World Imagery | MapTiler Satellite | Mapbox Satellite |
+|---|---|---|---|---|
+| Captured here | **Yes** (z18, z19, z20) | **Yes at z18 and z19. z20 returned a gray "Map data not yet available" tile** | **No**: needs a MapTiler key and I did not sign up | **No**: needs a Mapbox token and I did not sign up |
+| Clarity at the green | Sharp. Greens, bunkers and mowing lines are clear. z19 and z20 are enlarged from 0.6 m pixels, so they look soft but still readable | Sharp at z18 and z19. Fairway, green and bunkers clear. Pond looks dark green | n/a | n/a |
+| Image date / resolution at this spot | NAIP flown Sep 24 2023, 0.6 m, natural colour (USGS service data) | Vantor (Maxar) Nov 27 2021, 0.46 m source, 0.3 m sampling, tiles to level 19 here (Esri service data) | Docs say aerial imagery as recent as 2026 and satellite 2021 to 2022; 5 to 50 cm in the US; spot not checked | Docs say 0.6 to 0.3 m regional coverage to z18, select areas z21+; spot not checked |
+| Max zoom | Dynamic image service: any z, but real detail ends at about z18 to z19 (0.6 m pixels). The cached tile service stops at about z16 | z19 here (z20 empty) | z22 (docs) | z20 (Mapbox imagery FAQ); the tileset page says select areas go to z21+ |
+| Free-tier commercial use | **Yes**, public domain, no restrictions | **Yes**, if you use an ArcGIS Location Platform free subscription and send a token with every request | **No**: Free plan is non-commercial use and R&D for commercial products; production needs Flex ($30/month) | Mapbox terms license apps (I read only part of them); the Raster Tiles API price page shows a free tier (below) |
+| Attribution | Requested: "Map services and data available from U.S. Geological Survey, National Geospatial Program." | Required: "Powered by Esri" plus data attribution ("Esri, Maxar, Earthstar Geographics, and the GIS User Community" per Esri docs; the service now reports Vantor) | Required: MapTiler logo on the map on the Free plan, and MapTiler attribution | Required: Mapbox attribution when shown publicly |
+| Monthly free limit | None published (no rate limit found in USGS pages) | 2,000,000 basemap tiles, 1,000 sessions, 1,000 static maps | Free: 100,000 API requests, 5,000 map sessions a month | Raster Tiles API: 750,000 tile requests a month free |
+| Tile caching or storage | Public domain, so storing is fine | Not allowed beyond temporary operational caching (Location Platform terms) | Only a single user's temporary cache; bulk download prohibited without agreement | Local cache for performance only, up to 30 days; imagery only for use inside Mapbox platforms; feature tracing for commercial use prohibited |
+
+Notes on the table:
+
+- **What I actually called.** USGS: the dynamic `USGSNAIPPlus` ImageServer `exportImage`, which needs no key (the cached
+  `USGSImageryOnly` tile service returns 404 above about z16 here). Esri: tiles from `services.arcgisonline.com` without a
+  key, 75 tiles total, for this comparison only. Esri's current terms and docs say apps should send an ArcGIS Location
+  Platform token (`ibasemaps-api.arcgis.com`), so **do not ship the keyless URL**; the free signup is a task for the
+  person, and I did not do it.
+- **MapTiler and Mapbox** were not captured because both need an account key; I did not take the keys from their demo
+  pages. Their numbers above are from their official pricing, docs and terms pages (links below), not from a test.
+- **Tracing from imagery:** Mapbox forbids tracing or extracting features for commercial use (non-commercial and OSM editing
+  only). USGS NAIP has no such limit. Use NAIP if anyone wants to measure from imagery.
+- **MapTiler terms:** the "Free" tier is non-commercial. The league app is a commissioner-run community app that is not
+  selling anything, but I am not a lawyer; MapTiler says commercial production needs a paid plan.
+- The USGS "hole 17 peninsula" green is only a recognizable landmark; no hole data was taken from the imagery.
+
+**Recommendation (Item 2):** for a Goose Pond hole map use **USGS NAIP** as the default background: free, public domain,
+no key, no limit published, and Alabama 2023 imagery at 0.6 m is current (Sep 2023). Offer **Esri World Imagery** as a
+sharper-looking option only if the person creates a free ArcGIS Location Platform account (token in a server env var,
+never in the repo; attribution on the map; no tile storage). Skip MapTiler (free is non-commercial) and Mapbox (needs an
+account token, 30-day cache limit, no commercial tracing) unless the other two fail. Plan for z18 as the native detail limit everywhere and
+let z19 to z20 be an enlarged view of the same pixels.
+
+Official pages used (all read Dec 6 2026):
+USGS terms https://www.usgs.gov/faqs/what-are-terms-uselicensing-map-services-and-data-national-map ;
+USGS imagery services https://www.usgs.gov/faqs/what-are-urls-imagery-services-national-map-and-are-they-cached-or-dynamic ;
+NAIP https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip ;
+USGS NAIP Plus service https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer ;
+Esri pricing https://developers.arcgis.com/pricing/ ;
+Esri terms summary https://www.esri.com/en-us/arcgis/products/arcgis-location-platform/overview ;
+Esri attribution https://developers.arcgis.com/documentation/esri-and-data-attribution/interactive-maps/ ;
+MapTiler pricing https://www.maptiler.com/cloud/pricing/ ;
+MapTiler terms https://www.maptiler.com/terms/cloud/ ;
+MapTiler Satellite https://docs.maptiler.com/schema-raster/satellite/ ;
+Mapbox pricing https://www.mapbox.com/pricing ;
+Mapbox Satellite https://docs.mapbox.com/data/tilesets/reference/mapbox-satellite/ ;
+Mapbox imagery FAQ https://www.mapbox.com/imagery ;
+Mapbox terms https://www.mapbox.com/legal/tos .
+
+### 3. GolfCourseAPI free plan (docs only, no live call)
+
+**How this was checked:** the official OpenAPI spec (https://api.golfcourseapi.com/docs/api/openapi.yml, version 1.4.0),
+the changelog (https://golfcourseapi.com/changelog/), the pricing on https://golfcourseapi.com/ and the terms
+(https://golfcourseapi.com/terms, updated Oct 19 2026). **Not tested with a key**: I did not sign up and used no key. The
+answers below come from the docs and their schema examples, not from a real response.
+
+| Question | Answer |
+|---|---|
+| Per-hole yardage for every tee? | **Yes in the schema.** `GET /v1/courses/{id}` returns `tees.male[]` and `tees.female[]`; each tee box has `holes[]` with `par`, `yardage`, `handicap` (stroke index) and, where the scorecard is in meters, `meters`. Also `total_yards`, `par_total`, course and slope rating, and (since Nov 19 2026) front and back nine ratings and bogey rating. Whether every real course has every tee filled in is not stated; check Goose Pond live. |
+| Course latitude and longitude? | **Yes**: `location.latitude` and `location.longitude` (decimal degrees, read-only) on search and course detail since v1.1.0 (Sep 13 2026), omitted for a few courses. It is one point per course, not per hole, green or tee. |
+| Search by location or radius? | **Not on the free plan.** `GET /v1/proximity` (latitude, longitude, radius up to 50 mi or 80 km, limit up to 25, nearest first) needs Pro or Enterprise; Free gets 403. Free has `GET /v1/search?search_query=` by course or club name only. |
+| Daily request limit? | **Free: 35 requests per day.** Pro $9.99/month: 10,000 a day. Enterprise $24.99/month: 100,000 a day. The pages do not say which time zone the day resets in. |
+
+Extra points that matter for Builder:
+
+- Search returns only a summary with a **count** of tees. The hole yardages come from a **second call** for each course,
+  so one course lookup costs 2 of the 35 daily calls.
+- Terms allow caching and storing what is returned for your own users' requests, inside your own app only; no bulk
+  crawling (including loops over search or proximity), no sharing or re-exposing the data, and the key must not sit in
+  client code or a public repo. So save a course to the database once and read it from there.
+- Per-hole GPS (green, tee, hazards) is not in this API at all. That is what OSM / OpenGolfAPI add.
+- Builder's workspace has a key proxy for api.golfcourseapi.com (earlier note: placeholder `proxy-injected`), so a live
+  check of Goose Pond Lake and Plantation (are all tees and holes filled in?) can be done with 2 to 4 calls without any
+  new key.
+
+**Recommendation (Item 3):** the free plan is enough for "look up a course once and store it" (scorecard yardage, par,
+stroke index, ratings) at about 17 courses a day, and it cannot find courses near a place. Keep it as the scorecard
+source and course-name search; use OSM for hole shapes. If a "courses near me" search is ever wanted, Pro ($9.99) is
+needed, or use OpenGolfAPI / OSM for location.
+
+### Correction to an earlier note in this file
+
+The 2026-12-04 OpenGolfAPI note says "opengolfapi.org is blocked by this workspace's network unless allowed." From the Grok
+research box, `api.opengolfapi.org` was reachable on Dec 6 2026: free, no key, ODbL data, credit
+"© OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI", anonymous limit about 1,000 requests a day per IP (response
+headers showed 500 on one call; treat it as "a few hundred to 1,000"). Builder's own workspace may still block it; re-test.
+
+### Where the Batch 7 working files are
+
+On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Overpass scripts, JSON results,
+`overpass_completeness.csv`, GolfCourseAPI spec copy in `gcapi/`), `/workspace/goose-pond/imagery/` (stitched imagery),
+`/workspace/goose-pond/` (Lake Course hole match `matches.json`, `lake_hole_elevations.csv`, `lake_elevation.png`,
+`lake_osm_map.png`). Ask the commissioner or Grok Bot to copy any of them into `docs/` if Builder needs them in the repo.
