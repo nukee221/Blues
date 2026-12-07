@@ -294,7 +294,14 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
             8/6/4/2/1/0, editable), total strokes or match play (two teams); best 1 or best 2; gross or net at a share
             of handicap (75% default); drives not tracked, tracked, or a minimum each; optional 4-club honor rule;
             $ a player or $ a point/stroke/hole, or points only.
-- [ ] 5. Trophy room (records, counts, streaks)
+- [x] 5. Trophy room (2026-12-07, migration 0076; commissioner: both a player's own room and a records board, every
+      option, trophy cards, ask before posting). /trophies (Me › Trophy room) and /players/[id]/trophies: records (lowest
+      gross and net, best to par, for 18 and 9; most birdies and pars in a round; fewest putts), holes-in-one and eagles,
+      best at each course, counts (rounds, holes, aces, eagles, birdies, pars, courses, tour wins and top 3s from
+      season points, game wins by game), streaks best and current (pars or better, birdies, bogey-free rounds, rounds
+      under a number the player sets, tour events in a row); All / Tour / Everyday. Records board /trophies/board: the
+      tour roster or one of my clubs, top 3 on each record. New records, aces and eagles from the last 30 days ask
+      "Share to your feed?" (Share / Not now); shared ones show on that round in the feed.
 - [ ] 6. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
 - [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)
 - [ ] 8. Course finder (nearest, 18/front/back, recommended tee, history at the course)

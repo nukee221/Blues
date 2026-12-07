@@ -10,7 +10,7 @@ type Admin = ReturnType<typeof createAdminClient>;
 export type FeedComment = { id: string; playerId: string; name: string; body: string; createdAt: string; mine: boolean };
 export type FeedItem = {
   key: string; playerId: string; name: string; photoVersion: number; date: string; kind: 'tour' | 'everyday'; label: string;
-  holeCount: number; h: Highlights; weather: string | null; likes: number; iLiked: boolean; comments: FeedComment[];
+  holeCount: number; h: Highlights; weather: string | null; trophies: { title: string; detail: string }[]; likes: number; iLiked: boolean; comments: FeedComment[];
 };
 
 const MAX_PEOPLE = 40;
@@ -47,6 +47,10 @@ export async function loadFeed(admin: Admin, viewerId: string, playerIds: string
   const likeRows = (likes ?? []) as { item: string; player_id: string }[];
   const commentRows = (comments ?? []) as unknown as { id: string; item: string; player_id: string; body: string; created_at: string; players: { name: string } | null }[];
 
+  // Records and holes-in-one the player chose to share (0076).
+  const { data: tr } = await admin.from('trophy_shares').select('player_id, round_key, title, detail').eq('shared', true).in('player_id', [...new Set(all.map((x) => x.playerId))]).in('round_key', [...new Set(all.map((x) => x.r.key))]);
+  const trophyRows = (tr ?? []) as { player_id: string; round_key: string; title: string; detail: string }[];
+
   return all.map(({ playerId, r }, i) => {
     const key = keys[i]!;
     const p = who.get(playerId);
@@ -54,6 +58,7 @@ export async function loadFeed(admin: Admin, viewerId: string, playerIds: string
       key, playerId, name: p?.name ?? 'Player', photoVersion: p?.photo_version ?? 0, date: r.date,
       kind: r.key.startsWith('tour:') ? 'tour' : 'everyday', label: r.label, holeCount: r.holes.length,
       h: roundHighlights(r.holes, r.gross), weather: wx.get(r.key) ?? null,
+      trophies: trophyRows.filter((t) => t.player_id === playerId && t.round_key === r.key).map((t) => ({ title: t.title, detail: t.detail })),
       likes: likeRows.filter((l) => l.item === key).length,
       iLiked: likeRows.some((l) => l.item === key && l.player_id === viewerId),
       comments: commentRows.filter((c) => c.item === key).map((c) => ({ id: c.id, playerId: c.player_id, name: c.players?.name ?? 'Player', body: c.body, createdAt: c.created_at, mine: c.player_id === viewerId })),

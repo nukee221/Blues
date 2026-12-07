@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { TrophyIcon } from '@/components/TrophyIcon';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Avatar } from '@/components/Avatar';
@@ -35,6 +36,11 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
         </div>
       </header>
       {h.best && <p className="font-semibold text-gold-400" data-testid="feed-best">{h.best}</p>}
+      {item.trophies.map((t) => (
+        <p key={t.title + t.detail} className="flex items-center gap-2 rounded-lg border border-gold-400/60 bg-gold-400/10 px-2 py-1 text-sm font-semibold text-gold-400" data-testid="feed-trophy">
+          <TrophyIcon className="h-4 w-4 shrink-0" />{t.title}: {t.detail}
+        </p>
+      ))}
       <p className="text-sm text-silver-300">{counts}</p>
       {item.weather && <p className="text-sm text-silver-300">Played in {item.weather}</p>}
       <div className="flex items-center gap-3 border-t border-white/10 pt-2">

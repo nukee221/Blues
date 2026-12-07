@@ -45,6 +45,7 @@ export default async function PlayerPage({ params }: { params: Promise<{ id: str
         <span className="flex-1" />
         {p.id !== me.id && <FollowButton playerId={p.id} following={!!mine} name={p.name} dark />}
       </div>
+      <Link href={`/players/${p.id}/trophies`} className="block text-sm font-semibold text-gold-400 underline">Trophy room →</Link>
       {p.on_tour && me.on_tour && <Link href={`/standings/${p.id}`} className="block text-sm font-semibold text-gold-400 underline">Tour results →</Link>}
       <h2 className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">Recent rounds</h2>
       {items.length === 0 ? <p className="text-silver-300">No finished rounds yet.</p> : items.map((it) => <FeedCard key={it.key} item={it} viewerId={me.id} canModerate={me.is_commissioner} />)}

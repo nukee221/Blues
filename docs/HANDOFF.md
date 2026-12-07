@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0074 vegas game** (0075 shamble waiting for Builder).
+- Migrations: applied on live through **0074 vegas game** (0075 shamble, 0076 trophy shares waiting for Builder).
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -34,7 +34,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   round-shamble; skins/nassau/best-ball.spec.ts are the TOUR event games). Migration 0074 vegas applied on live;
   **0075_shamble_game.sql** waiting for Builder. Vegas flips on gross birdie/eagle; shamble drives saved in
   settings.driveUsed ("A:7"). The user's rule for games: give the group every option at setup.
-- **Next step:** Batch 7 step 5, Trophy room (records, counts, streaks). Ask its questions first.
+- Batch 7 step 5 Trophy room done (migration **0076_trophy_shares.sql**, waiting for Builder). lib/trophies.ts (pure,
+  test/trophies.test.ts), lib/trophiesServer.ts (trophyRounds = handicapRounds + course, handicap, putts; trophyExtras:
+  places from points_awards of final events, game wins via lib/games/winners.ts), lib/trophyPage.ts, components
+  TrophyCards / TrophyIcon / TrophyFilters / SharePrompt, actions/trophies.ts answerMoment; pages /trophies,
+  /trophies/board, /players/[id]/trophies (dark pages); feed items carry shared trophies. e2e trophies.spec.ts.
+- **Next step:** Batch 7 step 6, Better score entry. Ask its questions first.
 - Name: lib/brand.ts (APP_NAME, splitGolf), lib/brandServer.ts (tourName, clubNameFor), RememberClub cookie hgt_club, renameTour action; e2e brand.spec.ts.
 - Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).
