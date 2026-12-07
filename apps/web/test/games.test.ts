@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STANDARD_STABLEFORD, stablefordBoard, stablefordPoints } from '@/lib/games/stableford';
 import { money, payments, settlePoints } from '@/lib/games/settle';
+import { settleSkins, skinsBoard } from '@/lib/games/skins';
 
 const holes = [
   { number: 1, par: 4, strokeIndex: 1 },
@@ -41,5 +42,33 @@ describe('settle up', () => {
   it('money text', () => {
     expect(money(600)).toBe('$6');
     expect(money(-250)).toBe('$2.50');
+  });
+});
+
+describe('skins', () => {
+  const base = { counts: 'gross' as const, money: 'per_skin' as const, strokes: {} };
+  const sc = { a: [4, 3, 5], b: [4, 4, 4], c: [5, 4, 6] };
+  it('ties carry over when the group picks it', () => {
+    const r = skinsBoard(holes, [{ id: 'a' }, { id: 'b' }, { id: 'c' }], sc, { ...base, carryover: true });
+    expect(r.holes.map((h) => h.result)).toEqual(['carried', 'won', 'won']);
+    expect(r.won).toEqual({ a: 2, b: 1, c: 0 });
+    expect(r.total).toBe(3);
+  });
+  it('or are lost', () => {
+    const r = skinsBoard(holes, [{ id: 'a' }, { id: 'b' }, { id: 'c' }], sc, { ...base, carryover: false });
+    expect(r.won).toEqual({ a: 1, b: 1, c: 0 });
+    expect(r.holes[0]).toMatchObject({ result: 'lost' });
+  });
+  it('net: strokes on the hardest holes; a hole waits for every score, and so do the holes after it', () => {
+    const r = skinsBoard(holes, [{ id: 'a' }, { id: 'b' }], { a: [5, 3, null], b: [4, 3, 4] }, { ...base, counts: 'net', carryover: true, strokes: { a: 1 } });
+    expect(r.holes.map((h) => h.result)).toEqual(['carried', 'carried', 'open']);
+    expect(r.carried).toBe(2);
+  });
+  it('money: a set amount a skin, or a pot split by skins won', () => {
+    expect(settleSkins({ a: 2, b: 1, c: 0 }, 'per_skin', 200)).toEqual({ a: 600, b: 0, c: -600 });
+    expect(settleSkins({ a: 2, b: 1, c: 0 }, 'pot', 1000)).toEqual({ a: 1000, b: 0, c: -1000 });
+    const odd = settleSkins({ a: 1, b: 1, c: 1 }, 'pot', 1000);
+    expect(Object.values(odd).reduce((x, y) => x + y, 0)).toBe(0);
+    expect(settleSkins({ a: 0, b: 0 }, 'pot', 500)).toEqual({ a: 0, b: 0 });
   });
 });

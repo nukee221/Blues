@@ -5,11 +5,11 @@ import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveStableford } from '@/actions/games';
 import { STABLEFORD_ROWS, STANDARD_STABLEFORD, isStandard, stablefordBoard, type StablefordPoints, type StablefordSettings } from '@/lib/games/stableford';
 import { money, payments, settlePoints } from '@/lib/games/settle';
+import { Choice, DollarField, StrokesFields, initialStrokes, numField, parseStrokes, toCents, type GamePlayer } from '@/components/GameParts';
 
-type Player = { id: string; name: string; courseHandicap: number | null };
+type Player = GamePlayer;
 type Game = { settings: StablefordSettings; stakeCents: number } | null;
 
-const field = 'min-h-[48px] w-20 rounded-lg border-2 border-white/20 bg-navy-800/80 px-2 text-center text-lg text-white focus:border-gold-400 focus:outline-none';
 
 /** Stableford in an everyday round (Batch 7 step 4): set up, live points (net and gross), settle up. */
 export function StablefordGame({ roundId, holes, players, scores, game, finished }: {
@@ -93,15 +93,12 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: P
   const router = useRouter();
   const [points, setPoints] = useState<StablefordPoints>(game?.settings.points ?? STANDARD_STABLEFORD);
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
-  const [strokes, setStrokes] = useState<Record<string, string>>(() =>
-    Object.fromEntries(players.map((p) => [p.id, String(game?.settings.strokes[p.id] ?? p.courseHandicap ?? 0)])));
+  const [strokes, setStrokes] = useState(() => initialStrokes(players, game?.settings.strokes));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const save = () => start(async () => {
-    const st = Object.fromEntries(Object.entries(strokes).map(([id, v]) => [id, Math.round(Number(v) || 0)]));
-    const cents = Math.round((Number(stake) || 0) * 100);
-    const r = await saveStableford(roundId, { points, counts, strokes: st }, cents);
+    const r = await saveStableford(roundId, { points, counts, strokes: parseStrokes(strokes) }, toCents(stake));
     if (!r.ok) return setMsg(r.error);
     onDone();
     router.refresh();
@@ -110,18 +107,8 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: P
     <section aria-labelledby="stableford-setup" className="row-card space-y-4 p-3">
       <h2 id="stableford-setup" className="eyebrow text-gold-400">Stableford</h2>
 
-      <fieldset className="space-y-2">
-        <legend className="eyebrow text-silver-300">Settles up on</legend>
-        <p className="text-sm text-silver-300">Both are shown; this one decides who wins.</p>
-        <div className="grid grid-cols-2 gap-2">
-          {(['net', 'gross'] as const).map((c) => (
-            <button key={c} type="button" aria-pressed={counts === c} onClick={() => setCounts(c)}
-              className={`min-h-[48px] rounded-lg border-2 font-semibold ${counts === c ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>
-              {c === 'net' ? 'Net' : 'Gross'}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      <Choice legend="Settles up on" help="Both are shown; this one decides who wins." value={counts} onChange={setCounts}
+        options={[{ value: 'net', label: 'Net' }, { value: 'gross', label: 'Gross' }]} />
 
       <fieldset className="space-y-2">
         <legend className="eyebrow text-silver-300">Points</legend>
@@ -130,7 +117,7 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: P
             <li key={r.key} className="flex min-h-[56px] items-center justify-between gap-3">
               <label htmlFor={`pts-${r.key}`} className="font-semibold">{r.label}</label>
               <input id={`pts-${r.key}`} type="number" inputMode="numeric" min={-10} max={10} value={points[r.key]}
-                onChange={(e) => setPoints({ ...points, [r.key]: Math.max(-10, Math.min(10, Math.round(Number(e.target.value) || 0))) })} className={field} />
+                onChange={(e) => setPoints({ ...points, [r.key]: Math.max(-10, Math.min(10, Math.round(Number(e.target.value) || 0))) })} className={numField} />
             </li>
           ))}
         </ul>
@@ -139,25 +126,9 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: P
         )}
       </fieldset>
 
-      <fieldset className="space-y-2">
-        <legend className="eyebrow text-silver-300">Strokes for net</legend>
-        <p className="text-sm text-silver-300">Course handicaps for this round. Guests start at 0; type theirs in.</p>
-        <ul className="divide-y divide-white/10">
-          {players.map((p) => (
-            <li key={p.id} className="flex min-h-[56px] items-center justify-between gap-3">
-              <label htmlFor={`st-${p.id}`} className="truncate font-semibold">{p.name}</label>
-              <input id={`st-${p.id}`} type="number" inputMode="numeric" min={-10} max={54} value={strokes[p.id] ?? '0'}
-                onChange={(e) => setStrokes({ ...strokes, [p.id]: e.target.value })} className={field} />
-            </li>
-          ))}
-        </ul>
-      </fieldset>
+      <StrokesFields prefix="sf" players={players} strokes={strokes} onChange={setStrokes} />
 
-      <div className="space-y-1">
-        <label htmlFor="stake" className="eyebrow block text-silver-300">Dollars a point</label>
-        <p className="text-sm text-silver-300">Leave at 0 to play for points only.</p>
-        <input id="stake" type="number" inputMode="decimal" min={0} max={1000} step="0.25" value={stake} onChange={(e) => setStake(e.target.value)} className={field} />
-      </div>
+      <DollarField id="stake" label="Dollars a point" help="Leave at 0 to play for points only." value={stake} onChange={setStake} />
 
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>

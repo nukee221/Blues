@@ -8,6 +8,7 @@ import { rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
 import { formatRoundDate } from '@/lib/time';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
 import { StablefordGame } from '@/components/StablefordGame';
+import { SkinsGame } from '@/components/SkinsGame';
 import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
@@ -186,7 +187,10 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
       </section>
 
       {view.gamesReady && (
-        <StablefordGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.stableford} finished={view.finished} />
+        <section aria-label="Games" className="space-y-3">
+          <StablefordGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.stableford} finished={view.finished} />
+          <SkinsGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.skins} finished={view.finished} />
+        </section>
       )}
 
       {view.finished ? (
