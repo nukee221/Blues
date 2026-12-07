@@ -4,13 +4,64 @@
 
 :root { color-scheme: light; }
 
+/*
+ * App styles (Batch 7 step 3): each person picks one on Me; <html data-theme> sets it. Colours are "R G B" so
+ * Tailwind can add see-through (bg-navy-800/80). The names are the retro look's: in another style "navy" is
+ * that style's background family, "gold" its highlight and "brandred" its accent.
+ */
+:root, [data-theme='retro'] {
+  --navy-950: 10 24 56; --navy-900: 11 33 84; --navy-800: 20 41 90; --navy-700: 31 58 117; --navy-600: 44 76 143;
+  --brandred-700: 154 17 36; --brandred-600: 181 21 43; --brandred-500: 208 42 64;
+  --gold-500: 201 162 39; --gold-400: 219 184 71; --gold-300: 232 205 114;
+  --silver-300: 203 207 215; --silver-400: 158 166 187;
+  --font-display: Anton, Impact, "Arial Narrow", sans-serif;
+  --font-label: Oswald, "Arial Narrow", ui-sans-serif, sans-serif;
+  --gold-grad: linear-gradient(180deg, #f0d98a 0%, #c9a227 55%, #9c7a17 100%);
+  --page-glow: rgb(31 58 117 / 0.85);
+  --page-stripes: rgb(255 255 255 / 0.035);
+}
+/* Classic country club: deep green and cream, brass highlights, burgundy accent, serif headings. */
+[data-theme='classic'] {
+  --navy-950: 14 38 27; --navy-900: 18 48 34; --navy-800: 25 61 44; --navy-700: 35 82 59; --navy-600: 47 104 76;
+  --brandred-700: 104 24 36; --brandred-600: 128 32 46; --brandred-500: 150 45 60;
+  --gold-500: 196 170 112; --gold-400: 226 210 168; --gold-300: 240 230 200;
+  --silver-300: 222 216 198; --silver-400: 178 172 152;
+  --font-display: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+  --font-label: Georgia, "Iowan Old Style", "Palatino Linotype", "Times New Roman", serif;
+  --gold-grad: linear-gradient(180deg, #f3ead2 0%, #e2d2a8 55%, #b9a372 100%);
+  --page-glow: rgb(35 82 59 / 0.7);
+  --page-stripes: transparent;
+}
+/* Dark mode: plain black and greys, white highlights, a soft red accent; plain type. */
+[data-theme='dark'] {
+  --navy-950: 0 0 0; --navy-900: 10 10 10; --navy-800: 24 24 24; --navy-700: 38 38 38; --navy-600: 58 58 58;
+  --brandred-700: 160 40 40; --brandred-600: 190 52 52; --brandred-500: 215 75 75;
+  --gold-500: 210 210 210; --gold-400: 240 240 240; --gold-300: 255 255 255;
+  --silver-300: 190 190 190; --silver-400: 140 140 140;
+  --font-display: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-label: "Inter Variable", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --gold-grad: linear-gradient(180deg, #fff 0%, #fff 100%);
+  --page-glow: transparent;
+  --page-stripes: transparent;
+}
+[data-theme='dark'] { color-scheme: dark; }
+/* Headlines: retro is slanted capitals; classic and dark stand upright in normal case. */
+[data-theme='classic'] .display, [data-theme='dark'] .display { font-style: normal; text-transform: none; letter-spacing: -0.01em; font-weight: 700; }
+[data-theme='classic'] .eyebrow { letter-spacing: 0.15em; font-style: italic; }
+[data-theme='dark'] .eyebrow { letter-spacing: 0.12em; }
+[data-theme='classic'] .btn-red, [data-theme='classic'] .btn-gold, [data-theme='dark'] .btn-red, [data-theme='dark'] .btn-gold { text-transform: none; letter-spacing: 0.02em; }
+[data-theme='classic'] .ribbon, [data-theme='dark'] .ribbon { transform: none; }
+[data-theme='classic'] .ribbon > *, [data-theme='dark'] .ribbon > * { transform: none; }
+[data-theme='classic'] .edge-slashes::before, [data-theme='classic'] .edge-slashes::after,
+[data-theme='dark'] .edge-slashes::before, [data-theme='dark'] .edge-slashes::after { display: none; }
+
 /* Poster look (docs/ROADMAP.md, Brand): deep navy with fine diagonal pinstripes and a soft glow at
    the top, red and gold slashes at the edges. */
 body {
   @apply min-h-screen bg-navy-950 font-sans text-slate-900 antialiased;
   background-image:
-    radial-gradient(ellipse 120% 60% at 50% 0%, rgb(31 58 117 / 0.85), transparent 70%),
-    repeating-linear-gradient(115deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 9px);
+    radial-gradient(ellipse 120% 60% at 50% 0%, var(--page-glow), transparent 70%),
+    repeating-linear-gradient(115deg, var(--page-stripes) 0 1px, transparent 1px 9px);
   background-attachment: fixed;
 }
 
@@ -34,7 +85,7 @@ body {
     padding: 0.12em 0.25em 0.12em 0.05em;
     margin-right: -0.25em;
     margin-left: -0.05em;
-    background-image: linear-gradient(180deg, #f0d98a 0%, #c9a227 55%, #9c7a17 100%);
+    background-image: var(--gold-grad);
   }
   .text-highlight { @apply text-gold-400; }
   /* Red slanted banner ("TITLES TO DEFEND. TITLES TO TAKE."). */
@@ -57,7 +108,7 @@ body {
   pointer-events: none;
   z-index: 0;
   opacity: 0.85;
-  background: linear-gradient(90deg, #b5152b 0 10px, transparent 10px 12px, #dbb847 12px 16px);
+  background: linear-gradient(90deg, rgb(var(--brandred-600)) 0 10px, transparent 10px 12px, rgb(var(--gold-400)) 12px 16px);
 }
 .edge-slashes::before { top: -4vh; left: 2px; transform-origin: top left; transform: rotate(9deg); }
 .edge-slashes::after { bottom: -4vh; right: 2px; transform-origin: bottom right; transform: rotate(9deg) scaleX(-1); }

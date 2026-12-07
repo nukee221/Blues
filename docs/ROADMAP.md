@@ -266,7 +266,7 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
       lists, follow, recent rounds). Following open to everyone; suggestions add "played a round with you" and
       "on a club with you". Feed tab for self sign-ups; Feed button on Home and Me for tour players.
       Not built: live score sharing (later, with phone notifications).
-- [ ] 3. App styles (commissioner 2026-12-07): each person picks their own; Retro sports game (now), Classic
+- [x] 3. App styles (commissioner 2026-12-07; 0067, Me page picker, saved per person plus a cookie for signed-out screens; the TV board stays Retro): each person picks their own; Retro sports game (now), Classic
       country club (dark green and cream, serif), Dark mode (plain black). A club-wide default only if asked.
 - [ ] 4. Games in everyday rounds (Stableford, skins, Nassau, best ball, scramble, wolf, Vegas; settle up at the end)
 - [ ] 5. Trophy room (records, counts, streaks)

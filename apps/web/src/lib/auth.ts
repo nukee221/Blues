@@ -2,9 +2,10 @@ import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import type { AppStyle } from '@/lib/appStyle';
 
 /** Every players column a signed-in client may read (not pin_hash). */
-const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version, on_tour, findable';
+const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version, on_tour, findable, app_style';
 
 export type PlayerRow = {
   id: string;
@@ -24,6 +25,8 @@ export type PlayerRow = {
   on_tour: boolean;
   /** Clubs can find this player by name (0065). */
   findable: boolean;
+  /** How the app looks for them (0067). */
+  app_style: AppStyle;
 };
 
 /** Current session's user and own player row (RLS lets a player read only their own row). Null when signed out. */

@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/auth';
 import { Avatar } from '@/components/Avatar';
 import { formatHandicap } from '@/lib/handicapFormat';
 import ProfileForm from './ProfileForm';
+import { StylePicker } from '@/components/StylePicker';
 import { getMyFollows } from '@/actions/follows';
 import FollowButton from '@/components/FollowButton';
 import { formatPos } from '@/lib/leaderboardFormat';
@@ -72,6 +73,12 @@ export default async function MePage() {
         <h2 className="eyebrow text-silver-300">Photo and club</h2>
         <p className="text-sm text-silver-300">{player.on_tour ? 'Shown next to your name on the standings and leaderboards.' : 'Shown next to your name on your rounds.'}</p>
         <ProfileForm homeClub={player.home_club} hasPhoto={player.photo_version > 0} />
+      </section>
+
+      <section className="card-dark space-y-3 p-4">
+        <h2 className="eyebrow text-silver-300">App style</h2>
+        <p className="text-sm text-silver-300">How the app looks for you. Nobody else sees your choice.</p>
+        <StylePicker current={player.app_style} />
       </section>
 
       <section aria-labelledby="following" className="space-y-2">

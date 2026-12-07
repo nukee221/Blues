@@ -1,4 +1,4 @@
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import Link from 'next/link';
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
@@ -6,6 +6,7 @@ import { TabBar } from '@/components/TabBar';
 import { Icon } from '@/components/Icons';
 import { getCurrentPlayer } from '@/lib/auth';
 import { PageFrame } from '@/components/PageFrame';
+import { STYLE_COOKIE, STYLE_INFO, asAppStyle } from '@/lib/appStyle';
 import '@fontsource-variable/inter';
 import '@fontsource/anton/400.css';
 import '@fontsource/oswald/500.css';
@@ -16,7 +17,11 @@ export const metadata: Metadata = {
   title: 'Huntsville Golf Tour',
   icons: { icon: '/brand/flag-icon.png', apple: '/brand/flag-icon.png' },
 };
-export const viewport: Viewport = { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: '#0a1838' };
+/** The phone's top bar follows the app style (cookie; the signed-in choice is mirrored there when saved). */
+export async function generateViewport(): Promise<Viewport> {
+  const style = asAppStyle((await cookies()).get(STYLE_COOKIE)?.value);
+  return { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: STYLE_INFO[style].bar };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // The scorecard (/c/<code>) is cached offline by a service worker, so it must not carry the
@@ -32,8 +37,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     );
   }
   const current = onScorecard ? null : await getCurrentPlayer();
+  const style = current?.player ? asAppStyle(current.player.app_style) : asAppStyle((await cookies()).get(STYLE_COOKIE)?.value);
   return (
-    <html lang="en">
+    <html lang="en" data-theme={style}>
       <body className="edge-slashes">
         <header className="relative z-10 border-b-2 border-gold-400/70 bg-navy-950/90 backdrop-blur">
           <div className="mx-auto flex max-w-xl items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
