@@ -5,7 +5,8 @@ import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveStableford } from '@/actions/games';
 import { STABLEFORD_ROWS, STANDARD_STABLEFORD, isStandard, stablefordBoard, type StablefordPoints, type StablefordSettings } from '@/lib/games/stableford';
 import { money, payments, settlePoints } from '@/lib/games/settle';
-import { Choice, DollarField, StrokesFields, initialStrokes, numField, parseStrokes, toCents, type GamePlayer } from '@/components/GameParts';
+import { netText } from '@/lib/handicapAllowance';
+import { Choice, DollarField, NetFields, hcpOut, initialHcp, numField, toCents, type GamePlayer } from '@/components/GameParts';
 
 type Player = GamePlayer;
 type Game = { settings: StablefordSettings; stakeCents: number } | null;
@@ -48,7 +49,7 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
         <button type="button" onClick={onEdit} className="min-h-[44px] text-sm text-silver-300 underline">Change</button>
       </div>
       <p className="text-sm text-silver-300">
-        {isStandard(s.points) ? 'Standard points' : 'Your own points'} · {s.counts === 'net' ? 'net' : 'gross'} settles up
+        {isStandard(s.points) ? 'Standard points' : 'Your own points'} · {s.counts === 'net' ? netText(s) : 'gross'} settles up
         {game.stakeCents > 0 ? ` · ${money(game.stakeCents)} a point` : ' · points only'}
       </p>
       <table className="w-full text-left">
@@ -93,12 +94,12 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: P
   const router = useRouter();
   const [points, setPoints] = useState<StablefordPoints>(game?.settings.points ?? STANDARD_STABLEFORD);
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
-  const [strokes, setStrokes] = useState(() => initialStrokes(players, game?.settings.strokes));
+  const [hcp, setHcp] = useState(() => initialHcp(players, game?.settings));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const save = () => start(async () => {
-    const r = await saveStableford(roundId, { points, counts, strokes: parseStrokes(strokes) }, toCents(stake));
+    const r = await saveStableford(roundId, { points, counts, ...hcpOut(hcp) }, toCents(stake));
     if (!r.ok) return setMsg(r.error);
     onDone();
     router.refresh();
@@ -126,7 +127,7 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: P
         )}
       </fieldset>
 
-      <StrokesFields prefix="sf" players={players} strokes={strokes} onChange={setStrokes} />
+      <NetFields prefix="sf" players={players} hcp={hcp} onChange={setHcp} />
 
       <DollarField id="stake" label="Dollars a point" help="Leave at 0 to play for points only." value={stake} onChange={setStake} />
 

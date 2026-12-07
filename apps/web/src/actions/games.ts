@@ -6,25 +6,35 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { roundForMe } from '@/lib/casualRoundServer';
 import { STABLEFORD_ROWS } from '@/lib/games/stableford';
+import { playStrokes } from '@/lib/handicapAllowance';
 
 /** Games in everyday rounds (Batch 7 step 4, 0068). Anyone in the round can set one up or change it. */
+/** Handicap percent and off the low man (everyday games). The client sends full handicaps in strokes. */
+const allowance = { percent: z.number().int().min(0).max(100).default(100), offLow: z.boolean().default(false) };
+/** Keep the full handicaps and store the strokes actually played. */
+function allow<T extends { strokes: Record<string, number>; percent: number; offLow: boolean }>(s: T, strokes: Record<string, number>) {
+  return s.percent === 100 && !s.offLow ? { ...s, strokes } : { ...s, fullStrokes: strokes, strokes: playStrokes(strokes, s.percent, s.offLow) };
+}
 const pts = z.number().int().min(-10).max(10);
 const stablefordSchema = z.object({
   points: z.object(Object.fromEntries(STABLEFORD_ROWS.map((r) => [r.key, pts])) as Record<(typeof STABLEFORD_ROWS)[number]['key'], typeof pts>),
   counts: z.enum(['net', 'gross']),
   strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+  ...allowance,
 });
 const skinsSchema = z.object({
   counts: z.enum(['net', 'gross']),
   carryover: z.boolean(),
   money: z.enum(['per_skin', 'pot']),
   strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+  ...allowance,
 });
 const nassauSchema = z.object({
   format: z.enum(['match', 'stroke']),
   counts: z.enum(['net', 'gross']),
   presses: z.boolean(),
   strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+  ...allowance,
 });
 const bestBallSchema = z.object({
   teams: z.record(z.string().uuid(), z.enum(['A', 'B'])),
@@ -32,6 +42,7 @@ const bestBallSchema = z.object({
   format: z.enum(['match', 'total']),
   counts: z.enum(['net', 'gross']),
   strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+  ...allowance,
 });
 const scrambleSchema = z.object({
   teams: z.array(z.object({
@@ -49,6 +60,7 @@ const wolfSchema = z.object({
   lastPlaceWolf: z.boolean(),
   counts: z.enum(['net', 'gross']),
   strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+  ...allowance,
 });
 const vegasSchema = z.object({
   teams: z.record(z.string().uuid(), z.enum(['A', 'B'])),
@@ -57,6 +69,7 @@ const vegasSchema = z.object({
   big: z.enum(['high_first', 'cap9', 'double_par']),
   counts: z.enum(['net', 'gross']),
   strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+  ...allowance,
 });
 const shambleSchema = z.object({
   mode: z.enum(['two', 'one']),
@@ -168,7 +181,7 @@ export async function saveWolf(roundId: string, settings: unknown, stakeCents: n
     const picks = ((old?.settings as { picks?: Record<string, string> } | undefined)?.picks) ?? {};
     const strokes = Object.fromEntries(Object.entries(s.strokes).filter(([id]) => ids.includes(id)));
     const { error } = await admin.from('casual_round_games').upsert(
-      { round_id: r.id, kind: 'wolf', settings: { ...s, strokes, picks }, stake_cents: stakeSchema.parse(stakeCents), created_by: player.id },
+      { round_id: r.id, kind: 'wolf', settings: { ...allow(s, strokes), picks }, stake_cents: stakeSchema.parse(stakeCents), created_by: player.id },
       { onConflict: 'round_id,kind' },
     );
     if (error) throw new Error(error.message);
@@ -244,7 +257,7 @@ export async function setWolfPick(roundId: string, hole: number, pick: string | 
   });
 }
 
-async function saveGame(roundId: string, kind: (typeof KINDS)[number], parse: () => { strokes: Record<string, number> }, stakeCents: number, check?: (s: unknown, ids: Set<string>) => void): Promise<ActionResult<null>> {
+async function saveGame(roundId: string, kind: (typeof KINDS)[number], parse: () => { strokes: Record<string, number>; percent: number; offLow: boolean }, stakeCents: number, check?: (s: unknown, ids: Set<string>) => void): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
     const { admin, r } = await myRound(roundId, player.id);
@@ -254,7 +267,7 @@ async function saveGame(roundId: string, kind: (typeof KINDS)[number], parse: ()
     check?.(s, ids);
     const strokes = Object.fromEntries(Object.entries(s.strokes).filter(([id]) => ids.has(id)));
     const { error } = await admin.from('casual_round_games').upsert(
-      { round_id: r.id, kind, settings: { ...s, strokes }, stake_cents: stakeSchema.parse(stakeCents), created_by: player.id },
+      { round_id: r.id, kind, settings: allow(s, strokes), stake_cents: stakeSchema.parse(stakeCents), created_by: player.id },
       { onConflict: 'round_id,kind' },
     );
     if (error) throw new Error(error.message);

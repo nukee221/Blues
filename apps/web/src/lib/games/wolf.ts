@@ -6,7 +6,9 @@ import type { HoleInfo } from '@hgt/scoring';
 import { rankIn, strokesOn } from '@/lib/casualRound';
 
 export type WolfPick = string | 'lone' | 'blind';
-export type WolfSettings = {
+export type WolfSettings = import('@/lib/handicapAllowance').Allowance & {
+  /** Full course handicaps when a percent or off the low man is used; strokes holds what's played. */
+  fullStrokes?: Record<string, number>;
   order: string[];
   blind: boolean;
   lastPlaceWolf: boolean;

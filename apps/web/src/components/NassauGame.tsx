@@ -5,7 +5,8 @@ import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveNassau } from '@/actions/games';
 import { betText, nassauBoard, settleNassau, type NassauSettings } from '@/lib/games/nassau';
 import { money, payments } from '@/lib/games/settle';
-import { Choice, DollarField, StrokesFields, initialStrokes, parseStrokes, toCents, type GamePlayer } from '@/components/GameParts';
+import { netText } from '@/lib/handicapAllowance';
+import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer } from '@/components/GameParts';
 
 type Game = { settings: NassauSettings; stakeCents: number } | null;
 
@@ -40,7 +41,7 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
         <button type="button" onClick={onEdit} className="min-h-[44px] text-sm text-silver-300 underline">Change</button>
       </div>
       <p className="text-sm text-silver-300">
-        {s.format === 'match' ? 'Match play' : 'Stroke play'} · {s.counts === 'net' ? 'net' : 'gross'} · {s.presses ? 'presses at 2 down' : 'no presses'}
+        {s.format === 'match' ? 'Match play' : 'Stroke play'} · {s.counts === 'net' ? netText(s) : 'gross'} · {s.presses ? 'presses at 2 down' : 'no presses'}
         {game.stakeCents > 0 ? ` · ${money(game.stakeCents)} a bet` : ' · points only'}
       </p>
       {pairs.map((p) => (
@@ -79,12 +80,12 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
   const [format, setFormat] = useState<NassauSettings['format']>(game?.settings.format ?? 'match');
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
   const [presses, setPresses] = useState<boolean>(game?.settings.presses ?? false);
-  const [strokes, setStrokes] = useState(() => initialStrokes(players, game?.settings.strokes));
+  const [hcp, setHcp] = useState(() => initialHcp(players, game?.settings));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const save = () => start(async () => {
-    const r = await saveNassau(roundId, { format, counts, presses, strokes: parseStrokes(strokes) }, toCents(stake));
+    const r = await saveNassau(roundId, { format, counts, presses, ...hcpOut(hcp) }, toCents(stake));
     if (!r.ok) return setMsg(r.error);
     onDone();
     router.refresh();
@@ -100,7 +101,7 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
       <Choice legend="Presses" value={presses} onChange={setPresses}
         help="A press is a new bet that starts on the next hole when someone goes 2 down, to the end of that nine."
         options={[{ value: true, label: 'Allow presses' }, { value: false, label: 'No presses' }]} />
-      {counts === 'net' && <StrokesFields prefix="na" players={players} strokes={strokes} onChange={setStrokes} />}
+      {counts === 'net' && <NetFields prefix="na" players={players} hcp={hcp} onChange={setHcp} />}
       <DollarField id="nassau-stake" label="Dollars a bet" help="Each bet: front, back, total and each press. Leave at 0 for points only." value={stake} onChange={setStake} />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>

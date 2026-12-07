@@ -5,7 +5,8 @@ import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveWolf, setWolfPick } from '@/actions/games';
 import { shuffled, wolfBoard, type WolfPick, type WolfSettings } from '@/lib/games/wolf';
 import { money, payments } from '@/lib/games/settle';
-import { Choice, DollarField, StrokesFields, initialStrokes, parseStrokes, toCents, type GamePlayer } from '@/components/GameParts';
+import { NetText } from '@/lib/handicapAllowance';
+import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer } from '@/components/GameParts';
 
 type Game = { settings: WolfSettings; stakeCents: number } | null;
 
@@ -57,7 +58,7 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
         <button type="button" onClick={onEdit} className="min-h-[44px] text-sm text-silver-300 underline">Change</button>
       </div>
       <p className="text-sm text-silver-300">
-        {s.counts === 'net' ? 'Net' : 'Gross'} · {s.blind ? 'blind wolf allowed' : 'no blind wolf'}{s.lastPlaceWolf ? ' · last place is the wolf on the last two holes' : ''}
+        {s.counts === 'net' ? NetText(s) : 'Gross'} · {s.blind ? 'blind wolf allowed' : 'no blind wolf'}{s.lastPlaceWolf ? ' · last place is the wolf on the last two holes' : ''}
         {game.stakeCents > 0 ? ` · ${money(game.stakeCents)} a point` : ' · points only'}
       </p>
 
@@ -113,14 +114,14 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
   const [blind, setBlind] = useState<boolean>(game?.settings.blind ?? true);
   const [lastPlace, setLastPlace] = useState<boolean>(game?.settings.lastPlaceWolf ?? false);
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
-  const [strokes, setStrokes] = useState(() => initialStrokes(players, game?.settings.strokes));
+  const [hcp, setHcp] = useState(() => initialHcp(players, game?.settings));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const nameOf = new Map(players.map((p) => [p.id, p.name]));
   const up = (i: number) => setOrder(order.map((id, k) => (k === i - 1 ? order[i]! : k === i ? order[i - 1]! : id)));
   const save = () => start(async () => {
-    const r = await saveWolf(roundId, { order, blind, lastPlaceWolf: lastPlace, counts, strokes: parseStrokes(strokes) }, toCents(stake));
+    const r = await saveWolf(roundId, { order, blind, lastPlaceWolf: lastPlace, counts, ...hcpOut(hcp) }, toCents(stake));
     if (!r.ok) return setMsg(r.error);
     onDone();
     router.refresh();
@@ -148,7 +149,7 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
         help={lastPlace ? 'Whoever is in last place on points is the wolf (ties keep the order).' : 'The order keeps going.'}
         options={[{ value: true, label: 'Last place is wolf' }, { value: false, label: 'Keep the order' }]} />
       <Choice legend="Scores" value={counts} onChange={setCounts} options={[{ value: 'net', label: 'Net' }, { value: 'gross', label: 'Gross' }]} />
-      {counts === 'net' && <StrokesFields prefix="wf" players={players} strokes={strokes} onChange={setStrokes} />}
+      {counts === 'net' && <NetFields prefix="wf" players={players} hcp={hcp} onChange={setHcp} />}
       <DollarField id="wolf-stake" label="Dollars a point" help="Each player on the losing side pays each winner a point (×2 lone, ×3 blind). Leave at 0 for points only." value={stake} onChange={setStake} />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>

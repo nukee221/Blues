@@ -7,7 +7,9 @@ import type { HoleInfo } from '@hgt/scoring';
 import { rankIn, strokesOn } from '@/lib/casualRound';
 import type { Team } from '@/lib/games/bestBall';
 
-export type VegasSettings = {
+export type VegasSettings = import('@/lib/handicapAllowance').Allowance & {
+  /** Full course handicaps when a percent or off the low man is used; strokes holds what's played. */
+  fullStrokes?: Record<string, number>;
   teams: Record<string, Team>;
   switch: 'none' | 'six';
   flip: 'none' | 'birdie' | 'eagle';

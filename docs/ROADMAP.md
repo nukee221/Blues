@@ -276,8 +276,11 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
       💸, a ready-made needle, or a typed message (60 characters). The group that gets it sees a pop-up, a list,
       and the reactions go with the round in the feed. Tour groups react as their group (the scorecard has no
       account). Groups just keeping score, with no game, don't show.
-- [ ] Next from the same talk: a handicap percent for games (the organizer picks 0–100%, or off the low man), then
-      club weekly money games (same game each week on its day, members sign up, pots across all groups, a season
+- [x] Handicap percent (Stephen's friend, 2026-12-07; no migration): skins, Nassau, best ball, Stableford, Vegas and
+      wolf ask for a Handicap % (0–100, 100 by default) and off the low man (yes/no) under net. The setup shows what
+      each player plays off; the board says "Net at 80%, off the low man". Everyday games only, not tour events.
+      Shamble keeps its own percent; scramble has team percents.
+- [ ] Next from the same talk: club weekly money games (same game each week on its day, members sign up, pots across all groups, a season
       money list).
 - [x] Getting around (Stephen, 2026-12-07; no migration): the bottom tabs float as a rounded bar with the current tab in a
       soft bubble, in every style, and a round Play button beside them starts a round from any page. A menu button

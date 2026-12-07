@@ -1,5 +1,6 @@
 'use client';
 /** Setup pieces shared by the everyday-round games (Batch 7 step 4). */
+import { clampPercent, playStrokes } from '@/lib/handicapAllowance';
 
 export type GamePlayer = { id: string; name: string; courseHandicap: number | null };
 
@@ -32,8 +33,8 @@ export const parseStrokes = (strokes: Record<string, string>) =>
   Object.fromEntries(Object.entries(strokes).map(([id, v]) => [id, Math.round(Number(v) || 0)]));
 
 /** Strokes per player for net: course handicaps for this round; guests start at 0. */
-export function StrokesFields({ players, strokes, onChange, prefix }: {
-  players: GamePlayer[]; strokes: Record<string, string>; onChange: (s: Record<string, string>) => void; prefix: string;
+export function StrokesFields({ players, strokes, onChange, prefix, playsOff }: {
+  players: GamePlayer[]; strokes: Record<string, string>; onChange: (s: Record<string, string>) => void; prefix: string; playsOff?: Record<string, number>;
 }) {
   return (
     <fieldset className="min-w-0 space-y-2">
@@ -42,13 +43,45 @@ export function StrokesFields({ players, strokes, onChange, prefix }: {
       <ul className="divide-y divide-white/10">
         {players.map((p) => (
           <li key={p.id} className="flex min-h-[56px] items-center justify-between gap-3">
-            <label htmlFor={`${prefix}-st-${p.id}`} className="truncate font-semibold">{p.name}</label>
+            <label htmlFor={`${prefix}-st-${p.id}`} className="min-w-0 flex-1 truncate font-semibold">{p.name}</label>
+            {playsOff && <span className="shrink-0 text-sm text-silver-300" data-testid={`${prefix}-off-${p.id}`}>plays off <strong className="text-white">{playsOff[p.id] ?? 0}</strong></span>}
             <input id={`${prefix}-st-${p.id}`} type="number" inputMode="numeric" min={-10} max={54} value={strokes[p.id] ?? '0'}
               onChange={(e) => onChange({ ...strokes, [p.id]: e.target.value })} className={numField} />
           </li>
         ))}
       </ul>
     </fieldset>
+  );
+}
+
+/** Net setup with the handicap percent (everyday games): full course handicaps, the percent and off the low man. */
+export type Hcp = { strokes: Record<string, string>; percent: string; offLow: boolean };
+
+export const initialHcp = (players: GamePlayer[], saved?: { strokes?: Record<string, number>; fullStrokes?: Record<string, number>; percent?: number; offLow?: boolean }): Hcp => ({
+  strokes: initialStrokes(players, saved?.fullStrokes ?? saved?.strokes),
+  percent: String(saved?.percent ?? 100),
+  offLow: saved?.offLow ?? false,
+});
+
+/** What the save actions take: the full handicaps; the server works out the strokes played. */
+export const hcpOut = (h: Hcp) => ({ strokes: parseStrokes(h.strokes), percent: clampPercent(Number(h.percent)), offLow: h.offLow });
+
+export function NetFields({ players, hcp, onChange, prefix }: { players: GamePlayer[]; hcp: Hcp; onChange: (h: Hcp) => void; prefix: string }) {
+  const out = hcpOut(hcp);
+  const adjusted = out.percent !== 100 || out.offLow;
+  return (
+    <div className="space-y-4">
+      <div className="space-y-1">
+        <label htmlFor={`${prefix}-pct`} className="eyebrow block text-silver-300">Handicap %</label>
+        <p className="text-sm text-silver-300">Share of each course handicap that counts. 100 is full.</p>
+        <input id={`${prefix}-pct`} type="number" inputMode="numeric" min={0} max={100} value={hcp.percent}
+          onChange={(e) => onChange({ ...hcp, percent: e.target.value })} className={numField} />
+      </div>
+      <Choice legend="Off the low man" help="The lowest handicap plays off 0; everyone else gets the difference." value={hcp.offLow}
+        onChange={(v) => onChange({ ...hcp, offLow: v })} options={[{ value: false, label: 'No' }, { value: true, label: 'Yes' }]} />
+      <StrokesFields prefix={prefix} players={players} strokes={hcp.strokes} onChange={(strokes) => onChange({ ...hcp, strokes })}
+        playsOff={adjusted ? playStrokes(out.strokes, out.percent, out.offLow) : undefined} />
+    </div>
   );
 }
 

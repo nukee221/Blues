@@ -15,7 +15,9 @@ export type StablefordKey = (typeof STABLEFORD_ROWS)[number]['key'];
 export type StablefordPoints = Record<StablefordKey, number>;
 export const STANDARD_STABLEFORD: StablefordPoints = { albatross: 5, eagle: 4, birdie: 3, par: 2, bogey: 1, double: 0, worse: 0 };
 
-export type StablefordSettings = {
+export type StablefordSettings = import('@/lib/handicapAllowance').Allowance & {
+  /** Full course handicaps when a percent or off the low man is used; strokes holds what's played. */
+  fullStrokes?: Record<string, number>;
   points: StablefordPoints;
   /** Which one settles up; both are always shown. */
   counts: 'net' | 'gross';

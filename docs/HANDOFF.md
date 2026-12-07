@@ -60,6 +60,10 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   LocateCoursesButton on Admin › Courses. GOLFCOURSE_FAKE=1 (e2e) answers from test/fixtures; COURSE_LOCATE_OFF=1
   turns off the background lookup. e2e course-finder.spec.ts (+ support/course.ts chooseCourse). After 0079 is live,
   Builder: press "Look up locations and yards" once (uses up to 16 of the day's 35 GolfCourseAPI calls).
+- Handicap percent (2026-12-07, no migration): lib/handicapAllowance.ts (playStrokes: round(full × pct/100), then
+  minus the lowest if offLow; netText). GameParts NetFields/initialHcp/hcpOut. The client sends full handicaps in
+  `strokes` with `percent`/`offLow`; actions/games.ts `allow()` stores `strokes` as played and `fullStrokes` (only
+  when not 100%/off). Games read `strokes` as before. e2e handicap-percent.spec.ts.
 - Other groups out today (2026-12-07, 0084 round_reactions, applied on live 20261207230854; 0085 adds group_id/from_group/from_label for tour
   groups): lib/groupReactions.ts (pure: emoji, needles, labels, linking rule), lib/groupGames.ts (pure: gameLine per
   kind, lastHoleBest, scoreLine for tour), lib/otherGroupsServer.ts (everyday: same course and date, both with any

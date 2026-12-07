@@ -5,7 +5,8 @@ import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveSkins } from '@/actions/games';
 import { settleSkins, skinsBoard, type SkinsSettings } from '@/lib/games/skins';
 import { money, payments } from '@/lib/games/settle';
-import { Choice, DollarField, StrokesFields, initialStrokes, parseStrokes, toCents, type GamePlayer } from '@/components/GameParts';
+import { NetText } from '@/lib/handicapAllowance';
+import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer } from '@/components/GameParts';
 
 type Game = { settings: SkinsSettings; stakeCents: number } | null;
 
@@ -23,7 +24,7 @@ export function SkinsGame({ roundId, holes, players, scores, game, finished }: {
 
 function describe(s: SkinsSettings, stake: number) {
   const m = stake === 0 ? 'points only' : s.money === 'pot' ? `${money(stake)} each in the pot` : `${money(stake)} a skin`;
-  return `${s.counts === 'net' ? 'Net' : 'Gross'} · ties ${s.carryover ? 'carry over' : 'are lost'} · ${m}`;
+  return `${s.counts === 'net' ? NetText(s) : 'Gross'} · ties ${s.carryover ? 'carry over' : 'are lost'} · ${m}`;
 }
 
 function Board({ holes, players, scores, game, finished, onEdit }: {
@@ -78,12 +79,12 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
   const [carryover, setCarryover] = useState<boolean>(game?.settings.carryover ?? true);
   const [mode, setMode] = useState<SkinsSettings['money']>(game?.settings.money ?? 'per_skin');
-  const [strokes, setStrokes] = useState(() => initialStrokes(players, game?.settings.strokes));
+  const [hcp, setHcp] = useState(() => initialHcp(players, game?.settings));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const save = () => start(async () => {
-    const r = await saveSkins(roundId, { counts, carryover, money: mode, strokes: parseStrokes(strokes) }, toCents(stake));
+    const r = await saveSkins(roundId, { counts, carryover, money: mode, ...hcpOut(hcp) }, toCents(stake));
     if (!r.ok) return setMsg(r.error);
     onDone();
     router.refresh();
@@ -94,7 +95,7 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
       <Choice legend="Scores" value={counts} onChange={setCounts} options={[{ value: 'net', label: 'Net' }, { value: 'gross', label: 'Gross' }]} />
       <Choice legend="When a hole is tied" value={carryover} onChange={setCarryover}
         options={[{ value: true, label: 'Carry over' }, { value: false, label: 'Skin is lost' }]} />
-      {counts === 'net' && <StrokesFields prefix="sk" players={players} strokes={strokes} onChange={setStrokes} />}
+      {counts === 'net' && <NetFields prefix="sk" players={players} hcp={hcp} onChange={setHcp} />}
       <Choice legend="Money" value={mode} onChange={setMode}
         help={mode === 'pot' ? 'Everyone puts the same amount in; the pot is split by skins won.' : 'Each other player pays the winner this much for every skin.'}
         options={[{ value: 'per_skin', label: 'Set amount a skin' }, { value: 'pot', label: 'Pot split by skins' }]} />

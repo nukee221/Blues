@@ -4,7 +4,9 @@ import type { HoleInfo } from '@hgt/scoring';
 import { rankIn, strokesOn } from '@/lib/casualRound';
 
 export type Team = 'A' | 'B';
-export type BestBallSettings = {
+export type BestBallSettings = import('@/lib/handicapAllowance').Allowance & {
+  /** Full course handicaps when a percent or off the low man is used; strokes holds what's played. */
+  fullStrokes?: Record<string, number>;
   teams: Record<string, Team>;
   balls: 1 | 2;
   format: 'match' | 'total';

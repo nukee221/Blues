@@ -4,7 +4,9 @@
 import type { HoleInfo } from '@hgt/scoring';
 import { rankIn, strokesOn } from '@/lib/casualRound';
 
-export type NassauSettings = {
+export type NassauSettings = import('@/lib/handicapAllowance').Allowance & {
+  /** Full course handicaps when a percent or off the low man is used; strokes holds what's played. */
+  fullStrokes?: Record<string, number>;
   format: 'match' | 'stroke';
   counts: 'net' | 'gross';
   presses: boolean;

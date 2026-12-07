@@ -5,7 +5,8 @@ import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveBestBall } from '@/actions/games';
 import { bestBallBoard, randomTeams, settleTeams, type BestBallSettings, type Team } from '@/lib/games/bestBall';
 import { money, payments } from '@/lib/games/settle';
-import { Choice, DollarField, StrokesFields, initialStrokes, parseStrokes, toCents, type GamePlayer } from '@/components/GameParts';
+import { netText } from '@/lib/handicapAllowance';
+import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer } from '@/components/GameParts';
 
 type Game = { settings: BestBallSettings; stakeCents: number } | null;
 
@@ -44,7 +45,7 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
         <button type="button" onClick={onEdit} className="min-h-[44px] text-sm text-silver-300 underline">Change</button>
       </div>
       <p className="text-sm text-silver-300">
-        {s.balls === 1 ? 'Best ball' : 'Best 2 balls'} · {s.format === 'match' ? 'match play' : 'total score'} · {s.counts === 'net' ? 'net' : 'gross'}
+        {s.balls === 1 ? 'Best ball' : 'Best 2 balls'} · {s.format === 'match' ? 'match play' : 'total score'} · {s.counts === 'net' ? netText(s) : 'gross'}
         {game.stakeCents > 0 ? ` · ${money(game.stakeCents)} a player` : ' · points only'}
       </p>
       <ul className="divide-y divide-white/10">
@@ -81,14 +82,14 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
   const [balls, setBalls] = useState<1 | 2>(game?.settings.balls ?? 1);
   const [format, setFormat] = useState<BestBallSettings['format']>(game?.settings.format ?? 'match');
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
-  const [strokes, setStrokes] = useState(() => initialStrokes(players, game?.settings.strokes));
+  const [hcp, setHcp] = useState(() => initialHcp(players, game?.settings));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const size = (t: Team) => players.filter((p) => teams[p.id] === t).length;
   const two = size('A') >= 2 && size('B') >= 2;
   const save = () => start(async () => {
-    const r = await saveBestBall(roundId, { teams, balls: two ? balls : 1, format, counts, strokes: parseStrokes(strokes) }, toCents(stake));
+    const r = await saveBestBall(roundId, { teams, balls: two ? balls : 1, format, counts, ...hcpOut(hcp) }, toCents(stake));
     if (!r.ok) return setMsg(r.error);
     onDone();
     router.refresh();
@@ -124,7 +125,7 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
         help={format === 'match' ? 'Win holes: the team that wins more holes wins.' : 'Add up the team’s scores: the lower total wins.'}
         options={[{ value: 'match', label: 'Match play' }, { value: 'total', label: 'Total score' }]} />
       <Choice legend="Scores" value={counts} onChange={setCounts} options={[{ value: 'net', label: 'Net' }, { value: 'gross', label: 'Gross' }]} />
-      {counts === 'net' && <StrokesFields prefix="bb" players={players} strokes={strokes} onChange={setStrokes} />}
+      {counts === 'net' && <NetFields prefix="bb" players={players} hcp={hcp} onChange={setHcp} />}
       <DollarField id="best-ball-stake" label="Dollars a player" help="Each player on the losing team pays this, split among the winners. Leave at 0 for points only." value={stake} onChange={setStake} />
       <div className="grid grid-cols-2 gap-2">
         <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>

@@ -4,7 +4,9 @@ import type { HoleInfo } from '@hgt/scoring';
 import { rankIn, strokesOn } from '@/lib/casualRound';
 import { settlePoints } from '@/lib/games/settle';
 
-export type SkinsSettings = {
+export type SkinsSettings = import('@/lib/handicapAllowance').Allowance & {
+  /** Full course handicaps when a percent or off the low man is used; strokes holds what's played. */
+  fullStrokes?: Record<string, number>;
   counts: 'net' | 'gross';
   carryover: boolean;
   /** per_skin: stake is paid to the winner by each other player per skin; pot: stake is each player's buy-in. */
