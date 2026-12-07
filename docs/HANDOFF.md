@@ -60,8 +60,11 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   LocateCoursesButton on Admin › Courses. GOLFCOURSE_FAKE=1 (e2e) answers from test/fixtures; COURSE_LOCATE_OFF=1
   turns off the background lookup. e2e course-finder.spec.ts (+ support/course.ts chooseCourse). After 0079 is live,
   Builder: press "Look up locations and yards" once (uses up to 16 of the day's 35 GolfCourseAPI calls).
-- Known: in a full e2e run, feed, opener (login), stats and trophies fail from test order (shared players and counts);
-  each passes alone. Same before step 8. Worth fixing with per-test players.
+- Full e2e run fixed (2026-12-07): all 103 pass in one run (about 5 minutes). feed, opener login, stats and trophies
+  now make their own player (e2e/support/players.ts freshPlayer/removePlayer) instead of sharing seed players; opener
+  stage 1 counts only the 12 seed players; browser errors are tagged with their test file and the opener check counts
+  only its own; the hole map test waits at most 20 seconds for the USGS picture. New tests that count a player's rounds,
+  shares or sign-in should use freshPlayer too.
 - Batch 7 step 9 Goals done (migration **0080_goals.sql**, applied on live): table goals (service role only).
   lib/goals.ts (pure: kinds, goalRounds, reading, met, progress, statusOf, suggestions), lib/goalsServer.ts
   (loadGoals marks achieved_at/value/round the first time a goal is met; asks = reached goals with no
