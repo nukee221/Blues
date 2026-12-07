@@ -1,4 +1,4 @@
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { pickCurrentSeason } from '@/lib/standings';
 import { buildEventRows, ribbonText } from '@/lib/eventCards';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 /** A season's events in the poster layout (this season unless ?season= names another): coming up, then played. */
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
-  await requireUser();
+  await requireTourPlayer();
   const { season: wanted } = await searchParams;
   // User-scoped client: RLS hides draft events.
   const supabase = await createServerClient();

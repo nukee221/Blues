@@ -55,7 +55,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <main className="relative z-[1] mx-auto max-w-xl px-5 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4">
           <PageFrame initialPath={path}>{children}</PageFrame>
         </main>
-        {current?.player && <TabBar isCommissioner={current.player.is_commissioner} />}
+        {current?.player && <TabBar isCommissioner={current.player.is_commissioner} onTour={current.player.on_tour} />}
       </body>
     </html>
   );

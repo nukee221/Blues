@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { getLineupView } from '@/actions/ryderLineups';
 import LineupRoom from './LineupRoom';
 
 export const dynamic = 'force-dynamic';
 
 export default async function LineupsPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requireTourPlayer();
   const { id } = await params;
   const result = await getLineupView(id);
   if (!result.ok) notFound();

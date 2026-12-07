@@ -42,7 +42,7 @@ export default async function RoundGroupsPage({ params }: { params: Promise<{ id
       .order('tee_time', { ascending: true, nullsFirst: false })
       .order('created_at'),
     admin.from('pairing_rules').select('id, player_a, player_b, kind'),
-    admin.from('players').select('id, name').order('name'),
+    admin.from('players').select('id, name').eq('on_tour', true).order('name'),
   ]);
   const rules: RuleRow[] = (ruleRows ?? []).map((r) => ({ id: r.id, a: r.player_a, b: r.player_b, kind: r.kind === 'apart' ? 'apart' : 'together' }));
   if (!event) notFound();

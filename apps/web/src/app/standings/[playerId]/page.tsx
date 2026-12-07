@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { getStandings } from '@/actions/points';
 import { formatPos } from '@/lib/leaderboardFormat';
@@ -18,7 +18,7 @@ export default async function PlayerStandingsPage({
   params: Promise<{ playerId: string }>;
   searchParams: Promise<{ season?: string }>;
 }) {
-  const { player: me } = await requireUser();
+  const { player: me } = await requireTourPlayer();
   const { playerId } = await params;
   const { season: wanted } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(playerId)) notFound();

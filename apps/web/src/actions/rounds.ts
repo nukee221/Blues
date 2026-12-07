@@ -30,9 +30,12 @@ export async function startRound(input: z.input<typeof startSchema>): Promise<Ac
     if (others.length + p.guests.length > 3) throw new ActionError(ACT.invalid, 'Up to 4 players in a round');
     const admin = createAdminClient();
     const tee = await getTeeInfo(p.teeId, admin);
-    const { data: people } = await admin.from('players').select('id, handicap_index').in('id', [player.id, ...others]);
-    const idx = new Map(((people ?? []) as { id: string; handicap_index: number | string | null }[]).map((x) => [x.id, x.handicap_index === null ? null : Number(x.handicap_index)]));
-    if (others.some((id) => !idx.has(id))) throw new ActionError(ACT.notFound, 'Player not found');
+    // Tour players pick other tour players; someone signed up on their own adds friends as guests (for now).
+    if (others.length && !player.on_tour) throw new ActionError(ACT.notOnTour, 'Add your friends by name');
+    const { data: people } = await admin.from('players').select('id, handicap_index, on_tour').in('id', [player.id, ...others]);
+    const rowsFound = (people ?? []) as { id: string; handicap_index: number | string | null; on_tour: boolean }[];
+    const idx = new Map(rowsFound.map((x) => [x.id, x.handicap_index === null ? null : Number(x.handicap_index)]));
+    if (others.some((id) => !rowsFound.some((x) => x.id === id && x.on_tour))) throw new ActionError(ACT.notFound, 'Player not found');
     const count = tee.holes.length <= 9 ? 9 : p.holes;
     const { data: r, error } = await admin.from('casual_rounds').insert({ created_by: player.id, tee_id: p.teeId, play_date: p.playDate, holes: count, start_hole: count === 9 ? p.startHole : 1 }).select('id').single();
     if (error || !r) throw new Error(error?.message ?? 'Could not start the round');

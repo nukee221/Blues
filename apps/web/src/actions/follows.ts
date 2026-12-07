@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth';
+import { assertOnTour } from '@/lib/tourAccess';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
@@ -16,6 +17,7 @@ const uuid = z.string().uuid('Invalid id');
 export async function followPlayer(playerId: string): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const id = uuid.parse(playerId);
     if (id === player.id) throw new ActionError(ACT.samePlayer, 'You cannot follow yourself');
     const { error } = await createAdminClient().from('follows').insert({ follower_id: player.id, followee_id: id });
@@ -30,6 +32,7 @@ export async function followPlayer(playerId: string): Promise<ActionResult<null>
 export async function unfollowPlayer(playerId: string): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const id = uuid.parse(playerId);
     const { error } = await createAdminClient().from('follows').delete().eq('follower_id', player.id).eq('followee_id', id);
     if (error) throw new Error(error.message);
@@ -41,6 +44,7 @@ export async function unfollowPlayer(playerId: string): Promise<ActionResult<nul
 export async function getFollowInfo(playerId: string): Promise<ActionResult<{ followers: number; following: number; iFollow: boolean }>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const id = uuid.parse(playerId);
     const supabase = await createServerClient();
     const [{ count: followers }, { count: following }, { data: mine }] = await Promise.all([
@@ -59,6 +63,7 @@ export type Suggestion = { playerId: string; name: string; photoVersion: number;
 export async function getMyFollows(): Promise<ActionResult<{ following: FollowingRow[]; suggestions: Suggestion[] }>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const supabase = await createServerClient();
     const admin = createAdminClient();
     const { data: f } = await supabase.from('follows').select('followee_id').eq('follower_id', player.id);
@@ -105,7 +110,7 @@ export async function getMyFollows(): Promise<ActionResult<{ following: Followin
       for (const m of (same ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'team' });
     }
     if (player.home_club) {
-      const { data: club } = await admin.from('players').select('id').ilike('home_club', player.home_club);
+      const { data: club } = await admin.from('players').select('id').eq('on_tour', true).ilike('home_club', player.home_club);
       for (const m of (club ?? []) as { id: string }[]) links.push({ playerId: m.id, reason: 'club' });
     }
     const { data: myRegs } = await admin.from('registrations').select('event_id, events(status)').eq('player_id', player.id).eq('status', 'registered');

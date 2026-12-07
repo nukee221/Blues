@@ -15,8 +15,8 @@ export const dynamic = 'force-dynamic';
 
 export default async function MePage() {
   const { player } = await requireUser();
-  const follows = await getMyFollows();
-  const f = follows.ok ? follows.data : { following: [], suggestions: [] };
+  const follows = player.on_tour ? await getMyFollows() : null;
+  const f = follows?.ok ? follows.data : { following: [], suggestions: [] };
   const league = await playerLeagueHandicap(createAdminClient(), player);
   return (
     <div className="space-y-6">
@@ -27,10 +27,12 @@ export default async function MePage() {
           <h1 className="display text-4xl">Me</h1>
           <p className="mt-1 truncate text-lg font-semibold">{player.name}</p>
           <p className="truncate text-sm text-silver-300">{player.email}</p>
-          <p className="text-sm text-silver-300">
-            Index <span className="font-semibold text-white">{formatHandicap(player.handicap_index)}</span>
-            {player.home_club && <> · {player.home_club}</>}
-          </p>
+          {(player.on_tour || player.handicap_index !== null || player.home_club) && (
+            <p className="text-sm text-silver-300">
+              {(player.on_tour || player.handicap_index !== null) && <>Index <span className="font-semibold text-white">{formatHandicap(player.handicap_index)}</span></>}
+              {player.home_club && <>{(player.on_tour || player.handicap_index !== null) ? ' · ' : ''}{player.home_club}</>}
+            </p>
+          )}
           {league && (
             <p className="text-sm text-silver-300" data-testid="league-handicap">
               League handicap{' '}
@@ -42,6 +44,12 @@ export default async function MePage() {
         </div>
       </div>
 
+      {!player.on_tour && (
+        <p className="card-dark p-4 text-sm text-silver-300" data-testid="no-club">
+          You’re not on a club roster yet. Play rounds here to build your League handicap; a club can find you and add you later.
+        </p>
+      )}
+
       <section aria-label="Everyday rounds" className="grid grid-cols-2 gap-3">
         <Link href="/rounds/new" className="btn-gold min-h-[56px]">Start a round</Link>
         <Link href="/rounds" className="btn-red min-h-[56px]">My rounds</Link>
@@ -50,11 +58,11 @@ export default async function MePage() {
 
       <section className="card-dark space-y-3 p-4">
         <h2 className="eyebrow text-silver-300">Photo and club</h2>
-        <p className="text-sm text-silver-300">Shown next to your name on the standings and leaderboards.</p>
+        <p className="text-sm text-silver-300">{player.on_tour ? 'Shown next to your name on the standings and leaderboards.' : 'Shown next to your name on your rounds.'}</p>
         <ProfileForm homeClub={player.home_club} hasPhoto={player.photo_version > 0} />
       </section>
 
-      <section aria-labelledby="following" className="space-y-2">
+      {player.on_tour && <section aria-labelledby="following" className="space-y-2">
         <h2 id="following" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">
           <span>Following</span>
           <span className="display text-2xl tracking-normal text-white">{f.following.length}</span>
@@ -78,7 +86,7 @@ export default async function MePage() {
             ))}
           </ul>
         )}
-      </section>
+      </section>}
 
       {f.suggestions.length > 0 && (
         <section aria-labelledby="may-know" className="space-y-2">
@@ -98,10 +106,10 @@ export default async function MePage() {
         </section>
       )}
 
-      <Link href="/me/pin" className="card-dark flex min-h-[56px] items-center justify-between px-4 font-semibold">
+      {player.on_tour && <Link href="/me/pin" className="card-dark flex min-h-[56px] items-center justify-between px-4 font-semibold">
         <span>PIN for signing cards</span>
         <span className="text-gold-400">{player.has_pin ? 'Change' : 'Set PIN'} →</span>
-      </Link>
+      </Link>}
 
       <form action="/auth/signout" method="post">
         <button

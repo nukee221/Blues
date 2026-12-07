@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { getRyderBoardView } from '@/actions/ryderBoard';
 import RyderBoardLive from './RyderBoardLive';
 
 export const dynamic = 'force-dynamic';
 
 export default async function RyderBoardPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requireTourPlayer();
   const { id } = await params;
   const result = await getRyderBoardView(id);
   if (!result.ok) notFound();

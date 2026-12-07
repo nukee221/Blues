@@ -1,7 +1,7 @@
 import { LoginForm } from './LoginForm';
 
 const ERRORS: Record<string, string> = {
-  'not-on-roster': 'Ask a commissioner to add you.',
+  'not-on-roster': 'No account for that email yet. Tap “New here? Create an account”.',
   'invalid-link': 'That sign-in link is invalid or expired. Request a new one.',
 };
 

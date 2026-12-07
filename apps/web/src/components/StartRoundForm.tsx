@@ -80,15 +80,15 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
         </ul>
         {!full && (
           <>
-            <div className="flex gap-2">
+            {people.length > 0 && <div className="flex gap-2">
               <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Tour player" className={`${field} min-w-0 flex-1`}>
                 <option value="">Tour player…</option>
                 {people.filter((p) => !ids.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
               <button type="button" disabled={!pick} onClick={() => { setIds([...ids, pick]); setPick(''); }} className="min-h-[48px] rounded-lg border-2 border-white/25 px-4 font-semibold disabled:opacity-40">Add</button>
-            </div>
+            </div>}
             <div className="flex gap-2">
-              <input value={guest} onChange={(e) => setGuest(e.target.value)} placeholder="Guest’s name" aria-label="Guest’s name" maxLength={60} className={`${field} min-w-0 flex-1`} />
+              <input value={guest} onChange={(e) => setGuest(e.target.value)} placeholder={people.length ? 'Guest’s name' : 'Friend’s name'} aria-label="Guest’s name" maxLength={60} className={`${field} min-w-0 flex-1`} />
               <button type="button" disabled={!guest.trim()} onClick={() => { setGuests([...guests, guest.trim()]); setGuest(''); }} className="min-h-[48px] rounded-lg border-2 border-white/25 px-4 font-semibold disabled:opacity-40">Add</button>
             </div>
           </>

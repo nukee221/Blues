@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { getStandings } from '@/actions/points';
 import StandingsTable from '@/components/StandingsTable';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 /** Season standings (this season unless ?season= names another): points from final events. */
 export default async function StandingsPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
-  const { player } = await requireUser();
+  const { player } = await requireTourPlayer();
   const { season: wanted } = await searchParams;
   const supabase = await createServerClient();
   const { data: seasons } = await supabase.from('seasons').select('id, year').order('year', { ascending: false });

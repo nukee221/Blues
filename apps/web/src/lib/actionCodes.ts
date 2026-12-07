@@ -25,6 +25,8 @@ export const ACT = {
   roundHasGroups: 'round_has_groups',
   /** saveEvent / saveCourse: the change affects results already recorded; resend with confirmResultsChange: true. */
   needsConfirm: 'needs_confirm',
+  /** A self sign-up (not on the tour roster) tried a tour-only action. */
+  notOnTour: 'not_on_tour',
   // registration
   registrationClosed: 'registration_closed',
   eventFinal: 'event_final',

@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
 import { requireCommissioner, requireUser } from '@/lib/auth';
+import { assertOnTour } from '@/lib/tourAccess';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
@@ -106,6 +107,7 @@ export async function saveLot(eventId: string, playerId: string, lot: Omit<z.inp
 export async function placeBid(eventId: string, playerId: string, amountCents: number): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const id = z.string().uuid().parse(eventId);
     const pid = z.string().uuid().parse(playerId);
     const amount = z.number().int().min(100).max(10000000).parse(amountCents);
@@ -209,6 +211,7 @@ export type AuctionState = {
 export async function auctionState(eventId: string): Promise<ActionResult<AuctionState>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const id = z.string().uuid().parse(eventId);
     const admin = createAdminClient();
     const settings = await calcuttaSettings(admin, id);

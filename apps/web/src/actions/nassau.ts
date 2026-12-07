@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
 import { requireCommissioner, requireUser } from '@/lib/auth';
+import { assertOnTour } from '@/lib/tourAccess';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
@@ -50,6 +51,7 @@ export async function setNassau(eventId: string, settings: z.input<typeof settin
 export async function setOwnNassau(eventId: string, on: boolean): Promise<ActionResult<{ on: boolean }>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const id = z.string().uuid().parse(eventId);
     const want = z.boolean().parse(on);
     const admin = createAdminClient();

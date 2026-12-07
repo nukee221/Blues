@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
 import { requireCommissioner, requireUser } from '@/lib/auth';
+import { assertOnTour } from '@/lib/tourAccess';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
@@ -51,6 +52,7 @@ export async function setSkins(eventId: string, settings: z.input<typeof setting
 export async function setOwnSkins(eventId: string, inSkins: boolean): Promise<ActionResult<{ inSkins: boolean }>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const id = z.string().uuid().parse(eventId);
     const on = z.boolean().parse(inSkins);
     const admin = createAdminClient();

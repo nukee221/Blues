@@ -1,4 +1,4 @@
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { getChat, markChatRead } from '@/actions/chat';
 import ChatRoom from './ChatRoom';
 
@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 
 /** The tour's chat: players' posts and the app's own news. */
 export default async function ChatPage() {
-  await requireUser();
+  await requireTourPlayer();
   const result = await getChat();
   await markChatRead();
   return (

@@ -245,6 +245,26 @@ computer (elevation sheet, tee/green matches) for seed data. Proposed order, ask
 - [x] 6. Stats (2026-12-07, migration 0063): putts, fairway, penalties, bunker, up & down on everyday rounds (own row);
       My stats page (scoring from tour + everyday rounds, GIR worked out, last 20 rounds, last 5 vs before).
 
+## Batch 7 — open to everyone, like TheGrint / 18Birdies / Golf GameBook (commissioner 2026-12-07, from 66 screenshots)
+Order agreed 2026-12-07; ask before each. Builder is checking free APIs for steps 6–7 (OpenStreetMap golf shapes via
+Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings go in HANDOFF.
+- [ ] 1. Players without a club (commissioner: anyone can sign up; a player can be on several clubs' rosters; a club
+      sees League handicap + the rounds behind it, not detailed stats; both ways: club invites and player asks to join)
+      - [x] a. Open sign-up (2026-12-07, migration 0064): "New here? Create an account" on the sign-in page (name +
+            email). Not on the tour roster (players.on_tour = false): tabs Rounds / Stats / Me; tour pages, event
+            sign-up, chat, follows and side-game opt-ins are tour-only; friends added to rounds by name. Commissioner's
+            Players page lists the roster only, with a count of self sign-ups.
+      - [ ] b. Clubs and rosters: the tour as the first club; club searches players and invites, player accepts;
+            player asks to join, club approves; club sees handicap + rounds; private / not findable switch
+- [ ] 2. Friends and a feed (rounds with score, course, highlights, weather; likes and comments; live score sharing)
+- [ ] 3. Games in everyday rounds (Stableford, skins, Nassau, best ball, scramble, wolf, Vegas; settle up at the end)
+- [ ] 4. Trophy room (records, counts, streaks)
+- [ ] 5. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
+- [ ] 6. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)
+- [ ] 7. Course finder (nearest, 18/front/back, recommended tee, history at the course)
+- [ ] 8. Goals (target handicap; fairways, greens, putts, up-and-down targets)
+Left out unless asked: strokes gained, AI coach, swing videos, green reader, collectibles, paid tiers.
+
 ## Requests from the commissioners (2026-12-06, after the Season Championship)
 - [x] Drag-and-drop tee pairings (Dave) — done 2026-12-06: drag to a group to move, onto a player to swap, Undo,
       page scrolls near the edges; tap-and-Move still works. No database change.: move a player from one tee time to another by dragging, for last-minute

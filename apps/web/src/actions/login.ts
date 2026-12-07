@@ -75,6 +75,34 @@ export async function requestSpectatorLink(name: string, email: string): Promise
   });
 }
 
+/**
+ * Open sign-up (0064): anyone makes an account with a name and email. A new email gets a players row that is
+ * not on the tour roster (everyday rounds, stats, League handicap); an email already on file just gets the
+ * sign-in link. Same neutral answer either way.
+ */
+export async function requestSignUpLink(name: string, email: string): Promise<ActionResult<null>> {
+  return toResult(async () => {
+    const address = emailSchema.parse(email);
+    const who = z.string().trim().min(2, 'Enter your name').max(60, 'That name is too long').parse(name);
+    const h = await headers();
+    if (!allowLoginRequest(clientIp(h))) {
+      console.warn('[login] per-IP limit hit (sign-up)');
+      return null;
+    }
+    const admin = createAdminClient();
+    const { data: player, error } = await admin.from('players').select('id, user_id').eq('email', address).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (player) {
+      await sendLink(admin, address, !player.user_id);
+      return null;
+    }
+    const { error: insErr } = await admin.from('players').insert({ name: who, email: address, on_tour: false });
+    if (insErr && insErr.code !== '23505') throw new Error(insErr.message);
+    await sendLink(admin, address, true);
+    return null;
+  });
+}
+
 /** Create the auth user when needed (roster or spectator emails only) and email the sign-in link. */
 async function sendLink(admin: ReturnType<typeof createAdminClient>, address: string, ensureUser: boolean): Promise<void> {
   const h = await headers();

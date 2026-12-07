@@ -146,7 +146,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       registrationDeadline: '',
       rounds: [{ roundNumber: 1, teeId: '', playDate: null, kind: 'stroke' }],
     };
-    const { data: everyone } = await supabase.from('players').select('id, name').order('name');
+    const { data: everyone } = await supabase.from('players').select('id, name').eq('on_tour', true).order('name');
     return <EventForm initial={initial} seasons={seasonOptions} tees={teeOptions} players={everyone ?? []} />;
   }
 
@@ -203,7 +203,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       .map((r) => ({ roundNumber: r.round_number, teeId: r.tee_id, playDate: r.play_date, kind: r.kind })),
   };
   const [{ data: roster }, { data: regs }, { data: roundGroups }, { data: bracket }] = await Promise.all([
-    supabase.from('players').select('id, name, handicap_index').order('name'),
+    supabase.from('players').select('id, name, handicap_index').eq('on_tour', true).order('name'),
     supabase.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered'),
     formRounds.length
       ? supabase.from('groups').select('round_id').in('round_id', formRounds.map((r) => r.id))

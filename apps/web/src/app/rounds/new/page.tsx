@@ -11,7 +11,7 @@ export default async function NewRoundPage() {
   const admin = createAdminClient();
   const [{ data: courses }, { data: people }] = await Promise.all([
     admin.from('courses').select('id, name, tees(id, name, par, holes(number))').order('name'),
-    admin.from('players').select('id, name').neq('id', player.id).order('name'),
+    player.on_tour ? admin.from('players').select('id, name').eq('on_tour', true).neq('id', player.id).order('name') : Promise.resolve({ data: [] }),
   ]);
   const list = ((courses ?? []) as { id: string; name: string; tees: { id: string; name: string; par: number; holes: { number: number }[] }[] }[])
     .filter((c) => c.tees.some((t) => t.holes.length))

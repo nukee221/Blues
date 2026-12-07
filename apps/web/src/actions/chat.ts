@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth';
+import { assertOnTour } from '@/lib/tourAccess';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
@@ -32,6 +33,7 @@ export type ChatView = { messages: ChatMessage[]; me: string; hasMore: boolean }
 export async function getChat(before?: string): Promise<ActionResult<ChatView>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const supabase = await createServerClient();
     let q = supabase.from('chat_messages').select('id, created_at, author_id, kind, body, event_id').order('created_at', { ascending: false }).limit(PAGE + 1);
     if (before) q = q.lt('created_at', z.iso.datetime({ offset: true }).parse(before));
@@ -71,6 +73,7 @@ export async function getChat(before?: string): Promise<ActionResult<ChatView>> 
 export async function postMessage(body: string): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const text = z.string().trim().min(1, 'Write something first').max(1000, 'That message is too long (1000 characters at most)').parse(body);
     const admin = createAdminClient();
     const since = new Date(Date.now() - 60_000).toISOString();
@@ -88,6 +91,7 @@ export async function postMessage(body: string): Promise<ActionResult<null>> {
 export async function deleteMessage(messageId: string): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const id = z.string().uuid().parse(messageId);
     const admin = createAdminClient();
     const { data: m, error } = await admin.from('chat_messages').select('id, author_id, kind, body, deleted_at').eq('id', id).maybeSingle();
@@ -106,6 +110,7 @@ export async function deleteMessage(messageId: string): Promise<ActionResult<nul
 export async function toggleReaction(messageId: string, emoji: string): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const id = z.string().uuid().parse(messageId);
     const e = z.enum(EMOJIS).parse(emoji);
     const admin = createAdminClient();
@@ -126,6 +131,7 @@ export async function toggleReaction(messageId: string, emoji: string): Promise<
 export async function markChatRead(): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const { error } = await createAdminClient().from('chat_reads').upsert({ player_id: player.id, last_read_at: new Date().toISOString() });
     if (error) throw new Error(error.message);
     return null;
@@ -136,6 +142,7 @@ export async function markChatRead(): Promise<ActionResult<null>> {
 export async function chatHasNew(): Promise<ActionResult<boolean>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     const admin = createAdminClient();
     const { data: read } = await admin.from('chat_reads').select('last_read_at').eq('player_id', player.id).maybeSingle();
     // Everyone's messages and my own private notes (0032), not my own posts.

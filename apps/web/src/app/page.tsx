@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { getStandings } from '@/actions/points';
 import { pickCurrentSeason, formatPoints } from '@/lib/standings';
@@ -14,7 +14,7 @@ type Tee = { courses: { name: string } | null } | null;
 
 /** Home: the tour shield, the next event, a big Enter code button, and the player's standing. */
 export default async function Home() {
-  const { player } = await requireUser();
+  const { player } = await requireTourPlayer();
   // User-scoped client: RLS hides draft events.
   const supabase = await createServerClient();
   const [{ data: events }, { data: seasons }] = await Promise.all([

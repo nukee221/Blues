@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { getPodsView } from '@/actions/pods';
 import { formatPodPoints } from '@/lib/pods';
 import PodStartCard from '@/components/PodStartCard';
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 /** Players' view of the pods: standings (win 1, halve ½) and every round-robin match. */
 export default async function PodsPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requireTourPlayer();
   const { id } = await params;
   const result = await getPodsView(id);
   if (!result.ok) notFound();

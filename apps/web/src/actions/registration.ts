@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
 import { requireCommissioner, requireUser } from '@/lib/auth';
+import { assertOnTour } from '@/lib/tourAccess';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
@@ -29,6 +30,7 @@ export type OwnStatus = { status: 'registered' | 'waitlist' | 'withdrawn' };
 async function setOwn(eventId: string, status: RegStatus): Promise<ActionResult<OwnStatus>> {
   const { player } = await requireUser();
   return toResult(async () => {
+    assertOnTour(player);
     idSchema.parse(eventId);
     const own = await createServerClient();
 

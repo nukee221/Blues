@@ -6,7 +6,7 @@ import { Avatar } from '@/components/Avatar';
 import { defendingChampion } from '@/lib/champions';
 import { coursesInOrder, eventLogo } from '@/lib/eventCards';
 import { LogoTile } from '@/components/LogoTile';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { advanceCount } from '@hgt/scoring';
 import RegisterButton from '@/components/RegisterButton';
@@ -37,7 +37,7 @@ export const dynamic = 'force-dynamic';
 type Tee = { name: string; courses: { name: string } | null };
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
-  const { player } = await requireUser();
+  const { player } = await requireTourPlayer();
   const { id } = await params;
   // User-scoped client: RLS makes drafts invisible (-> 404).
   const supabase = await createServerClient();

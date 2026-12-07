@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { getBracketView } from '@/actions/bracket';
 import BracketLive from './BracketLive';
@@ -8,7 +8,7 @@ import BracketLive from './BracketLive';
 export const dynamic = 'force-dynamic';
 
 export default async function BracketPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireUser();
+  await requireTourPlayer();
   const { id } = await params;
   const result = await getBracketView(id);
   if (!result.ok) notFound();

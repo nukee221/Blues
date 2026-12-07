@@ -145,7 +145,7 @@ export async function previewSquabbit(csv: string, sheet?: CupSheet): Promise<Ac
     const formats = ev.tables.map((t) => t.name);
     const unsupported = formats.filter((f) => !SUPPORTED.has(f));
     const admin = createAdminClient();
-    const { data: roster } = await admin.from('players').select('id, name').order('name');
+    const { data: roster } = await admin.from('players').select('id, name').eq('on_tour', true).order('name');
     const list = (roster ?? []) as { id: string; name: string }[];
     const { data: prior } = await admin.from('events').select('id, seasons(year)').eq('name', ev.title).not('source', 'is', null).limit(1).maybeSingle();
     return {

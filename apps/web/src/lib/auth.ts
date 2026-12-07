@@ -4,7 +4,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /** Every players column a signed-in client may read (not pin_hash). */
-const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version';
+const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version, on_tour';
 
 export type PlayerRow = {
   id: string;
@@ -20,6 +20,8 @@ export type PlayerRow = {
   home_club: string | null;
   /** 0 = no photo; otherwise changes with each new photo (see photoUrl). */
   photo_version: number;
+  /** On the tour roster. False for someone who signed up on their own (0064): everyday rounds, stats, handicap only. */
+  on_tour: boolean;
 };
 
 /** Current session's user and own player row (RLS lets a player read only their own row). Null when signed out. */
@@ -40,6 +42,13 @@ export async function requireUser(): Promise<{ userId: string; player: PlayerRow
     redirect(sp ? '/watch' : '/login?error=not-on-roster');
   }
   return { userId: current.userId, player: current.player };
+}
+
+/** Tour pages (home, events, standings, chat): someone not on the tour roster goes to their rounds. */
+export async function requireTourPlayer(): Promise<{ userId: string; player: PlayerRow }> {
+  const result = await requireUser();
+  if (result.player.on_tour === false) redirect('/rounds');
+  return result;
 }
 
 export async function requireCommissioner(): Promise<{ userId: string; player: PlayerRow }> {

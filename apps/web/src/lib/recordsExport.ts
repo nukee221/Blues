@@ -89,6 +89,6 @@ export async function exportCsv(kind: ExportKind): Promise<string> {
       .sort((x, y) => String(x[0]).localeCompare(String(y[0])) || String(x[1]).localeCompare(String(y[1])));
     return toCsv([...evHead, 'team', 'score', 'players'], rows);
   }
-  const ps = await allRows<{ name: string; email: string | null; handicap_index: number | null; handicap_source: string | null; home_club: string | null; is_commissioner: boolean }>((a, z) => admin.from('players').select('name, email, handicap_index, handicap_source, home_club, is_commissioner').order('name').range(a, z));
+  const ps = await allRows<{ name: string; email: string | null; handicap_index: number | null; handicap_source: string | null; home_club: string | null; is_commissioner: boolean }>((a, z) => admin.from('players').select('name, email, handicap_index, handicap_source, home_club, is_commissioner').eq('on_tour', true).order('name').range(a, z));
   return toCsv(['name', 'email', 'handicap_index', 'handicap_source', 'home_club', 'commissioner'], ps.map((p) => [p.name, p.email ?? '', p.handicap_index ?? '', p.handicap_source ?? '', p.home_club ?? '', p.is_commissioner ? 'yes' : '']));
 }

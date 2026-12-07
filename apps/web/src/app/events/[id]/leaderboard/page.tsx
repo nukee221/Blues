@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { getEventLeaderboard, getRoundLeaderboard } from '@/actions/leaderboard';
 import EventLive from './EventLive';
@@ -16,7 +16,7 @@ export default async function LeaderboardPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ round?: string }>;
 }) {
-  await requireUser();
+  await requireTourPlayer();
   const { id } = await params;
   const { round } = await searchParams;
   // User-scoped client: RLS makes drafts invisible (-> 404).

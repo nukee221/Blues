@@ -14,15 +14,22 @@ const BASE_TABS: { href: string; label: string; icon: IconName }[] = [
   { href: '/me', label: 'Me', icon: 'me' },
 ];
 
+/** Someone not on the tour roster (signed up on their own): their rounds, stats and profile. */
+const OWN_TABS: { href: string; label: string; icon: IconName }[] = [
+  { href: '/rounds', label: 'Rounds', icon: 'events' },
+  { href: '/stats', label: 'Stats', icon: 'standings' },
+  { href: '/me', label: 'Me', icon: 'me' },
+];
+
 /** Bottom tabs: an icon with a short label under it, equal widths, clear of the phone's home bar. */
-export function TabBar({ isCommissioner }: { isCommissioner: boolean }) {
+export function TabBar({ isCommissioner, onTour = true }: { isCommissioner: boolean; onTour?: boolean }) {
   const pathname = usePathname();
   // The chat dot: anything new from someone else since the player last opened the chat (checked every minute).
   const [chatNew, setChatNew] = useState(false);
   useEffect(() => {
     let alive = true;
     const check = () => {
-      if (pathname === '/chat') return setChatNew(false);
+      if (!onTour || pathname === '/chat') return setChatNew(false);
       chatHasNew().then((r) => alive && r.ok && setChatNew(r.data)).catch(() => {});
     };
     check();
@@ -31,8 +38,8 @@ export function TabBar({ isCommissioner }: { isCommissioner: boolean }) {
       alive = false;
       clearInterval(t);
     };
-  }, [pathname]);
-  const tabs = isCommissioner ? [...BASE_TABS, { href: '/admin', label: 'Admin', icon: 'admin' as IconName }] : BASE_TABS;
+  }, [pathname, onTour]);
+  const tabs = !onTour ? OWN_TABS : isCommissioner ? [...BASE_TABS, { href: '/admin', label: 'Admin', icon: 'admin' as IconName }] : BASE_TABS;
   return (
     <nav
       aria-label="Primary"

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireUser } from '@/lib/auth';
+import { requireTourPlayer } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getTeeInfo } from '@/lib/courses';
@@ -35,7 +35,7 @@ function statusText(r: PaceResult): string {
 
 /** Live pace of play: each group on a course strip, coloured by how far behind its target it is. */
 export default async function PacePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ round?: string }> }) {
-  const { player } = await requireUser();
+  const { player } = await requireTourPlayer();
   const { id } = await params;
   const { round: roundParam } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
