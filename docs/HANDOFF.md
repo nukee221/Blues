@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0081 course library**. Waiting for Builder: **0082_clear_wrong_course_match.sql**.
+- Migrations: applied on live through **0082 clear wrong course match** (version 20261207175001).
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -79,7 +79,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   name as the course name. Lookup summaries/courses carry the country; outside the US, courses.state is the country.
   Next list: Missouri, starting 2027-03-22.
 - Wrong match fix (2026-12-07): the background lookup had matched Colonial to a course in Australia. Migration
-  **0082_clear_wrong_course_match.sql** clears any match with an Australian address or a location south of the equator
+  **0082_clear_wrong_course_match.sql** (applied on live, version 20261207175001) clears any match with an Australian address or a location south of the equator
   (gcapi_id, town, state, address, yards; location only when it came from the match). locateCourses now only takes
   results within 25 miles of the course, or within 250 miles of Huntsville when it has no location (nearbyResults).
 - **Next step:** Batch 7 is done. Ask Stephen what is next (course library batches, the saved motion plan, or the
@@ -645,7 +645,7 @@ Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor
 is added; the builder runs them. Applied on live so far: 0001–0013 (first setup), 0014 Stableford,
 0015 quota, 0016 teams, 0017 partner picks (Supabase's advisor warns that partner_pick_allowed is a
 security-definer function callable by signed-in users: expected, same as the other visibility helpers),
-0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history, 0060 course map, 0061 everyday rounds, 0062 round weather, 0063 hole stats, 0064 open sign-up, 0065 clubs, 0066 feed, 0067 app style, 0068 round games, 0069 skins game, 0070 nassau game, 0071 best ball game, 0072 scramble game, 0073 wolf game, 0074 vegas game, 0075 shamble game, 0076 trophy shares, 0077 score entry, 0078 hole map, 0079 course finder, 0080 goals, 0081 course library. Update this line after each one.
+0018 best ball, 0019 shamble, 0020 club limit, 0021 team match, 0022 team handicap, 0023 pods, 0024 field limit, 0025 handicap overrides, 0026 Ryder Cup, 0027 Ryder draft, 0028 Ryder lineups, 0029 Ryder playoff, 0030 chat, 0031 follows, 0032 follow notes, 0033 TV link, 0034 Championship, 0035 closest pin, 0036 flights, 0037 watch, 0038 spectators, 0039 players without email, 0040 imported events, 0041 all scores count, 0042 event changes, 0043 weather and withdrawals, 0044 past matches, 0045 points options, 0046 max score, 0047 cup matches, 0048 merge players, 0049 skins, 0050 best round only, 0051 signature ink, 0052 Nassau, 0053 Calcutta, 0054 Calcutta silent bids, 0055 Calcutta live in the app, 0056 member/guest, 0057 member/guest formats, 0058 pace, 0059 pace history, 0060 course map, 0061 everyday rounds, 0062 round weather, 0063 hole stats, 0064 open sign-up, 0065 clubs, 0066 feed, 0067 app style, 0068 round games, 0069 skins game, 0070 nassau game, 0071 best ball game, 0072 scramble game, 0073 wolf game, 0074 vegas game, 0075 shamble game, 0076 trophy shares, 0077 score entry, 0078 hole map, 0079 course finder, 0080 goals, 0081 course library, 0082 clear wrong course match (20261207175001). Update this line after each one.
 
 ## Waiting on the commissioners
 - More event logos (only Masters, Huntsville Open, Hackers Cup are cut from the poster; others
