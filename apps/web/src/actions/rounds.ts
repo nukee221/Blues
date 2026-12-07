@@ -46,7 +46,15 @@ export async function startRound(input: z.input<typeof startSchema>): Promise<Ac
   });
 }
 
-const entry = z.object({ playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string() });
+const statsSchema = z.object({
+  putts: z.number().int().min(0).max(10).nullable(),
+  fairway: z.enum(['hit', 'left', 'right']).nullable(),
+  penalties: z.number().int().min(0).max(10).nullable(),
+  sand: z.boolean().nullable(),
+  upDown: z.boolean().nullable(),
+});
+/** `stats` (0063) only from the player's own phone; without it the hole's stats are left as they are. */
+const entry = z.object({ playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string(), stats: statsSchema.optional() });
 
 /** Score queue send: `playerId` is the round player's row. Newest client time wins per hole. */
 export async function saveRoundScores(roundId: string, entries: unknown[]): Promise<ActionResult<{ accepted: number; rejected: { playerId: string; hole: number; reason: string }[] }>> {
@@ -61,7 +69,8 @@ export async function saveRoundScores(roundId: string, entries: unknown[]): Prom
     const members = new Set(((rps ?? []) as { id: string }[]).map((x) => x.id));
     const played = new Set(roundHoles((await getTeeInfo(r.tee_id, admin)).holes, r.holes, r.start_hole).map((h) => h.number));
     const rejected: { playerId: string; hole: number; reason: string }[] = [];
-    const newest = new Map<string, { round_player_id: string; hole: number; gross: number; client_ts: string }>();
+    type Row = { round_player_id: string; hole: number; gross: number; client_ts: string; stats?: z.infer<typeof statsSchema> };
+    const newest = new Map<string, Row>();
     const now = Date.now();
     for (const raw of entries) {
       const e = entry.safeParse(raw);
@@ -73,11 +82,19 @@ export async function saveRoundScores(roundId: string, entries: unknown[]): Prom
       const t = Math.min(now, Date.parse(e.data.clientTs) || now);
       const k = `${e.data.playerId}:${e.data.hole}`;
       const prev = newest.get(k);
-      if (!prev || Date.parse(prev.client_ts) <= t) newest.set(k, { round_player_id: e.data.playerId, hole: e.data.hole, gross: e.data.gross, client_ts: new Date(t).toISOString() });
+      if (!prev || Date.parse(prev.client_ts) <= t) newest.set(k, { round_player_id: e.data.playerId, hole: e.data.hole, gross: e.data.gross, client_ts: new Date(t).toISOString(), stats: e.data.stats });
     }
     const rows = [...newest.values()];
-    if (rows.length) {
-      const { error } = await admin.from('casual_scores').upsert(rows, { onConflict: 'round_player_id,hole' });
+    // Stats only for the signed-in player's own row; a score from another phone keeps the stats already saved.
+    const { data: mine } = await admin.from('casual_round_players').select('id').eq('round_id', roundId).eq('player_id', player.id).maybeSingle();
+    const myRow = (mine as { id: string } | null)?.id;
+    const plain = rows.filter((x) => !x.stats || x.round_player_id !== myRow).map(({ stats: _s, ...x }) => x);
+    const full = rows.filter((x) => x.stats && x.round_player_id === myRow).map(({ stats, ...x }) => ({
+      ...x, putts: stats!.putts, fairway: stats!.fairway, penalties: stats!.penalties, sand: stats!.sand, up_down: stats!.upDown,
+    }));
+    for (const batch of [plain, full]) {
+      if (!batch.length) continue;
+      const { error } = await admin.from('casual_scores').upsert(batch, { onConflict: 'round_player_id,hole' });
       if (error) throw new Error(error.message);
     }
     return { accepted: rows.length, rejected };

@@ -6,6 +6,7 @@ import { courseGeoForTee } from '@/lib/courseGeo';
 import { roundHoles } from '@/lib/casualRound';
 import { saveCasualRoundWeather, weatherNowAtTee } from '@/lib/weatherServer';
 import type { PlayedWeather } from '@/lib/weather';
+import { EMPTY_STATS, type HoleStats } from '@/lib/golfStats';
 
 type Admin = SupabaseClient;
 
@@ -22,7 +23,7 @@ export async function roundForMe(admin: Admin, roundId: string, playerId: string
 export type CasualPlayer = { id: string; playerId: string | null; name: string; courseHandicap: number | null };
 
 /** Everything the everyday-round card shows (service role; call after roundForMe). */
-export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<ReturnType<typeof roundForMe>>>) {
+export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<ReturnType<typeof roundForMe>>>, playerId?: string) {
   const [tee, { data: teeRow }, { data: rps }, gps] = await Promise.all([
     getTeeInfo(r.tee_id, admin),
     admin.from('tees').select('name, courses(name)').eq('id', r.tee_id).maybeSingle(),
@@ -41,6 +42,16 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     if (i >= 0 && scores[s.round_player_id]) scores[s.round_player_id]![i] = s.gross;
   }
   const t = teeRow as unknown as { name: string; courses: { name: string } | null } | null;
+  // My own hole stats (0063); empty before that update is on the database.
+  const myRow = playerId ? list.find((x) => x.player_id === playerId)?.id ?? null : null;
+  const myStats: (HoleStats | null)[] = holes.map(() => null);
+  if (myRow) {
+    const { data: st, error: stErr } = await admin.from('casual_scores').select('hole, putts, fairway, penalties, sand, up_down').eq('round_player_id', myRow);
+    if (!stErr) for (const x of (st ?? []) as { hole: number; putts: number | null; fairway: HoleStats['fairway']; penalties: number | null; sand: boolean | null; up_down: boolean | null }[]) {
+      const i = holes.findIndex((h) => h.number === x.hole);
+      if (i >= 0) myStats[i] = { ...EMPTY_STATS, putts: x.putts, fairway: x.fairway, penalties: x.penalties, sand: x.sand, upDown: x.up_down };
+    }
+  }
   // Weather (0062): now while playing; once finished, what it was played in (saved now if it was missed).
   let played: PlayedWeather | null = null;
   if (r.finished_at) {
@@ -61,6 +72,8 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     gps,
     weather: r.finished_at ? null : await weatherNowAtTee(admin, r.tee_id),
     played,
+    myRow,
+    myStats,
   };
 }
 export type CasualRoundView = Awaited<ReturnType<typeof casualRoundView>>;

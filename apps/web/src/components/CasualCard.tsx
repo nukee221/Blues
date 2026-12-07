@@ -10,6 +10,8 @@ import type { CasualRoundView } from '@/lib/casualRoundServer';
 import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
+import HoleStatsPanel from '@/components/HoleStatsPanel';
+import { EMPTY_STATS, type HoleStats } from '@/lib/golfStats';
 
 type Grid = Record<string, (number | null)[]>;
 const btn = 'flex min-h-[56px] min-w-[56px] items-center justify-center rounded-lg text-2xl font-bold';
@@ -34,11 +36,22 @@ function merge(view: CasualRoundView, q: ScoreQueue | null): Grid {
   return g;
 }
 
+/** My own hole stats with this phone's unsent ones on top. */
+function mergeStats(view: CasualRoundView, q: ScoreQueue | null): (HoleStats | null)[] {
+  const st = [...view.myStats];
+  for (const e of q?.entries() ?? []) {
+    const i = view.holes.findIndex((h) => h.number === e.hole);
+    if (i >= 0 && e.playerId === view.myRow && e.stats) st[i] = e.stats;
+  }
+  return st;
+}
+
 /** The everyday-round scorecard: one hole at a time, GPS, +/− per player, saved on the phone first. */
 export default function CasualCard({ view, me }: { view: CasualRoundView; me: string }) {
   const router = useRouter();
   const queue = useRef<ScoreQueue | null>(null);
   const [grid, setGrid] = useState<Grid>(() => merge(view, null));
+  const [stats, setStats] = useState<(HoleStats | null)[]>(() => mergeStats(view, null));
   const [qs, setQs] = useState<QueueState | null>(null);
   const [idx, setIdx] = useState(() => {
     const i = view.holes.findIndex((_, k) => view.players.some((p) => view.scores[p.id]?.[k] == null));
@@ -55,6 +68,7 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
     const q = createScoreQueue(s, async (entries) => unwrap(await saveRoundScores(view.id, entries)), { code: `round_${view.id}`, onChange: setQs });
     queue.current = q;
     setGrid(merge(view, q));
+    setStats(mergeStats(view, q));
     const flush = () => void q.flush().catch(() => {});
     flush();
     const t = window.setInterval(flush, 15000);
@@ -64,7 +78,10 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
   }, [view.id]);
 
   // Another player in the group may be keeping score too: pick up the server's copy now and then.
-  useEffect(() => setGrid(merge(view, queue.current)), [view]);
+  useEffect(() => {
+    setGrid(merge(view, queue.current));
+    setStats(mergeStats(view, queue.current));
+  }, [view]);
   useEffect(() => {
     if (view.finished) return;
     const t = window.setInterval(() => router.refresh(), 30000);
@@ -75,8 +92,21 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
     const cur = grid[pid]?.[idx] ?? null;
     const gross = cur == null ? hole.par : Math.min(20, Math.max(1, cur + delta));
     setGrid((g) => ({ ...g, [pid]: (g[pid] ?? []).map((v, k) => (k === idx ? gross : v)) }));
-    if (queue.current) queue.current.enqueue({ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString() });
-    else void saveRoundScores(view.id, [{ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString() }]);
+    send({ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString(), ...(pid === view.myRow ? { stats: stats[idx] ?? EMPTY_STATS } : {}) });
+  }
+
+  function send(e: { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats }) {
+    if (queue.current) queue.current.enqueue(e);
+    else void saveRoundScores(view.id, [e]);
+  }
+
+  /** My own stats for this hole (needs a score first); saved with the score. */
+  function setStat(patch: Partial<HoleStats>) {
+    const gross = view.myRow ? grid[view.myRow]?.[idx] : null;
+    if (!view.myRow || gross == null) return;
+    const next = { ...(stats[idx] ?? EMPTY_STATS), ...patch };
+    setStats((st) => st.map((v, k) => (k === idx ? next : v)));
+    send({ playerId: view.myRow, hole: hole.number, gross, clientTs: new Date().toISOString(), stats: next });
   }
 
   const sums = useMemo(() => Object.fromEntries(view.players.map((p) => [p.id, totals(view.holes, grid[p.id] ?? [], p.courseHandicap)])), [grid, view]);
@@ -119,6 +149,7 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
                   <span className="display min-w-[3ch] text-center text-5xl" aria-label={`${p.name} score`}>{g ?? '–'}</span>
                   <button type="button" disabled={view.finished} onClick={() => bump(p.id, 1)} aria-label={`${p.name} plus one`} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
                 </div>
+                {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null} onChange={setStat} />}
               </li>
             );
           })}

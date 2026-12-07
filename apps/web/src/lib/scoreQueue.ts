@@ -3,7 +3,10 @@
  * (localStorage in the browser) under `hgt_queue_<code>`, so a reload or a dead
  * signal loses nothing. One entry per (playerId, hole): the newest clientTs wins.
  */
-export type ScoreEntry = { playerId: string; hole: number; gross: number; clientTs: string };
+import type { HoleStats } from '@/lib/golfStats';
+
+/** `stats`: everyday rounds only, the player's own hole stats (0063). */
+export type ScoreEntry = { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats };
 export type QueueState = {
   pending: number;
   sending: boolean;

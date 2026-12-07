@@ -12,7 +12,9 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Migrations: applied on live through **0062 round weather**.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
-- **Next step: Batch 6 step 6, stats** (putts, fairways, greens in regulation, trends). Ask before building.
+- Batch 6 step 6 Stats done (migration **0063_hole_stats.sql**, waiting for Builder; notes below, search "Stats (Batch 6 step 6").
+- **Next step:** Batch 6 is done. Ask the commissioner what's next (Batch 5 step 6 AI recaps, step 7 GHIN, or
+  "Not built yet" items).
 - Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).
 - Not built yet: front/back of the green (needs green outlines), yardage per tee, players adding courses.
@@ -553,6 +555,15 @@ Start a round (server action courseForecast), tee-sheet email "Forecast" row. Re
 harmless (errors ignored). Tests set WEATHER_FAKE=1 (vitest configs, playwright webServer): fixed fake data, no network.
 Open-Meteo's free tier is non-commercial and its daily limit was used up from the cloud workspace (shared IP); the cloud
 workspace now allows api.weather.gov and api.open-meteo.com. Tests: test/weather.test.ts, e2e weather-forecast.spec.ts.
+
+Stats (Batch 6 step 6, migration 0063_hole_stats: casual_scores putts, fairway hit/left/right, penalties, sand, up_down;
+commissioner chose all four stats, everyday rounds only, a My stats page). Card: components/HoleStatsPanel.tsx under
+your own row only ("My stats", needs a score first; fairway on par 4/5; Up & down only when the green was missed).
+Stats travel with the score in the offline queue (ScoreEntry.stats); actions/rounds.ts saveRoundScores writes stats
+only for the signed-in player's own row, and a score from another phone leaves saved stats alone. Math in
+lib/golfStats.ts (GIR = score − putts ≤ par − 2; per-18 rates; scrambling = up & down on missed greens; sand saves;
+trend = last 5 vs the 15 before, to par per 18); loader lib/golfStatsServer.ts reuses handicapRounds (same rounds as
+the league handicap). Page /stats (dark), linked from Me. Tests: test/golfStats.test.ts, e2e stats.spec.ts.
 
 ## Database changes on the live site
 Every file in `supabase/migrations` must be run on the live Supabase (SQL Editor, in order) when it

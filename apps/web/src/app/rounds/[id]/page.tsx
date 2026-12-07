@@ -13,7 +13,7 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   const admin = createAdminClient();
   const r = await roundForMe(admin, id, player.id);
   if (!r) notFound();
-  const view = await casualRoundView(admin, r);
+  const view = await casualRoundView(admin, r, player.id);
   return (
     <div className="space-y-2">
       <Link href="/rounds" className="inline-flex min-h-[44px] items-center text-silver-300">← My rounds</Link>

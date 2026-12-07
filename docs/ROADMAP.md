@@ -242,7 +242,8 @@ computer (elevation sheet, tee/green matches) for seed data. Proposed order, ask
       "Handicap Index"; GHIN players keep theirs.
 - [x] 5. Weather (2026-12-06, migration 0062): forecast on the event page, scorecards (weather now), tee-sheet email and round start;
       the weather each round was played in is saved. National Weather Service by course location and date, Open-Meteo as backup.
-- [ ] 6. Stats: putts, fairways, greens in regulation, trends.
+- [x] 6. Stats (2026-12-07, migration 0063): putts, fairway, penalties, bunker, up & down on everyday rounds (own row);
+      My stats page (scoring from tour + everyday rounds, GIR worked out, last 20 rounds, last 5 vs before).
 
 ## Requests from the commissioners (2026-12-06, after the Season Championship)
 - [x] Drag-and-drop tee pairings (Dave) — done 2026-12-06: drag to a group to move, onto a player to swap, Undo,

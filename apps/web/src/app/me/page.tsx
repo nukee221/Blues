@@ -45,6 +45,7 @@ export default async function MePage() {
       <section aria-label="Everyday rounds" className="grid grid-cols-2 gap-3">
         <Link href="/rounds/new" className="btn-gold min-h-[56px]">Start a round</Link>
         <Link href="/rounds" className="btn-red min-h-[56px]">My rounds</Link>
+        <Link href="/stats" className="btn-red col-span-2 min-h-[56px]">My stats</Link>
       </section>
 
       <section className="card-dark space-y-3 p-4">
