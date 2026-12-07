@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { adminClient } from './support/env';
 import { anonymousPhone, phoneAs } from './support/auth';
 import { generateGroupCode } from '../src/lib/codes';
@@ -27,6 +27,12 @@ const greenRing = blob(0, len, 13, 16);
 const bunker = blob(18, 205, 9, 7);
 const water = blob(-30, len - 15, 10, 14);
 
+/** The map picture from USGS, for screenshots: wait up to 20 seconds in all, then go on without it (an outside site). */
+const imagery = (p: Page) => Promise.race([
+  p.waitForResponse((r) => r.url().includes('USGSNAIPPlus'), { timeout: 20_000 }).then((r) => r.finished()).catch(() => null),
+  new Promise((done) => setTimeout(done, 20_000)),
+]);
+
 test('hole map: satellite view, front/middle/back, tap to measure, hazards and a private note', async ({ browser }) => {
   const { data: lake } = await admin.from('courses').select('id').ilike('name', '%goose pond%lake%').single();
   await admin.from('course_features').delete().eq('course_id', lake!.id);
@@ -52,7 +58,7 @@ test('hole map: satellite view, front/middle/back, tap to measure, hazards and a
 
   // Off the course: the map measures from the tee.
   const gps = p.getByRole('region', { name: 'GPS' });
-  const first = p.waitForResponse((r) => r.url().includes('USGSNAIPPlus'), { timeout: 20_000 }).then((r) => r.finished()).catch(() => null);
+  const first = imagery(p);
   await gps.getByRole('button', { name: /Hole map/ }).click();
   const map = p.getByTestId('hole-map');
   await expect(map).toBeVisible();
@@ -89,7 +95,7 @@ test('hole map: satellite view, front/middle/back, tap to measure, hazards and a
   expect(note!.body).toContain('right bunker');
 
   // Green view.
-  const picture = () => p.waitForResponse((r) => r.url().includes('USGSNAIPPlus'), { timeout: 20_000 }).then((r) => r.finished()).catch(() => null);
+  const picture = () => imagery(p);
   let pic = picture();
   await map.getByRole('button', { name: 'Green', exact: true }).click();
   await pic;

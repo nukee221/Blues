@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import path from 'node:path';
 import { adminClient } from './support/env';
 import { anonymousPhone, browserErrors, phoneAs } from './support/auth';
+import { freshPlayer, removePlayer } from './support/players';
 import { ADVANCERS, FIELD, grossFor, type World } from './support/world';
 
 const admin = adminClient();
@@ -103,7 +104,8 @@ async function authUserExists(email: string): Promise<boolean> {
 }
 
 test('login: a rostered player signs in through the real form, email link and /auth/callback', async ({ browser }) => {
-  const email = 'player12@example.test';
+  const fresh = await freshPlayer('login', 'Logan Login');
+  const email = fresh.email;
   const before = await must(admin.from('players').select('user_id').eq('email', email).single());
   expect(before.user_id).toBeNull();
   const { context, page } = await signInThroughForm(browser, email);
@@ -116,6 +118,7 @@ test('login: a rostered player signs in through the real form, email link and /a
   const after = await must(admin.from('players').select('user_id').eq('email', email).single());
   expect(after.user_id).toBeTruthy();
   await context.close();
+  await removePlayer(fresh);
 });
 
 test('login: an email that is not on the roster gets the neutral message, no email, no account, no session', async ({ browser }) => {
@@ -137,7 +140,7 @@ test('login: an email that is not on the roster gets the neutral message, no ema
 });
 
 test('stage 1: draft event, publish, registration, groups and tee sheet', async ({ browser }) => {
-  const players = await must(admin.from('players').select('id, name, email').order('email'));
+  const players = await must(admin.from('players').select('id, name, email').like('email', 'player__@example.test').order('email'));
   for (const p of players as { id: string; name: string; email: string }[]) w.players.set(p.email, p);
   expect(w.players.size).toBe(12);
 

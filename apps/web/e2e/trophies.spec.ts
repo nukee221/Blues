@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { adminClient } from './support/env';
 import { phoneAs } from './support/auth';
+import { freshPlayer, removePlayer } from './support/players';
 
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
@@ -10,13 +11,13 @@ const flow = 'nav[aria-label="Primary"] { position: static !important; }';
 test('trophy room: records, ace, counts, streaks, ask before sharing to the feed, records board', async ({ browser }) => {
   const { data: tee } = await admin.from('tees').select('id, holes(number, par)').eq('name', 'Blue').eq('rating', 71.8).limit(1).single();
   const holes = (tee!.holes as { number: number; par: number }[]).sort((a, b) => a.number - b.number);
-  const { data: me } = await admin.from('players').select('id, name').eq('email', 'player06@example.test').single();
+  const me = await freshPlayer('trophy', 'Toby Trophy');
   const par3 = holes.find((h) => h.par === 3)!;
   // Two finished everyday rounds: all bogeys first, then all pars with an ace and a game of skins won.
   const make = async (date: string, score: (h: { number: number; par: number }) => number) => {
-    const { data: r } = await admin.from('casual_rounds').insert({ created_by: me!.id, tee_id: tee!.id, play_date: date, holes: 18, finished_at: `${date}T20:00:00Z` }).select('id').single();
+    const { data: r } = await admin.from('casual_rounds').insert({ created_by: me.id, tee_id: tee!.id, play_date: date, holes: 18, finished_at: `${date}T20:00:00Z` }).select('id').single();
     const { data: rps } = await admin.from('casual_round_players').insert([
-      { round_id: r!.id, player_id: me!.id, position: 1, course_handicap: 10 },
+      { round_id: r!.id, player_id: me.id, position: 1, course_handicap: 10 },
       { round_id: r!.id, guest_name: 'Pat', position: 2 },
     ]).select('id, player_id');
     const mine = rps!.find((x) => x.player_id)!.id;
@@ -26,10 +27,10 @@ test('trophy room: records, ace, counts, streaks, ask before sharing to the feed
   };
   await make('2026-11-20', (h) => h.par + 1);
   const best = await make('2026-12-05', (h) => (h.number === par3.number ? 1 : h.par));
-  await admin.from('casual_round_games').insert({ round_id: best, kind: 'skins', settings: { counts: 'gross', carryover: true, money: 'per_skin', strokes: {} }, stake_cents: 0, created_by: me!.id });
+  await admin.from('casual_round_games').insert({ round_id: best, kind: 'skins', settings: { counts: 'gross', carryover: true, money: 'per_skin', strokes: {} }, stake_cents: 0, created_by: me.id });
   const parTotal = holes.reduce((t, h) => t + h.par, 0);
 
-  const p = await (await phoneAs(browser, baseURL, 'player06@example.test')).newPage();
+  const p = await (await phoneAs(browser, baseURL, me.email)).newPage();
   await p.goto('/me');
   await p.getByRole('link', { name: 'Trophy room' }).click();
   await expect(p.getByRole('heading', { name: 'Trophy room' })).toBeVisible();
@@ -68,6 +69,8 @@ test('trophy room: records, ace, counts, streaks, ask before sharing to the feed
 
   await p.goto('/trophies/board');
   await expect(p.getByRole('heading', { name: 'Records board' })).toBeVisible();
-  await expect(p.getByRole('region', { name: 'Holes-in-one' })).toContainText(me!.name);
+  await expect(p.getByRole('region', { name: 'Holes-in-one' })).toContainText(me.name);
   if (shots) await p.screenshot({ path: `${shots}/trophies-board.png`, fullPage: true });
+
+  await removePlayer(me);
 });

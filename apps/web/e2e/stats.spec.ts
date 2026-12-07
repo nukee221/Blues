@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { adminClient } from './support/env';
 import { phoneAs } from './support/auth';
+import { freshPlayer, removePlayer } from './support/players';
 
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
@@ -10,10 +11,10 @@ const flow = 'nav[aria-label="Primary"] { position: static !important; }';
 test('stats: tap putts and fairway on the everyday card, then My stats', async ({ browser }) => {
   const { data: tee } = await admin.from('tees').select('id, holes(number, par)').eq('name', 'Blue').eq('rating', 71.8).limit(1).single();
   const holes = (tee!.holes as { number: number; par: number }[]).sort((a, b) => a.number - b.number);
-  const { data: me } = await admin.from('players').select('id, name').eq('email', 'player09@example.test').single();
+  const me = await freshPlayer('stats', 'Riley Stats');
   const round = async (date: string, finished: boolean) => {
-    const { data: r } = await admin.from('casual_rounds').insert({ created_by: me!.id, tee_id: tee!.id, play_date: date, holes: 18, finished_at: finished ? new Date().toISOString() : null }).select('id').single();
-    const { data: rps } = await admin.from('casual_round_players').insert([{ round_id: r!.id, player_id: me!.id, position: 1, course_handicap: 25 }, { round_id: r!.id, guest_name: 'Uncle Ray', position: 2 }]).select('id, player_id');
+    const { data: r } = await admin.from('casual_rounds').insert({ created_by: me.id, tee_id: tee!.id, play_date: date, holes: 18, finished_at: finished ? new Date().toISOString() : null }).select('id').single();
+    const { data: rps } = await admin.from('casual_round_players').insert([{ round_id: r!.id, player_id: me.id, position: 1, course_handicap: 25 }, { round_id: r!.id, guest_name: 'Uncle Ray', position: 2 }]).select('id, player_id');
     return { id: r!.id, mine: rps!.find((x) => x.player_id)!.id, guest: rps!.find((x) => !x.player_id)!.id };
   };
 
@@ -23,13 +24,13 @@ test('stats: tap putts and fairway on the everyday card, then My stats', async (
 
   // Today's round: hole 1 on the card.
   const r = await round(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date()), false);
-  const p = await (await phoneAs(browser, baseURL, 'player09@example.test')).newPage();
+  const p = await (await phoneAs(browser, baseURL, me.email)).newPage();
   await p.goto(`/rounds/${r.id}`);
   await expect(p.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
   const panel = p.getByTestId('hole-stats');
   await expect(panel).toHaveCount(1); // only on my own row
   await expect(panel).toContainText('enter a score first');
-  await p.getByRole('button', { name: `${me!.name} plus one` }).click();
+  await p.getByRole('button', { name: `${me.name} plus one` }).click();
   await p.getByRole('button', { name: 'Uncle Ray plus one' }).click();
   await panel.getByRole('button', { name: '2 putts' }).click();
   await panel.getByRole('button', { name: 'Fairway hit' }).click();
@@ -69,4 +70,6 @@ test('stats: tap putts and fairway on the everyday card, then My stats', async (
     await p.addStyleTag({ content: flow });
     await p.screenshot({ path: `${shots}/stats-page.png`, fullPage: true });
   }
+
+  await removePlayer(me);
 });
