@@ -43,6 +43,11 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
       ))}
       <p className="text-sm text-silver-300">{counts}</p>
       {item.weather && <p className="text-sm text-silver-300">Played in {item.weather}</p>}
+      {item.reactions.length > 0 && (
+        <p className="text-sm text-silver-300" data-testid="feed-reactions">
+          From the other groups: {item.reactions.map((x, i) => <span key={i} className="mr-2 inline-block"><span className="text-white">{x.text}</span> <span className="text-xs">{x.from}</span></span>)}
+        </p>
+      )}
       <div className="flex items-center gap-3 border-t border-white/10 pt-2">
         <button
           type="button"

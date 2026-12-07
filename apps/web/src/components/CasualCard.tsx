@@ -14,6 +14,8 @@ import { NassauGame } from '@/components/NassauGame';
 import { BestBallGame } from '@/components/BestBallGame';
 import { ScrambleGame } from '@/components/ScrambleGame';
 import { WolfGame } from '@/components/WolfGame';
+import { GotReactions, OtherWolfGroups } from '@/components/WolfGroups';
+import type { OtherGroup, Reaction } from '@/lib/wolfGroupsServer';
 import { VegasGame } from '@/components/VegasGame';
 import { ShambleGame } from '@/components/ShambleGame';
 import HoleGps from '@/components/HoleGps';
@@ -56,7 +58,7 @@ function mergeStats(view: CasualRoundView, q: ScoreQueue | null): (HoleStats | n
 }
 
 /** The everyday-round scorecard: one hole at a time, GPS, +/− per player, saved on the phone first. */
-export default function CasualCard({ view, me }: { view: CasualRoundView; me: string }) {
+export default function CasualCard({ view, me, groups = [], reactions = [] }: { view: CasualRoundView; me: string; groups?: OtherGroup[]; reactions?: Reaction[] }) {
   const router = useRouter();
   const queue = useRef<ScoreQueue | null>(null);
   const [grid, setGrid] = useState<Grid>(() => merge(view, null));
@@ -219,6 +221,8 @@ export default function CasualCard({ view, me }: { view: CasualRoundView; me: st
           <NassauGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.nassau} finished={view.finished} />
           <BestBallGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.bestBall} finished={view.finished} />
           <WolfGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.wolf} finished={view.finished} holeIdx={idx} />
+          {view.wolf && <GotReactions roundId={view.id} reactions={reactions} />}
+          {view.wolf && <OtherWolfGroups roundId={view.id} groups={groups} />}
           <VegasGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.vegas} finished={view.finished} />
           <ShambleGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.shamble} finished={view.finished} holeIdx={idx} />
           <ScrambleGame roundId={view.id} holes={view.holes} players={view.players} game={view.scramble} finished={view.finished} holeIdx={idx} />

@@ -269,6 +269,14 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
 - [x] 3. App styles (commissioner 2026-12-07; 0067, Me page picker, saved per person plus a cookie for signed-out screens; the TV board stays Retro): each person picks their own; Retro sports game (now), Classic
       country club (dark green and cream, serif), Dark mode (plain black), Apple style (2026-12-07, 0083: like an iPhone app, iPhone blue #007AFF, grey
       grouped rows, white second buttons with blue text; light by day, dark when the phone is). A club-wide default only if asked.
+- [x] Wolf across groups (Stephen's friend, 2026-12-07; 0084): groups playing wolf at the same course on the same day
+      that share a club or the tour see each other under their wolf game: players, wolf points, thru, and the last
+      hole ("Hole 7: Sam lone wolf, won (+4)"). One tap sends a reaction: 🔥 👏 😂 🐺 💸, a ready-made needle, or a
+      typed message (60 characters). The group that gets it sees a pop-up, a list under its wolf game, and the
+      reactions go with the round in the feed. Guests play as before.
+- [ ] Next from the same talk: a handicap percent for games (the organizer picks 0–100%, or off the low man), then
+      club weekly money games (same game each week on its day, members sign up, pots across all groups, a season
+      money list).
 - [x] Getting around (Stephen, 2026-12-07; no migration): the bottom tabs float as a rounded bar with the current tab in a
       soft bubble, in every style, and a round Play button beside them starts a round from any page. A menu button
       (top right, where the house was) slides in a side menu: your profile, then Home, My stats, Goals, Trophy room,
