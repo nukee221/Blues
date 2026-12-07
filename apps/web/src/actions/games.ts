@@ -43,7 +43,14 @@ const scrambleSchema = z.object({
   minDrives: z.number().int().min(0).max(9),
   format: z.enum(['total', 'match']),
 });
-const KINDS = ['stableford', 'skins', 'nassau', 'best_ball', 'scramble'] as const;
+const wolfSchema = z.object({
+  order: z.array(z.string().uuid()).min(3, 'Wolf needs 3 to 5 players').max(5, 'Wolf needs 3 to 5 players'),
+  blind: z.boolean(),
+  lastPlaceWolf: z.boolean(),
+  counts: z.enum(['net', 'gross']),
+  strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+});
+const KINDS = ['stableford', 'skins', 'nassau', 'best_ball', 'scramble', 'wolf'] as const;
 const stakeSchema = z.number().int().min(0).max(100000);
 
 async function myRound(roundId: string, playerId: string) {
@@ -112,6 +119,46 @@ export async function saveScrambleScore(roundId: string, team: number, hole: num
     const d = drive === null ? null : z.string().parse(drive);
     if (d !== null && !teams[t]!.members.some((m) => m.key === d)) throw new ActionError(ACT.invalid, 'That player is not on the team');
     const { error } = await admin.from('casual_game_scores').upsert({ game_id: g.id, team: t, hole: h, score: z.number().int().min(1).max(20).parse(score), drive: d, updated_at: new Date().toISOString() });
+    if (error) throw new Error(error.message);
+    return null;
+  });
+}
+
+export async function saveWolf(roundId: string, settings: unknown, stakeCents: number): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const { admin, r } = await myRound(roundId, player.id);
+    const s = wolfSchema.parse(settings);
+    const { data: rps } = await admin.from('casual_round_players').select('id').eq('round_id', r.id);
+    const ids = ((rps ?? []) as { id: string }[]).map((x) => x.id);
+    if (ids.length < 3 || ids.length > 5) throw new ActionError(ACT.invalid, 'Wolf needs 3 to 5 players');
+    if (s.order.length !== ids.length || new Set(s.order).size !== ids.length || s.order.some((id) => !ids.includes(id))) throw new ActionError(ACT.invalid, 'Put every player in the order');
+    const { data: old } = await admin.from('casual_round_games').select('settings').eq('round_id', r.id).eq('kind', 'wolf').maybeSingle();
+    const picks = ((old?.settings as { picks?: Record<string, string> } | undefined)?.picks) ?? {};
+    const strokes = Object.fromEntries(Object.entries(s.strokes).filter(([id]) => ids.includes(id)));
+    const { error } = await admin.from('casual_round_games').upsert(
+      { round_id: r.id, kind: 'wolf', settings: { ...s, strokes, picks }, stake_cents: stakeSchema.parse(stakeCents), created_by: player.id },
+      { onConflict: 'round_id,kind' },
+    );
+    if (error) throw new Error(error.message);
+    return null;
+  });
+}
+
+/** The wolf's choice on a hole: a partner, lone or blind (null clears it). */
+export async function setWolfPick(roundId: string, hole: number, pick: string | null): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const { admin, r } = await myRound(roundId, player.id);
+    const { data: g } = await admin.from('casual_round_games').select('id, settings').eq('round_id', r.id).eq('kind', 'wolf').maybeSingle();
+    if (!g) throw new ActionError(ACT.notFound, 'No wolf game in this round');
+    const s = g.settings as { order: string[]; blind: boolean; picks?: Record<string, string> };
+    const h = z.number().int().min(1).max(18).parse(hole);
+    if (pick !== null && pick !== 'lone' && !(pick === 'blind' && s.blind) && !s.order.includes(pick)) throw new ActionError(ACT.invalid, 'Pick a partner, lone or blind');
+    const picks = { ...(s.picks ?? {}) };
+    if (pick === null) delete picks[String(h)];
+    else picks[String(h)] = pick;
+    const { error } = await admin.from('casual_round_games').update({ settings: { ...s, picks } }).eq('id', g.id);
     if (error) throw new Error(error.message);
     return null;
   });

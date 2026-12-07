@@ -27,7 +27,7 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
     return () => { live = false; };
   }, [courseId, date]);
   const [pending, start] = useTransition();
-  const full = ids.length + guests.length >= 3;
+  const full = ids.length + guests.length >= 4;
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? 'Player';
 
   if (!courses.length) return <p className="text-silver-300">No courses yet.</p>;
@@ -68,7 +68,7 @@ export default function StartRoundForm({ courses, people, today }: { courses: Co
         </fieldset>
       )}
       <section className="space-y-2" aria-label="Players">
-        <p className="eyebrow text-silver-300">Playing with (up to 3)</p>
+        <p className="eyebrow text-silver-300">Playing with (up to 4)</p>
         <ul className="space-y-1">
           {[...ids.map((id) => ({ key: id, name: nameOf(id), drop: () => setIds(ids.filter((x) => x !== id)) })),
             ...guests.map((g, i) => ({ key: `g${i}`, name: `${g} (guest)`, drop: () => setGuests(guests.filter((_, k) => k !== i)) }))].map((x) => (

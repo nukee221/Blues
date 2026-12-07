@@ -17,17 +17,17 @@ const startSchema = z.object({
   playDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   holes: z.union([z.literal(9), z.literal(18)]),
   startHole: z.union([z.literal(1), z.literal(10)]),
-  playerIds: z.array(z.string().uuid()).max(3),
-  guests: z.array(z.string().trim().min(1).max(60)).max(3),
+  playerIds: z.array(z.string().uuid()).max(4),
+  guests: z.array(z.string().trim().min(1).max(60)).max(4),
 });
 
-/** Start an everyday round: me plus up to 3 tour players or guests. Course handicaps are locked in now. */
+/** Start an everyday round: me plus up to 4 tour players or guests (5 makes a wolf game). Course handicaps are locked in now. */
 export async function startRound(input: z.input<typeof startSchema>): Promise<ActionResult<{ id: string }>> {
   const { player } = await requireUser();
   return toResult(async () => {
     const p = startSchema.parse(input);
     const others = [...new Set(p.playerIds.filter((id) => id !== player.id))];
-    if (others.length + p.guests.length > 3) throw new ActionError(ACT.invalid, 'Up to 4 players in a round');
+    if (others.length + p.guests.length > 4) throw new ActionError(ACT.invalid, 'Up to 5 players in a round');
     const admin = createAdminClient();
     const tee = await getTeeInfo(p.teeId, admin);
     // Tour players pick other tour players; someone signed up on their own adds friends as guests (for now).

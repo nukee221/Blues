@@ -285,6 +285,8 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
             score a team a hole; no handicap or a share of handicaps (20/15/10/5 by default); optional minimum drives
             with whose drive was used; one team plays par, 2+ teams total score (or match play with exactly 2);
             $ a player split among the winners. A scramble-only round can finish (it doesn't count for handicaps).
+      - [x] Wolf (0073): 3–5 players (rounds now take up to 5); order set or random; partner after tee shots, lone ×2,
+            blind ×3 if allowed; last place is the wolf on the last two holes if picked; net or gross; $ a point.
 - [ ] 5. Trophy room (records, counts, streaks)
 - [ ] 6. Better score entry (short/long, penalty types, fairway vs greenside bunker, first putt, practice round, past rounds)
 - [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)

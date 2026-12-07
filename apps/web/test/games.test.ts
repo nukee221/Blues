@@ -4,6 +4,7 @@ import { money, payments, settlePoints } from '@/lib/games/settle';
 import { settleSkins, skinsBoard } from '@/lib/games/skins';
 import { betText, nassauBoard, settleNassau } from '@/lib/games/nassau';
 import { bestBallBoard, randomTeams, settleTeams } from '@/lib/games/bestBall';
+import { wolfBoard } from '@/lib/games/wolf';
 import { scrambleBoard, scrambleWinner, shortOnDrives, teamHandicap, type ScrambleSettings } from '@/lib/games/scramble';
 
 const holes = [
@@ -176,5 +177,33 @@ describe('scramble', () => {
     const t = { name: 'x', members: [m('a', 0), m('b', 0)] };
     expect(shortOnDrives(t, ['a', 'a', null, null], 2)).toEqual([]);
     expect(shortOnDrives(t, ['a', 'a', 'a', null], 2)).toEqual(['B']);
+  });
+});
+
+describe('wolf', () => {
+  const four = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const base = { order: ['a', 'b', 'c', 'd'], blind: true, lastPlaceWolf: false, counts: 'gross' as const, strokes: {} };
+  it('the wolf turns in order; with a partner, each loser pays each winner 1', () => {
+    const r = wolfBoard(holes, four, { a: [4, 3, 5], b: [3, 3, 5], c: [5, 2, 5], d: [5, 3, 5] }, { ...base, picks: { '1': 'b', '2': 'lone', '3': 'blind' } });
+    expect(r.holes.map((h) => h.wolf)).toEqual(['a', 'b', 'c']);
+    expect(r.holes[0]).toMatchObject({ result: 'won', points: { a: 2, b: 2, c: -2, d: -2 } });
+    // Lone wolf b (3) loses to c's 2: ×2, b pays each of three 2.
+    expect(r.holes[1]).toMatchObject({ result: 'lost', points: { b: -6, a: 2, c: 2, d: 2 } });
+    // Blind wolf c ties the best of the rest: halved.
+    expect(r.holes[2]).toMatchObject({ result: 'halved' });
+    expect(r.totals).toEqual({ a: 4, b: -4, c: 0, d: 0 });
+  });
+  it('blind wolf only when allowed; a hole waits for the pick and every score', () => {
+    const r = wolfBoard(holes, four, { a: [4, 3, 5], b: [3, 3, 5], c: [5, 2, 5], d: [5, null, 5] }, { ...base, blind: false, picks: { '1': 'blind', '2': 'lone' } });
+    expect(r.holes.map((h) => h.result)).toEqual(['open', 'open', 'open']);
+  });
+  it('last place is the wolf on the last two holes when the group picks it', () => {
+    const sc = { a: [3, 4, 4], b: [4, 4, 4], c: [4, 4, 4], d: [4, 4, 4] };
+    const r = wolfBoard(holes, four, sc, { ...base, lastPlaceWolf: true, picks: { '1': 'lone' } });
+    // a wins hole 1 alone (+6, the rest -2): three tied for last, so the order stands.
+    expect(r.holes[1]!.wolf).toBe('b');
+    const r3 = wolfBoard(holes, [{ id: 'a' }, { id: 'b' }, { id: 'c' }], { a: [3, 4, 4], b: [4, 3, 4], c: [4, 4, 4] }, { ...base, order: ['a', 'b', 'c'], lastPlaceWolf: true, picks: { '1': 'b' } });
+    // Hole 1: a+b beat c; c is alone in last, so c is the wolf on 2 and 3.
+    expect(r3.holes.map((h) => h.wolf)).toEqual(['a', 'c', 'c']);
   });
 });
