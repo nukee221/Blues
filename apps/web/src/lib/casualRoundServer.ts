@@ -14,6 +14,7 @@ import type { BestBallSettings } from '@/lib/games/bestBall';
 import type { ScrambleScores, ScrambleSettings } from '@/lib/games/scramble';
 import type { WolfSettings } from '@/lib/games/wolf';
 import type { VegasSettings } from '@/lib/games/vegas';
+import type { ShambleSettings } from '@/lib/games/shamble';
 
 type Admin = SupabaseClient;
 
@@ -58,6 +59,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   const scr = games.find((g) => g.kind === 'scramble');
   const wf = games.find((g) => g.kind === 'wolf');
   const vg = games.find((g) => g.kind === 'vegas');
+  const sh = games.find((g) => g.kind === 'shamble');
   const scrScores: ScrambleScores = {};
   if (scr) {
     const n = (scr.settings as ScrambleSettings).teams.length;
@@ -107,6 +109,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     nassau: na ? { settings: na.settings as NassauSettings, stakeCents: na.stake_cents } : null,
     bestBall: bb ? { settings: bb.settings as BestBallSettings, stakeCents: bb.stake_cents } : null,
     wolf: wf ? { settings: wf.settings as WolfSettings, stakeCents: wf.stake_cents } : null,
+    shamble: sh ? { settings: sh.settings as ShambleSettings, stakeCents: sh.stake_cents } : null,
     vegas: vg ? { settings: vg.settings as VegasSettings, stakeCents: vg.stake_cents } : null,
     scramble: scr ? { settings: scr.settings as ScrambleSettings, stakeCents: scr.stake_cents, scores: scrScores } : null,
   };

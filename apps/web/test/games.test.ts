@@ -5,6 +5,7 @@ import { settleSkins, skinsBoard } from '@/lib/games/skins';
 import { betText, nassauBoard, settleNassau } from '@/lib/games/nassau';
 import { bestBallBoard, randomTeams, settleTeams } from '@/lib/games/bestBall';
 import { wolfBoard } from '@/lib/games/wolf';
+import { SHAMBLE_POINTS, shambleBoard, shambleDrives, shambleMargin, type ShambleSettings } from '@/lib/games/shamble';
 import { vegasBoard, vegasNumber, vegasTeams, type VegasSettings } from '@/lib/games/vegas';
 import { scrambleBoard, scrambleWinner, shortOnDrives, teamHandicap, type ScrambleSettings } from '@/lib/games/scramble';
 
@@ -246,5 +247,43 @@ describe('vegas', () => {
     expect(vegasTeams(['a', 'b', 'c', 'd'], s, 5)).toEqual({ a: ['a', 'b'], b: ['c', 'd'] });
     expect(vegasTeams(['a', 'b', 'c', 'd'], s, 6)).toEqual({ a: ['a', 'c'], b: ['b', 'd'] });
     expect(vegasTeams(['a', 'b', 'c', 'd'], s, 17)).toEqual({ a: ['a', 'd'], b: ['b', 'c'] });
+  });
+});
+
+describe('shamble', () => {
+  const four = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }];
+  const base: ShambleSettings = {
+    mode: 'two', teams: { a: 'A', b: 'A', c: 'B', d: 'B' }, scoring: 'stableford', balls: 1, points: SHAMBLE_POINTS,
+    counts: 'gross', percent: 75, strokes: {}, drives: 'off', minDrives: 0, fourClub: false, money: 'player',
+  };
+  // Pars 4, 3, 5.
+  const sc = { a: [3, 3, 6], b: [4, 4, 5], c: [4, 3, 5], d: [5, 3, 4] };
+  it('Stableford with the tour points: the best score a hole counts', () => {
+    const r = shambleBoard(holes, four, sc, base);
+    // A: birdie 4 + par 2 + par 2 = 8. B: par 2 + par 2 + birdie 4 = 8.
+    expect(r.lines.map((l) => l.total)).toEqual([8, 8]);
+    expect(shambleMargin(base, r)).toBe(0);
+  });
+  it('best 2, total strokes and match play', () => {
+    const two = shambleBoard(holes, four, sc, { ...base, balls: 2, scoring: 'stroke' });
+    expect(two.lines.map((l) => [l.total, l.par])).toEqual([[3 + 4 + 3 + 4 + 5 + 6, 24], [4 + 5 + 3 + 3 + 4 + 5, 24]]);
+    expect(shambleMargin({ ...base, balls: 2, scoring: 'stroke' }, two)).toBe(-1);
+    const m = shambleBoard(holes, four, sc, { ...base, scoring: 'match' });
+    // Hole 1 A wins (3 v 4), hole 2 halved, hole 3 B wins (5 v 4): all square.
+    expect(m.match).toEqual({ status: 0, thru: 3 });
+  });
+  it('net uses the share of handicap; one team plays the course', () => {
+    // c gets 75% of 4 = 3 strokes: holes 1-3 each get one; c's 4,3,5 become 3,2,4.
+    const r = shambleBoard(holes, four, sc, { ...base, counts: 'net', strokes: { c: 4 } });
+    expect(r.lines[1]!.total).toBe(4 + 4 + 4);
+    const one = shambleBoard(holes, four, sc, { ...base, mode: 'one', scoring: 'stroke' });
+    expect(one.lines).toHaveLength(1);
+    expect(one.lines[0]!.total).toBe(3 + 3 + 4);
+    expect(shambleMargin({ ...base, mode: 'one' }, one)).toBeNull();
+  });
+  it('a hole waits for every score; drives used come from the saved picks', () => {
+    const r = shambleBoard(holes, four, { ...sc, d: [5, null, 4] }, base);
+    expect(r.lines[1]!.holes).toEqual([2, null, 4]);
+    expect(shambleDrives(holes, { ...base, driveUsed: { 'A:1': 'a' } }, r.lines[0]!)).toEqual(['a', '', '']);
   });
 });

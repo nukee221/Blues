@@ -58,7 +58,21 @@ const vegasSchema = z.object({
   counts: z.enum(['net', 'gross']),
   strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
 });
-const KINDS = ['stableford', 'skins', 'nassau', 'best_ball', 'scramble', 'wolf', 'vegas'] as const;
+const shambleSchema = z.object({
+  mode: z.enum(['two', 'one']),
+  teams: z.record(z.string().uuid(), z.enum(['A', 'B'])),
+  scoring: z.enum(['stableford', 'stroke', 'match']),
+  balls: z.union([z.literal(1), z.literal(2)]),
+  points: stablefordSchema.shape.points,
+  counts: z.enum(['net', 'gross']),
+  percent: z.number().int().min(0).max(100),
+  strokes: z.record(z.string().uuid(), z.number().int().min(-10).max(54)),
+  drives: z.enum(['off', 'track', 'min']),
+  minDrives: z.number().int().min(0).max(9),
+  fourClub: z.boolean(),
+  money: z.enum(['player', 'point']),
+});
+const KINDS = ['stableford', 'skins', 'nassau', 'best_ball', 'scramble', 'wolf', 'vegas', 'shamble'] as const;
 const stakeSchema = z.number().int().min(0).max(100000);
 
 async function myRound(roundId: string, playerId: string) {
@@ -157,6 +171,55 @@ export async function saveWolf(roundId: string, settings: unknown, stakeCents: n
       { round_id: r.id, kind: 'wolf', settings: { ...s, strokes, picks }, stake_cents: stakeSchema.parse(stakeCents), created_by: player.id },
       { onConflict: 'round_id,kind' },
     );
+    if (error) throw new Error(error.message);
+    return null;
+  });
+}
+
+export async function saveShamble(roundId: string, settings: unknown, stakeCents: number): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const { admin, r } = await myRound(roundId, player.id);
+    const s = shambleSchema.parse(settings);
+    const { data: rps } = await admin.from('casual_round_players').select('id').eq('round_id', r.id);
+    const ids = ((rps ?? []) as { id: string }[]).map((x) => x.id);
+    if (ids.length < 2) throw new ActionError(ACT.invalid, 'Shamble needs 2 or more players');
+    if (s.mode === 'two') {
+      if (ids.some((id) => !s.teams[id])) throw new ActionError(ACT.invalid, 'Put every player on a team');
+      const size = (t: 'A' | 'B') => ids.filter((id) => s.teams[id] === t).length;
+      if (size('A') < 2 || size('B') < 2) throw new ActionError(ACT.invalid, 'Each team needs 2 or more players');
+    }
+    const scoring = s.mode === 'one' && s.scoring === 'match' ? 'stableford' : s.scoring;
+    const { data: old } = await admin.from('casual_round_games').select('settings').eq('round_id', r.id).eq('kind', 'shamble').maybeSingle();
+    const driveUsed = ((old?.settings as { driveUsed?: Record<string, string> } | undefined)?.driveUsed) ?? {};
+    const strokes = Object.fromEntries(Object.entries(s.strokes).filter(([id]) => ids.includes(id)));
+    const { error } = await admin.from('casual_round_games').upsert(
+      { round_id: r.id, kind: 'shamble', settings: { ...s, scoring, minDrives: s.drives === 'min' ? Math.max(1, s.minDrives) : 0, strokes, driveUsed }, stake_cents: stakeSchema.parse(stakeCents), created_by: player.id },
+      { onConflict: 'round_id,kind' },
+    );
+    if (error) throw new Error(error.message);
+    return null;
+  });
+}
+
+/** Whose drive a shamble team used on a hole (null clears it). */
+export async function setShambleDrive(roundId: string, team: 'A' | 'B', hole: number, who: string | null): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const { admin, r } = await myRound(roundId, player.id);
+    const { data: g } = await admin.from('casual_round_games').select('id, settings').eq('round_id', r.id).eq('kind', 'shamble').maybeSingle();
+    if (!g) throw new ActionError(ACT.notFound, 'No shamble in this round');
+    const s = g.settings as { mode: 'two' | 'one'; teams: Record<string, string>; driveUsed?: Record<string, string> };
+    const t = z.enum(['A', 'B']).parse(team);
+    const h = z.number().int().min(1).max(18).parse(hole);
+    if (who !== null) {
+      const { data: rp } = await admin.from('casual_round_players').select('id').eq('round_id', r.id).eq('id', z.string().uuid().parse(who)).maybeSingle();
+      if (!rp || (s.mode === 'two' && s.teams[who] !== t)) throw new ActionError(ACT.invalid, 'That player is not on the team');
+    }
+    const driveUsed = { ...(s.driveUsed ?? {}) };
+    if (who === null) delete driveUsed[`${t}:${h}`];
+    else driveUsed[`${t}:${h}`] = who;
+    const { error } = await admin.from('casual_round_games').update({ settings: { ...s, driveUsed } }).eq('id', g.id);
     if (error) throw new Error(error.message);
     return null;
   });
