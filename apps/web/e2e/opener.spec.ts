@@ -567,6 +567,7 @@ test('stage 3: close play-in, draw, play the bracket, finalize, standings', asyn
 });
 
 test('no browser errors besides the draft event\'s expected 404', () => {
-  const unexpected = browserErrors.filter((e) => !(e.includes(`/events/${w.eventId}:`) && e.includes('status of 404')));
+  const unexpected = browserErrors.filter((e) => e.file.endsWith('opener.spec.ts')).map((e) => e.text)
+    .filter((e) => !(e.includes(`/events/${w.eventId}:`) && e.includes('status of 404')));
   expect(unexpected).toEqual([]);
 });

@@ -1,6 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import type { Browser, BrowserContext } from '@playwright/test';
-import { devices } from '@playwright/test';
+import { devices, test } from '@playwright/test';
 import { adminClient, supabaseEnv } from './env';
 
 const { defaultBrowserType: _ignored, ...phone } = devices['iPhone 14'];
@@ -8,13 +8,18 @@ export const PHONE = { ...phone, deviceScaleFactor: 2 } as const;
 
 type Cookie = { name: string; value: string };
 
-/** Uncaught page errors and console errors from every page of every context; the spec asserts there are none. */
-export const browserErrors: string[] = [];
+/**
+ * Uncaught page errors and console errors from every page of every context, each with the test file it came from
+ * (one list for the whole run: a spec checks only its own).
+ */
+export const browserErrors: { file: string; text: string }[] = [];
+const testFile = () => { try { return test.info().file; } catch { return ''; } };
 function watch(context: BrowserContext): BrowserContext {
+  const file = testFile();
   context.on('page', (page) => {
-    page.on('pageerror', (e) => browserErrors.push(`pageerror ${page.url()}: ${e.message}`));
+    page.on('pageerror', (e) => browserErrors.push({ file, text: `pageerror ${page.url()}: ${e.message}` }));
     page.on('console', (m) => {
-      if (m.type() === 'error') browserErrors.push(`console ${page.url()}: ${m.text()}`);
+      if (m.type() === 'error') browserErrors.push({ file, text: `console ${page.url()}: ${m.text()}` });
     });
   });
   return context;
