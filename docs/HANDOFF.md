@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0077 score entry**. Waiting for Builder: **0078_hole_map.sql**.
+- Migrations: applied on live through **0078 hole map**.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -44,7 +44,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   saveRoundScores falls back to the old columns before 0077. HoleStatsPanel (Simple / Full, setScoreEntry),
   casual_rounds.practice (setPractice; handicapRounds leaves practice out unless { practice: true }, which playerStats
   passes), /rounds/[id]/card WholeCard, StartRoundForm practice + whole card. e2e score-entry.spec.ts.
-- Batch 7 step 7 Hole map done (migration **0078_hole_map.sql**, waiting for Builder): course_features (OSM green,
+- Batch 7 step 7 Hole map done (migration **0078_hole_map.sql**, applied on live): course_features (OSM green,
   bunker, water outlines; holes matched at view time in lib/courseGeo), course_points kind front/back, hole_notes
   (service role only). lib/holeMap.ts (pure: frame, bearing, greenDepth, hazardYards, holeFeatures, parseOverpass,
   naipUrl), components/HoleMap.tsx (portal, SVG over the USGS exportImage), HoleGps shows Front/Back and a Hole map
