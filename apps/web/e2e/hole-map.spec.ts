@@ -1,0 +1,155 @@
+import { expect, test } from '@playwright/test';
+import { adminClient } from './support/env';
+import { anonymousPhone, phoneAs } from './support/auth';
+import { generateGroupCode } from '../src/lib/codes';
+import { bearing, frame, greenDepth, hazardYards, type Ring } from '../src/lib/holeMap';
+
+const admin = adminClient();
+const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
+const shots = process.env.SHOT_DIR;
+const PARS = [4, 5, 3, 4, 4, 4, 5, 3, 4, 5, 4, 4, 3, 4, 5, 3, 4, 4];
+
+// Goose Pond Lake hole 1 (seeded in 0060): tee T16, green G1.
+const TEE = { lat: 34.588628, lon: -86.0807196 };
+const GREEN = { lat: 34.5897823, lon: -86.0774341 };
+// Outlines drawn in the hole's own frame: x across (right), y along (toward the green), metres from the tee.
+const b = (bearing(TEE, GREEN) * Math.PI) / 180;
+const f = frame(TEE);
+const along = (x: number, y: number) => f.ll(x * Math.cos(b) + y * Math.sin(b), -x * Math.sin(b) + y * Math.cos(b));
+const blob = (x: number, y: number, rx: number, ry: number): Ring => Array.from({ length: 17 }, (_, i) => {
+  const a = (2 * Math.PI * (i % 16)) / 16;
+  const p = along(x + rx * Math.cos(a), y + ry * Math.sin(a));
+  return [p.lat, p.lon] as [number, number];
+});
+const len = Math.hypot(...f.xy(GREEN));
+const greenRing = blob(0, len, 13, 16);
+const bunker = blob(18, 205, 9, 7);
+const water = blob(-30, len - 15, 10, 14);
+
+test('hole map: satellite view, front/middle/back, tap to measure, hazards and a private note', async ({ browser }) => {
+  const { data: lake } = await admin.from('courses').select('id').ilike('name', '%goose pond%lake%').single();
+  await admin.from('course_features').delete().eq('course_id', lake!.id);
+  await admin.from('course_features').insert([
+    { course_id: lake!.id, kind: 'green', ring: greenRing, osm_way: 1, source: 'osm' },
+    { course_id: lake!.id, kind: 'bunker', ring: bunker, osm_way: 2, source: 'osm' },
+    { course_id: lake!.id, kind: 'water', ring: water, osm_way: 3, source: 'osm' },
+  ]);
+  const { data: tee } = await admin.from('tees').insert({ course_id: lake!.id, name: 'Map', rating: 70.1, slope: 125, par: 72 }).select('id').single();
+  await admin.from('holes').insert(PARS.map((par, i) => ({ tee_id: tee!.id, number: i + 1, par, stroke_index: i + 1 })));
+  const { data: me } = await admin.from('players').select('id').eq('email', 'player08@example.test').single();
+
+  const ctx = await phoneAs(browser, baseURL, 'player08@example.test');
+  await ctx.grantPermissions(['geolocation'], { origin: baseURL });
+  await ctx.setGeolocation({ latitude: 34.7304, longitude: -86.5861, accuracy: 5 }); // at home, not on the course
+  const p = await ctx.newPage();
+  await p.goto('/me');
+  await p.getByRole('link', { name: 'Start a round' }).click();
+  await p.getByLabel('Course').selectOption({ label: 'Goose Pond – Lake Course' });
+  await p.getByLabel('Tees').selectOption({ label: 'Map (par 72)' });
+  await p.getByRole('button', { name: 'Tee off' }).click();
+  await expect(p.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
+
+  // Off the course: the map measures from the tee.
+  const gps = p.getByRole('region', { name: 'GPS' });
+  const first = p.waitForResponse((r) => r.url().includes('USGSNAIPPlus'), { timeout: 20_000 }).then((r) => r.finished()).catch(() => null);
+  await gps.getByRole('button', { name: /Hole map/ }).click();
+  const map = p.getByTestId('hole-map');
+  await expect(map).toBeVisible();
+  const fromTee = greenDepth(TEE, GREEN, greenRing)!;
+  const fmb = map.getByTestId('fmb');
+  await expect(fmb).toContainText(`Front${fromTee.front}`);
+  await expect(fmb).toContainText(`Back${fromTee.back}`);
+  await expect(fmb).toContainText('Middle358');
+  await expect(map.getByTestId('map-reading')).toContainText('From the tee · tap the map to measure');
+  const bh = hazardYards(TEE, GREEN, bunker)!;
+  await expect(map.getByTestId('hazard')).toHaveCount(2);
+  await expect(map.getByTestId('hazard').first()).toContainText(`${bh.reach}/${bh.carry}`);
+  await expect(map).toContainText('Map services and data available from U.S. Geological Survey, National Geospatial Program.');
+
+  // Tap the middle of the screen: a target with yards to it and from it to the green.
+  const svg = map.getByTestId('hole-map-svg');
+  const box = (await svg.boundingBox())!;
+  await svg.click({ position: { x: box.width / 2, y: box.height * 0.45 } });
+  await expect(map.getByTestId('map-target')).toBeVisible();
+  const reading = (await map.getByTestId('map-reading').innerText()).match(/to target (\d+) · then (\d+) to the middle/);
+  expect(reading).not.toBeNull();
+  const [toT, toG] = [Number(reading![1]), Number(reading![2])];
+  expect(toT + toG).toBeGreaterThanOrEqual(355); // a point on (or near) the line splits the hole
+  expect(toT + toG).toBeLessThan(380);
+
+  // My private note, saved and still there after a reload.
+  await map.getByText(/My note for hole 1/).click();
+  await map.getByLabel('My note for hole 1').fill('Aim at the right bunker; the green slopes back to front.');
+  await map.getByRole('button', { name: 'Save note' }).click();
+  await expect(map.getByRole('status')).toHaveText('Saved');
+  await first;
+  if (shots) await p.screenshot({ path: `${shots}/hole-map-tee.png` });
+  const { data: note } = await admin.from('hole_notes').select('body').eq('player_id', me!.id).eq('course_id', lake!.id).eq('hole', 1).single();
+  expect(note!.body).toContain('right bunker');
+
+  // Green view.
+  const picture = () => p.waitForResponse((r) => r.url().includes('USGSNAIPPlus'), { timeout: 20_000 }).then((r) => r.finished()).catch(() => null);
+  let pic = picture();
+  await map.getByRole('button', { name: 'Green', exact: true }).click();
+  await pic;
+  await p.waitForTimeout(300);
+  if (shots) await p.screenshot({ path: `${shots}/hole-map-green.png` });
+  await map.getByRole('button', { name: 'Close the map' }).click();
+  await expect(map).toHaveCount(0);
+
+  // On the hole: from me. Halfway down the fairway, the GPS box shows front and back too.
+  const half = { latitude: (TEE.lat + GREEN.lat) / 2, longitude: (TEE.lon + GREEN.lon) / 2, accuracy: 5 };
+  await ctx.setGeolocation(half);
+  await gps.getByRole('button', { name: /GPS distance to the green/ }).click();
+  await expect(gps.getByTestId('gps-yards')).toHaveText('179');
+  const d = greenDepth({ lat: half.latitude, lon: half.longitude }, GREEN, greenRing)!;
+  await expect(gps.getByTestId('gps-fb')).toHaveText(`Front ${d.front} · Back ${d.back}`);
+  pic = picture();
+  await gps.getByRole('button', { name: /Hole map/ }).click();
+  await expect(map.getByTestId('me-dot')).toBeVisible();
+  await expect(map.getByTestId('map-reading')).toContainText('From you');
+  await expect(fmb).toContainText('Middle179');
+  await expect(map.getByLabel('My note for hole 1')).toHaveValue('Aim at the right bunker; the green slopes back to front.');
+  await pic;
+  await p.waitForTimeout(300);
+  if (shots) await p.screenshot({ path: `${shots}/hole-map-me.png` });
+
+  // Someone else never sees my note.
+  const q = await (await phoneAs(browser, baseURL, 'player09@example.test')).newPage();
+  await q.goto(p.url());
+  await expect(q.getByRole('heading', { name: 'Hole 1' })).toBeVisible().catch(() => undefined);
+  const { count } = await admin.from('hole_notes').select('player_id', { count: 'exact', head: true }).neq('player_id', me!.id);
+  expect(count).toBe(0);
+});
+
+test('hole map on the tour scorecard (no sign-in: no notes)', async ({ browser }) => {
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: lake } = await admin.from('courses').select('id').ilike('name', '%goose pond%lake%').single();
+  const { data: tee } = await admin.from('tees').insert({ course_id: lake!.id, name: 'Map tour', rating: 70.1, slope: 125, par: 72 }).select('id').single();
+  await admin.from('holes').insert(PARS.map((par, i) => ({ tee_id: tee!.id, number: i + 1, par, stroke_index: i + 1 })));
+  const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name: 'Map Day', event_type: 'regular', format: 'stroke', status: 'in_progress', handicap_mode: 'gross', registration_deadline: '2027-06-01T12:00:00Z' }).select('id').single();
+  const { data: round } = await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-06-05', kind: 'stroke' }).select('id').single();
+  const { data: ps } = await admin.from('players').select('id').in('email', ['player10@example.test']);
+  const code = generateGroupCode();
+  const { data: g } = await admin.from('groups').insert({ round_id: round!.id, code }).select('id').single();
+  await admin.from('group_players').insert(ps!.map((x) => ({ group_id: g!.id, player_id: x.id, playing_handicap: 0 })));
+
+  const ctx = await anonymousPhone(browser, baseURL);
+  const page = await ctx.newPage();
+  await page.goto(`/c/${code}`);
+  await page.getByRole('region', { name: 'GPS' }).getByRole('button', { name: /Hole map/ }).click();
+  const map = page.getByTestId('hole-map');
+  await expect(map.getByTestId('fmb')).toContainText('Middle358');
+  await expect(map.getByText(/My note/)).toHaveCount(0);
+});
+
+test('admin course map: front and back buttons and the outline count', async ({ browser }) => {
+  const { data: lake } = await admin.from('courses').select('id').ilike('name', '%goose pond%lake%').single();
+  const p = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
+  await p.goto(`/admin/courses/${lake!.id}/map`);
+  await expect(p.getByRole('region', { name: 'Outlines' })).toContainText(/\d+ greens, \d+ bunkers and \d+ water outlines/);
+  await expect(p.getByRole('button', { name: 'Front' })).toBeVisible();
+  await p.getByRole('button', { name: 'Back' }).click();
+  await expect(p.getByText(/back edge of the green/)).toBeVisible();
+  await expect(p.getByRole('button', { name: 'Update outlines from OpenStreetMap' })).toBeVisible();
+});

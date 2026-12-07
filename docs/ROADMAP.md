@@ -311,7 +311,15 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
       page, my putts optional, Save and finish; no played-in weather for a past round. My stats: misses short/long,
       greens missed by side, penalties by type, bunkers, first-putt length with 1-putt and 3-putt % by length, putts
       made (average, longest).
-- [ ] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes)
+- [x] 7. Hole map (satellite, tap to measure, distance arcs, front/back of green, hole notes). Done (0078_hole_map.sql):
+  full-screen map from the GPS box on everyday and tour cards; USGS NAIP imagery only (credit line under the map),
+  turned tee at the bottom and green at the top; tap or drag a target (yards to it and on to the middle); rings every
+  50 yards from you, or the tee when you're not on the hole; front/middle/back from OSM green outlines, else
+  commissioner-placed front/back points; reach/carry for bunkers and water; Hole and Green views; private hole notes.
+  Commissioner: Admin › Courses › Course map › "Bring in outlines from OpenStreetMap" (Overpass), Front/Back buttons.
+- [ ] Course library (Stephen, 2026-12-07, separate effort, with step 8 and Builder): add courses state by state, each
+  state split into 4 to 8 parts, a batch each week; check each course still exists and catch new ones. Order:
+  Alabama, Panama (the country), Georgia, Missouri, South Carolina, then the rest of the Southeast, then the Midwest.
 - [ ] 8. Course finder (nearest, 18/front/back, recommended tee, history at the course)
 - [ ] 9. Goals (target handicap; fairways, greens, putts, up-and-down targets)
 Left out unless asked: strokes gained, AI coach, swing videos, green reader, collectibles, paid tiers.

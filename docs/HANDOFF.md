@@ -9,7 +9,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0077 score entry**.
+- Migrations: applied on live through **0077 score entry**. Waiting for Builder: **0078_hole_map.sql**.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -44,7 +44,15 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   saveRoundScores falls back to the old columns before 0077. HoleStatsPanel (Simple / Full, setScoreEntry),
   casual_rounds.practice (setPractice; handicapRounds leaves practice out unless { practice: true }, which playerStats
   passes), /rounds/[id]/card WholeCard, StartRoundForm practice + whole card. e2e score-entry.spec.ts.
-- **Next step:** Batch 7 step 7, Hole map. Ask its questions first.
+- Batch 7 step 7 Hole map done (migration **0078_hole_map.sql**, waiting for Builder): course_features (OSM green,
+  bunker, water outlines; holes matched at view time in lib/courseGeo), course_points kind front/back, hole_notes
+  (service role only). lib/holeMap.ts (pure: frame, bearing, greenDepth, hazardYards, holeFeatures, parseOverpass,
+  naipUrl), components/HoleMap.tsx (portal, SVG over the USGS exportImage), HoleGps shows Front/Back and a Hole map
+  button, actions/holeMap.ts (importCourseFeatures, myHoleNotes, saveHoleNote), CourseMapEditor Front/Back + import.
+  e2e hole-map.spec.ts. After 0078 is live, Builder: run "Bring in outlines from OpenStreetMap" for Goose Pond Lake
+  (Overpass would not connect from the cloud workspace, so the e2e uses drawn outlines).
+- **Next step:** Batch 7 step 8, Course finder. Ask its questions first. Also talk through the course library
+  (ROADMAP, after step 7): state-by-state weekly batches starting with Alabama, Panama, Georgia, Missouri, South Carolina.
 - Hole map imagery (Stephen, 2026-12-06): use **USGS NAIP only** for now. Good follow-up, not now: add an Esri World
   Imagery switch if a course looks blurry or out of date on USGS. Builder would make the free ArcGIS Location Platform
   account and put a referrer-restricted key in Vercel env only (never in code or chat). Esri tiles may not be stored and
@@ -52,7 +60,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Name: lib/brand.ts (APP_NAME, splitGolf), lib/brandServer.ts (tourName, clubNameFor), RememberClub cookie hgt_club, renameTour action; e2e brand.spec.ts.
 - Then: Batch 5 step 6 AI recaps and
   step 7 GHIN (needs USGA approval).
-- Not built yet: front/back of the green (needs green outlines), yardage per tee, players adding courses.
+- Not built yet: yardage per tee, players adding courses.
 - How the commissioner likes to work: short plain replies, one roadmap step per session, phone-sized screenshots of
   every change (SendUserFile), and the migration file name to pass to Builder at the end.
 - Keep the Squabbit files and standings PDFs (players' emails and phone numbers) out of the repo.

@@ -9,12 +9,12 @@ import { usgsElevationFt } from '@/lib/elevation';
 const point = z.object({
   courseId: z.string().uuid(),
   hole: z.number().int().min(1).max(18),
-  kind: z.enum(['tee', 'green']),
+  kind: z.enum(['tee', 'green', 'front', 'back']),
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
 });
 
-export type SavedPoint = { hole: number; kind: 'tee' | 'green'; lat: number; lon: number; elevFt: number | null };
+export type SavedPoint = { hole: number; kind: 'tee' | 'green' | 'front' | 'back'; lat: number; lon: number; elevFt: number | null };
 
 /** Commissioner taps a hole's tee or green on the map: saved with its USGS elevation (looked up once, here). */
 export async function setCoursePoint(input: z.input<typeof point>): Promise<ActionResult<SavedPoint>> {

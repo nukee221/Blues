@@ -1,0 +1,188 @@
+/** Hole map geometry (Batch 7 step 7). Pure (tested): no network, no React. */
+import { yardsBetween, type LatLon } from '@/lib/geo';
+
+export type Ring = [number, number][]; // [lat, lon] pairs
+export type FeatureKind = 'green' | 'bunker' | 'water';
+export type Feature = { kind: FeatureKind; ring: Ring; osmWay?: number | null };
+export type Hazard = { kind: 'bunker' | 'water'; ring: Ring };
+
+const M_PER_DEG = 111_320;
+const YD = 0.9144;
+
+/** A flat frame in metres (x east, y north) around an origin; plenty accurate across one golf hole. */
+export function frame(origin: LatLon) {
+  const k = Math.cos((origin.lat * Math.PI) / 180);
+  return {
+    xy: (p: LatLon): [number, number] => [(p.lon - origin.lon) * M_PER_DEG * k, (p.lat - origin.lat) * M_PER_DEG],
+    ll: (x: number, y: number): LatLon => ({ lat: origin.lat + y / M_PER_DEG, lon: origin.lon + x / (M_PER_DEG * k) }),
+  };
+}
+
+/** Compass bearing from a to b in degrees (0 = north, 90 = east). */
+export function bearing(a: LatLon, b: LatLon): number {
+  const [x, y] = frame(a).xy(b);
+  return ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
+}
+
+const ll = (p: [number, number]): LatLon => ({ lat: p[0], lon: p[1] });
+
+export function pointInRing(p: LatLon, ring: Ring): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [yi, xi] = ring[i]!;
+    const [yj, xj] = ring[j]!;
+    if (yi > p.lat !== yj > p.lat && p.lon < ((xj - xi) * (p.lat - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+export function centroid(ring: Ring): LatLon {
+  const pts = ring.length > 1 && ring[0]![0] === ring[ring.length - 1]![0] && ring[0]![1] === ring[ring.length - 1]![1] ? ring.slice(0, -1) : ring;
+  return { lat: pts.reduce((s, p) => s + p[0], 0) / pts.length, lon: pts.reduce((s, p) => s + p[1], 0) / pts.length };
+}
+
+/** Keep at most `max` points of a ring (every n-th), always closed; outlines stay light enough to send to phones. */
+export function thin(ring: Ring, max = 60): Ring {
+  const r6 = (p: [number, number]): [number, number] => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6];
+  const step = Math.max(1, Math.ceil(ring.length / max));
+  const out = ring.filter((_, i) => i % step === 0).map(r6);
+  const first = out[0];
+  const last = out[out.length - 1];
+  if (first && last && (first[0] !== last[0] || first[1] !== last[1])) out.push(first);
+  return out;
+}
+
+/** Greens, bunkers and water from an Overpass `out geom` answer (closed ways only). */
+export function parseOverpass(json: unknown): Feature[] {
+  const els = (json as { elements?: { type?: string; id?: number; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] }[] })?.elements ?? [];
+  const out: Feature[] = [];
+  for (const e of els) {
+    if (e.type !== 'way' || !e.geometry || e.geometry.length < 4) continue;
+    const g = e.geometry;
+    if (g[0]!.lat !== g[g.length - 1]!.lat || g[0]!.lon !== g[g.length - 1]!.lon) continue;
+    const t = e.tags ?? {};
+    const kind: FeatureKind | null = t.golf === 'green' ? 'green' : t.golf === 'bunker' || t.natural === 'sand' ? 'bunker'
+      : t.golf === 'water_hazard' || t.golf === 'lateral_water_hazard' || t.natural === 'water' ? 'water' : null;
+    if (!kind) continue;
+    out.push({ kind, ring: thin(g.map((p) => [p.lat, p.lon] as [number, number]), kind === 'water' ? 120 : 60), osmWay: e.id ?? null });
+  }
+  return out;
+}
+
+/** The Overpass query for a course: outlines within `radius` metres of its centre. */
+export function overpassQuery(c: LatLon, radius = 1800): string {
+  const a = `(around:${radius},${c.lat},${c.lon})`;
+  return `[out:json][timeout:60];(way["golf"~"^(green|bunker|water_hazard|lateral_water_hazard)$"]${a};way["natural"="water"]${a};);out geom;`;
+}
+
+/** Distance in metres from p to the segment a–b (in a frame's metres). */
+function toSegment(p: [number, number], a: [number, number], b: [number, number]): number {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len2 = dx * dx + dy * dy;
+  const t = len2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / len2)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+/**
+ * The outlines that belong to one hole: its green (the outline holding the green point, or the nearest within 35 m) and
+ * the bunkers and water within 55 m of the tee-to-green line (carried 30 m past the green). Holes are matched here, at
+ * view time, so a moved tee or green point never strands an outline.
+ */
+export function holeFeatures(tee: LatLon | undefined, green: LatLon, features: Feature[]): { greenRing: Ring | null; hazards: Hazard[] } {
+  const f = frame(green);
+  const g: [number, number] = [0, 0];
+  let greenRing: Ring | null = null;
+  let best = 35;
+  for (const x of features) {
+    if (x.kind !== 'green') continue;
+    if (pointInRing(green, x.ring)) { greenRing = x.ring; break; }
+    const d = Math.hypot(...f.xy(centroid(x.ring)));
+    if (d < best) { best = d; greenRing = x.ring; }
+  }
+  const t = tee ? f.xy(tee) : g;
+  const tl = Math.hypot(t[0], t[1]) || 1;
+  const past: [number, number] = [(-t[0] / tl) * 30, (-t[1] / tl) * 30];
+  const hazards: Hazard[] = [];
+  for (const x of features) {
+    if (x.kind === 'green') continue;
+    const near = x.ring.some((p) => toSegment(f.xy(ll(p)), t, past) <= 55) || (tee ? pointInRing({ lat: (tee.lat + green.lat) / 2, lon: (tee.lon + green.lon) / 2 }, x.ring) : false);
+    if (near) hazards.push({ kind: x.kind, ring: x.ring });
+  }
+  return { greenRing, hazards };
+}
+
+/**
+ * Front and back of the green, in yards from `from`, along the line from `from` through the green's middle: where that
+ * line enters and leaves the outline. Null when standing on the green or the line misses it.
+ */
+export function greenDepth(from: LatLon, middle: LatLon, ring: Ring): { front: number; back: number } | null {
+  if (pointInRing(from, ring)) return null;
+  const f = frame(from);
+  const [mx, my] = f.xy(middle);
+  const len = Math.hypot(mx, my);
+  if (!len) return null;
+  const ux = mx / len;
+  const uy = my / len;
+  const hits: number[] = [];
+  for (let i = 0; i + 1 < ring.length; i++) {
+    const [ax, ay] = f.xy(ll(ring[i]!));
+    const [bx, by] = f.xy(ll(ring[i + 1]!));
+    const ex = bx - ax;
+    const ey = by - ay;
+    const den = ux * ey - uy * ex;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = (ax * ey - ay * ex) / den; // along the ray
+    const s = (ax * uy - ay * ux) / den; // along the edge
+    if (t > 0 && s >= 0 && s <= 1) hits.push(t);
+  }
+  if (hits.length < 2) return null;
+  return { front: Math.round(Math.min(...hits) / YD), back: Math.round(Math.max(...hits) / YD) };
+}
+
+/**
+ * Yards to reach and to carry a hazard, measured along the line from `from` toward `to` (the green): the nearest and
+ * farthest points of its outline along that line. `side` is how far off the line its nearest point is, in yards.
+ * Null when the hazard is behind you.
+ */
+export function hazardYards(from: LatLon, to: LatLon, ring: Ring): { reach: number; carry: number; side: number } | null {
+  const f = frame(from);
+  const [tx, ty] = f.xy(to);
+  const len = Math.hypot(tx, ty);
+  if (!len) return null;
+  const ux = tx / len;
+  const uy = ty / len;
+  let lo = Infinity;
+  let hi = -Infinity;
+  let side = Infinity;
+  for (const p of ring) {
+    const [x, y] = f.xy(ll(p));
+    const along = x * ux + y * uy;
+    lo = Math.min(lo, along);
+    hi = Math.max(hi, along);
+    side = Math.min(side, Math.abs(x * uy - y * ux));
+  }
+  if (hi <= 0) return null;
+  return { reach: Math.round(Math.max(0, lo) / YD), carry: Math.round(hi / YD), side: Math.round(side / YD) };
+}
+
+/** Yards from a to b, rounded. */
+export const yds = (a: LatLon, b: LatLon) => Math.round(yardsBetween(a, b));
+
+/** Ring distances every 50 yards out to `max`. */
+export const ringYards = (max: number) => Array.from({ length: Math.max(0, Math.floor(max / 50)) }, (_, i) => (i + 1) * 50);
+
+/** Web Mercator metres for a point (EPSG:3857), for the USGS imagery request. */
+export function mercator(p: LatLon): [number, number] {
+  const R = 6378137;
+  return [(R * p.lon * Math.PI) / 180, R * Math.log(Math.tan(Math.PI / 4 + (p.lat * Math.PI) / 360))];
+}
+
+/** USGS NAIP image of a lat/lon box (public domain, no key). */
+export function naipUrl(sw: LatLon, ne: LatLon, w: number, h: number): string {
+  const [x0, y0] = mercator(sw);
+  const [x1, y1] = mercator(ne);
+  return `https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?bbox=${x0.toFixed(1)},${y0.toFixed(1)},${x1.toFixed(1)},${y1.toFixed(1)}&bboxSR=3857&imageSR=3857&size=${w},${h}&format=jpg&f=image`;
+}
+
+export const USGS_CREDIT = 'Map services and data available from U.S. Geological Survey, National Geospatial Program.';

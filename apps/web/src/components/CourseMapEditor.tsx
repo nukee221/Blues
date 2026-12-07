@@ -4,9 +4,12 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type * as Leaflet from 'leaflet';
 import { fillElevations, setCourseCenter, setCoursePoint } from '@/actions/courseMap';
+import { importCourseFeatures } from '@/actions/holeMap';
 import { playsLike, yardsBetween } from '@/lib/geo';
 
-export type MapPoint = { hole: number; kind: 'tee' | 'green'; lat: number; lon: number; elevFt: number | null; confidence: string | null; note: string | null };
+export type PointKind = 'tee' | 'green' | 'front' | 'back';
+export type MapFeature = { kind: 'green' | 'bunker' | 'water'; ring: [number, number][] };
+export type MapPoint = { hole: number; kind: PointKind; lat: number; lon: number; elevFt: number | null; confidence: string | null; note: string | null };
 
 const IMAGERY = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}';
 const key = (hole: number, kind: string) => `${hole}-${kind}`;
@@ -14,11 +17,11 @@ const ft = (n: number | null) => (n === null ? '— ft' : `${n.toFixed(1)} ft`);
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n).toFixed(1)} ft`;
 
 /** Admin › Courses › Course map: tap each hole's tee and green on satellite imagery; elevation is looked up on save. */
-export default function CourseMapEditor({ courseId, center, pars, initial }: { courseId: string; center: { lat: number; lon: number } | null; pars: Record<number, number>; initial: MapPoint[] }) {
+export default function CourseMapEditor({ courseId, center, pars, initial, features = [] }: { courseId: string; center: { lat: number; lon: number } | null; pars: Record<number, number>; initial: MapPoint[]; features?: MapFeature[] }) {
   const router = useRouter();
   const [points, setPoints] = useState(() => new Map(initial.map((p) => [key(p.hole, p.kind), p])));
   const [hole, setHole] = useState(() => (Array.from({ length: 18 }, (_, i) => i + 1).find((h) => !initial.some((p) => p.hole === h && p.kind === 'green')) ?? 1));
-  const [kind, setKind] = useState<'tee' | 'green'>(() => (initial.some((p) => p.hole === hole && p.kind === 'tee') ? 'green' : 'tee'));
+  const [kind, setKind] = useState<PointKind>(() => (initial.some((p) => p.hole === hole && p.kind === 'tee') ? 'green' : 'tee'));
   const [msg, setMsg] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [pending, start] = useTransition();
@@ -38,7 +41,7 @@ export default function CourseMapEditor({ courseId, center, pars, initial }: { c
       setPoints((m) => new Map(m).set(key(hole, kind), saved));
       setMsg(`Hole ${hole} ${kind} saved · ${r.data.elevFt === null ? 'elevation not found yet' : ft(r.data.elevFt)}`);
       if (kind === 'tee') setKind('green');
-      else if (hole < 18) {
+      else if (kind === 'green' && hole < 18) {
         setHole(hole + 1);
         setKind('tee');
       }
@@ -71,6 +74,10 @@ export default function CourseMapEditor({ courseId, center, pars, initial }: { c
     const g = layer.current;
     if (!ready || !Lf || !g) return;
     g.clearLayers();
+    for (const f of features) {
+      const color = f.kind === 'green' ? '#86efac' : f.kind === 'water' ? '#38bdf8' : '#fde68a';
+      Lf.polygon(f.ring, { color, weight: 1.5, fill: f.kind === 'green', fillOpacity: 0.15, interactive: false }).addTo(g);
+    }
     for (let h = 1; h <= 18; h++) {
       const t = points.get(key(h, 'tee'));
       const gr = points.get(key(h, 'green'));
@@ -84,8 +91,14 @@ export default function CourseMapEditor({ courseId, center, pars, initial }: { c
         const icon = Lf.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 13], html: `<div style="width:26px;height:26px;border-radius:${p.kind === 'tee' ? '6px' : '50%'};background:${bg};color:${fg};font:700 13px/26px system-ui;text-align:center;border:2px solid #0b2154;${ring}">${h}</div>` });
         Lf.marker([p.lat, p.lon], { icon, interactive: false, keyboard: false }).addTo(g);
       }
+      for (const k of ['front', 'back'] as const) {
+        const p = points.get(key(h, k));
+        if (!p || !on) continue;
+        const icon = Lf.divIcon({ className: '', iconSize: [18, 18], iconAnchor: [9, 9], html: `<div style="width:18px;height:18px;border-radius:50%;background:#fff;color:#0b2154;font:700 11px/18px system-ui;text-align:center;border:2px solid #0b2154">${k === 'front' ? 'F' : 'B'}</div>` });
+        Lf.marker([p.lat, p.lon], { icon, interactive: false, keyboard: false }).addTo(g);
+      }
     }
-  }, [points, hole, ready]);
+  }, [points, hole, ready, features]);
 
   // Zoom to the chosen hole once it has a tee or green; otherwise show the whole course.
   useEffect(() => {
@@ -139,18 +152,26 @@ export default function CourseMapEditor({ courseId, center, pars, initial }: { c
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        {(['tee', 'green'] as const).map((k) => (
+      <div className="grid grid-cols-4 gap-2">
+        {(['tee', 'green', 'front', 'back'] as const).map((k) => (
           <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
             className={`min-h-[44px] rounded border-2 font-semibold ${kind === k ? (k === 'tee' ? 'border-blue-700 bg-blue-600 text-white' : 'border-yellow-600 bg-yellow-300 text-slate-900') : 'bg-white'}`}>
-            Place {k}
+            {k[0]!.toUpperCase() + k.slice(1)}
           </button>
         ))}
       </div>
-      <p className="font-semibold">Tap the map to place hole {hole}’s {kind === 'tee' ? 'tee (back of the tee box you play)' : 'green (its middle)'}.</p>
+      <p className="font-semibold">Tap the map to place hole {hole}’s {kind === 'tee' ? 'tee (back of the tee box you play)' : kind === 'green' ? 'green (its middle)' : `${kind} edge of the green (only needed where there’s no green outline)`}.</p>
       <div ref={box} aria-label="Course map" className="h-[60vh] min-h-[320px] w-full overflow-hidden rounded border bg-slate-800" />
       <p className="text-xs text-gray-600">Imagery: USGS The National Map. Elevation: USGS 3DEP. Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI.</p>
       <p role="status" className="min-h-[1.5rem] text-sm font-semibold">{pending ? 'Saving…' : msg}</p>
+      <section aria-label="Outlines" className="space-y-2 rounded border p-3">
+        <p className="text-sm">{features.length ? `${features.filter((f) => f.kind === 'green').length} greens, ${features.filter((f) => f.kind === 'bunker').length} bunkers and ${features.filter((f) => f.kind === 'water').length} water outlines` : 'No green, bunker or water outlines yet'} for the hole map (front and back of the green, reach and carry).</p>
+        <button type="button" disabled={pending} className="min-h-[44px] w-full rounded border px-3 font-semibold" onClick={() => start(async () => {
+          const r = await importCourseFeatures(courseId);
+          setMsg(r.ok ? `Found ${r.data.green} greens, ${r.data.bunker} bunkers, ${r.data.water} water` : r.error);
+          if (r.ok) router.refresh();
+        })}>{features.length ? 'Update outlines from OpenStreetMap' : 'Bring in outlines from OpenStreetMap'}</button>
+      </section>
       {missingElev && (
         <button type="button" disabled={pending} className="min-h-[44px] w-full rounded border px-3 font-semibold" onClick={() => start(async () => {
           const r = await fillElevations(courseId);

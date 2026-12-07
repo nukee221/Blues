@@ -17,7 +17,16 @@ export function playsLike(yards: number, climbFt: number): number {
   return Math.round(yards + climbFt / 3);
 }
 
-export type HoleGeo = { tee?: LatLon & { elevFt: number | null }; green?: LatLon & { elevFt: number | null } };
+export type HoleGeo = {
+  tee?: LatLon & { elevFt: number | null };
+  green?: LatLon & { elevFt: number | null };
+  /** Hole map (Batch 7 step 7): front and back placed by hand, the green outline and nearby bunkers and water. */
+  front?: LatLon;
+  back?: LatLon;
+  greenRing?: [number, number][] | null;
+  hazards?: { kind: 'bunker' | 'water'; ring: [number, number][] }[];
+  courseId?: string;
+};
 
 /**
  * GPS reading for one hole: yards from the phone to the middle of the green, and "plays like" using the height
