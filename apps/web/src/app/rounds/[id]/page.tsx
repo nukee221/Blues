@@ -4,7 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { casualRoundView, roundForMe } from '@/lib/casualRoundServer';
 import CasualCard from '@/components/CasualCard';
-import { otherWolfGroups, reactionsFor } from '@/lib/wolfGroupsServer';
+import { otherGroups, reactionsFor } from '@/lib/otherGroupsServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,8 +15,8 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   const r = await roundForMe(admin, id, player.id);
   if (!r) notFound();
   const view = await casualRoundView(admin, r, player.id);
-  // Wolf across groups (0084): the other groups and the reactions this one got.
-  const [groups, reactions] = view.wolf ? await Promise.all([otherWolfGroups(admin, r.id), reactionsFor(admin, [r.id])]) : [[], new Map()];
+  // Other groups out today playing games (0084): them, and the reactions this group got.
+  const [groups, reactions] = await Promise.all([otherGroups(admin, r.id), reactionsFor(admin, [r.id])]);
   return (
     <div className="space-y-2">
       <Link href="/rounds" className="inline-flex min-h-[44px] items-center text-silver-300">← My rounds</Link>

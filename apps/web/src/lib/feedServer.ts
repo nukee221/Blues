@@ -3,7 +3,7 @@ import type { createAdminClient } from '@/lib/supabase/admin';
 import { handicapRounds } from '@/lib/leagueHandicapServer';
 import { feedItemKey, roundHighlights, type Highlights } from '@/lib/feed';
 import { playedText, type PlayedWeather } from '@/lib/weather';
-import { reactionsFor } from '@/lib/wolfGroupsServer';
+import { reactionsFor } from '@/lib/otherGroupsServer';
 
 /** The feed (Batch 7 step 2): finished rounds of a set of players, newest first, with likes and comments. */
 type Admin = ReturnType<typeof createAdminClient>;
@@ -52,8 +52,8 @@ export async function loadFeed(admin: Admin, viewerId: string, playerIds: string
   const { data: tr } = await admin.from('trophy_shares').select('player_id, round_key, title, detail').eq('shared', true).in('player_id', [...new Set(all.map((x) => x.playerId))]).in('round_key', [...new Set(all.map((x) => x.r.key))]);
   const trophyRows = (tr ?? []) as { player_id: string; round_key: string; title: string; detail: string }[];
 
-  // Reactions other wolf groups sent the round (0084).
-  const rx = await reactionsFor(admin, everyday);
+  // Reactions other groups sent the round (0084, 0085).
+  const [rx, rxTour] = await Promise.all([reactionsFor(admin, everyday), reactionsFor(admin, tour, 'group_id')]);
 
   return all.map(({ playerId, r }, i) => {
     const key = keys[i]!;
@@ -63,7 +63,7 @@ export async function loadFeed(admin: Admin, viewerId: string, playerIds: string
       kind: r.key.startsWith('tour:') ? 'tour' : 'everyday', label: r.label, holeCount: r.holes.length,
       h: roundHighlights(r.holes, r.gross), weather: wx.get(r.key) ?? null,
       trophies: trophyRows.filter((t) => t.player_id === playerId && t.round_key === r.key).map((t) => ({ title: t.title, detail: t.detail })),
-      reactions: r.key.startsWith('everyday:') ? (rx.get(r.key.slice(9)) ?? []).slice(0, 12).map((x) => ({ from: x.from, text: x.emoji ?? `“${x.body}”` })) : [],
+      reactions: (r.key.startsWith('everyday:') ? rx.get(r.key.slice(9)) : rxTour.get(r.key.slice(5)))?.slice(0, 12).map((x) => ({ from: x.from, text: x.emoji ?? `“${x.body}”` })) ?? [],
       likes: likeRows.filter((l) => l.item === key).length,
       iLiked: likeRows.some((l) => l.item === key && l.player_id === viewerId),
       comments: commentRows.filter((c) => c.item === key).map((c) => ({ id: c.id, playerId: c.player_id, name: c.players?.name ?? 'Player', body: c.body, createdAt: c.created_at, mine: c.player_id === viewerId })),

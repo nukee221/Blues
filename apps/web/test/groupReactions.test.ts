@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupLabel, groupsLinked, lastHoleText, reactionInput } from '@/lib/wolfGroups';
+import { groupLabel, groupsLinked, lastHoleText, reactionInput } from '@/lib/groupReactions';
 import type { WolfHole } from '@/lib/games/wolf';
 
 describe('wolf across groups', () => {
@@ -28,5 +28,24 @@ describe('wolf across groups', () => {
     expect(groupsLinked({ clubs: [], onTour: true }, { clubs: [], onTour: true })).toBe(true);
     expect(groupsLinked({ clubs: ['x'], onTour: false }, { clubs: ['x', 'y'], onTour: false })).toBe(true);
     expect(groupsLinked({ clubs: ['x'], onTour: true }, { clubs: ['y'], onTour: false })).toBe(false);
+  });
+});
+
+import { gameLines, lastHoleBest } from '@/lib/groupGames';
+describe('other groups: a line per game', () => {
+  const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 }));
+  const players = [{ id: 'a', name: 'Sam' }, { id: 'b', name: 'Lee' }, { id: 'c', name: 'Pat' }];
+  const scores = { a: [3, 4, ...Array(16).fill(null)], b: [4, 4, ...Array(16).fill(null)], c: [4, 5, ...Array(16).fill(null)] };
+  it('skins and wolf', () => {
+    const lines = gameLines([
+      { kind: 'wolf', settings: { order: ['a', 'b', 'c'], blind: false, lastPlaceWolf: false, counts: 'gross', strokes: {}, picks: { '1': 'lone' } } },
+      { kind: 'skins', settings: { counts: 'gross', carry: true, strokes: {}, money: 'skin' } },
+    ], holes, players, scores);
+    expect(lines[0]).toBe('Skins: Sam 1');
+    expect(lines[1]).toBe('Wolf: Sam +4, Lee -2, Pat -2');
+  });
+  it('the last hole everyone finished, and who did best', () => {
+    expect(lastHoleBest(holes, players, scores)).toEqual({ thru: 2, text: 'Hole 2: Sam & Lee par 4' });
+    expect(lastHoleBest(holes, players, { a: [3], b: [4], c: [4] })).toEqual({ thru: 1, text: 'Hole 1: Sam birdie 3' });
   });
 });

@@ -1,38 +1,39 @@
 'use client';
-import { useEffect, useRef, useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { sendReaction } from '@/actions/wolfGroups';
-import { NEEDLES, REACTION_EMOJI, REACTION_MAX } from '@/lib/wolfGroups';
-import type { OtherGroup, Reaction } from '@/lib/wolfGroupsServer';
+import { sendReaction, sendTourReaction, tourNeighbours } from '@/actions/groupReactions';
+import { NEEDLES, REACTION_EMOJI, REACTION_MAX } from '@/lib/groupReactions';
+import type { OtherGroup, Reaction } from '@/lib/otherGroupsServer';
+import type { ActionResult } from '@/lib/actionResult';
 
 const reactionText = (r: Reaction) => r.emoji ?? `“${r.body}”`;
+type Send = (to: string, x: { emoji?: string; body?: string }) => Promise<ActionResult<null>>;
 
-/** The other groups playing wolf with yours (0084): their points and last hole, and buttons to send them a reaction. */
-export function OtherWolfGroups({ roundId, groups }: { roundId: string; groups: OtherGroup[] }) {
+/** The other groups out with yours (0084, 0085): a line per game, thru, the last hole, and reaction buttons. */
+export function OtherGroups({ groups, send, onSent }: { groups: OtherGroup[]; send: Send; onSent?: () => void }) {
   if (!groups.length) return null;
   return (
     <section aria-labelledby="other-groups" className="row-card space-y-3 p-3" data-testid="other-groups">
-      <h2 id="other-groups" className="eyebrow text-gold-400">Other groups playing wolf</h2>
+      <h2 id="other-groups" className="eyebrow text-gold-400">Other groups out today</h2>
       <ul className="space-y-3">
-        {groups.map((g) => <Group key={g.roundId} roundId={roundId} g={g} />)}
+        {groups.map((g) => <Group key={g.id} g={g} send={send} onSent={onSent} />)}
       </ul>
     </section>
   );
 }
 
-function Group({ roundId, g }: { roundId: string; g: OtherGroup }) {
-  const router = useRouter();
+function Group({ g, send, onSent }: { g: OtherGroup; send: Send; onSent?: () => void }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [writing, setWriting] = useState(false);
-  const send = (x: { emoji?: string; body?: string }, label: string) => start(async () => {
-    const r = await sendReaction(roundId, g.roundId, x);
+  const go = (x: { emoji?: string; body?: string }, label: string) => start(async () => {
+    const r = await send(g.id, x);
     if (!r.ok) return setMsg(r.error);
     setMsg(`Sent ${label}`);
     setText('');
     setWriting(false);
-    router.refresh();
+    onSent?.();
   });
   return (
     <li className="space-y-2 rounded-lg border border-white/10 p-3" aria-label={`Group: ${g.label}`}>
@@ -40,26 +41,26 @@ function Group({ roundId, g }: { roundId: string; g: OtherGroup }) {
         <p className="font-semibold text-white">{g.label}</p>
         <p className="shrink-0 text-sm text-silver-300">{g.finished ? 'Finished' : g.thru ? `Thru ${g.thru}` : 'Not started'}</p>
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Their wolf points">
-        {g.standings.map((s) => (
-          <li key={s.name}><span className="text-silver-300">{s.name}</span> <strong className="text-white">{s.points > 0 ? `+${s.points}` : s.points}</strong></li>
-        ))}
-      </ul>
+      {g.lines.length > 0 && (
+        <ul className="space-y-0.5 text-sm text-white" aria-label="Their games">
+          {g.lines.map((l) => <li key={l}>{l}</li>)}
+        </ul>
+      )}
       {g.last && <p className="text-sm text-silver-300" data-testid="their-last-hole">{g.last}</p>}
       <div role="group" aria-label={`React to ${g.label}`} className="space-y-2">
         <div className="flex gap-1">
           {REACTION_EMOJI.map((e) => (
-            <button key={e} type="button" disabled={pending} onClick={() => send({ emoji: e }, e)} aria-label={`Send ${e}`} className="press flex min-h-[44px] flex-1 items-center justify-center rounded-lg border border-white/20 text-2xl disabled:opacity-50">{e}</button>
+            <button key={e} type="button" disabled={pending} onClick={() => go({ emoji: e }, e)} aria-label={`Send ${e}`} className="press flex min-h-[44px] flex-1 items-center justify-center rounded-lg border border-white/20 text-2xl disabled:opacity-50">{e}</button>
           ))}
         </div>
         <div className="flex flex-wrap gap-1">
           {NEEDLES.map((n) => (
-            <button key={n} type="button" disabled={pending} onClick={() => send({ body: n }, `“${n}”`)} className="press min-h-[40px] rounded-full border border-white/20 px-3 text-sm text-white disabled:opacity-50">{n}</button>
+            <button key={n} type="button" disabled={pending} onClick={() => go({ body: n }, `“${n}”`)} className="press min-h-[40px] rounded-full border border-white/20 px-3 text-sm text-white disabled:opacity-50">{n}</button>
           ))}
           <button type="button" onClick={() => setWriting((w) => !w)} aria-expanded={writing} className="press min-h-[40px] rounded-full border border-gold-400/60 px-3 text-sm text-gold-400">Write…</button>
         </div>
         {writing && (
-          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send({ body: text }, `“${text.trim()}”`); }}>
+          <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); if (text.trim()) go({ body: text }, `“${text.trim()}”`); }}>
             <input aria-label={`Message to ${g.label}`} value={text} maxLength={REACTION_MAX} onChange={(e) => setText(e.target.value)} placeholder="Up to 60 characters"
               className="min-h-[44px] min-w-0 flex-1 rounded-lg border-2 border-white/20 bg-navy-950 px-2 text-base text-white placeholder:text-silver-400 focus:border-gold-400 focus:outline-none" />
             <button type="submit" disabled={pending || !text.trim()} className="btn-gold min-h-[44px] px-4 disabled:opacity-50">Send</button>
@@ -71,12 +72,12 @@ function Group({ roundId, g }: { roundId: string; g: OtherGroup }) {
   );
 }
 
-/** Reactions other groups sent this one: a pop-up for each new one, and the list. */
-export function GotReactions({ roundId, reactions }: { roundId: string; reactions: Reaction[] }) {
+/** Reactions other groups sent this one: a pop-up for each one this phone hasn't seen, and the list. */
+export function GotReactions({ storeKey, reactions }: { storeKey: string; reactions: Reaction[] }) {
   const [toast, setToast] = useState<Reaction | null>(null);
   const timer = useRef<number | null>(null);
   useEffect(() => {
-    const key = `hgt_reactions_${roundId}`;
+    const key = `hgt_reactions_${storeKey}`;
     let seen: string[] | null = null;
     try { seen = JSON.parse(window.localStorage.getItem(key) ?? 'null') as string[] | null; } catch { /* private mode */ }
     const fresh = seen ? reactions.filter((r) => !seen!.includes(r.id)) : [];
@@ -85,7 +86,7 @@ export function GotReactions({ roundId, reactions }: { roundId: string; reaction
     setToast(fresh[0]!);
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => setToast(null), 5000);
-  }, [roundId, reactions]);
+  }, [storeKey, reactions]);
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
   return (
     <>
@@ -109,5 +110,36 @@ export function GotReactions({ roundId, reactions }: { roundId: string; reaction
         </section>
       )}
     </>
+  );
+}
+
+/** Everyday round: the page loads the groups; a reaction refreshes it. */
+export function RoundOtherGroups({ roundId, groups, reactions }: { roundId: string; groups: OtherGroup[]; reactions: Reaction[] }) {
+  const router = useRouter();
+  const send = useCallback<Send>((to, x) => sendReaction(roundId, to, x), [roundId]);
+  return (
+    <>
+      <GotReactions storeKey={roundId} reactions={reactions} />
+      <OtherGroups groups={groups} send={send} onSent={() => router.refresh()} />
+    </>
+  );
+}
+
+/** Tour scorecard: loads the other groups in the round itself, now and every 30 seconds (none offline). */
+export function TourOtherGroups({ code }: { code: string }) {
+  const [data, setData] = useState<{ groups: OtherGroup[]; reactions: Reaction[] } | null>(null);
+  const load = useCallback(() => { void tourNeighbours(code).then((r) => r.ok && setData(r.data)).catch(() => {}); }, [code]);
+  useEffect(() => {
+    load();
+    const t = window.setInterval(load, 30_000);
+    return () => window.clearInterval(t);
+  }, [load]);
+  const send = useCallback<Send>((to, x) => sendTourReaction(code, to, x), [code]);
+  if (!data) return null;
+  return (
+    <div className="mt-4 space-y-3">
+      <GotReactions storeKey={`group_${code}`} reactions={data.reactions} />
+      <OtherGroups groups={data.groups} send={send} onSent={load} />
+    </div>
   );
 }

@@ -269,11 +269,13 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
 - [x] 3. App styles (commissioner 2026-12-07; 0067, Me page picker, saved per person plus a cookie for signed-out screens; the TV board stays Retro): each person picks their own; Retro sports game (now), Classic
       country club (dark green and cream, serif), Dark mode (plain black), Apple style (2026-12-07, 0083: like an iPhone app, iPhone blue #007AFF, grey
       grouped rows, white second buttons with blue text; light by day, dark when the phone is). A club-wide default only if asked.
-- [x] Wolf across groups (Stephen's friend, 2026-12-07; 0084): groups playing wolf at the same course on the same day
-      that share a club or the tour see each other under their wolf game: players, wolf points, thru, and the last
-      hole ("Hole 7: Sam lone wolf, won (+4)"). One tap sends a reaction: 🔥 👏 😂 🐺 💸, a ready-made needle, or a
-      typed message (60 characters). The group that gets it sees a pop-up, a list under its wolf game, and the
-      reactions go with the round in the feed. Guests play as before.
+- [x] Other groups out today (Stephen's friend, 2026-12-07; 0084, 0085): everyday groups playing any game at the
+      same course on the same day that share a club or the tour, and the groups in the same tour round, see each
+      other at the bottom of the scorecard: players, thru, one line per game ("Skins: Sam 3, Lee 1 · 2 carried",
+      "Wolf: Sam +4", tour: each player to par) and the last hole's best score. One tap sends a reaction: 🔥 👏 😂 🐺
+      💸, a ready-made needle, or a typed message (60 characters). The group that gets it sees a pop-up, a list,
+      and the reactions go with the round in the feed. Tour groups react as their group (the scorecard has no
+      account). Groups just keeping score, with no game, don't show.
 - [ ] Next from the same talk: a handicap percent for games (the organizer picks 0–100%, or off the low man), then
       club weekly money games (same game each week on its day, members sign up, pots across all groups, a season
       money list).

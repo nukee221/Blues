@@ -5,6 +5,7 @@ import { normalizeCode } from '@/lib/codes';
 import { SC } from '@/lib/scorecardCodes';
 import RegisterServiceWorker from '../RegisterServiceWorker';
 import Scorecard from './Scorecard';
+import { TourOtherGroups } from '@/components/OtherGroups';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,6 +48,7 @@ export default async function ScorecardPage({ params }: { params: Promise<{ code
     <div data-hgt-card="1">
       <RegisterServiceWorker />
       <Scorecard code={code} initial={result.data} />
+      <TourOtherGroups code={code} />
     </div>
   );
 }
