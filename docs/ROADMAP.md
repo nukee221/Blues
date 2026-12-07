@@ -320,6 +320,13 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
 - [ ] Course library (Stephen, 2026-12-07, separate effort, with step 8 and Builder): add courses state by state, each
   state split into 4 to 8 parts, a batch each week; check each course still exists and catch new ones. Order:
   Alabama, Panama (the country), Georgia, Missouri, South Carolina, then the rest of the Southeast, then the Midwest.
+  Built 2026-12-07 (0081_course_library.sql): Admin › Courses › Course library. Stephen's answers: names from both
+  OpenStreetMap and a hand-made list (src/data/courseLibrary), checked against each other; Alabama in 7 parts by region
+  (Huntsville area, North, Birmingham, East, West, Montgomery and Wiregrass, Gulf Coast), one a week from Dec 7; all
+  courses (public, private, military, resort); added straight into the app; a closed course is hidden from Start a round,
+  past rounds kept; runs on its own each week (the 15-minute scheduler, 20 lookups a day, about 10 courses a day, on the
+  free plan; Builder can upgrade the plan if a part takes longer than a week). Next states need their hand-made list in
+  src/data/courseLibrary before their first week (Panama: GolfCourseAPI may not cover it; check first).
 - [x] 8. Course finder (nearest, 18/front/back, recommended tee, history at the course). Done (0079_course_finder.sql):
   on Start a round. Starred courses first, then nearest (📍 once; remembered), filter by name, "Search all US courses"
   (GolfCourseAPI) and Add for everyone (tees with rating, slope, par, stroke index, yards, location; a same-name course

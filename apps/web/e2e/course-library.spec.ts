@@ -1,0 +1,70 @@
+import { expect, test } from '@playwright/test';
+import { adminClient } from './support/env';
+import { phoneAs } from './support/auth';
+import { chooseCourse } from './support/course';
+
+const admin = adminClient();
+const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
+const shots = process.env.SHOT_DIR;
+
+test('course library: both lists checked, added straight into the app, closed courses hidden but kept', async ({ browser }) => {
+  // A course added by hand that neither list has (made up): the commissioner is asked whether it is still open.
+  const { data: old } = await admin.from('courses').insert({ name: 'Old Mill Golf Course', lat: 34.75, lon: -86.6 }).select('id').single();
+  const { data: oldTee } = await admin.from('tees').insert({ course_id: old!.id, name: 'White', rating: 70, slope: 120, par: 72 }).select('id').single();
+  await admin.from('holes').insert(Array.from({ length: 18 }, (_, i) => ({ tee_id: oldTee!.id, number: i + 1, par: 4, stroke_index: i + 1 })));
+
+  const p = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
+  await p.goto('/admin/courses');
+  await p.getByRole('link', { name: 'Course library (state by state)' }).click();
+  await expect(p.getByRole('heading', { name: 'Course library' })).toBeVisible();
+  await expect(p.getByTestId('library-part')).toHaveCount(7);
+
+  // First run: this week's part goes in the queue (both lists), then the courses on both lists are looked up first.
+  await p.getByRole('button', { name: 'Run now' }).click();
+  await expect(p.getByRole('status')).toContainText(/new names in the queue · checked 4, added 0/);
+  const rows = p.getByTestId('library-row');
+  const row = (n: string) => rows.filter({ hasText: n });
+  await expect(row('Cherokee Ridge Country Club')).toContainText('Already here');
+  await expect(row('Cherokee Ridge Country Club')).toContainText('Union Grove · Both lists · public');
+  await expect(row('Goose Pond Colony – Lake')).toContainText('Already here'); // the hand-added Goose Pond, now linked
+  await expect(row('Hampton Cove – Highlands')).toContainText('Not in the course database');
+  await expect(row('Hidden Creek Golf Course')).toContainText('Map only');
+  await expect(row('Hidden Creek Golf Course')).toContainText('Waiting');
+  const { data: goose } = await admin.from('courses').select('gcapi_id, state').eq('name', 'Goose Pond – Lake Course').single();
+  expect(goose).toEqual({ gcapi_id: 'vrv2g9ze', state: 'AL' });
+
+  // Finish the part (no more lookups needed here) except the map-only course, then run again: it's added.
+  await admin.from('course_library').update({ status: 'no_match' }).eq('status', 'queued').neq('name', 'Hidden Creek Golf Course');
+  await p.getByRole('button', { name: 'Run now' }).click();
+  await expect(p.getByRole('status')).toContainText('checked 1, added 1');
+  await expect(row('Hidden Creek Golf Course')).toContainText('Added');
+  const { data: hc } = await admin.from('courses').select('id, gcapi_id, added_by, tees(id)').eq('name', 'Hidden Creek Golf Course').single();
+  expect(hc!.gcapi_id).toBe('hc000001');
+  expect(hc!.added_by).toBeNull();
+  expect(hc!.tees.length).toBeGreaterThan(0);
+  const { data: calls } = await admin.from('course_library').select('calls');
+  expect(((calls ?? []) as { calls: number }[]).reduce((a, r) => a + r.calls, 0)).toBeLessThanOrEqual(20);
+
+  // Still open? Neither list found Old Mill: mark it closed. It leaves Start a round; its rounds would stay.
+  const still = p.getByRole('region', { name: 'Still open?' });
+  await expect(still).toContainText('Old Mill Golf Course');
+  if (shots) await p.screenshot({ path: `${shots}/course-library.png`, fullPage: true });
+  await still.getByRole('button', { name: 'Mark closed: Old Mill Golf Course' }).click();
+  await expect(p.getByRole('region', { name: 'Closed courses' })).toContainText('Old Mill Golf Course');
+
+  const q = await (await phoneAs(browser, baseURL, 'player11@example.test')).newPage();
+  await q.goto('/rounds/new');
+  await q.getByLabel('Find a course').fill('Old Mill');
+  await expect(q.getByRole('list', { name: 'Courses' })).not.toContainText('Old Mill');
+  await chooseCourse(q, 'Hidden Creek Golf Course');
+  if (shots) await q.screenshot({ path: `${shots}/course-library-finder.png` });
+
+  // Reopen puts it back.
+  await p.getByRole('region', { name: 'Closed courses' }).getByRole('button', { name: 'Reopen: Old Mill Golf Course' }).click();
+  await expect(p.getByRole('region', { name: 'Closed courses' })).toHaveCount(0);
+
+  // Leave nothing behind for tests that count courses.
+  await admin.from('course_library').delete().neq('state', '');
+  await admin.from('courses').delete().in('id', [old!.id, hc!.id]);
+  await admin.from('courses').update({ gcapi_id: null, city: null, state: null, address: null }).in('name', ['Goose Pond – Lake Course', 'Cherokee Ridge Country Club']);
+});

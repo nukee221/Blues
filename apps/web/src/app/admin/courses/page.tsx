@@ -18,6 +18,9 @@ export default async function CoursesPage() {
       <Link href="/admin/courses/new" className="flex min-h-[44px] items-center justify-center rounded bg-green-700 px-4 font-semibold text-white">
         Add course
       </Link>
+      <Link href="/admin/courses/library" className="flex min-h-[44px] items-center justify-center rounded border px-4 font-semibold">
+        Course library (state by state)
+      </Link>
       <LocateCoursesButton />
       <ul className="space-y-2">
         {(courses ?? []).map((c) => (

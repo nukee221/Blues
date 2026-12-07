@@ -1,0 +1,13 @@
+{
+  "elements": [
+    { "type": "way", "id": 101, "center": { "lat": 34.5886, "lon": -86.0817 }, "tags": { "leisure": "golf_course", "name": "Goose Pond Colony Golf Course" } },
+    { "type": "way", "id": 102, "center": { "lat": 34.5902, "lon": -86.0790 }, "tags": { "leisure": "golf_course", "name": "Goose Pond Colony Golf Course" } },
+    { "type": "way", "id": 103, "center": { "lat": 34.4220, "lon": -86.5656 }, "tags": { "leisure": "golf_course", "name": "Cherokee Ridge Country Club", "access": "private" } },
+    { "type": "relation", "id": 104, "center": { "lat": 34.6312, "lon": -86.4560 }, "tags": { "leisure": "golf_course", "name": "Hampton Cove Golf Course" } },
+    { "type": "way", "id": 105, "center": { "lat": 34.7000, "lon": -86.6500 }, "tags": { "leisure": "golf_course", "name": "Hidden Creek Golf Course" } },
+    { "type": "way", "id": 106, "center": { "lat": 34.7100, "lon": -86.7500 }, "tags": { "leisure": "golf_course", "name": "Madison Driving Range" } },
+    { "type": "way", "id": 107, "center": { "lat": 34.7200, "lon": -86.6000 }, "tags": { "leisure": "golf_course" } },
+    { "type": "way", "id": 108, "center": { "lat": 34.6800, "lon": -86.6600 }, "tags": { "leisure": "golf_course", "name": "Links at Redstone", "military": "base" } },
+    { "type": "way", "id": 109, "center": { "lat": 34.8000, "lon": -87.6800 }, "tags": { "leisure": "golf_course", "name": "McFarland Park Golf Course", "access": "yes" } }
+  ]
+}

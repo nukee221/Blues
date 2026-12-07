@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ActionError } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
-import { getCourse, searchCourses } from '@/lib/golfCourseApi';
+import { getCourse, searchCourses, type LookupCourse } from '@/lib/golfCourseApi';
 import { bestMatch, courseHistory, sameTee, type CourseHistory, type FinderTee } from '@/lib/courseFinder';
 import { trophyRounds } from '@/lib/trophiesServer';
 
@@ -27,7 +27,9 @@ type CourseRow = { id: string; name: string; lat: number | null; lon: number | n
 export async function finderCourses(admin: Admin, playerId: string): Promise<FinderCourseRow[]> {
   const sel79 = 'id, name, lat, lon, city, state, tees(id, name, par, rating, slope, yards, holes(number, par, yards))';
   const selOld = 'id, name, lat, lon, tees(id, name, par, rating, slope, holes(number, par))';
-  let res = await admin.from('courses').select(sel79 as string).order('name');
+  // Closed courses are hidden (0081); before it, every course.
+  let res = await admin.from('courses').select(sel79 as string).is('closed_at', null).order('name');
+  if (res.error) res = await admin.from('courses').select(sel79 as string).order('name');
   if (res.error) res = await admin.from('courses').select(selOld as string).order('name');
   const [favs, rounds] = await Promise.all([
     admin.from('course_favorites').select('course_id').eq('player_id', playerId),
@@ -94,4 +96,39 @@ export async function locateCourses(admin: Admin, limit: number): Promise<{ chec
     }
   }
   return { checked, matched };
+}
+
+/** The app's name for a GolfCourseAPI course: the club, or "Club – Course" when a club has several. */
+export const nameOf = (club: string, course: string) => (!course || course === club ? club : club && !course.toLowerCase().includes(club.toLowerCase()) ? `${club} – ${course}` : course);
+
+export type SaveResult = { kind: 'added'; id: string; tees: number } | { kind: 'linked'; id: string } | { kind: 'incomplete' };
+
+/**
+ * Put a GolfCourseAPI course in the app for everyone: its tees with rating, slope, par, stroke index and yards, and its
+ * location. Already here (same GolfCourseAPI id, or the same name added by hand): link it instead of adding it twice.
+ * Tees with incomplete scorecards are left out; with none left, nothing is added.
+ */
+export async function saveLookupCourse(admin: Admin, c: LookupCourse, addedBy: string | null): Promise<SaveResult> {
+  const name = nameOf(c.clubName, c.courseName);
+  const { data: have } = await admin.from('courses').select('id').eq('gcapi_id', c.id).maybeSingle();
+  if (have) return { kind: 'linked', id: have.id as string };
+  const { data: same } = await admin.from('courses').select('id').is('gcapi_id', null).ilike('name', name).limit(1).maybeSingle();
+  if (same) {
+    await admin.from('courses').update({ gcapi_id: c.id, city: c.city || null, state: c.state || null, address: c.address || null }).eq('id', same.id);
+    return { kind: 'linked', id: same.id as string };
+  }
+  const tees = c.tees.filter((t) => !t.issues.length);
+  if (!tees.length) return { kind: 'incomplete' };
+  const { data: row, error } = await admin.from('courses').insert({
+    name, gcapi_id: c.id, city: c.city || null, state: c.state || null, address: c.address || null,
+    lat: c.lat, lon: c.lon, location_checked_at: new Date().toISOString(), added_by: addedBy,
+  }).select('id').single();
+  if (error) throw new Error(error.message);
+  for (const t of tees) {
+    const { data: tr, error: te } = await admin.from('tees').insert({ course_id: row.id, name: t.name, rating: t.rating, slope: t.slope, par: t.par, yards: t.yards && t.yards >= 500 ? t.yards : null }).select('id').single();
+    if (te) throw new Error(te.message);
+    const { error: he } = await admin.from('holes').insert(t.holes.map((h) => ({ tee_id: tr.id, number: h.number, par: h.par, stroke_index: h.strokeIndex, yards: h.yards && h.yards >= 30 && h.yards <= 800 ? h.yards : null })));
+    if (he) throw new Error(he.message);
+  }
+  return { kind: 'added', id: row.id as string, tees: tees.length };
 }

@@ -7,7 +7,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { getCourse, searchCourses } from '@/lib/golfCourseApi';
 import { courseHistory } from '@/lib/courseFinder';
-import { locateCourses } from '@/lib/courseFinderServer';
+import { locateCourses, nameOf, saveLookupCourse } from '@/lib/courseFinderServer';
 import { trophyRounds } from '@/lib/trophiesServer';
 import { formatShortDate } from '@/lib/time';
 
@@ -66,8 +66,6 @@ export async function courseExtras(courseId: string): Promise<ActionResult<Cours
 
 export type FoundCourse = { gcapiId: string; name: string; place: string; inApp: string | null };
 
-const nameOf = (club: string, course: string) => (!course || course === club ? club : club && !course.toLowerCase().includes(club.toLowerCase()) ? `${club} – ${course}` : course);
-
 /** Search every course in the US (GolfCourseAPI) by name: a few searches a day each. */
 export async function searchAllCourses(query: string): Promise<ActionResult<FoundCourse[]>> {
   const { player } = await requireUser();
@@ -102,28 +100,12 @@ export async function addCourseFromLookup(gcapiId: string): Promise<ActionResult
     if (have) return { id: have.id as string, tees: 0 };
     if ((await usedToday('course_add', player.id)) >= ADDS_A_DAY) throw new ActionError(ACT.lookupRateLimited, 'You’ve added 3 courses today. Try again tomorrow.');
     const c = await getCourse(gid);
-    // Already here under the same name (added by hand): link it instead of adding it twice.
-    const { data: same } = await admin.from('courses').select('id').is('gcapi_id', null).ilike('name', nameOf(c.clubName, c.courseName)).limit(1).maybeSingle();
-    if (same) {
-      await admin.from('courses').update({ gcapi_id: c.id, city: c.city || null, state: c.state || null, address: c.address || null }).eq('id', same.id);
-      return { id: same.id as string, tees: 0 };
-    }
-    const tees = c.tees.filter((t) => !t.issues.length);
-    if (!tees.length) throw new ActionError(ACT.invalid, 'That course’s scorecard isn’t complete in the course database. Ask a commissioner to add it.');
-    const { data: row, error } = await admin.from('courses').insert({
-      name: nameOf(c.clubName, c.courseName), gcapi_id: c.id, city: c.city || null, state: c.state || null, address: c.address || null,
-      lat: c.lat, lon: c.lon, location_checked_at: new Date().toISOString(), added_by: player.id,
-    }).select('id').single();
-    if (error) throw new Error(error.message);
-    for (const t of tees) {
-      const { data: tr, error: te } = await admin.from('tees').insert({ course_id: row.id, name: t.name, rating: t.rating, slope: t.slope, par: t.par, yards: t.yards && t.yards >= 500 ? t.yards : null }).select('id').single();
-      if (te) throw new Error(te.message);
-      const { error: he } = await admin.from('holes').insert(t.holes.map((h) => ({ tee_id: tr.id, number: h.number, par: h.par, stroke_index: h.strokeIndex, yards: h.yards && h.yards >= 30 && h.yards <= 800 ? h.yards : null })));
-      if (he) throw new Error(he.message);
-    }
-    await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_add', entity_id: row.id, before: null, after: { gcapi_id: c.id, name: nameOf(c.clubName, c.courseName), tees: tees.length } });
+    const r = await saveLookupCourse(admin, c, player.id);
+    if (r.kind === 'incomplete') throw new ActionError(ACT.invalid, 'That course’s scorecard isn’t complete in the course database. Ask a commissioner to add it.');
+    if (r.kind === 'linked') return { id: r.id, tees: 0 };
+    await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_add', entity_id: r.id, before: null, after: { gcapi_id: c.id, name: nameOf(c.clubName, c.courseName), tees: r.tees } });
     revalidatePath('/rounds/new');
-    return { id: row.id as string, tees: tees.length };
+    return { id: r.id, tees: r.tees };
   });
 }
 

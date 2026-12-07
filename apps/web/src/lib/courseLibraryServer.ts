@@ -1,0 +1,161 @@
+import 'server-only';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { ActionError } from '@/lib/actionResult';
+import { ACT } from '@/lib/actionCodes';
+import { getCourse, searchCourses } from '@/lib/golfCourseApi';
+import { bestMatch, milesBetween } from '@/lib/courseFinder';
+import { saveLookupCourse } from '@/lib/courseFinderServer';
+import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, sameCourse, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
+import { LIBRARY } from '@/data/courseLibrary';
+
+type Admin = SupabaseClient;
+const OVERPASS = 'https://overpass-api.de/api/interpreter';
+
+/** Every golf course OpenStreetMap has in a state. OSM_FAKE=1 (e2e): a saved answer in test/fixtures. */
+export async function fetchOsm(area: string): Promise<OsmCourse[]> {
+  if (process.env.OSM_FAKE === '1') return parseOsm(JSON.parse(readFileSync(join(process.cwd(), 'test', 'fixtures', 'osm-golf.json'), 'utf8')));
+  const res = await fetch(OVERPASS, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'GolfFormatClub course library' },
+    body: `data=${encodeURIComponent(osmQuery(area))}`,
+    signal: AbortSignal.timeout(100_000),
+  });
+  if (!res.ok) throw new Error(`OpenStreetMap answered ${res.status}`);
+  return parseOsm(await res.json());
+}
+
+/**
+ * Start the parts whose week has come: their courses from both lists go in the queue. When OpenStreetMap can't be
+ * reached, a part waits two days for it, then starts from the hand-made list alone.
+ */
+async function seedDueParts(admin: Admin, libs: StateLibrary[], today: string): Promise<number> {
+  const { data: rows, error } = await admin.from('course_library').select('state, part');
+  if (error) return 0;
+  const seeded = new Set(((rows ?? []) as { state: string; part: number }[]).map((r) => `${r.state}:${r.part}`));
+  let added = 0;
+  for (const lib of libs) {
+    const todo = dueParts([lib], today).filter((p) => !seeded.has(`${p.state}:${p.part}`));
+    if (!todo.length) continue;
+    let osm: OsmCourse[] | null = null;
+    try { osm = await fetchOsm(lib.osmArea); } catch (e) { console.warn('[course library] OpenStreetMap failed', e instanceof Error ? e.message : e); }
+    for (const p of todo) {
+      const waited = Date.parse(`${today}T12:00:00Z`) - Date.parse(`${partStartsOn(lib, p.part)}T12:00:00Z`) >= 2 * 864e5;
+      if (!osm && !waited) continue;
+      const entries = partEntries(p, lib.parts, osm ?? []);
+      const { error: ie } = await admin.from('course_library').upsert(entries.map((e) => ({
+        state: e.state, part: e.part, name: e.name, city: e.city, lat: e.lat, lon: e.lon, source: e.source, access: e.access,
+        list_closed: e.listClosed, note: osm ? null : 'OpenStreetMap could not be reached; hand-made list only',
+      })), { onConflict: 'state,part,name', ignoreDuplicates: true });
+      if (ie) throw new Error(ie.message);
+      added += entries.length;
+    }
+  }
+  return added;
+}
+
+/** GolfCourseAPI calls the library made in the last 24 hours. */
+async function callsToday(admin: Admin): Promise<number> {
+  const { data } = await admin.from('course_library').select('calls').gte('checked_at', new Date(Date.now() - 864e5).toISOString()).gt('calls', 0);
+  return ((data ?? []) as { calls: number }[]).reduce((a, r) => a + r.calls, 0);
+}
+
+type Row = { id: string; state: string; part: number; name: string; city: string | null; lat: number | null; lon: number | null; source: string; list_closed: boolean };
+
+/** One queued course: closed, not found, already here, added, or its scorecard isn't complete. */
+async function checkOne(admin: Admin, r: Row): Promise<{ status: string; calls: number; course_id?: string | null; gcapi_id?: string | null; note?: string | null }> {
+  if (r.list_closed) {
+    // Closed per the news: never added. One already in the app is hidden only when the map doesn't show it either.
+    const { data: here } = await admin.from('courses').select('id, name, closed_at').ilike('name', r.name).limit(1).maybeSingle();
+    if (here && r.source === 'list' && !here.closed_at) await admin.from('courses').update({ closed_at: new Date().toISOString() }).eq('id', here.id);
+    return { status: 'closed', calls: 0, course_id: here?.id ?? null, note: here && r.source !== 'list' ? 'Reported closed, but still on the map: left open' : null };
+  }
+  const stateName = LIBRARY.find((l) => l.state === r.state)?.name.toLowerCase();
+  // Search by the club (before " – "): the course database lists each of a club's courses under it.
+  const query = r.name.split(/\s[–—-]\s/)[0]!.trim();
+  const found = (await searchCourses(query)).filter((f) => f.state.toUpperCase() === r.state || f.state.toLowerCase() === stateName);
+  const near = r.lat != null && r.lon != null ? { lat: Number(r.lat), lon: Number(r.lon) } : null;
+  const hit = bestMatch(r.name, found, near) ?? (found.length === 1 && sameCourse(r.name, `${found[0]!.clubName} ${found[0]!.courseName}`) ? found[0]! : null);
+  if (!hit) return { status: 'no_match', calls: 1 };
+  const { data: have } = await admin.from('courses').select('id').eq('gcapi_id', hit.id).maybeSingle();
+  if (have) return { status: 'linked', calls: 1, course_id: have.id as string, gcapi_id: hit.id };
+  // Here already under another name (added by hand, before lookups): link it rather than add it twice.
+  const { data: mine } = await admin.from('courses').select('id, name, lat, lon').is('gcapi_id', null);
+  const hand = ((mine ?? []) as { id: string; name: string; lat: number | null; lon: number | null }[]).find((c) => sameCourse(c.name, `${hit.clubName} ${hit.courseName}`)
+    && (c.lat == null || hit.lat == null || milesBetween({ lat: Number(c.lat), lon: Number(c.lon) }, { lat: hit.lat, lon: hit.lon! }) < 3));
+  if (hand) {
+    await admin.from('courses').update({ gcapi_id: hit.id, city: hit.city || null, state: hit.state || null, address: hit.address || null }).eq('id', hand.id);
+    return { status: 'linked', calls: 1, course_id: hand.id, gcapi_id: hit.id };
+  }
+  const saved = await saveLookupCourse(admin, await getCourse(hit.id), null);
+  if (saved.kind === 'incomplete') return { status: 'incomplete', calls: 2, gcapi_id: hit.id, note: 'No tee with a full 18-hole scorecard (rating, slope, par and stroke index)' };
+  return { status: saved.kind, calls: 2, course_id: saved.id, gcapi_id: hit.id };
+}
+
+export type LibraryRun = { seeded: number; checked: number; added: number; stopped: string | null };
+
+/**
+ * The library's turn (each scheduler run, and the commissioner's "Run now"): start the parts whose week has come,
+ * then look up a few queued courses, keeping to the library's daily share of the GolfCourseAPI free plan.
+ * Before 0081: does nothing.
+ */
+export async function runCourseLibrary(admin: Admin, today: string, maxCourses = LIBRARY_COURSES_A_RUN, libs: StateLibrary[] = LIBRARY): Promise<LibraryRun> {
+  const out: LibraryRun = { seeded: 0, checked: 0, added: 0, stopped: null };
+  const probe = await admin.from('course_library').select('id', { head: true, count: 'exact' });
+  if (probe.error) return { ...out, stopped: 'The course library needs migration 0081 first' };
+  out.seeded = await seedDueParts(admin, libs, today);
+  const left = Math.floor((LIBRARY_CALLS_A_DAY - (await callsToday(admin))) / 2);
+  if (left <= 0) return { ...out, stopped: 'Today’s share of course lookups is used up; more tomorrow' };
+  const { data } = await admin.from('course_library').select('id, state, part, name, city, lat, lon, source, list_closed')
+    .eq('status', 'queued').order('state').order('part').order('source').order('name').limit(Math.min(maxCourses, left));
+  for (const r of (data ?? []) as Row[]) {
+    try {
+      const res = await checkOne(admin, r);
+      await admin.from('course_library').update({ ...res, checked_at: new Date().toISOString() }).eq('id', r.id);
+      out.checked++;
+      if (res.status === 'added') out.added++;
+    } catch (e) {
+      if (e instanceof ActionError && (e.code === ACT.lookupNotConfigured || e.code === ACT.lookupRateLimited)) {
+        out.stopped = e.message;
+        break;
+      }
+      await admin.from('course_library').update({ status: 'error', calls: 1, checked_at: new Date().toISOString(), note: e instanceof Error ? e.message.slice(0, 200) : 'Lookup failed' }).eq('id', r.id);
+      out.checked++;
+    }
+  }
+  return out;
+}
+
+export type LibraryPartView = { state: string; stateName: string; part: number; name: string; startsOn: string; started: boolean; counts: Record<string, number>; total: number };
+export type LibraryRowView = { id: string; name: string; city: string | null; source: string; access: string; status: string; note: string | null; course_id: string | null };
+export type UnconfirmedCourse = { id: string; name: string; city: string | null };
+
+/** The admin page: each part with its counts, and the rows of one part. */
+export async function libraryOverview(admin: Admin): Promise<{ ready: boolean; parts: LibraryPartView[]; rows: (LibraryRowView & { state: string; part: number })[]; closed: { id: string; name: string }[]; unconfirmed: UnconfirmedCourse[] }> {
+  const res = await admin.from('course_library').select('id, state, part, name, city, source, access, status, note, course_id').order('name');
+  if (res.error) return { ready: false, parts: [], rows: [], closed: [], unconfirmed: [] };
+  const rows = (res.data ?? []) as (LibraryRowView & { state: string; part: number })[];
+  const parts = LIBRARY.flatMap((lib) => lib.parts.map((p): LibraryPartView => {
+    const mine = rows.filter((r) => r.state === p.state && r.part === p.part);
+    const counts: Record<string, number> = {};
+    for (const r of mine) counts[r.status] = (counts[r.status] ?? 0) + 1;
+    return { state: lib.state, stateName: lib.name, part: p.part, name: p.name, startsOn: partStartsOn(lib, p.part), started: mine.length > 0, counts, total: mine.length };
+  }));
+  const { data: all } = await admin.from('courses').select('id, name, city, state, lat, lon, closed_at').order('name');
+  const courses = (all ?? []) as { id: string; name: string; city: string | null; state: string | null; lat: number | null; lon: number | null; closed_at: string | null }[];
+  // Still there? A course in a finished part that neither list found: the commissioner decides.
+  const found = new Set(rows.map((r) => r.course_id).filter(Boolean));
+  const unconfirmed: UnconfirmedCourse[] = [];
+  for (const c of courses) {
+    if (c.closed_at || found.has(c.id) || c.lat == null || c.lon == null) continue;
+    const at = { lat: Number(c.lat), lon: Number(c.lon) };
+    for (const lib of LIBRARY) {
+      const p = partFor(lib.parts, at);
+      const inState = c.state ? c.state.toUpperCase() === lib.state : Math.min(...p.centers.map((x) => milesBetween(x, at))) < 40;
+      const view = parts.find((v) => v.state === lib.state && v.part === p.part)!;
+      if (inState && view.started && !view.counts.queued) unconfirmed.push({ id: c.id, name: c.name, city: c.city });
+    }
+  }
+  return { ready: true, parts, rows, closed: courses.filter((c) => c.closed_at).map((c) => ({ id: c.id, name: c.name })), unconfirmed };
+}

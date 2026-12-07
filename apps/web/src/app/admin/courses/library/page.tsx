@@ -1,0 +1,74 @@
+import Link from 'next/link';
+import { requireCommissioner } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { libraryOverview } from '@/lib/courseLibraryServer';
+import { LIBRARY_CALLS_A_DAY, STATUS_TEXT, type LibraryStatus } from '@/lib/courseLibrary';
+import { formatShortDate } from '@/lib/time';
+import { CloseCourseButton, RunLibraryButton } from '@/components/CourseLibraryControls';
+
+export const dynamic = 'force-dynamic';
+
+const ORDER: LibraryStatus[] = ['added', 'linked', 'queued', 'no_match', 'incomplete', 'closed', 'error'];
+const SOURCE: Record<string, string> = { both: 'Both lists', osm: 'Map only', list: 'Our list only' };
+
+/** Admin › Courses › Course library: every course, state by state, one part a week (Stephen, 2026-12-07). */
+export default async function CourseLibraryPage({ searchParams }: { searchParams: Promise<{ part?: string }> }) {
+  await requireCommissioner();
+  const sp = await searchParams;
+  const lib = await libraryOverview(createAdminClient());
+  const busy = lib.parts.find((p) => p.counts.queued) ?? [...lib.parts].reverse().find((p) => p.started);
+  const open = sp.part ?? (busy ? `${busy.state}:${busy.part}` : null);
+  return (
+    <div className="space-y-4">
+      <Link href="/admin/courses" className="inline-flex min-h-[44px] items-center">← Courses</Link>
+      <h1 className="text-2xl font-bold">Course library</h1>
+      <p className="text-sm text-gray-600">
+        One part of a state each week. Each course name comes from OpenStreetMap and our own list, checked against each other, then
+        is looked up in the course database and added straight into the app with its tees. Up to {LIBRARY_CALLS_A_DAY} lookups a
+        day (the rest of the free plan is for players), about 10 courses a day, run by the scheduler every 15 minutes.
+      </p>
+      {!lib.ready ? <p className="rounded bg-yellow-100 p-3">Waiting for migration 0081.</p> : <RunLibraryButton />}
+      <ul className="space-y-2" aria-label="Parts">
+        {lib.parts.map((p) => {
+          const key = `${p.state}:${p.part}`;
+          const done = p.total - (p.counts.queued ?? 0);
+          return (
+            <li key={key} className="rounded border p-3" data-testid="library-part">
+              <Link href={`?part=${key}`} className="block min-h-[44px]">
+                <div className="flex justify-between gap-2 font-semibold"><span>{p.stateName} {p.part}: {p.name}</span><span className="text-sm">{p.started ? `${done} of ${p.total} checked` : `starts ${formatShortDate(p.startsOn)}`}</span></div>
+                {p.started && <div className="text-sm text-gray-600">{ORDER.filter((s) => p.counts[s]).map((s) => `${STATUS_TEXT[s]} ${p.counts[s]}`).join(' · ')}</div>}
+              </Link>
+              {key === open && p.started && (
+                <ul className="mt-2 divide-y border-t text-sm" aria-label={`${p.stateName} ${p.part} courses`}>
+                  {lib.rows.filter((r) => r.state === p.state && r.part === p.part).map((r) => (
+                    <li key={r.id} className="py-2" data-testid="library-row">
+                      <div className="flex justify-between gap-2"><span className="font-semibold">{r.name}</span><span>{STATUS_TEXT[r.status as LibraryStatus]}</span></div>
+                      <div className="text-gray-600">{[r.city, SOURCE[r.source], r.access !== 'unknown' ? r.access : null, r.note].filter(Boolean).join(' · ')}</div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {lib.unconfirmed.length > 0 && (
+        <section aria-label="Still open?" className="space-y-2">
+          <h2 className="text-lg font-bold">Still open?</h2>
+          <p className="text-sm text-gray-600">In the app, but neither list found them. Closed courses are hidden from Start a round; past rounds are kept.</p>
+          {lib.unconfirmed.map((c) => (
+            <div key={c.id} className="flex items-center justify-between gap-2 rounded border p-3"><span>{c.name}{c.city ? ` · ${c.city}` : ''}</span><CloseCourseButton id={c.id} name={c.name} closed={false} /></div>
+          ))}
+        </section>
+      )}
+      {lib.closed.length > 0 && (
+        <section aria-label="Closed courses" className="space-y-2">
+          <h2 className="text-lg font-bold">Closed</h2>
+          {lib.closed.map((c) => (
+            <div key={c.id} className="flex items-center justify-between gap-2 rounded border p-3"><span>{c.name}</span><CloseCourseButton id={c.id} name={c.name} closed /></div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}
