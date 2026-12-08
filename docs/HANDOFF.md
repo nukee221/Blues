@@ -206,6 +206,7 @@ Builder checked the 11 courses not yet linked to GolfCore (read-only, nothing sa
   Warrior** (link + yard fills, no Red tees). **Skipped:** Highlands (duplicate-name bug), Huntsville CC and The
   Ledges (roman-numeral matching), Patriot (no GolfCore entry). Already linked earlier: Cherokee Ridge, Colonial,
   Goose Pond – Lake. A pre-save snapshot is in `/workspace/snapshots/pre_golfcore_bulk.json` on Builder's box.
+- **Warrior corrected from the official card (10:11 PM CT).** GolfCore's Warrior data was partly wrong: it added a stray "Blue" 73.1/131, gave two tees the same name "Blue", had wrong hole-4/hole-5 yards and slope 103 on Gold/Green, and gave the ladies' tees the men's stroke index. Builder corrected the tees added tonight to match Stephen's official Warrior scorecard (audit rows, actor Stephen). The stray Blue was deleted, and the missing Blue (W), Gold/Green (W) and Green (W) were added. The old Red tee (1 round) was not touched. Scores unchanged.
 
 ## For Claude: GolfCore course import + duplicate merge (Stephen said "Do it", 2026-12-07)
 
