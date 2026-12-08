@@ -181,6 +181,32 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   → **"Goose Pond – Plantation"**; "Goose Pond Colony – Lake" → **"Goose Pond – Lake"** (en dash). Both are now in
   the "Goose Pond – X" format.
 
+## For Claude: GolfCore review screen follow-ups from the read-only check (2026-12-07)
+
+Builder checked the 11 courses not yet linked to GolfCore (read-only, nothing saved). Findings for you:
+
+- **(a) Spaced roman numerals.** GolfCore names roman-numeral tees with spaces: "I I", "I I I", "I V", "V I",
+  "I / I I", "I V / V". Ours are "II", "III", "IV", "VI", "I/II", "IV/V". The review screen matches names exactly
+  (`matchTee` / the add-tee clash check in `lib/golfCoreParse.ts` and `actions/golfCore.ts`), so at **Huntsville
+  Country Club** and **The Ledges** those tees show as unmatched. All of them actually match GolfCore exactly on
+  rating, slope, par, SI and yards. **To build:** normalize tee names before matching (drop spaces inside roman
+  numerals and around "/"), both when pairing stored tees and when checking for a name clash on add. Otherwise
+  ticking a spaced GolfCore tee would add a duplicate.
+- **(b) Highlands duplicate "(old import)".** On **Hampton Cove – Highlands**, adding GolfCore White would rename our
+  "White" to "White (old import)", and a tee with that name already exists. This is the same bug as the Lake one
+  above, so it needs the same dedupe fix (" 2", " 3"). **Highlands is left unsaved until that is fixed.**
+  Also, "White (old import) 2" is never paired, because the suffix-stripping doesn't remove the " 2".
+- **(c) Redstone.** On **The Links at Redstone – Warrior**, GolfCore's "Red" tee (gender none, probably women's) has
+  a different stroke index from our Red. Our Red's SI matches GolfCore's men's tees. So the Warrior save is link
+  plus yardage fills only, with no Red tees added. **The Links At Redstone – Patriot Course** has no GolfCore
+  entry: GolfCore's Redstone card is Warrior's. Leave Patriot unlinked.
+- **(d) Bulk save tonight.** Stephen ("Complete all") is saving these himself in the review screen: **Goose Pond –
+  Plantation, Gunter's Landing, Joe Wheeler, Sunset Landing, Southern Gayles, Hampton Cove – River** (GolfCore
+  `hampton-cove`, not `robert-trent-jones-hampton-cove`, which also lists a par-54 Short Course), and **Redstone
+  Warrior** (link + yard fills, no Red tees). **Skipped:** Highlands (duplicate-name bug), Huntsville CC and The
+  Ledges (roman-numeral matching), Patriot (no GolfCore entry). Already linked earlier: Cherokee Ridge, Colonial,
+  Goose Pond – Lake. A pre-save snapshot is in `/workspace/snapshots/pre_golfcore_bulk.json` on Builder's box.
+
 ## For Claude: GolfCore course import + duplicate merge (Stephen said "Do it", 2026-12-07)
 
 Research by Grok Bot. Read-only: nothing in the app or database was changed, and no GolfCore key was created.
