@@ -11,7 +11,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0086 club weekly games** (version 20261208005850). **0087** (GolfCore + course merge) is waiting for Builder.
+- Migrations: applied on live through **0087 GolfCore + course merge** (version 20261208034117). Update this line after each one.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -147,10 +147,9 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   `npx tsc --noEmit -p .`; stop with `npx -y supabase@2 stop`. Known flaky under full load (pass alone):
   courseForm.test.tsx and eventForm.test.tsx "Cancel closes the confirm step", courseLookupUi.test.tsx.
 
-## GolfCore import + duplicate merge: BUILT (2026-12-08), waiting for Builder
+## GolfCore import + duplicate merge: BUILT and APPLIED (0087, 2026-12-08)
 
-- **Builder:** preview with `supabase/previews/0087_preview.sql` (read-only), then run
-  **0087_golfcore_and_course_merge.sql**. It adds courses.golfcore_slug / golfcore_url and `merge_courses()`, then
+- **Builder:** DONE (applied 2026-12-07 9:41 PM CT; scores, rounds, tees and holes checksums identical before and after; 19 → 14 courses). It added courses.golfcore_slug / golfcore_url and `merge_courses()`, then
   merges: #4 Lake → #3; #12, #7, #9 → #14 Hampton Cove Highlands (#9 Teal keeps its own stroke index); #8 → #13
   River (its tee gets "(old card)"). Tees are moved, not rounds, so signed scores don't change. A clashing tee
   name gets "(old import)". Renames #3/#14/#13 to "Goose Pond Colony – Lake", "Hampton Cove – Highlands",
