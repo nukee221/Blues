@@ -229,8 +229,10 @@ slope 113: not in the export"). **Rounds** = tour rounds on the course's tees. A
   (course page, scorecard, tee picker). Store `slug` + `url` per course so the link can be shown. Hole GPS shapes
   cost extra ($5 per course per month, on paid plans). Don't buy them: OpenStreetMap already has outlines for most
   local courses, for free.
-- **Key:** env var `GOLFCORE_API_KEY` (server only). Builder will set it in Vercel blues-web. Stephen creates the free
-  key himself at https://platform.golfcore.app (see part E).
+- **Key:** env var `GOLFCORE_API_KEY` (server only). **Done (Dec 7, 2026):** the free key "Huntsville Golf Tour"
+  (account stephen@golfformatclub.com, Free plan, 500 req/month, 10 req/min) is set in Vercel blues-web for
+  Production and Preview as a sensitive variable. It's checked and works (`GET /v1/usage` returns 200). Send it as
+  `Authorization: Bearer <key>` to https://api.golfcore.org/v1, with a User-Agent naming the product.
 
 **GolfCore vs stored data** (checked by par/SI list):
 
