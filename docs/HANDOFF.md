@@ -334,6 +334,23 @@ There's no password. No captcha widget was found in the page or its scripts. Aft
 and create a key. The Free plan (500 requests/month) is set up automatically, with no card, and the secret is shown
 once. Then Builder puts it in Vercel as `GOLFCORE_API_KEY`.
 
+## For Claude: login "Could not send the link" after a deploy (2026-12-07)
+
+- **What happened:** at 9:27 PM CT, Mike's `POST /login` failed with `Failed to find Server Action "40dcffe9…"`.
+  His browser still had the login page from the 9:19 PM production deploy, and a docs-only push had redeployed
+  production at 9:23 PM. The login form's `catch` then showed "Could not send the link. Try again." Supabase Auth
+  and Resend were fine: Terry's sign-in link was delivered at 9:28 PM.
+- **Fix to build:** in `apps/web/src/app/login/LoginForm.tsx` (the `catch` in `onSubmit`), check whether the error
+  message contains "Failed to find Server Action". If it does, show **"The site was updated. Please refresh and try
+  again"**, or reload the page automatically (`window.location.reload()`). Keep the current message for other errors.
+- **Skew Protection:** not available. The golf-format-club team is on the **Hobby** plan, and Skew Protection is
+  Pro/Enterprise only (Pro is $20/month). The API returns 404 "Skew Protection not found". Not upgraded.
+- **Ignored Build Step (set 2026-12-07, 9:33 PM CT; old value: none):**
+  `b=${VERCEL_GIT_PREVIOUS_SHA:-HEAD^}; git cat-file -e "$b^{commit}" 2>/dev/null || exit 1; git diff --quiet $b HEAD -- :/apps/web :/packages :/package.json :/pnpm-lock.yaml :/pnpm-workspace.yaml :/tsconfig.base.json`
+  It compares against the last successful deployment when Vercel provides it. It builds if `apps/web`, `packages/*`
+  or the root workspace files changed, and skips if only `docs/`, `supabase/` or `.github/` changed. If the previous
+  commit can't be found, it builds. To revert, clear the Ignored Build Step.
+
 ## The person you're working with
 One of the tour's three commissioners. Not a programmer: explain in plain language, keep
 replies short, and ask before anything that changes scope. They work about 15 minutes a day
