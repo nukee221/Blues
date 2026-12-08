@@ -3,6 +3,8 @@
 Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next unticked step.
 
 ## Start here: latest state (2026-12-06, end of session)
+- **New task (Stephen: "Do it", 2026-12-07): GolfCore course import + duplicate course merge.** See the section
+  "For Claude: GolfCore course import + duplicate merge" below.
 - Branch `claude/golf-league-app-jftcbi`, live at https://huntsville.golfformatclub.com (deploys on push). Always
   `git pull --no-rebase origin claude/golf-league-app-jftcbi` first: Builder (a bot that runs migrations on the live
   Supabase) pushes doc notes to this branch.
@@ -144,6 +146,171 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   e2e from apps/web: `SHOT_DIR=<scratchpad>/shots E2E_RESET=1 pnpm e2e <name>`; unit `npx vitest run`; types
   `npx tsc --noEmit -p .`; stop with `npx -y supabase@2 stop`. Known flaky under full load (pass alone):
   courseForm.test.tsx and eventForm.test.tsx "Cancel closes the confirm step", courseLookupUi.test.tsx.
+
+## For Claude: GolfCore course import + duplicate merge (Stephen said "Do it", 2026-12-07)
+
+Research by Grok Bot. Read-only: nothing in the app or database was changed, and no GolfCore key was created.
+Stephen wants two things: (1) a **GolfCore course import that he reviews before it saves anything**, and
+(2) a **cleanup of the duplicate course rows**. Build it, test it locally, and hand any migration to Builder.
+
+### A. What's in the database now (live golf-format-club, checked 2026-12-07)
+19 `courses` rows, but only about 12 real courses. "Fake rating" means every tee is **rating 72.0 / slope 113**. That
+is the filler the Squabbit import writes when the export has no ratings (`actions/importSquabbit.ts`: "rating = par,
+slope 113: not in the export"). **Rounds** = tour rounds on the course's tees. All of those rounds' groups are
+**locked and signed** (`groups.locked`, `groups.signed_at`).
+
+| # | Course (as stored) | course id | GolfCourseAPI match | Rating/slope | Hole yardages | Rounds |
+|---|---|---|---|---|---|---|
+| 1 | Cherokee Ridge Country Club | 87084dcd-d58c-4436-b8b7-81cc0b522f0d | yes | real 71.8/140 | yes | 4 |
+| 2 | Colonial Golf Course | 033a8288-3182-4d03-a60d-e4fc7997ae16 | yes (rematched to Meridianville) | **fake 72.0/113** | **none** | 4 |
+| 3 | Goose Pond Colony | e360e96d-2095-49d1-97bf-0d7e84807e6a | yes | real 69.6/122 | yes | 1 (Season Championship 2026, in progress) |
+| 4 | Goose Pond Colony Resort- Lake Course | a8698cc2-176e-457c-b515-cb56636c83aa | no | **fake 72.0/113** | **none** | 2 |
+| 5 | Goose Pond Plantation - Goose Pond Plantation | d17425a8-8c56-408d-8444-468d5dd2a850 | no | **fake 72.0/113** | **none** | 3 |
+| 6 | Gunter's Landing Golf Club | bc0ddd0b-c323-493c-9ee8-30a49134a2c1 | no | **fake 72.0/113** | **none** | 4 |
+| 7 | Hampton Cove Golf Course - Highlands | e52f357e-5b98-4222-9ec9-0cd73ec32b83 | no | **fake 72.0/113** | **none** | 2 |
+| 8 | Hampton Cove- River Course | 61ae966e-3e22-42f5-be01-06176edc5a15 | no | **fake 72.0/113** | **none** | 2 |
+| 9 | Highlands | 591656d0-0846-4e05-996b-e3fa8e76c218 | no | **fake 72.0/113** | **none** | 1 |
+| 10 | Huntsville Country Club | 2251b7fd-ae40-40f2-b6ea-b3eb7c6eff5e | yes | real (10 tees) | yes | 0 |
+| 11 | Joe Wheeler State Park Golf Club | 78921810-164f-4c82-8869-3a96a62b389a | no | **fake 72.0/113** | **none** | 1 |
+| 12 | RTJ Golf Trail At Hampton Cove: Highlands Course | 31ed0252-20f9-45fb-ba1f-a6babb9c13e3 | no | **fake 72.0/113** | **none** | 3 |
+| 13 | RTJ Golf Trail At Hampton Cove: River Course | d415c01d-6686-4f72-88d0-7257acd6b23a | no | **fake 72.0/113** | **none** | 1 |
+| 14 | RTJ Hampton Cove Highlands | 5db1e249-8861-4619-86ba-6bc2ef127690 | no | real 70.9/130 | **none** | 1 (Season Championship 2026, in progress) |
+| 15 | Southern Gayles Golf Club | 02f22cb1-9233-485c-b9cf-5264218c9e3b | yes | **fake 72.0/113** | yes | 2 |
+| 16 | Sunset Landing | 11711246-4fbf-468b-8c6f-17a634e74dd1 | no | **fake 72.0/113** | **none** | 2 |
+| 17 | The Ledges Country Club | bb035fb1-6921-4451-a291-ca1df523de50 | yes | real (13 tees) | yes | 0 |
+| 18 | The Links at Redstone - Warrior | c3a460ad-6053-48a7-b18e-308017f6d96c | no | **fake 72.0/113** | **none** | 1 |
+| 19 | The Links At Redstone – Patriot Course | 5a8da837-d531-4502-8f20-c48bc077bd16 | yes | real (9 tees) | yes | 0 |
+
+- **Fake 72.0/113 ratings: 13 rows.** #2, 4, 5, 6, 7, 8, 9, 11, 12, 13, 15, 16, 18.
+- **No hole yardages: 13 rows.** #2, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14, 16, 18.
+- Hole maps: `course_features` has 0 rows for every course. Only #4 has `course_points` (36 GPS points) and an
+  `osm_relation` (3303849).
+
+**Duplicate groups** (same course under different names):
+1. **Goose Pond Colony (Lake):** keep **#3 Goose Pond Colony** `e360e96d-…` (real rating, yardages, gcapi match).
+   Duplicate: **#4 Goose Pond Colony Resort- Lake Course** `a8698cc2-…`. Their par/stroke-index lists are identical.
+   #4 holds the 36 map points and the OSM relation, so move those to #3.
+2. **Hampton Cove Highlands:** keep **#14 RTJ Hampton Cove Highlands** `5db1e249-…` (real 70.9/130, matches
+   GolfCore White M 70.9/130). Duplicates: **#12** `31ed0252-…` and **#7** `e52f357e-…`, both fake 72.0/113. All
+   three have the same par/SI. **Needs Stephen's answer:** **#9 "Highlands"** `591656d0-…` (Teal tee) has the same
+   pars but a **different stroke index** (11,17,9,13,1,7,… vs 5,15,17,9,7,1,…). It may be a women's SI or a
+   different course. Don't merge it automatically.
+3. **Hampton Cove River: do not merge without Stephen.** **#8 Hampton Cove- River Course** `61ae966e-…` and **#13
+   RTJ Golf Trail At Hampton Cove: River Course** `d415c01d-…` have the same pars but **different stroke indexes**.
+   GolfCore's River layout matches #13's SI (3,17,9,13,1,15,…), not #8's (11,17,15,5,1,13,…).
+- Not duplicates: Warrior (#18) and Patriot (#19) are different courses. Plantation (#5) is separate from Lake.
+
+### B. GolfCore API (free source for scorecards)
+- Base URL `https://api.golfcore.org/v1`. Auth: `Authorization: Bearer <key>`. Keys start `gc_live_`. The REST API
+  has required a key since Dec 4, 2026.
+- `GET /courses?q=&country=us&region=Alabama&city=&near=lat,lng&radius=&coverage=&limit=&offset=`. This is search and
+  returns course summaries.
+- `GET /courses/{slug}`. One course with its scorecard.
+- `GET /usage`. This month's usage for the key's account.
+- Spec: https://www.golfcore.org/openapi.json
+- Response fields:
+  - Summary: `slug`, `name`, `url` (public course page, e.g. https://www.golfcore.org/courses/sunset-landing-gc/,
+    **use this for the credit link**), `city`, `region`, `lat`, `lng`, `hole_count`, `par_total`, `coverage`
+    {contours, traced, scorecard, rated, wind}.
+  - Detail adds `layouts[]`: `name`, `par`, `yards`, `holes[]` (the reference card), `tees[]`.
+  - `tees[]`: `name`, `gender` ("M"/"F"/null; one tee name can appear twice, once per gender), `yards` (total),
+    `par`, `rating`, `slope`.
+  - Tee `holes[]`: `position`, `par`, `stroke_index`, `yards`. An empty list means no tee-specific hole data, so fall
+    back to the layout's `holes[]`.
+  - Any value can be null. Never fill a null with a guess.
+- The keyless MCP server at `https://mcp.golfcore.org/mcp` (tool `search`, `scope: "scorecards"` or `"slug"`) returns
+  the same layouts, tees and holes. That is how this research read GolfCore without signing up. Use the REST API with
+  the key in the app.
+- **Free tier:** 500 requests/month, up to 10 a minute. Starter is $10/mo and Pro $50/mo. Filling about 13 courses
+  takes roughly 30 calls.
+- **Terms** (API Service Schedule): the free data may be stored and shown inside our own app and used to score
+  events, **"with attribution to GolfCore and a link to the source course page."** It may not be resold or
+  redistributed. So show "Course data from GolfCore" linking to that course's `url` wherever imported data appears
+  (course page, scorecard, tee picker). Store `slug` + `url` per course so the link can be shown. Hole GPS shapes
+  cost extra ($5 per course per month, on paid plans). Don't buy them: OpenStreetMap already has outlines for most
+  local courses, for free.
+- **Key:** env var `GOLFCORE_API_KEY` (server only). Builder will set it in Vercel blues-web. Stephen creates the free
+  key himself at https://platform.golfcore.app (see part E).
+
+**GolfCore vs stored data** (checked by par/SI list):
+
+| Stored course | GolfCore slug | Match | GolfCore rating/slope for the stored tee |
+|---|---|---|---|
+| Sunset Landing (Blue) | sunset-landing-gc | par + SI identical | Blue M 69.7/114 |
+| Colonial (White) | colonial-gc | identical | White M 68.7/116 |
+| Gunter's Landing (Red) | gunter-s-landing | identical | Red M 65.9/122 (Red F 71.3/127) |
+| Joe Wheeler (White) | the-general-golf-course-at-joe-wheeler-state-park | identical | White M 70/114 |
+| Southern Gayles (White) | southern-gayles-gc | identical | White M 68/108 |
+| Goose Pond Lake #3/#4 (White) | goose-pond-colony | identical | White M 69.6/122 (same as #3 already) |
+| Goose Pond Plantation (White) | goose-pond-plantation | identical | White M 68.1/114 |
+| Highlands #7/#12/#14 (White) | hampton-cove-golf-course-highlands-course | identical | White M 70.9/130 (same as #14) |
+| "Highlands" #9 (Teal) | same | pars same, **SI differs** | flag |
+| River #13 | robert-trent-jones-hampton-cove (layout "Robert Trent Jones - Hampton Cove") | identical | White M 70.2/130 |
+| River #8 | same | pars same, **SI differs** | flag |
+| Redstone Warrior (Red) | the-links-at-redstone | par + SI identical | has yardages |
+| **Redstone Patriot** (#19) | none | **GolfCore has no Patriot layout** (only Warrior's card) | — |
+| Cherokee Ridge (Blue) | cherokee-ridge-country-club | identical | Blue M 71.8/140 (same as stored) |
+
+**Redstone Patriot gap:** GolfCore lists only one "The Links at Redstone" layout, and its card is Warrior's. Patriot
+already has real ratings and yardages from GolfCourseAPI (gcapi 41jtcawd), so it needs nothing. Don't map it to
+GolfCore's Redstone entry.
+
+### C. Requirements for the GolfCore import
+1. Key from `GOLFCORE_API_KEY`, server-side only. Never log it, commit it, or send it to the browser. If it's
+   missing, hide the GolfCore option and keep GolfCourseAPI working.
+2. **Commissioner-only admin review screen.** Fetch a GolfCore course, match it to a stored course (suggest a slug,
+   and let the commissioner confirm it), and show a **stored-vs-GolfCore diff per tee**: tee name/gender, rating,
+   slope, total yards, and hole-by-hole par, stroke index and yards. Nothing is written until the commissioner ticks
+   what to apply and presses Save. Log it in `audit_log`.
+3. **Never change locked/signed cards or final events.** There is **no saved rating on cards**. Only
+   `group_players.index_snapshot` and `playing_handicap` are stored. The league handicap
+   (`lib/leagueHandicap.ts` / `leagueHandicapServer.ts`) reads the **live `tees.rating`/`tees.slope`**, and net
+   scoring uses the live tee. All groups on the placeholder courses are locked and signed, and nearly all their
+   events are final. So changing a tee's rating, slope, par or SI would change past results. Rule:
+   - If a tee is used by any round whose groups are locked/signed or whose event is final, the import **must not
+     update that tee's rating/slope/par/SI in place**.
+   - Instead, add the GolfCore values as a **new tee** on the same course (for future rounds), or ask Stephen. Filling
+     a **null** hole yardage is fine, because yardage doesn't affect scoring. Say on the review screen which tees are
+     protected and why.
+4. **Par/SI mismatches are flagged, never auto-applied.** Show the holes that differ. The commissioner decides.
+5. **GolfCourseAPI stays as the fallback** (`lib/golfCourseApi.ts`, `GOLFCOURSE_API_KEY`). The course library keeps
+   using it. GolfCore is an extra source, mainly for the courses GolfCourseAPI couldn't match (9 library entries are
+   "no_match").
+6. Save the GolfCore `slug`/`url` for attribution. That needs a small migration (e.g. `courses.golfcore_slug`,
+   `courses.golfcore_url`), which Builder runs.
+
+### D. Requirements for the duplicate merge (migration for Builder)
+- Follow the pattern of `0048_merge_players.sql`: one transaction, catalog-driven FK discovery, audit row,
+  service-role only.
+- **Rounds point at `tees`, not `courses`.** So merge by **moving the duplicate's tees to the kept course**
+  (`update tees set course_id = keep`), which keeps every round on its own tee. Don't repoint rounds to a different
+  tee: that would change rating and SI for signed cards. If the same tee name exists on both, rename the moved one
+  (e.g. "White (Lake)").
+- Repoint every other FK to courses, then delete the duplicate course row:
+  - `course_points` (PK course_id,hole,kind: skip rows that clash), `course_features`, `hole_notes` (PK
+    player,course,hole), `course_favorites` (PK player,course), `course_library` (ON DELETE SET NULL: repoint it or
+    the link is lost), `club_weekly_games`.
+  - `tees` is ON DELETE CASCADE, so a course deleted before its tees move would try to delete tees, and
+    `rounds.tee_id` (RESTRICT) would block it.
+  - Copy `lat`/`lon`/`osm_relation`/`gcapi_id`/`city` to the kept course when the kept one lacks them (#4 has the
+    OSM relation and points).
+  - `match_results.course` is plain text, not an FK. Leave it unless Stephen wants names tidied.
+- Proposed pairs: Lake #4 → #3. Highlands #12 → #14 and #7 → #14. **Ask Stephen** about "Highlands" #9 and the two
+  River rows #8/#13 before merging them.
+- Give Builder a **preview SELECT** of every affected row (tees moved, rounds per tee, points/features/library/
+  favorites counts, the course row to delete) before running it. Make the migration idempotent.
+
+### E. Getting a GolfCore key (for Stephen; nobody has signed up)
+https://www.golfcore.org/developers/keys/ → "Get a key" → https://platform.golfcore.app (redirects to `/sign-in`, and
+`/sign-up` shows the same panel). The panel offers:
+- "Email or Phone": enter an email and it sends **a sign-in link to your email** (a magic link), or a phone number
+  and it sends a text code.
+- "Continue with Google", "Continue with Apple", "Continue with Facebook".
+- "Continue as guest".
+
+There's no password. No captcha widget was found in the page or its scripts. After signing in: accept the API terms
+and create a key. The Free plan (500 requests/month) is set up automatically, with no card, and the secret is shown
+once. Then Builder puts it in Vercel as `GOLFCORE_API_KEY`.
 
 ## The person you're working with
 One of the tour's three commissioners. Not a programmer: explain in plain language, keep
