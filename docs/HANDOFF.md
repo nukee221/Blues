@@ -340,7 +340,7 @@ once. Then Builder puts it in Vercel as `GOLFCORE_API_KEY`.
   His browser still had the login page from the 9:19 PM production deploy, and a docs-only push had redeployed
   production at 9:23 PM. The login form's `catch` then showed "Could not send the link. Try again." Supabase Auth
   and Resend were fine: Terry's sign-in link was delivered at 9:28 PM.
-- **Fix to build:** in `apps/web/src/app/login/LoginForm.tsx` (the `catch` in `onSubmit`), check whether the error
+- **DONE 2026-12-08** (shows the refresh message). Was: in `apps/web/src/app/login/LoginForm.tsx` (the `catch` in `onSubmit`), check whether the error
   message contains "Failed to find Server Action". If it does, show **"The site was updated. Please refresh and try
   again"**, or reload the page automatically (`window.location.reload()`). Keep the current message for other errors.
 - **Skew Protection:** not available. The golf-format-club team is on the **Hobby** plan, and Skew Protection is

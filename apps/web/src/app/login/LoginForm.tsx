@@ -23,8 +23,10 @@ export function LoginForm() {
         return;
       }
       setMessage(result.code === 'invalid' ? result.error : 'Could not send the link. Try again.');
-    } catch {
-      setMessage('Could not send the link. Try again.');
+    } catch (e) {
+      // A deploy since this page loaded: its old server action is gone. A refresh fixes it.
+      const stale = e instanceof Error && e.message.includes('Failed to find Server Action');
+      setMessage(stale ? 'The site was updated. Please refresh and try again.' : 'Could not send the link. Try again.');
     }
     setStatus('error');
   }
