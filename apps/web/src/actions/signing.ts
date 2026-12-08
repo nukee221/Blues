@@ -15,6 +15,7 @@ import { SG, type SignRole } from '@/lib/signingCodes';
 import { cardDecidesMatch, clearBracketForReopen, finalizeForGroup } from '@/lib/bracketCore';
 import { noteRoundFinished } from '@/lib/followNotes';
 import { validInk } from '@/lib/signatureInk';
+import { forceLockCore } from '@/lib/forceLockServer';
 
 /**
  * Two-person card signing. The scorer (groups.scorer_player_id) and an attester (another
@@ -342,5 +343,14 @@ export async function lockRoundHandicaps(roundId: string): Promise<ActionResult<
     const r = await lockInHandicaps(admin, id);
     if (r.locked) await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'round', entity_id: id, before: null, after: { action: 'lock_in_handicaps', locked: r.locked } });
     return r;
+  });
+}
+
+/** Commissioner override: lock a card without signatures; reason logged (see lib/forceLockServer). */
+export async function forceLockCard(groupId: string, reason: string, withdraw: string[]): Promise<ActionResult<null>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    await forceLockCore(createAdminClient(), player.id, groupId, reason, withdraw);
+    return null;
   });
 }

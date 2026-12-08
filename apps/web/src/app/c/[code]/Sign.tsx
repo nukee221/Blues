@@ -16,9 +16,10 @@ export function SignedBanner({ view }: { view: GroupView }) {
   const last = sigs.map((s) => s.signedAt).sort().at(-1);
   return (
     <section aria-label="Card signed" className="card-dark space-y-1 border-2 border-gold-400 p-3">
-      <h2 className="display text-2xl text-gold-grad">Card signed</h2>
+      <h2 className="display text-2xl text-gold-grad">{sigs.length < 2 ? 'Locked by commissioner' : 'Card signed'}</h2>
       {(['scorer', 'attest'] as const).map((role) => {
         const s = who(role);
+        if (!s && sigs.length < 2) return null;
         return (
           <div key={role} className="space-y-1">
             <p className="text-lg font-semibold">{role === 'scorer' ? 'Scorer' : 'Attested'}: {s?.name ?? 'commissioner'}</p>

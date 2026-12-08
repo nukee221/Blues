@@ -10,6 +10,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { EVENT_TYPES, type EventType } from '@/lib/eventStatus';
 import { transitionEventStatus } from '@/lib/eventTransition';
+import { forceLockCore } from '@/lib/forceLockServer';
 import { awardRows, computeAwards, loadPointsEvent, replaceAwards } from '@/lib/pointsCore';
 
 /**
@@ -267,4 +268,31 @@ async function standingsWith(supabase: Awaited<ReturnType<typeof createServerCli
       };
     });
   });
+}
+
+/**
+ * Commissioner override: lock every unsigned card of the event without signatures (reason logged on each), then
+ * finalize as usual. `withdraw` names, per card, the players with missing holes to mark WD; the rest count as is.
+ * If finalizing is still refused (an undecided bracket or Ryder Cup match), the cards stay locked and the reason shows.
+ */
+export async function endEventAnyway(eventId: string, reason: string, withdraw: Record<string, string[]>): Promise<ActionResult<FinalizeResult>> {
+  const { player } = await requireCommissioner();
+  const locked = await toResult(async () => {
+    const id = uuid.parse(eventId);
+    const why = z.string().trim().min(3, 'Give a reason (at least 3 characters)').max(500).parse(reason);
+    const admin = createAdminClient();
+    const { data: ev } = await admin.from('events').select('status, cancelled_at').eq('id', id).maybeSingle();
+    if (!ev) throw new ActionError(ACT.notFound, 'Event not found');
+    if (ev.cancelled_at) throw new ActionError(ACT.wrongStatus, 'This event is cancelled: it does not count');
+    if (ev.status !== 'in_progress') throw new ActionError(ACT.wrongStatus, 'Only an event in progress can be ended');
+    const { data: rounds } = await admin.from('rounds').select('id').eq('event_id', id);
+    const rids = ((rounds ?? []) as { id: string }[]).map((r) => r.id);
+    const { data: groups } = rids.length
+      ? await admin.from('groups').select('id').in('round_id', rids).eq('locked', false).is('signed_at', null)
+      : { data: [] };
+    for (const g of (groups ?? []) as { id: string }[]) await forceLockCore(admin, player.id, g.id, why, withdraw[g.id] ?? []);
+    return null;
+  });
+  if (!locked.ok) return locked;
+  return finalizeEvent(eventId);
 }

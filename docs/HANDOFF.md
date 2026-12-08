@@ -60,6 +60,11 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   LocateCoursesButton on Admin › Courses. GOLFCOURSE_FAKE=1 (e2e) answers from test/fixtures; COURSE_LOCATE_OFF=1
   turns off the background lookup. e2e course-finder.spec.ts (+ support/course.ts chooseCourse). After 0079 is live,
   Builder: press "Look up locations and yards" once (uses up to 16 of the day's 35 GolfCourseAPI calls).
+- Commissioner override (2026-12-08, no migration): lib/forceLock.ts (pure: missingHoles, holesText,
+  lockedByCommissioner = locked with < 2 signatures), lib/forceLockServer.ts forceLockCore (WD chosen players, set
+  locked/signed_at, audit after.action 'force_lock' with reason, finalizeForGroup). Actions forceLockCard (signing.ts),
+  endEventAnyway (points.ts: lock all unsigned, then finalizeEvent). components/ForceLock.tsx on CardAdmin and the
+  admin event page. e2e force-lock.spec.ts.
 - Club weekly money games (2026-12-08, **0086_club_weekly_games.sql**, waiting for Builder): tables club_weekly_games,
   club_weekly_signups. lib/weeklyGame.ts (pure: gameDay, weeklyResults: field skins + places, splitCents, moneyList),
   lib/weeklyGameServer.ts (weekView: signed-up players' 18-hole casual rounds at the course that day, the one with

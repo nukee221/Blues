@@ -1,4 +1,7 @@
 import CopyEvent from '@/components/CopyEvent';
+import ForceLock, { type ForceCard } from '@/components/ForceLock';
+import { loadCard } from '@/lib/cardData';
+import { missingHoles } from '@/lib/forceLock';
 import TvLink from '@/components/TvLink';
 import FlightsAdmin from '@/components/FlightsAdmin';
 import SkinsAdmin from '@/components/SkinsAdmin';
@@ -93,6 +96,7 @@ async function unsignedGroups(supabase: Supabase, rounds: { id: string; round_nu
       const n = (sigs ?? []).filter((s) => s.group_id === g.id).length;
       return {
         id: g.id,
+        roundId: g.round_id as string,
         roundNumber: roundNo.get(g.round_id) ?? 0,
         names: (members ?? [])
           .filter((m) => m.group_id === g.id)
@@ -214,6 +218,15 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   ]);
   const rosterList = roster ?? [];
   const unsigned = event.status === 'in_progress' ? await unsignedGroups(supabase, event.rounds) : [];
+  // End event anyway: who on each unsigned card is missing holes.
+  const forceCards: ForceCard[] = [];
+  if (unsigned.length) {
+    const admin = createAdminClient();
+    for (const g of unsigned) {
+      const card = await loadCard(admin, { id: g.id, round_id: g.roundId });
+      forceCards.push({ groupId: g.id, label: `Round ${g.roundNumber} · ${g.names || 'Empty group'}`, kind: card.round.kind, holeCount: card.holes.length, missing: missingHoles(card) });
+    }
+  }
   const allRounds = event.rounds as { id: string; play_date: string | null; reminder_sent_at: string | null }[];
   const matchReminders = event.format === 'match_play' ? await openMatchRounds(supabase, id) : [];
   const regIds = new Set((regs ?? []).map((r) => r.player_id));
@@ -484,6 +497,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
               </Link>
             ))
           )}
+          {unsigned.length > 0 && <ForceLock mode="event" eventId={id} cards={forceCards} />}
         </section>
       )}
       <AdminRegistrations eventId={id} registered={rosterList.filter((p) => regIds.has(p.id))} roster={rosterList} limit={event.field_limit ?? null}

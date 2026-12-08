@@ -9,6 +9,8 @@ import { holeAt, liveMatch } from '@/lib/scorecardView';
 import type { CardSignature } from '@/lib/cardData';
 import type { SignRole } from '@/lib/signingCodes';
 import { formatCentral } from '@/lib/time';
+import { lockedByCommissioner, missingHoles } from '@/lib/forceLock';
+import ForceLock from '@/components/ForceLock';
 
 type Props = {
   groupId: string;
@@ -67,7 +69,7 @@ export default function CardAdmin(p: Props) {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Status</h2>
         <p className={`rounded p-2 font-semibold ${p.locked ? 'bg-slate-900 text-white' : 'bg-yellow-100'}`}>
-          {p.locked ? `Signed and locked${p.signedAt ? ` · ${formatCentral(p.signedAt)}` : ''}` : completion.complete ? 'Complete, waiting for signatures' : `Not complete: ${completion.message}`}
+          {p.locked ? `${lockedByCommissioner(p.locked, p.signatures.length) ? 'Locked by commissioner' : 'Signed and locked'}${p.signedAt ? ` · ${formatCentral(p.signedAt)}` : ''}` : completion.complete ? 'Complete, waiting for signatures' : `Not complete: ${completion.message}`}
         </p>
         {p.kind === 'match' && p.players.length !== 2 && (
           <p role="alert" className="rounded border-2 border-red-700 p-2 font-semibold text-red-800">
@@ -242,6 +244,10 @@ export default function CardAdmin(p: Props) {
             Sign for player
           </button>
         </section>
+      )}
+
+      {!p.locked && (
+        <ForceLock mode="card" cards={[{ groupId: p.groupId, label: '', kind: p.kind, holeCount: p.holes.length, missing: missingHoles(p) }]} />
       )}
 
       {(p.locked || p.signatures.length > 0) && (

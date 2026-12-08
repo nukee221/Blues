@@ -287,6 +287,11 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
       toward one pot. Skins across the field (lowest alone wins, no carry-overs); places pay finished rounds, ties
       split; every cent is paid. Live results, past weeks, and a season money list after buy-ins. The app only keeps
       track; cash changes hands at the club.
+- [x] Commissioner override (Stephen, 2026-12-08; no migration): "Lock without signatures" on a card (Admin › card)
+      and "End event anyway" on the event page under Unsigned cards, which locks every unsigned card and finalizes.
+      A reason is required and goes in the card's history. For each player with missing holes the commissioner
+      picks Mark WD or Count as is (a player missing holes gets no points either way). The card then says "Locked by
+      commissioner". Match play cards lock as is; an undecided bracket still blocks finalizing (award a forfeit).
 - [x] Fix: a Break goal set in the evening (after 6 pm Central) now counts that evening's round.
 - [x] Getting around (Stephen, 2026-12-07; no migration): the bottom tabs float as a rounded bar with the current tab in a
       soft bubble, in every style, and a round Play button beside them starts a round from any page. A menu button
