@@ -166,6 +166,21 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - **Not yet tried against the real GolfCore API** (sandbox can't reach it). Built from the docs' fields; the parser
   looks for the list/object wherever it sits. If the first live search shows nothing, check the response shape.
 
+## For Claude: GolfCore save can create duplicate "(old import)" tee names (2026-12-07)
+
+- Stephen saved GolfCore data on Cherokee, Colonial and Goose Pond – Lake (9:44–9:47 PM CT; live API worked, no
+  GolfCore errors in Vercel logs, scores unchanged). On Lake, the save renamed the existing "White" to
+  "White (old import)" without checking for a name clash, so **Goose Pond – Lake now has two tees named
+  "White (old import)"** (69.6/122, 1 round; 72.0/113, 2 rounds). Cause: `applyGolfCore` in
+  `apps/web/src/actions/golfCore.ts` renames the clashing tee to `${clash.name} (old import)` without checking
+  whether that name is already taken.
+- **Stephen chose to leave those two tees as they are.** Don't rename them.
+- **To build:** make the GolfCore save de-duplicate future renamed tee names the way `merge_courses()` in 0087 does
+  ("X (old import) 2", then " 3", …).
+- Course renames (name only, audit_log row with Stephen as actor): "Goose Pond Plantation - Goose Pond Plantation"
+  → **"Goose Pond – Plantation"**; "Goose Pond Colony – Lake" → **"Goose Pond – Lake"** (en dash). Both are now in
+  the "Goose Pond – X" format.
+
 ## For Claude: GolfCore course import + duplicate merge (Stephen said "Do it", 2026-12-07)
 
 Research by Grok Bot. Read-only: nothing in the app or database was changed, and no GolfCore key was created.
