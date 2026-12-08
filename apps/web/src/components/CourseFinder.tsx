@@ -209,6 +209,12 @@ function ChosenCourse({ course, miles, handicap, teeId, which, favorite, onStar,
         </fieldset>
       )}
 
+      {course.golfcoreUrl && (
+        <p className="text-xs text-silver-400" data-testid="golfcore-credit">
+          Course data from <a href={course.golfcoreUrl} target="_blank" rel="noopener noreferrer" className="underline">GolfCore</a>
+        </p>
+      )}
+
       <details className="rounded-xl bg-navy-800 px-3" data-testid="course-history">
         <summary className="min-h-[48px] cursor-pointer py-3 font-semibold text-gold-400">
           My history here{h ? ` · played ${h.played}` : ''}

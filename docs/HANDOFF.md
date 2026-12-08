@@ -11,7 +11,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0086 club weekly games** (version 20261208005850).
+- Migrations: applied on live through **0086 club weekly games** (version 20261208005850). **0087** (GolfCore + course merge) is waiting for Builder.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -146,6 +146,26 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   e2e from apps/web: `SHOT_DIR=<scratchpad>/shots E2E_RESET=1 pnpm e2e <name>`; unit `npx vitest run`; types
   `npx tsc --noEmit -p .`; stop with `npx -y supabase@2 stop`. Known flaky under full load (pass alone):
   courseForm.test.tsx and eventForm.test.tsx "Cancel closes the confirm step", courseLookupUi.test.tsx.
+
+## GolfCore import + duplicate merge: BUILT (2026-12-08), waiting for Builder
+
+- **Builder:** preview with `supabase/previews/0087_preview.sql` (read-only), then run
+  **0087_golfcore_and_course_merge.sql**. It adds courses.golfcore_slug / golfcore_url and `merge_courses()`, then
+  merges: #4 Lake → #3; #12, #7, #9 → #14 Hampton Cove Highlands (#9 Teal keeps its own stroke index); #8 → #13
+  River (its tee gets "(old card)"). Tees are moved, not rounds, so signed scores don't change. A clashing tee
+  name gets "(old import)". Renames #3/#14/#13 to "Goose Pond Colony – Lake", "Hampton Cove – Highlands",
+  "Hampton Cove – River". Each merge is skipped if a row is already gone.
+- **Review screen:** /admin/courses/golfcore (commissioner only; link on Admin › Courses). Search costs 1 lookup;
+  open a result for a per-tee comparison. Nothing saves until ticked + "Save ticked changes". Protected tees (final
+  event, signed tour card, finished everyday round) only get missing yards; use "Add GolfCore tees as new tees" for
+  new numbers (old tee renamed "(old import)"). Par/SI differences are flagged and only applied if ticked. Audit row:
+  entity course, action golfcore_import. Credit "Course data from GolfCore" on the review screen and the course
+  finder once linked.
+- Code: lib/golfCore.ts (server-only, GOLFCORE_API_KEY, GOLFCORE_FAKE=1 uses test/fixtures/golfcore.json),
+  lib/golfCoreParse.ts (tested), lib/golfCoreServer.ts, actions/golfCore.ts, components/GolfCoreReview.tsx,
+  e2e/golfcore.spec.ts. GolfCourseAPI stays as is (fallback).
+- **Not yet tried against the real GolfCore API** (sandbox can't reach it). Built from the docs' fields; the parser
+  looks for the list/object wherever it sits. If the first live search shows nothing, check the response shape.
 
 ## For Claude: GolfCore course import + duplicate merge (Stephen said "Do it", 2026-12-07)
 

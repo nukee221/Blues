@@ -19,17 +19,20 @@ export type FinderCourseRow = {
   favorite: boolean;
   tees: FinderTee[];
   history: CourseHistory | null;
+  /** GolfCore's page for the course (0087), for the credit line GolfCore's terms ask for. */
+  golfcoreUrl?: string | null;
 };
 
 type TeeRow = { id: string; name: string; par: number; rating: number | string; slope: number; yards?: number | null; holes: { number: number; par: number; yards?: number | null }[] };
-type CourseRow = { id: string; name: string; lat: number | null; lon: number | null; city?: string | null; state?: string | null; tees: TeeRow[] };
+type CourseRow = { id: string; name: string; lat: number | null; lon: number | null; city?: string | null; state?: string | null; golfcore_url?: string | null; tees: TeeRow[] };
 
 /** Every course with playable tees, my favorites and my history at each (Start a round). Works before 0079. */
 export async function finderCourses(admin: Admin, playerId: string): Promise<FinderCourseRow[]> {
   const sel79 = 'id, name, lat, lon, city, state, tees(id, name, par, rating, slope, yards, holes(number, par, yards))';
   const selOld = 'id, name, lat, lon, tees(id, name, par, rating, slope, holes(number, par))';
-  // Closed courses are hidden (0081); before it, every course.
-  let res = await admin.from('courses').select(sel79 as string).is('closed_at', null).order('name');
+  // Closed courses are hidden (0081); before it, every course. The GolfCore link is there from 0087.
+  let res = await admin.from('courses').select(`${sel79}, golfcore_url` as string).is('closed_at', null).order('name');
+  if (res.error) res = await admin.from('courses').select(sel79 as string).is('closed_at', null).order('name');
   if (res.error) res = await admin.from('courses').select(sel79 as string).order('name');
   if (res.error) res = await admin.from('courses').select(selOld as string).order('name');
   const [favs, rounds] = await Promise.all([
@@ -47,7 +50,7 @@ export async function finderCourses(admin: Admin, playerId: string): Promise<Fin
       return {
         id: c.id, name: c.name, city: c.city ?? null, state: c.state ?? null,
         lat: c.lat === null ? null : Number(c.lat), lon: c.lon === null ? null : Number(c.lon),
-        favorite: fav.has(c.id), tees, history: mine.length ? courseHistory(mine) : null,
+        favorite: fav.has(c.id), tees, history: mine.length ? courseHistory(mine) : null, golfcoreUrl: c.golfcore_url ?? null,
       };
     })
     .filter((c) => c.tees.length);

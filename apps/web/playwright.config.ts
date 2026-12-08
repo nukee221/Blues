@@ -35,6 +35,7 @@ export default defineConfig({
       MAILER: 'fake',
       WEATHER_FAKE: '1',
       GOLFCOURSE_FAKE: '1',
+      GOLFCORE_FAKE: '1',
       COURSE_LOCATE_OFF: '1',
       COURSE_LIBRARY_OFF: '1',
       OSM_FAKE: '1',

@@ -21,6 +21,9 @@ export default async function CoursesPage() {
       <Link href="/admin/courses/library" className="flex min-h-[44px] items-center justify-center rounded border px-4 font-semibold">
         Course library (state by state)
       </Link>
+      <Link href="/admin/courses/golfcore" className="flex min-h-[44px] items-center justify-center rounded border px-4 font-semibold">
+        Check courses with GolfCore
+      </Link>
       <LocateCoursesButton />
       <ul className="space-y-2">
         {(courses ?? []).map((c) => (
