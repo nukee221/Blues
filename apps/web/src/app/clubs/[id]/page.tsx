@@ -7,6 +7,9 @@ import { clubMembers, isClubAdmin, type Club } from '@/lib/clubs';
 import { Avatar } from '@/components/Avatar';
 import ActionButton from '@/components/ActionButton';
 import { InvitePlayers } from '@/components/ClubForms';
+import { clubWeeklyGames } from '@/lib/weeklyGameServer';
+import { WEEKDAYS } from '@/lib/weeklyGame';
+import { money } from '@/lib/games/settle';
 import { answerInvite, answerRequest, askToJoin, leaveClub, removeFromClub, setClubRole } from '@/actions/clubs';
 
 export const dynamic = 'force-dynamic';
@@ -27,6 +30,8 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
   const active = members.filter((m) => m.status === 'active');
   const asked = members.filter((m) => m.status === 'requested');
   const invited = members.filter((m) => m.status === 'invited');
+  const canPlay = club.status === 'active' && (me?.status === 'active' || isAdmin);
+  const weekly = canPlay ? await clubWeeklyGames(admin, club.id) : null;
   return (
     <div className="space-y-6">
       <Link href="/clubs" className="inline-flex min-h-[44px] items-center text-silver-300">← My clubs</Link>
@@ -45,6 +50,24 @@ export default async function ClubPage({ params }: { params: Promise<{ id: strin
         </div>
       )}
       {me?.status === 'requested' && <p className="card-dark p-4 text-silver-300">You asked to join. A club admin will let you in.</p>}
+
+      {weekly && (
+        <section aria-labelledby="weekly" className="card-dark space-y-2 p-4">
+          <h2 id="weekly" className="eyebrow text-gold-400">Weekly money games</h2>
+          {weekly.length === 0 && <p className="text-sm text-silver-300">Same game every week on its day, one pot across all the groups.</p>}
+          <ul className="divide-y divide-white/10">
+            {weekly.map((g) => (
+              <li key={g.id}>
+                <Link href={`/clubs/${club.id}/weekly/${g.id}`} className="flex min-h-[56px] flex-col justify-center py-1">
+                  <span className="font-semibold">{g.name}</span>
+                  <span className="text-sm text-silver-300">Every {WEEKDAYS[g.weekday]} · {g.courseName}{g.buyInCents ? ` · ${money(g.buyInCents)}` : ''}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link href={`/clubs/${club.id}/weekly/new`} className="inline-flex min-h-[48px] w-full items-center justify-center rounded-lg border-2 border-gold-400/60 font-semibold text-gold-400">New weekly game</Link>
+        </section>
+      )}
 
       {isAdmin && club.status === 'active' && asked.length > 0 && (
         <section aria-labelledby="asked" className="card-dark space-y-2 p-4">

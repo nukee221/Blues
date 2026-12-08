@@ -280,8 +280,14 @@ Overpass, sharper satellite imagery, GolfCourseAPI per-tee yardages); findings g
       wolf ask for a Handicap % (0–100, 100 by default) and off the low man (yes/no) under net. The setup shows what
       each player plays off; the board says "Net at 80%, off the low man". Everyday games only, not tour events.
       Shamble keeps its own percent; scramble has team percents.
-- [ ] Next from the same talk: club weekly money games (same game each week on its day, members sign up, pots across all groups, a season
-      money list).
+- [x] Club weekly money games (Stephen's friend, 2026-12-08; 0086): any active club member sets one up on the club page
+      (name, day, course, buy-in, pot pays skins / low places / both with a skins share, places %, net or gross with
+      the handicap percent and off the low man). The organizer and club admins can change or stop it. Members sign up
+      each week until they tee off, then play 18 at that course in the app with anyone; every group's round counts
+      toward one pot. Skins across the field (lowest alone wins, no carry-overs); places pay finished rounds, ties
+      split; every cent is paid. Live results, past weeks, and a season money list after buy-ins. The app only keeps
+      track; cash changes hands at the club.
+- [x] Fix: a Break goal set in the evening (after 6 pm Central) now counts that evening's round.
 - [x] Getting around (Stephen, 2026-12-07; no migration): the bottom tabs float as a rounded bar with the current tab in a
       soft bubble, in every style, and a round Play button beside them starts a round from any page. A menu button
       (top right, where the house was) slides in a side menu: your profile, then Home, My stats, Goals, Trophy room,

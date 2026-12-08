@@ -1,5 +1,9 @@
 /** Goals (Batch 7 step 9). Pure (tested): no network, no React. Goals are private to the player. */
 import { golfStats, type StatRound } from '@/lib/golfStats';
+import { TOUR_TZ } from '@/lib/time';
+
+/** The Central date an ISO time falls on (round dates are Central). */
+const centralDay = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: TOUR_TZ }).format(new Date(iso));
 
 export type GoalKind = 'handicap' | 'average' | 'break' | 'fairways' | 'greens' | 'putts' | 'updown' | 'threeputts' | 'penalties';
 export type Measure = '5' | '10' | '20' | 'season';
@@ -66,7 +70,7 @@ export function goalTitle(kind: GoalKind, target: number): string {
 /** The rounds a goal is judged on, newest first: practice only if the goal says so; the last 5/10/20 or this season. */
 export function goalRounds(rounds: StatRound[], g: Pick<Goal, 'kind' | 'measure' | 'practice' | 'createdAt'>, today: string): StatRound[] {
   const rs = rounds.filter((r) => g.practice || !r.practice).sort((a, b) => b.date.localeCompare(a.date) || (b.order ?? 0) - (a.order ?? 0));
-  if (g.kind === 'break') return rs.filter((r) => r.date >= g.createdAt.slice(0, 10));
+  if (g.kind === 'break') return rs.filter((r) => r.date >= centralDay(g.createdAt));
   if (g.measure === 'season') return rs.filter((r) => r.date >= `${today.slice(0, 4)}-01-01`);
   return rs.slice(0, Number(g.measure));
 }

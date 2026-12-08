@@ -27,6 +27,8 @@ describe('goals', () => {
     expect(goalRounds(rounds, { ...g, practice: true }, '2026-06-01').map((x) => x.key)).toEqual(['d', 'c', 'b', 'a']);
     expect(goalRounds(rounds, { ...g, measure: 'season' }, '2026-06-01').map((x) => x.key)).toEqual(['d', 'b']);
     expect(goalRounds(rounds, { ...g, measure: '10', kind: 'break', createdAt: '2026-04-15T10:00:00Z' }, '2026-06-01').map((x) => x.key)).toEqual(['d']);
+    // Set at 8 pm Central on May 1 (May 2 in UTC): that evening's round counts.
+    expect(goalRounds(rounds, { ...g, kind: 'break', createdAt: '2026-05-02T01:00:00Z' }, '2026-06-01').map((x) => x.key)).toEqual(['d']);
   });
 
   it('readings: average, break, and stat goals', () => {
