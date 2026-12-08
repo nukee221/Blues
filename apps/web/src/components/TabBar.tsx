@@ -28,8 +28,35 @@ export function TabBar({ onTour = true }: { onTour?: boolean }) {
       clearInterval(t);
     };
   }, [pathname, onTour]);
+  // iPhone Safari can leave a bottom-pinned bar where the keyboard's top edge was (mid-screen) after typing. Hide it
+  // while a text box has the keyboard open, and bring it back a moment after the keyboard closes: shown afresh, it lands
+  // at the bottom again.
+  const [typing, setTyping] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const isText = (el: EventTarget | null) =>
+      el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement ||
+      (el instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file'].includes(el.type));
+    const on = (e: FocusEvent) => {
+      if (!isText(e.target)) return;
+      clearTimeout(t);
+      setTyping(true);
+    };
+    const off = () => {
+      clearTimeout(t);
+      t = setTimeout(() => setTyping(isText(document.activeElement)), 350);
+    };
+    document.addEventListener('focusin', on);
+    document.addEventListener('focusout', off);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('focusin', on);
+      document.removeEventListener('focusout', off);
+    };
+  }, []);
   const tabs = tabsFor(onTour);
   const playing = pathname === '/rounds/new';
+  if (typing) return null;
   return (
     <div className="app-dock pointer-events-none fixed inset-x-0 bottom-0 z-10 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
       <div className="mx-auto flex max-w-xl items-center gap-2 px-3">
