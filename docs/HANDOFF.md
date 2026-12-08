@@ -11,7 +11,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0086 club weekly games** (version 20261208005850). **0087** (GolfCore + course merge) is waiting for Builder.
+- Migrations: applied on live through **0087 GolfCore + course merge** (version 20261208034117). Update this line after each one.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -147,10 +147,9 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   `npx tsc --noEmit -p .`; stop with `npx -y supabase@2 stop`. Known flaky under full load (pass alone):
   courseForm.test.tsx and eventForm.test.tsx "Cancel closes the confirm step", courseLookupUi.test.tsx.
 
-## GolfCore import + duplicate merge: BUILT (2026-12-08), waiting for Builder
+## GolfCore import + duplicate merge: BUILT and APPLIED (0087, 2026-12-08)
 
-- **Builder:** preview with `supabase/previews/0087_preview.sql` (read-only), then run
-  **0087_golfcore_and_course_merge.sql**. It adds courses.golfcore_slug / golfcore_url and `merge_courses()`, then
+- **Builder:** DONE (applied 2026-12-07 9:41 PM CT; scores, rounds, tees and holes checksums identical before and after; 19 → 14 courses). It added courses.golfcore_slug / golfcore_url and `merge_courses()`, then
   merges: #4 Lake → #3; #12, #7, #9 → #14 Hampton Cove Highlands (#9 Teal keeps its own stroke index); #8 → #13
   River (its tee gets "(old card)"). Tees are moved, not rounds, so signed scores don't change. A clashing tee
   name gets "(old import)". Renames #3/#14/#13 to "Goose Pond Colony – Lake", "Hampton Cove – Highlands",
@@ -166,6 +165,56 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   e2e/golfcore.spec.ts. GolfCourseAPI stays as is (fallback).
 - **Not yet tried against the real GolfCore API** (sandbox can't reach it). Built from the docs' fields; the parser
   looks for the list/object wherever it sits. If the first live search shows nothing, check the response shape.
+
+## For Claude: GolfCore save can create duplicate "(old import)" tee names (2026-12-07)
+
+- Stephen saved GolfCore data on Cherokee, Colonial and Goose Pond – Lake (9:44–9:47 PM CT; live API worked, no
+  GolfCore errors in Vercel logs, scores unchanged). On Lake, the save renamed the existing "White" to
+  "White (old import)" without checking for a name clash, so **Goose Pond – Lake now has two tees named
+  "White (old import)"** (69.6/122, 1 round; 72.0/113, 2 rounds). Cause: `applyGolfCore` in
+  `apps/web/src/actions/golfCore.ts` renames the clashing tee to `${clash.name} (old import)` without checking
+  whether that name is already taken.
+- **Stephen chose to leave those two tees as they are.** Don't rename them.
+- **To build:** make the GolfCore save de-duplicate future renamed tee names the way `merge_courses()` in 0087 does
+  ("X (old import) 2", then " 3", …).
+- Course renames (name only, audit_log row with Stephen as actor): "Goose Pond Plantation - Goose Pond Plantation"
+  → **"Goose Pond – Plantation"**; "Goose Pond Colony – Lake" → **"Goose Pond – Lake"** (en dash). Both are now in
+  the "Goose Pond – X" format.
+
+## For Claude: GolfCore review screen follow-ups from the read-only check (2026-12-07)
+
+Builder checked the 11 courses not yet linked to GolfCore (read-only, nothing saved). Findings for you:
+
+- **(a) Spaced roman numerals.** GolfCore names roman-numeral tees with spaces: "I I", "I I I", "I V", "V I",
+  "I / I I", "I V / V". Ours are "II", "III", "IV", "VI", "I/II", "IV/V". The review screen matches names exactly
+  (`matchTee` / the add-tee clash check in `lib/golfCoreParse.ts` and `actions/golfCore.ts`), so at **Huntsville
+  Country Club** and **The Ledges** those tees show as unmatched. All of them actually match GolfCore exactly on
+  rating, slope, par, SI and yards. **To build:** normalize tee names before matching (drop spaces inside roman
+  numerals and around "/"), both when pairing stored tees and when checking for a name clash on add. Otherwise
+  ticking a spaced GolfCore tee would add a duplicate.
+- **(b) Highlands duplicate "(old import)".** On **Hampton Cove – Highlands**, adding GolfCore White would rename our
+  "White" to "White (old import)", and a tee with that name already exists. This is the same bug as the Lake one
+  above, so it needs the same dedupe fix (" 2", " 3"). **Highlands is left unsaved until that is fixed.**
+  Also, "White (old import) 2" is never paired, because the suffix-stripping doesn't remove the " 2".
+- **(c) Redstone.** On **The Links at Redstone – Warrior**, GolfCore's "Red" tee (gender none, probably women's) has
+  a different stroke index from our Red. Our Red's SI matches GolfCore's men's tees. So the Warrior save is link
+  plus yardage fills only, with no Red tees added. **The Links At Redstone – Patriot Course** has no GolfCore
+  entry: GolfCore's Redstone card is Warrior's. Leave Patriot unlinked.
+- **(d) Bulk save tonight.** Stephen ("Complete all") is saving these himself in the review screen: **Goose Pond –
+  Plantation, Gunter's Landing, Joe Wheeler, Sunset Landing, Southern Gayles, Hampton Cove – River** (GolfCore
+  `hampton-cove`, not `robert-trent-jones-hampton-cove`, which also lists a par-54 Short Course), and **Redstone
+  Warrior** (link + yard fills, no Red tees). **Skipped:** Highlands (duplicate-name bug), Huntsville CC and The
+  Ledges (roman-numeral matching), Patriot (no GolfCore entry). Already linked earlier: Cherokee Ridge, Colonial,
+  Goose Pond – Lake. A pre-save snapshot is in `/workspace/snapshots/pre_golfcore_bulk.json` on Builder's box.
+- **Warrior corrected from the official card (10:11 PM CT).** GolfCore's Warrior data was partly wrong: it added a stray "Blue" 73.1/131, gave two tees the same name "Blue", had wrong hole-4/hole-5 yards and slope 103 on Gold/Green, and gave the ladies' tees the men's stroke index. Builder corrected the tees added tonight to match Stephen's official Warrior scorecard (audit rows, actor Stephen). The stray Blue was deleted, and the missing Blue (W), Gold/Green (W) and Green (W) were added. The old Red tee (1 round) was not touched. Scores unchanged.
+
+- **USGA tees added and yardage fill (Dec 7, approved by Stephen).** At 10:35 PM CT Builder added the **14 USGA tees we lacked**, with 18 holes each (hole par and SI copied from an existing tee on the same course; audit rows, actor Stephen): Cherokee Blue (W), White (W), Gold (W), Red (W); Colonial Gold (W); Goose Pond – Plantation Black, Red, Red (W); Hampton Cove – Highlands Purple, Orange, Gold, White (W), Gold (W), Teal (W). **Yardage fill (about 10:40 PM CT, 2 GolfCore requests):** filled from GolfCore for **Cherokee Blue (W) 6410, White (W) 6020, Gold (W) 5544** and **Colonial Gold (W) 5663** (tee total and per-hole yards, audit rows). **Cherokee Red (W) yards filled (about 10:45 PM CT, Stephen: "Yes since men's reds are played"):** copied from **Cherokee's men's Red tee**, per-hole and tee total **5148** (yards only; pars, SI, rating, slope unchanged; one audit row, actor Stephen). GolfCore's women's Red was not used, because it lists the holes rotated by 9 (its front nine is our back nine, including pars). **Goose Pond – Plantation yards filled (Dec 8, 7:30 AM CT, from the official scorecard Stephen sent):** Black **6855**, Red **4520**, Red (W) **4520** (ladies' Red is identical to men's Red on the card), per-hole and tee total, yards only; one audit row per tee, actor Stephen, source "official scorecard from Stephen". The card confirmed GolfCore's Black hole sum of 6855; GolfCore's 6268 tee total was wrong. On the three filled tees our stored pars and stroke index match the card (the card uses one index for men and ladies). **Plantation Blue, White, Gold and Gold (W) updated to the card (Dec 8, about 7:35 AM CT, approved by Stephen):** Blue 6400 → **6401** (hole 9: 370 → 371), White 5765 → **5781** (holes 2, 9, 14, 16), Gold and Gold (W) 5260 → **5396** (holes 2, 9, 10, 14, 16); per-hole and tee total, yards only; one audit row per tee, actor Stephen, source "official scorecard from Stephen". Plantation's "White (old import)" tee was not in the approval and still has 5765. **Still empty:** Highlands Teal (W) (no such tee in GolfCore). Scores, rounds, points and events unchanged.
+  - **Highlands Teal fixed:** rating/slope 72.0/113 → **65.0/120** (USGA men's; Stephen approved changing it despite the finalized May 2025 event). The stored May 2025 results, points and playing handicaps are unchanged. The live league handicap moved for 5 non-GHIN players: Brittain 20.6 → 21.1, Morgana 6.0 → 6.1, Gaspich 3.1 → 3.4, King 7.0 → 7.7, OBannon 7.0 → 9.0.
+  - **Highlands women's tees** use the men's stroke index (there is no stored women's tee to copy from).
+  - **Cherokee Blue (W):** USGA says par 73, but it is kept at **par 72** (matches its hole pars). GolfCore's women's Blue also has hole 9 as par 5.
+  - **Colonial Red (W):** USGA says par 71, ours is **72**.
+  - **To investigate:** Jeff Wolstenholme's league handicap computes to **−4**.
+  - **Stephen's future goal:** pull league handicaps from **GHIN or TheGrint** so they're correct ("We will need to get handicaps from Ghin or TheGrint at some point so they're correct").
 
 ## For Claude: GolfCore course import + duplicate merge (Stephen said "Do it", 2026-12-07)
 
