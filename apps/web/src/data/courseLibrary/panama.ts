@@ -1,7 +1,7 @@
 import type { StateLibrary } from '@/lib/courseLibrary';
 
 /**
- * Panama (the country), one part, the week of 2027-01-25 (right after Alabama). Stephen: keep both names, the
+ * Panama (the country), one part, the week of 2027-01-04: Stephen (2026-12-08) wants it done by Jan 14, when he goes. Stephen: keep both names, the
  * course's own Spanish name with the English one in brackets. The course database lists Panama by country (its
  * "state" is a province number), and has at least Club de Golf de Panamá and Buenaventura (checked 2026-12-07).
  */
@@ -10,7 +10,7 @@ export const PANAMA: StateLibrary = {
   name: 'Panama',
   country: 'Panama',
   osmArea: 'PA',
-  startsOn: '2027-01-25',
+  startsOn: '2027-01-04',
   parts: [
     {
       state: 'PA', part: 1, name: 'All of Panama',

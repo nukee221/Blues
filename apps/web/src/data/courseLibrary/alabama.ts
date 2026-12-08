@@ -1,7 +1,8 @@
 import type { StateLibrary } from '@/lib/courseLibrary';
 
 /**
- * Alabama, in 7 parts, one a week from Monday 2026-12-07 (Huntsville first). The hand-made list comes from public
+ * Alabama, in 7 parts, from Monday 2026-12-07 (Huntsville first). Parts 1–2 Dec 7 and 14; Stephen (2026-12-08) put Georgia's
+ * coast and Panama in between, so parts 3–7 run Jan 11 to Feb 8. The hand-made list comes from public
  * course directories (Golf Digest, GolfPass, Golflink, Stymie, the RTJ Trail, Alabama Golf News; checked 2026-12-07).
  * It is checked against OpenStreetMap, and GolfCourseAPI decides what is added: a name it can't find is never added.
  * closed: true only for closings reported in the news; such a course is never added, and one already in the app is
@@ -85,7 +86,7 @@ export const ALABAMA: StateLibrary = {
       ],
     },
     {
-      state: 'AL', part: 3, name: 'Birmingham',
+      state: 'AL', part: 3, name: 'Birmingham', startsOn: '2027-01-11',
       centers: [{ lat: 33.52, lon: -86.80 }, { lat: 33.29, lon: -86.81 }, { lat: 33.59, lon: -86.29 }, { lat: 32.84, lon: -86.63 }, { lat: 33.40, lon: -86.95 }],
       list: [
         { name: 'Oxmoor Valley – Ridge', city: 'Birmingham', access: 'public' },
@@ -123,7 +124,7 @@ export const ALABAMA: StateLibrary = {
       ],
     },
     {
-      state: 'AL', part: 4, name: 'East',
+      state: 'AL', part: 4, name: 'East', startsOn: '2027-01-18',
       centers: [{ lat: 33.66, lon: -85.83 }, { lat: 33.44, lon: -86.10 }, { lat: 32.61, lon: -85.48 }, { lat: 32.94, lon: -85.95 }, { lat: 33.15, lon: -85.37 }],
       list: [
         { name: 'Grand National – Lake', city: 'Opelika', access: 'public' },
@@ -152,7 +153,7 @@ export const ALABAMA: StateLibrary = {
       ],
     },
     {
-      state: 'AL', part: 5, name: 'West',
+      state: 'AL', part: 5, name: 'West', startsOn: '2027-01-25',
       centers: [{ lat: 33.21, lon: -87.57 }, { lat: 32.52, lon: -87.84 }, { lat: 32.41, lon: -87.02 }, { lat: 33.68, lon: -87.83 }, { lat: 31.71, lon: -87.78 }],
       list: [
         { name: 'Ol\' Colony Golf Complex', city: 'Tuscaloosa', access: 'public' },
@@ -172,7 +173,7 @@ export const ALABAMA: StateLibrary = {
       ],
     },
     {
-      state: 'AL', part: 6, name: 'Montgomery and Wiregrass',
+      state: 'AL', part: 6, name: 'Montgomery and Wiregrass', startsOn: '2027-02-01',
       centers: [{ lat: 32.37, lon: -86.30 }, { lat: 31.81, lon: -85.97 }, { lat: 31.22, lon: -85.39 }, { lat: 31.32, lon: -85.86 }, { lat: 31.89, lon: -85.15 }, { lat: 31.83, lon: -86.62 }, { lat: 31.31, lon: -86.48 }, { lat: 32.46, lon: -86.46 }],
       list: [
         { name: 'Capitol Hill – Judge', city: 'Prattville', access: 'public' },
@@ -212,7 +213,7 @@ export const ALABAMA: StateLibrary = {
       ],
     },
     {
-      state: 'AL', part: 7, name: 'Gulf Coast',
+      state: 'AL', part: 7, name: 'Gulf Coast', startsOn: '2027-02-08',
       centers: [{ lat: 30.69, lon: -88.04 }, { lat: 30.60, lon: -87.90 }, { lat: 30.25, lon: -87.70 }, { lat: 30.41, lon: -87.68 }, { lat: 31.02, lon: -87.49 }, { lat: 31.10, lon: -87.07 }],
       list: [
         { name: 'Magnolia Grove – Crossings', city: 'Mobile', access: 'public' },

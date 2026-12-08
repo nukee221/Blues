@@ -18,7 +18,8 @@ test('course library: both lists checked, added straight into the app, closed co
   await p.getByRole('link', { name: 'Course library (state by state)' }).click();
   await expect(p.getByRole('heading', { name: 'Course library' })).toBeVisible();
   await expect(p.getByTestId('library-part')).toHaveCount(15); // Alabama 7, Panama 1, Georgia 7
-  await expect(p.getByTestId('library-part').filter({ hasText: 'Panama 1: All of Panama' })).toContainText('starts Jan 25');
+  await expect(p.getByTestId('library-part').filter({ hasText: 'Panama 1: All of Panama' })).toContainText('starts Jan 4');
+  await expect(p.getByTestId('library-part').filter({ hasText: 'Georgia 1: Savannah and the coast' })).toContainText('starts Dec 21');
 
   // First run: this week's part goes in the queue (both lists), then the courses on both lists are looked up first.
   await p.getByRole('button', { name: 'Run now' }).click();

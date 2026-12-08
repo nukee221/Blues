@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bothNames, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, sameCourse, searchName } from '@/lib/courseLibrary';
+import { bothNames, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName } from '@/lib/courseLibrary';
 import { PANAMA } from '@/data/courseLibrary/panama';
 import { GEORGIA } from '@/data/courseLibrary/georgia';
 import { ALABAMA } from '@/data/courseLibrary/alabama';
@@ -10,24 +10,34 @@ import { LIBRARY } from '@/data/courseLibrary';
 const osm = parseOsm(JSON.parse(readFileSync(join(__dirname, 'fixtures', 'osm-golf.json'), 'utf8')));
 
 describe('course library', () => {
-  it('Alabama: 7 parts, one a week from Dec 7, Huntsville first', () => {
+  it('Alabama: 7 parts from Dec 7, Huntsville first; parts 3–7 after Georgia’s coast and Panama', () => {
     expect(ALABAMA.parts.map((p) => p.name)).toEqual(['Huntsville area', 'North', 'Birmingham', 'East', 'West', 'Montgomery and Wiregrass', 'Gulf Coast']);
     expect(partStartsOn(ALABAMA, 1)).toBe('2026-12-07');
     expect(partStartsOn(ALABAMA, 2)).toBe('2026-12-14');
-    expect(partStartsOn(ALABAMA, 7)).toBe('2027-01-18');
+    expect(partStartsOn(ALABAMA, 3)).toBe('2027-01-11');
+    expect(partStartsOn(ALABAMA, 7)).toBe('2027-02-08');
     expect(dueParts(LIBRARY, '2026-12-06')).toEqual([]);
     expect(dueParts(LIBRARY, '2026-12-07').map((p) => p.part)).toEqual([1]);
     expect(dueParts(LIBRARY, '2026-12-15').map((p) => p.part)).toEqual([1, 2]);
   });
 
-  it('then Panama (one week, Jan 25), then Georgia (7 parts from Feb 1)', () => {
+  it('the order (Stephen, 2026-12-08): AL 1–2, Savannah and South Georgia, Panama by Jan 14, AL 3–7, the rest of Georgia', () => {
     expect(LIBRARY.map((l) => l.name)).toEqual(['Alabama', 'Panama', 'Georgia']);
     expect(PANAMA.parts.length).toBe(1);
-    expect(partStartsOn(PANAMA, 1)).toBe('2027-01-25');
+    expect(partStartsOn(PANAMA, 1)).toBe('2027-01-04');
     expect(GEORGIA.parts.length).toBe(7);
-    expect(partStartsOn(GEORGIA, 1)).toBe('2027-02-01');
+    expect(GEORGIA.parts.slice(0, 2).map((p) => p.name)).toEqual(['Savannah and the coast', 'South Georgia']);
+    expect(partStartsOn(GEORGIA, 1)).toBe('2026-12-21');
+    expect(partStartsOn(GEORGIA, 2)).toBe('2026-12-28');
+    expect(partStartsOn(GEORGIA, 3)).toBe('2027-02-15');
     expect(partStartsOn(GEORGIA, 7)).toBe('2027-03-15');
-    expect(dueParts(LIBRARY, '2027-01-25').map((p) => `${p.state}${p.part}`)).toEqual(['AL1', 'AL2', 'AL3', 'AL4', 'AL5', 'AL6', 'AL7', 'PA1']);
+    const weeks = partsByWeek(LIBRARY);
+    expect(weeks.map((w) => `${w.part.state}${w.part.part} ${w.startsOn}`)).toEqual([
+      'AL1 2026-12-07', 'AL2 2026-12-14', 'GA1 2026-12-21', 'GA2 2026-12-28', 'PA1 2027-01-04',
+      'AL3 2027-01-11', 'AL4 2027-01-18', 'AL5 2027-01-25', 'AL6 2027-02-01', 'AL7 2027-02-08',
+      'GA3 2027-02-15', 'GA4 2027-02-22', 'GA5 2027-03-01', 'GA6 2027-03-08', 'GA7 2027-03-15',
+    ]);
+    expect(dueParts(LIBRARY, '2027-01-04').map((p) => `${p.state}${p.part}`)).toEqual(['AL1', 'AL2', 'PA1', 'GA1', 'GA2']);
     expect(osmQuery('PA')).toContain('area["ISO3166-1"="PA"][admin_level=2]');
   });
 

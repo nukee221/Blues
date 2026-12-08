@@ -7,7 +7,7 @@ import { ACT } from '@/lib/actionCodes';
 import { getCourse, searchCourses } from '@/lib/golfCourseApi';
 import { bestMatch, milesBetween } from '@/lib/courseFinder';
 import { saveLookupCourse } from '@/lib/courseFinderServer';
-import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, bothNames, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
+import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, bothNames, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
 import { LIBRARY } from '@/data/courseLibrary';
 
 type Admin = SupabaseClient;
@@ -108,9 +108,12 @@ export async function runCourseLibrary(admin: Admin, today: string, maxCourses =
   out.seeded = await seedDueParts(admin, libs, today);
   const left = Math.floor((LIBRARY_CALLS_A_DAY - (await callsToday(admin))) / 2);
   if (left <= 0) return { ...out, stopped: 'Today’s share of course lookups is used up; more tomorrow' };
+  // The part whose week came first goes first (Stephen moved parts around, 2026-12-08), then by source and name.
+  const week = new Map(partsByWeek(libs).map((x, i) => [`${x.lib.state}:${x.part.part}`, i]));
   const { data } = await admin.from('course_library').select('id, state, part, name, city, lat, lon, source, list_closed')
-    .eq('status', 'queued').order('state').order('part').order('source').order('name').limit(Math.min(maxCourses, left));
-  for (const r of (data ?? []) as Row[]) {
+    .eq('status', 'queued').order('source').order('name').limit(1000);
+  const queue = ((data ?? []) as Row[]).sort((a, b) => (week.get(`${a.state}:${a.part}`) ?? 999) - (week.get(`${b.state}:${b.part}`) ?? 999));
+  for (const r of queue.slice(0, Math.min(maxCourses, left))) {
     try {
       const res = await checkOne(admin, r);
       await admin.from('course_library').update({ ...res, checked_at: new Date().toISOString() }).eq('id', r.id);

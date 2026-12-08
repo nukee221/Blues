@@ -14,7 +14,8 @@ export const searchName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, ' '
 /** A name that carries both languages keeps them in the app. */
 export const bothNames = (name: string) => /\([^)]+\)/.test(name);
 export type Place = { lat: number; lon: number };
-export type Part = { state: string; part: number; name: string; centers: Place[]; list: ListCourse[] };
+/** startsOn: this part's own week, when the state's parts aren't back to back (Stephen moved some, 2026-12-08). */
+export type Part = { state: string; part: number; name: string; centers: Place[]; list: ListCourse[]; startsOn?: string };
 /** A US state, or a country (country set: the course database lists it by country, with provinces as states). */
 export type StateLibrary = { state: string; name: string; country?: string; osmArea: string; startsOn: string; parts: Part[] };
 export type OsmCourse = { osmId: string; name: string; lat: number; lon: number; access: Access };
@@ -27,8 +28,12 @@ export const LIBRARY_COURSES_A_RUN = 2;
 
 const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 
-/** The week a part starts: the state's first part on its start date, then one part a week. */
-export const partStartsOn = (lib: StateLibrary, part: number) => addDays(lib.startsOn, (part - 1) * 7);
+/** The week a part starts: its own date if it has one, else the state's first part on its start date, then one part a week. */
+export const partStartsOn = (lib: StateLibrary, part: number) => lib.parts.find((p) => p.part === part)?.startsOn ?? addDays(lib.startsOn, (part - 1) * 7);
+
+/** Every part in the order its week comes (ties: the library's order). */
+export const partsByWeek = (libs: StateLibrary[]) =>
+  libs.flatMap((l) => l.parts.map((p) => ({ lib: l, part: p, startsOn: partStartsOn(l, p.part) }))).sort((a, b) => a.startsOn.localeCompare(b.startsOn));
 
 /** Parts whose week has come (today is a YYYY-MM-DD date in Central time). */
 export function dueParts(libs: StateLibrary[], today: string): Part[] {

@@ -116,6 +116,8 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   /admin/courses/library (Run now, Still open?, Closed/Reopen), finder hides courses.closed_at. saveLookupCourse is
   shared with "Add for everyone". e2e course-library.spec.ts. Overpass can't be reached from the dev sandbox; on Vercel it can.
   Panama (one part, country 'Panama', osmArea 'PA') and Georgia (7 parts) added to src/data/courseLibrary/index.ts.
+  A part can carry its own startsOn (2026-12-08 reorder: GA 1–2 = Savannah/coast and South Georgia on Dec 21/28,
+  Panama Jan 4, AL 3–7 Jan 11–Feb 8, GA 3–7 Feb 15–Mar 15); partsByWeek orders the lookup queue by start date.
   searchName strips accents, the English name in brackets and " – course"; bothNames keeps the list's two-language
   name as the course name. Lookup summaries/courses carry the country; outside the US, courses.state is the country.
   Next list: Missouri, starting 2027-03-22.
