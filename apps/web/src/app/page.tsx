@@ -7,6 +7,9 @@ import { formatPos } from '@/lib/leaderboardFormat';
 import { formatRoundDate } from '@/lib/time';
 import { centralToday, findMyStanding, pickNextEvent } from '@/lib/home';
 import { championsFor, defendingChampion } from '@/lib/champions';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { roundsInPlay } from '@/lib/inPlayServer';
+import { RoundsInPlay } from '@/components/RoundsInPlay';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,9 +20,10 @@ export default async function Home() {
   const { player } = await requireTourPlayer();
   // User-scoped client: RLS hides draft events.
   const supabase = await createServerClient();
-  const [{ data: events }, { data: seasons }] = await Promise.all([
+  const [{ data: events }, { data: seasons }, inPlay] = await Promise.all([
     supabase.from('events').select('id, name, format, status, rounds(play_date, tees(courses(name)))'),
     supabase.from('seasons').select('id, year'),
+    roundsInPlay(createAdminClient(), player.id),
   ]);
   const next = pickNextEvent(events ?? [], centralToday());
   const course = next?.rounds.map((r) => (r.tees as unknown as Tee)?.courses?.name).find(Boolean);
@@ -32,6 +36,7 @@ export default async function Home() {
   const lastChampions = championsFor(year - 1);
   return (
     <div className="space-y-6">
+      <RoundsInPlay rounds={inPlay} />
       <div className="flex items-center justify-between">
         <span className="eyebrow text-silver-300">Welcome back</span>
         <span className="eyebrow text-gold-400">

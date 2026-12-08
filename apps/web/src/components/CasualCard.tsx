@@ -22,7 +22,7 @@ import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
 import HoleStatsPanel from '@/components/HoleStatsPanel';
-import { EMPTY_STATS, type HoleStats } from '@/lib/golfStats';
+import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
 
 type Grid = Record<string, (number | null)[]>;
 const btn = 'flex min-h-[56px] min-w-[56px] items-center justify-center rounded-lg text-2xl font-bold';
@@ -179,6 +179,9 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
                   <span className="display min-w-[3ch] text-center text-5xl" aria-label={`${p.name} score`}>{g ?? '–'}</span>
                   <button type="button" disabled={view.finished} onClick={() => bump(p.id, 1)} aria-label={`${p.name} plus one`} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
                 </div>
+                {p.id === view.myRow && penaltyText(stats[idx]) && (
+                  <p data-testid="hole-penalty" className="rounded-lg border-2 border-brandred-500 bg-brandred-600/20 px-3 py-1 text-center font-semibold text-red-200">⚠ {penaltyText(stats[idx])}</p>
+                )}
                 {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null} onChange={setStat} mode={view.scoreEntry} />}
               </li>
             );
@@ -194,9 +197,13 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
         <div className="grid grid-cols-6 gap-2">
           {view.holes.map((h, i) => {
             const done = view.players.every((p) => grid[p.id]?.[i] != null);
+            const pen = penaltyText(stats[i]);
             return (
-              <button key={h.number} type="button" onClick={() => setIdx(i)} aria-current={i === idx ? 'true' : undefined} aria-label={`Hole ${h.number}${done ? ', scored' : ''}`}
-                className={`min-h-[48px] rounded text-lg font-bold ${i === idx ? 'bg-gold-400 text-navy-950' : done ? 'border-2 border-gold-400/70 bg-navy-600 text-white' : 'border-2 border-white/20 text-silver-300'}`}>{h.number}</button>
+              <button key={h.number} type="button" onClick={() => setIdx(i)} aria-current={i === idx ? 'true' : undefined} aria-label={`Hole ${h.number}${done ? ', scored' : ''}${pen ? `, ${pen}` : ''}`}
+                className={`relative min-h-[48px] rounded text-lg font-bold ${i === idx ? 'bg-gold-400 text-navy-950' : done ? 'border-2 border-gold-400/70 bg-navy-600 text-white' : 'border-2 border-white/20 text-silver-300'}`}>
+                {h.number}
+                {pen && <span aria-hidden className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-brandred-500 ring-2 ring-navy-900" />}
+              </button>
             );
           })}
         </div>

@@ -5,6 +5,8 @@ import { formatRoundDate } from '@/lib/time';
 import { toParText } from '@/lib/casualRound';
 import { playerLeagueHandicap } from '@/lib/leagueHandicapServer';
 import LeagueHandicapCard from '@/components/LeagueHandicapCard';
+import { roundsInPlay } from '@/lib/inPlayServer';
+import { RoundsInPlay } from '@/components/RoundsInPlay';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,7 +14,7 @@ export const dynamic = 'force-dynamic';
 export default async function RoundsPage() {
   const { player } = await requireUser();
   const admin = createAdminClient();
-  const league = await playerLeagueHandicap(admin, player);
+  const [league, inPlay] = await Promise.all([playerLeagueHandicap(admin, player), roundsInPlay(admin, player.id)]);
   const diffOf = new Map((league?.differentials ?? []).flatMap((d) => d.keys.map((k) => [k, d] as const)));
   const { data: mine } = await admin.from('casual_round_players').select('id, round_id').eq('player_id', player.id);
   const rows = (mine ?? []) as { id: string; round_id: string }[];
@@ -30,6 +32,7 @@ export default async function RoundsPage() {
   });
   return (
     <div className="space-y-4">
+      <RoundsInPlay rounds={inPlay} />
       <div>
         <p className="eyebrow text-gold-400">Everyday rounds</p>
         <h1 className="display text-4xl">My rounds</h1>

@@ -3,6 +3,8 @@ import { requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { feedPeople, loadFeed } from '@/lib/feedServer';
 import FeedCard from '@/components/FeedCard';
+import { roundsInPlay } from '@/lib/inPlayServer';
+import { RoundsInPlay } from '@/components/RoundsInPlay';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,9 +13,10 @@ export default async function FeedPage() {
   const { player } = await requireUser();
   const admin = createAdminClient();
   const people = await feedPeople(admin, player.id);
-  const items = await loadFeed(admin, player.id, people);
+  const [items, inPlay] = await Promise.all([loadFeed(admin, player.id, people), roundsInPlay(admin, player.id)]);
   return (
     <div className="space-y-4">
+      <RoundsInPlay rounds={inPlay} />
       <div>
         <p className="eyebrow text-gold-400">Rounds from you and the people you follow</p>
         <h1 className="display text-4xl">Feed</h1>

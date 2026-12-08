@@ -147,6 +147,20 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   `npx tsc --noEmit -p .`; stop with `npx -y supabase@2 stop`. Known flaky under full load (pass alone):
   courseForm.test.tsx and eventForm.test.tsx "Cancel closes the confirm step", courseLookupUi.test.tsx.
 
+## Terry's list from the Cherokee round (2026-12-08)
+
+Stephen's answers: My bag then club off the tee; shot clock = hole timer vs pace target + Nudge; sign-in = add
+**password** (no Google/Apple for now); quick fixes first.
+- DONE: tab bar stuck mid-screen on iPhone (TabBar hides while a text box has the keyboard; e2e tab-bar-typing).
+- DONE: "Round in play · Back to it" on Home, My rounds and Feed (lib/inPlayServer.ts roundsInPlay: my unfinished
+  everyday rounds from today/yesterday, and today's unlocked tour group card /c/<code>). Anyone added by name sees the
+  round, not only who started it (the card already refreshes every 30 s). Guests added by typed name can't open it.
+- DONE: penalties on the everyday card: red dot on the hole button, "⚠ 2 penalties: OB, Water" under my score
+  (golfStats penaltyText). e2e round-in-play.
+- Cherokee GPS: needs its course map (Admin › Courses › Cherokee › Course map: "Bring in outlines from
+  OpenStreetMap", or place tee + green on each hole). Not done yet.
+- NEXT: My bag + tee club (migration), hole timer + nudge, password sign-in.
+
 ## GolfCore import + duplicate merge: BUILT and APPLIED (0087, 2026-12-08)
 
 - **Builder:** DONE (applied 2026-12-07 9:41 PM CT; scores, rounds, tees and holes checksums identical before and after; 19 → 14 courses). It added courses.golfcore_slug / golfcore_url and `merge_courses()`, then

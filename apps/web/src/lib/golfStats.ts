@@ -6,6 +6,13 @@ export type PenaltyType = 'ob' | 'water' | 'unplayable' | 'lost' | 'other';
 export const PENALTY_TYPES: { key: PenaltyType; label: string }[] = [
   { key: 'ob', label: 'Out of bounds' }, { key: 'water', label: 'Water' }, { key: 'unplayable', label: 'Unplayable' }, { key: 'lost', label: 'Lost ball' }, { key: 'other', label: 'Other' },
 ];
+/** "1 penalty: OB" / "2 penalties: OB, Water" for the scorecard, or null with none (count without types: "1 penalty"). */
+export function penaltyText(s: { penalties: number | null; penaltyTypes: PenaltyType[] | null } | null | undefined): string | null {
+  const n = s?.penaltyTypes?.length || s?.penalties || 0;
+  if (!n) return null;
+  const kinds = (s?.penaltyTypes ?? []).map((t) => (t === 'ob' ? 'OB' : PENALTY_TYPES.find((p) => p.key === t)!.label));
+  return `${n} penalt${n === 1 ? 'y' : 'ies'}${kinds.length ? `: ${kinds.join(', ')}` : ''}`;
+}
 /** sand: in a greenside bunker; fairwayBunker: in a fairway bunker; green: hit, or the side it was missed (0077). */
 export type HoleStats = {
   putts: number | null; fairway: Fairway | null; penalties: number | null; sand: boolean | null; upDown: boolean | null;

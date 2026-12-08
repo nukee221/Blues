@@ -1,0 +1,36 @@
+import 'server-only';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { centralToday } from '@/lib/home';
+
+export type InPlay = { href: string; course: string; detail: string };
+
+const dayBefore = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+
+/**
+ * Rounds I'm in the middle of, to get back to with one tap: everyday rounds not finished (from today or yesterday,
+ * so a round started before midnight still shows), and today's tour group card while it isn't locked.
+ */
+export async function roundsInPlay(admin: SupabaseClient, playerId: string): Promise<InPlay[]> {
+  const today = centralToday();
+  const out: InPlay[] = [];
+  const { data: mine } = await admin.from('casual_round_players').select('round_id').eq('player_id', playerId);
+  const ids = ((mine ?? []) as { round_id: string }[]).map((r) => r.round_id);
+  if (ids.length) {
+    const { data } = await admin.from('casual_rounds').select('id, play_date, holes, tees(name, courses(name))')
+      .in('id', ids).is('finished_at', null).gte('play_date', dayBefore(today)).order('created_at', { ascending: false }).limit(3);
+    for (const r of (data ?? []) as unknown as { id: string; holes: number; tees: { name: string; courses: { name: string } | null } | null }[]) {
+      out.push({ href: `/rounds/${r.id}`, course: r.tees?.courses?.name ?? 'Your round', detail: `${r.tees?.name ?? ''} tees · ${r.holes} holes`.replace(/^ tees · /, '') });
+    }
+  }
+  const { data: gp } = await admin.from('group_players').select('group_id, withdrawn').eq('player_id', playerId);
+  const gids = ((gp ?? []) as { group_id: string; withdrawn: boolean | null }[]).filter((g) => !g.withdrawn).map((g) => g.group_id);
+  if (gids.length) {
+    const { data } = await admin.from('groups').select('code, play_date, locked, rounds(play_date, events(name), tees(courses(name)))')
+      .in('id', gids).eq('locked', false).not('code', 'is', null);
+    for (const g of (data ?? []) as unknown as { code: string; play_date: string | null; rounds: { play_date: string | null; events: { name: string } | null; tees: { courses: { name: string } | null } | null } | null }[]) {
+      if ((g.play_date ?? g.rounds?.play_date) !== today) continue;
+      out.push({ href: `/c/${g.code}`, course: g.rounds?.events?.name ?? 'Tour round', detail: `${g.rounds?.tees?.courses?.name ?? ''} · group card`.replace(/^ · /, '') });
+    }
+  }
+  return out;
+}

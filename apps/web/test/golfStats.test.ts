@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_STATS, gir, golfStats, type HoleStats, type StatRound } from '@/lib/golfStats';
+import { EMPTY_STATS, gir, penaltyText, golfStats, type HoleStats, type StatRound } from '@/lib/golfStats';
 
 const PARS = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4]; // par 72
 const holes = PARS.map((par, i) => ({ number: i + 1, par, strokeIndex: i + 1 }));
 const r = (key: string, date: string, gross: number[], stats?: (HoleStats | null)[]): StatRound => ({ key, date, label: key, everyday: !!stats, holes, gross, stats });
 
 describe('golf stats', () => {
+  it('penalty text for the scorecard', () => {
+    expect(penaltyText(null)).toBeNull();
+    expect(penaltyText({ penalties: 0, penaltyTypes: null })).toBeNull();
+    expect(penaltyText({ penalties: 1, penaltyTypes: null })).toBe('1 penalty');
+    expect(penaltyText({ penalties: 2, penaltyTypes: ['ob', 'water'] })).toBe('2 penalties: OB, Water');
+  });
   it('green in regulation', () => {
     expect(gir(4, 4, 2)).toBe(true);
     expect(gir(5, 4, 2)).toBe(false);
