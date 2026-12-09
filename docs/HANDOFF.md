@@ -265,6 +265,8 @@ Builder checked the 11 courses not yet linked to GolfCore (read-only, nothing sa
     the 9-hole rule (before, a 9-hole score against a 9-hole rating counted as a full 18-hole differential near 0).
     "Scores used" now shows each round's score, adjusted score and tee rating/slope. **Builder:** please open Jeff's
     player page › League handicap › Scores used, and report his new number and any line that still looks wrong.
+    **Stephen (2026-12-09): skip checking it.** He will set Jeff's number by hand in Admin › Players for now (source
+    GHIN hides the league number) and wait for GHIN/TheGrint to correct it.
   - **Stephen's future goal:** pull league handicaps from **GHIN or TheGrint** so they're correct ("We will need to get handicaps from Ghin or TheGrint at some point so they're correct").
 
 ## For Claude: GolfCore course import + duplicate merge (Stephen said "Do it", 2026-12-07)
