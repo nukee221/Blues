@@ -177,6 +177,13 @@ Stephen's answers: My bag then club off the tee; shot clock = hole timer vs pace
   link. **For Builder:** in live Supabase Auth, confirm the Email provider allows password sign-in (default on) and set
   minimum password length to 8. e2e password-login.
 - Not built: Google / Apple sign-in (Stephen chose password only for now).
+- DONE (needs **0090_round_player_tees.sql**, for Builder): "Edit group" on the everyday card (components/
+  RoundGroupEditor, actions/roundPlayers.ts). Anyone in the round, while it's being played: add a tour player (tour
+  players) or a guest (up to 5), remove a player with their scores (asks "Remove X and their N scores?"; refused if a
+  game has them in it; the last player can't leave), and each player's own tee (casual_round_players.tee_id, null =
+  round tee). Mixed tees: course handicap from their own tee + (their par − group par) (lib/casualRound
+  mixedTeeHandicap, WHS); the card, games and net use the group's holes; the league handicap / stats use the player's
+  own tee (leagueHandicapServer). Before 0090 tee changes say it isn't on yet; add/remove still work. e2e round-group-edit.
 
 ## GolfCore import + duplicate merge: BUILT and APPLIED (0087, 2026-12-08)
 

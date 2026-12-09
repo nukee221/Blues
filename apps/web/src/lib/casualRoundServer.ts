@@ -29,17 +29,18 @@ export async function roundForMe(admin: Admin, roundId: string, playerId: string
 }
 
 
-export type CasualPlayer = { id: string; playerId: string | null; name: string; courseHandicap: number | null };
+export type CasualPlayer = { id: string; playerId: string | null; name: string; courseHandicap: number | null; teeId?: string | null; teeName?: string | null };
 
 /** Everything the everyday-round card shows (service role; call after roundForMe). */
 export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<ReturnType<typeof roundForMe>>>, playerId?: string) {
   const [tee, { data: teeRow }, { data: rps }, gps] = await Promise.all([
     getTeeInfo(r.tee_id, admin),
     admin.from('tees').select('name, courses(name)').eq('id', r.tee_id).maybeSingle(),
-    admin.from('casual_round_players').select('id, player_id, guest_name, course_handicap, position').eq('round_id', r.id).order('position'),
+    admin.from('casual_round_players').select('id, player_id, guest_name, course_handicap, position, tee_id').eq('round_id', r.id).order('position')
+      .then((res) => (res.error ? admin.from('casual_round_players').select('id, player_id, guest_name, course_handicap, position').eq('round_id', r.id).order('position') : res)), // tee_id: 0090
     courseGeoForTee(admin, r.tee_id),
   ]);
-  const list = (rps ?? []) as { id: string; player_id: string | null; guest_name: string | null; course_handicap: number | null }[];
+  const list = (rps ?? []) as { id: string; player_id: string | null; guest_name: string | null; course_handicap: number | null; tee_id?: string | null }[];
   const ids = list.map((x) => x.player_id).filter((x): x is string => !!x);
   const { data: ppl } = ids.length ? await admin.from('players').select('id, name').in('id', ids) : { data: [] };
   const nameOf = new Map(((ppl ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
@@ -100,6 +101,20 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     const ww = w as { weather: PlayedWeather | null; created_at: string } | null;
     if (!wErr && ww) played = ww.weather ?? (await saveCasualRoundWeather(admin, { id: r.id, tee_id: r.tee_id, created_at: ww.created_at, finished_at: r.finished_at, play_date: r.play_date }));
   }
+  // Editing the group (0090): the course's tees, and tour players I can add (a tour player adds tour players; anyone adds guests).
+  const { data: courseRow } = await admin.from('tees').select('course_id').eq('id', r.tee_id).maybeSingle();
+  const { data: courseTees } = courseRow ? await admin.from('tees').select('id, name, rating, slope, par, holes(number)').eq('course_id', (courseRow as { course_id: string }).course_id).order('name') : { data: [] };
+  const me = playerId ? (await admin.from('players').select('on_tour').eq('id', playerId).maybeSingle()).data as { on_tour: boolean } | null : null;
+  const { data: tourPeople } = me?.on_tour ? await admin.from('players').select('id, name').eq('on_tour', true).order('name') : { data: [] };
+  const inRound = new Set(ids);
+  const edit = {
+    tees: ((courseTees ?? []) as { id: string; name: string; rating: number | string; slope: number; par: number; holes: unknown[] }[])
+      .filter((t) => t.holes.length >= (r.holes === 9 ? 9 : 18) || t.id === r.tee_id)
+      .map((t) => ({ id: t.id, name: t.name, rating: Number(t.rating), slope: t.slope })),
+    people: ((tourPeople ?? []) as { id: string; name: string }[]).filter((p) => !inRound.has(p.id)),
+    perPlayerTees: !list.length || 'tee_id' in list[0]!,
+  };
+
   // Hole timer + Nudge (0089): the clock, the pace target, the last nudge, and when each hole was finished (its last score).
   let clock: RoundClockView | null = null;
   const { data: ck, error: ckErr } = await admin.from('casual_rounds').select('clock_started_at, pace_minutes, nudged_at, nudged_by').eq('id', r.id).maybeSingle();
@@ -125,7 +140,9 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     courseName: t?.courses?.name ?? 'Course',
     teeName: t?.name ?? '',
     holes,
-    players: list.map((x): CasualPlayer => ({ id: x.id, playerId: x.player_id, name: x.player_id ? (nameOf.get(x.player_id) ?? 'Player') : (x.guest_name ?? 'Guest'), courseHandicap: x.course_handicap })),
+    players: list.map((x): CasualPlayer => ({ id: x.id, playerId: x.player_id, name: x.player_id ? (nameOf.get(x.player_id) ?? 'Player') : (x.guest_name ?? 'Guest'), courseHandicap: x.course_handicap, teeId: x.tee_id ?? null, teeName: x.tee_id ? (edit.tees.find((t) => t.id === x.tee_id)?.name ?? null) : null })),
+    teeId: r.tee_id,
+    edit,
     scores,
     gps,
     weather: r.finished_at ? null : await weatherNowAtTee(admin, r.tee_id),

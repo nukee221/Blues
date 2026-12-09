@@ -69,8 +69,11 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
   }
 
   // Everyday rounds.
-  const { data: mine } = await admin.from('casual_round_players').select('id, round_id').eq('player_id', playerId);
-  const rows = (mine ?? []) as { id: string; round_id: string }[];
+  // My own tee in each round (0090; null = the round's tee).
+  const withTee = await admin.from('casual_round_players').select('id, round_id, tee_id').eq('player_id', playerId);
+  const mine = withTee.error ? (await admin.from('casual_round_players').select('id, round_id').eq('player_id', playerId)).data : withTee.data;
+  const rows = (mine ?? []) as { id: string; round_id: string; tee_id?: string | null }[];
+  const myTee = new Map(rows.map((r) => [r.round_id, r.tee_id ?? null]));
   type C = { id: string; created_at: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; tee_id: string; practice?: boolean; tees: { courses: { name: string } | null } | null };
   const casual: C[] = [];
   const cols: string = 'id, created_at, play_date, holes, start_hole, tee_id, tees(courses(name))';
@@ -91,7 +94,7 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     }
   }
   for (const c of casual) {
-    const tee = await teeOf(c.tee_id);
+    const tee = await teeOf(myTee.get(c.id) ?? c.tee_id);
     const gross = cs.get(rowOf.get(c.id)!);
     if (!tee || !gross) continue;
     const played = roundHoles(tee.holes, c.holes, c.start_hole);

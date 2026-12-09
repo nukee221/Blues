@@ -22,6 +22,7 @@ import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
 import RoundClock from '@/components/RoundClock';
+import RoundGroupEditor from '@/components/RoundGroupEditor';
 import HoleStatsPanel from '@/components/HoleStatsPanel';
 import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
 
@@ -63,6 +64,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
   const router = useRouter();
   const queue = useRef<ScoreQueue | null>(null);
   const [grid, setGrid] = useState<Grid>(() => merge(view, null));
+  const [editing, setEditing] = useState(false);
   const [stats, setStats] = useState<(HoleStats | null)[]>(() => mergeStats(view, null));
   const [qs, setQs] = useState<QueueState | null>(null);
   const [idx, setIdx] = useState(() => {
@@ -149,7 +151,17 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
             {practice ? 'Practice round ✓' : 'Practice round'}
           </button>
           {!view.finished && <Link href={`/rounds/${view.id}/card`} className="flex min-h-[44px] items-center rounded-lg border-2 border-white/30 px-3 text-sm font-semibold">Whole card</Link>}
+          {!view.finished && (
+            <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)} className={`min-h-[44px] rounded-lg border-2 px-3 text-sm font-semibold ${editing ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>
+              {editing ? 'Done editing' : 'Edit group'}
+            </button>
+          )}
         </div>
+        {editing && !view.finished && (
+          <div className="mt-3">
+            <RoundGroupEditor view={view} me={me} scored={Object.fromEntries(view.players.map((p) => [p.id, (grid[p.id] ?? []).filter((g) => g != null).length]))} />
+          </div>
+        )}
         {practice && <p className="mt-1 text-sm text-silver-300" data-testid="practice-note">Practice: counts for your stats only, not your handicap, trophies or the feed.</p>}
         {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">Played in <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
         {unsent > 0 && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
@@ -175,7 +187,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
             return (
               <li key={p.id} className="row-card space-y-2 p-3">
                 <div className="min-w-0">
-                  <p className="truncate text-xl font-bold">{p.name}{p.playerId === me ? ' (you)' : ''}</p>
+                  <p className="truncate text-xl font-bold">{p.name}{p.playerId === me ? ' (you)' : ''}{p.teeName ? <span className="ml-2 align-middle text-sm font-semibold text-gold-400" data-testid="player-tee">{p.teeName} tees</span> : null}</p>
                   <p className="text-sm font-semibold text-silver-300">
                     {p.courseHandicap !== null ? `HCP ${p.courseHandicap}${st ? ` · ${st > 0 ? '+' : ''}${st} here` : ''} · ` : ''}
                     {t.thru ? `${t.gross} (${toParText(t.toPar)})${p.courseHandicap !== null ? ` · net ${toParText(t.netToPar)}` : ''} thru ${t.thru}` : 'No scores yet'}

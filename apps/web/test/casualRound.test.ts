@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { casualCourseHandicap, rankIn, roundHoles, strokesOn, toParText, totals } from '@/lib/casualRound';
+import { casualCourseHandicap, mixedTeeHandicap, rankIn, roundHoles, strokesOn, toParText, totals } from '@/lib/casualRound';
 
 const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: ((i * 7) % 18) + 1 }));
 
@@ -33,5 +33,15 @@ describe('everyday rounds', () => {
     expect(t).toEqual({ gross: 9, toPar: 1, net: 7, netToPar: -1, thru: 2 });
     expect(toParText(0)).toBe('E');
     expect(toParText(3)).toBe('+3');
+  });
+});
+
+describe('mixed tees (0090)', () => {
+  it('own tee course handicap plus the difference in par', () => {
+    // 10.0 index, White 69.0/120 par 72 vs the group's par 72: 10.6 - 3 = 7.6 → 8.
+    expect(mixedTeeHandicap(10, { rating: 69, slope: 120, par: 72 }, 72, 72, 18)).toBe(8);
+    // Women's Red par 74 against a par-72 group: 2 more strokes.
+    expect(mixedTeeHandicap(10, { rating: 72, slope: 125, par: 74 }, 74, 72, 18)).toBe(11 - 2 + 2);
+    expect(mixedTeeHandicap(null, { rating: 72, slope: 125, par: 74 }, 74, 72, 18)).toBeNull();
   });
 });

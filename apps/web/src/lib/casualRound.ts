@@ -19,6 +19,17 @@ export function casualCourseHandicap(index: number | null, tee: { rating: number
   return v === 0 ? 0 : v;
 }
 
+/**
+ * Course handicap for a player on another tee than the group's (WHS mixed tees): their own tee's course handicap plus
+ * the difference in par over the holes played, so everyone's net score is against the same par.
+ */
+export function mixedTeeHandicap(index: number | null, own: { rating: number; slope: number; par: number }, ownPar: number, groupPar: number, count: 9 | 18): number | null {
+  const ch = casualCourseHandicap(index, own, count);
+  if (ch === null) return null;
+  const v = ch + (ownPar - groupPar);
+  return v === 0 ? 0 : v;
+}
+
 /** A hole's difficulty among the holes played (1 = hardest): its stroke index for 18, its order by stroke index for 9. */
 export function rankIn(holes: HoleInfo[], strokeIndex: number): number {
   return 1 + holes.filter((h) => h.strokeIndex < strokeIndex).length;
