@@ -34,7 +34,7 @@ const PAGES = [
   '/admin/events/[x]', '/admin/events/[x]/bracket', '/admin/events/[x]/member-guest', '/admin/events/[x]/pods',
   '/admin/events/[x]/rounds/[x]', '/admin/events/[x]/rounds/[x]/print', '/admin/events/[x]/rounds/[x]/scores',
   '/admin/events/[x]/teams', '/admin/export', '/admin/import', '/admin/pace', '/admin/players', '/c', '/chat', '/clubs',
-  '/clubs/[x]', '/enter-code', '/events', '/events/[x]', '/feed', '/goals', '/me', '/me/bag', '/rounds', '/rounds/[x]', '/rounds/new',
+  '/clubs/[x]', '/enter-code', '/events', '/events/[x]', '/feed', '/goals', '/me', '/me/bag', '/me/password', '/rounds', '/rounds/[x]', '/rounds/new',
   '/standings', '/standings/[x]', '/stats', '/trophies', '/trophies/board', '/watch', '/watch/[x]', '/players/[x]',
   '/players/[x]/trophies', '/players/[x]/follows',
 ].map((p) => new RegExp(`^${p.replace(/\[x\]/g, '[^/]+')}$`));

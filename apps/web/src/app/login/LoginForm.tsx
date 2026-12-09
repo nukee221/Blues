@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { requestSignInLink, requestSignUpLink } from '@/actions/login';
+import { requestSignInLink, requestSignUpLink, signInWithPassword } from '@/actions/login';
 
 export const LINK_SENT = 'If that email is on the roster, a link is on its way.';
 export const SIGNUP_SENT = 'Check your email: your sign-in link is on its way.';
 
 export function LoginForm() {
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [mode, setMode] = useState<'in' | 'up' | 'pw'>('in');
+  const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [status, setStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
@@ -17,6 +18,16 @@ export function LoginForm() {
     e.preventDefault();
     setStatus('sending');
     try {
+      if (mode === 'pw') {
+        const r = await signInWithPassword(email, password);
+        if (r.ok) {
+          window.location.assign(r.data.to);
+          return;
+        }
+        setMessage(r.error);
+        setStatus('error');
+        return;
+      }
       const result = mode === 'up' ? await requestSignUpLink(name, email) : await requestSignInLink(email);
       if (result.ok) {
         setStatus('sent');
@@ -26,7 +37,7 @@ export function LoginForm() {
     } catch (e) {
       // A deploy since this page loaded: its old server action is gone. A refresh fixes it.
       const stale = e instanceof Error && e.message.includes('Failed to find Server Action');
-      setMessage(stale ? 'The site was updated. Please refresh and try again.' : 'Could not send the link. Try again.');
+      setMessage(stale ? 'The site was updated. Please refresh and try again.' : mode === 'pw' ? 'Could not sign in. Try again.' : 'Could not send the link. Try again.');
     }
     setStatus('error');
   }
@@ -61,19 +72,43 @@ export function LoginForm() {
         onChange={(e) => setEmail(e.target.value)}
         className="min-h-[52px] w-full rounded-lg border-2 border-white/20 bg-navy-800/80 px-3 text-lg text-white placeholder:text-silver-400 focus:border-gold-400 focus:outline-none"
       />
+      {mode === 'pw' && (
+        <>
+          <label className="eyebrow block text-silver-300" htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            required
+            autoComplete="current-password"
+            maxLength={72}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="min-h-[52px] w-full rounded-lg border-2 border-white/20 bg-navy-800/80 px-3 text-lg text-white placeholder:text-silver-400 focus:border-gold-400 focus:outline-none"
+          />
+        </>
+      )}
       <button
         type="submit"
         disabled={status === 'sending'}
         className="btn-red w-full disabled:opacity-60"
       >
-        {status === 'sending' ? 'Sending...' : mode === 'up' ? 'Create my account' : 'Email me a sign-in link'}
+        {status === 'sending' ? (mode === 'pw' ? 'Signing in...' : 'Sending...') : mode === 'up' ? 'Create my account' : mode === 'pw' ? 'Sign in' : 'Email me a sign-in link'}
       </button>
+      {mode !== 'up' && (
+        <button
+          type="button"
+          onClick={() => { setMode(mode === 'pw' ? 'in' : 'pw'); setStatus('idle'); }}
+          className="min-h-[48px] w-full font-semibold text-white underline"
+        >
+          {mode === 'pw' ? 'Forgot it? Email me a sign-in link' : 'Sign in with a password'}
+        </button>
+      )}
       <button
         type="button"
-        onClick={() => { setMode(mode === 'in' ? 'up' : 'in'); setStatus('idle'); }}
+        onClick={() => { setMode(mode === 'up' ? 'in' : 'up'); setStatus('idle'); }}
         className="min-h-[48px] w-full font-semibold text-gold-400 underline"
       >
-        {mode === 'in' ? 'New here? Create an account' : 'Already have an account? Sign in'}
+        {mode !== 'up' ? 'New here? Create an account' : 'Already have an account? Sign in'}
       </button>
       {status === 'error' && <p role="alert" className="font-semibold text-brandred-500">{message}</p>}
     </form>

@@ -170,7 +170,13 @@ Stephen's answers: My bag then club off the tee; shot clock = hole timer vs pace
   time, on pace / N min behind (green/amber/red like tour pace). "Nudge the group" (once a minute, actions/rounds
   nudgeGroup) shows a banner + buzz on the other phones (within the card's 30 s refresh); OK hides it on that phone.
   Before 0089 the timer is hidden. e2e round-clock.
-- NEXT: password sign-in.
+- DONE (no migration): password sign-in. Me › "Password for signing in" (/me/password, actions/account setPassword:
+  8–72 characters, admin updateUserById). Login: "Sign in with a password" (actions/login signInWithPassword through the
+  cookie client, links the player like the callback; same answer for unknown email and wrong password; 10 tries per
+  10 min per IP and per email, lib/loginLimit allowPasswordTry). "Forgot it? Email me a sign-in link" goes back to the
+  link. **For Builder:** in live Supabase Auth, confirm the Email provider allows password sign-in (default on) and set
+  minimum password length to 8. e2e password-login.
+- Not built: Google / Apple sign-in (Stephen chose password only for now).
 
 ## GolfCore import + duplicate merge: BUILT and APPLIED (0087, 2026-12-08)
 

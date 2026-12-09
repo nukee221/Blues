@@ -6,7 +6,9 @@ import { createServerClient } from '@/lib/supabase/server';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { originFromHeaders } from '@/lib/publicOrigin';
-import { allowLoginRequest, clientIp } from '@/lib/loginLimit';
+import { allowLoginRequest, allowPasswordTry, clientIp } from '@/lib/loginLimit';
+import { linkPlayerByEmail } from '@/lib/auth';
+import { linkSpectatorByEmail } from '@/lib/spectators';
 import { watchOpen } from '@/lib/watch';
 
 /** Supabase Auth's email rate limit / resend cooldown (429, over_email_send_rate_limit, "for security purposes ... after N seconds"). */
@@ -128,4 +130,31 @@ async function sendLink(admin: ReturnType<typeof createAdminClient>, address: st
     console.error('[login] magic link send failed', otpError.message);
     throw new ActionError(ACT.emailFailed, 'Could not send the link. Try again in a minute.');
   }
+}
+
+const WRONG_PASSWORD = 'That email and password don’t match. Try again, or get a sign-in link.';
+
+/**
+ * Sign in with an email and password (set on Me › Password after signing in with a link). Same answer for an
+ * unknown email and a wrong password. The session cookie is set on this response; the page then goes to `to`.
+ */
+export async function signInWithPassword(email: string, password: string): Promise<ActionResult<{ to: string }>> {
+  return toResult(async () => {
+    const address = emailSchema.parse(email);
+    const pw = z.string().min(1, 'Enter your password').max(72).parse(password);
+    const h = await headers();
+    if (!allowPasswordTry([clientIp(h), address])) throw new ActionError(ACT.invalid, 'Too many tries. Wait 10 minutes, or get a sign-in link.');
+    const supabase = await createServerClient();
+    const { data, error } = await supabase.auth.signInWithPassword({ email: address, password: pw });
+    if (error || !data.user) {
+      if (error && isRateLimit(error)) throw new ActionError(ACT.invalid, 'Too many tries. Wait a few minutes, or get a sign-in link.');
+      throw new ActionError(ACT.invalid, WRONG_PASSWORD);
+    }
+    const admin = createAdminClient();
+    const linked = await linkPlayerByEmail(admin, data.user);
+    if (linked.ok) return { to: '/' };
+    if (await linkSpectatorByEmail(admin, data.user)) return { to: '/watch' };
+    await supabase.auth.signOut();
+    throw new ActionError(ACT.invalid, WRONG_PASSWORD);
+  });
 }

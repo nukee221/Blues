@@ -132,6 +132,11 @@ export default async function MePage() {
         </section>
       )}
 
+      <Link href="/me/password" className="card-dark flex min-h-[56px] items-center justify-between px-4 font-semibold">
+        <span>Password for signing in</span>
+        <span className="text-gold-400">Set or change →</span>
+      </Link>
+
       {player.on_tour && <Link href="/me/pin" className="card-dark flex min-h-[56px] items-center justify-between px-4 font-semibold">
         <span>PIN for signing cards</span>
         <span className="text-gold-400">{player.has_pin ? 'Change' : 'Set PIN'} →</span>

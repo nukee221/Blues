@@ -30,3 +30,17 @@ export function clientIp(h: Pick<Headers, 'get'>): string | null {
 export function resetLoginLimit() {
   hits.clear();
 }
+
+/** Password tries (per IP and per email): 10 in 10 minutes, then a wait. In memory, like the link limit; Supabase limits too. */
+const tries = new Map<string, number[]>();
+export function allowPasswordTry(keys: (string | null)[], now = Date.now()): boolean {
+  const live = keys.filter((k): k is string => !!k);
+  const recent = live.map((k) => (tries.get(k) ?? []).filter((t) => now - t < WINDOW_MS));
+  if (recent.some((r) => r.length >= 10)) return false;
+  live.forEach((k, i) => tries.set(k, [...recent[i]!, now]));
+  if (tries.size > 4000) for (const [k, v] of tries) if (v.every((t) => now - t >= WINDOW_MS)) tries.delete(k);
+  return true;
+}
+export function resetPasswordTries() {
+  tries.clear();
+}
