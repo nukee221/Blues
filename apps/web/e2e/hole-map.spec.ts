@@ -140,7 +140,11 @@ test('hole map: satellite view, front/middle/back, tap to measure, hazards and a
   await gps.getByRole('button', { name: /GPS distance to the green/ }).click();
   await expect(gps.getByTestId('gps-yards')).toHaveText('179');
   const d = greenDepth({ lat: half.latitude, lon: half.longitude }, GREEN, greenRing)!;
-  await expect(gps.getByTestId('gps-fb')).toHaveText(`Front ${d.front} · Back ${d.back}`);
+  await expect(gps.getByTestId('gps-front')).toHaveText(String(d.front));
+  await expect(gps.getByTestId('gps-back')).toHaveText(String(d.back));
+  await expect(gps.getByTestId('gps-tiles')).toContainText('Front');
+  await expect(gps.getByTestId('gps-tiles')).toContainText('Back');
+  if (shots) await gps.screenshot({ path: `${shots}/gps-tiles.png` });
   pic = picture();
   await gps.getByRole('button', { name: /Hole map/ }).click();
   await expect(map.getByTestId('me-dot')).toBeVisible();

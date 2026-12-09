@@ -158,8 +158,10 @@ Stephen's answers: My bag then club off the tee; shot clock = hole timer vs pace
   round, not only who started it (the card already refreshes every 30 s). Guests added by typed name can't open it.
 - DONE: penalties on the everyday card: red dot on the hole button, "⚠ 2 penalties: OB, Water" under my score
   (golfStats penaltyText). e2e round-in-play.
-- Cherokee GPS: needs its course map (Admin › Courses › Cherokee › Course map: "Bring in outlines from
-  OpenStreetMap", or place tee + green on each hole). Not done yet.
+- Cherokee GPS: GPS plan step 2 is DONE (no migration): "Bring in outlines from OpenStreetMap" now also reads the
+  numbered hole lines, previews "Hole positions from OpenStreetMap" (par mismatch warned) and "Use these for N holes"
+  fills only empty tees and greens. Stephen or Builder still has to press it on Cherokee (and on Goose Pond – Lake).
+  GPS step 5 (phone polish) is DONE too: see docs/GPS_PLAN.md. Steps 3–4 (assign outline by hand, trace green) next.
 - DONE (0088 applied on live): My bag (/me/bag, link on Me; players.bag text[], typical 14-club bag
   until set, max 14) and club off the tee (casual_scores.tee_club; "Off the tee" row on My stats in Simple and Full,
   can be tapped before the score and is sent with it). My stats › "Off the tee": tee shots, fairways %, hole to par by

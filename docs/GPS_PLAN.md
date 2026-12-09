@@ -101,12 +101,16 @@ The line starts where the player stands, so front and back change with the appro
 
 1. **No code:** commissioner presses "Bring in outlines from OpenStreetMap" for **Goose Pond – Lake** (points exist) and
    checks F/M/B on the hole map.
-2. **OSM import reads `golf=hole` lines** with preview/confirm → **Cherokee** gets all 18 tees, greens and outlines.
+2. DONE: **OSM import reads `golf=hole` lines** with preview/confirm → **Cherokee** gets all 18 tees, greens and outlines.
    Until then, placing tee + green by hand plus the OSM import also gives Cherokee F/M/B via the view-time match.
 3. **Assign outline ↔ hole by hand** in the Course map (plus "not a hole's green").
 4. **Trace green tool** for courses with nothing in OSM (Goose Pond – Plantation, Huntsville CC): hand-placed Front/Back
    points are a rough fallback (fixed, so they don't follow the approach angle).
-5. **Phone polish:** Wake Lock, smoothing, weak-signal text, F/M/B tiles on the scorecard.
+5. DONE: **Phone polish:** Wake Lock, smoothing, weak-signal text, F/M/B tiles on the scorecard. `lib/gpsFix.ts`
+   (keepFix drops poor fixes while a better one under 10 s old shows, and sub-second jitter under 3 m; weakSignal = last
+   fix over 30 m or none for 30 s). HoleGps: watchPosition maximumAge 1000, screen Wake Lock while GPS or the map is on
+   (re-asked when the page comes back; skipped quietly where unsupported), tiles labelled Front / Middle / Back
+   (Middle big: testid gps-yards; gps-front, gps-back) or one "Middle of the green" tile with no outline.
 6. Later: double greens, native app/watch.
 
 Next courses with OSM greens: Hampton Cove Highlands/River, The Ledges. Tests: `test/holeMap.test.ts`,

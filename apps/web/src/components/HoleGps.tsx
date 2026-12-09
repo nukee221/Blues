@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gpsReading, type HoleGeo } from '@/lib/geo';
 import HoleMap, { greenYards } from '@/components/HoleMap';
+import { keepFix, weakSignal, type Fix } from '@/lib/gpsFix';
 
 const KEY = 'hgt_gps';
 const read = () => { try { return window.localStorage.getItem(KEY) === 'on'; } catch { return false; } };
@@ -14,6 +15,9 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
   const [err, setErr] = useState<string | null>(null);
   const [map, setMap] = useState(false);
   const box = useRef<HTMLElement>(null);
+  const last = useRef<Fix | null>(null);
+  const onAt = useRef(0);
+  const [now, setNow] = useState(0);
   const origin = useCallback(() => box.current?.getBoundingClientRect() ?? null, []);
   const closeMap = useCallback(() => setMap(false), []);
 
@@ -24,19 +28,57 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
       setErr('This phone can’t share its location.');
       return;
     }
+    onAt.current = Date.now();
+    last.current = null;
+    // Poor fixes are dropped while a better recent one shows, and the numbers change at most once a second (lib/gpsFix).
     const id = navigator.geolocation.watchPosition(
-      (p) => { setErr(null); setPos({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }); },
+      (p) => {
+        const fix = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() };
+        setErr(null);
+        if (!keepFix(last.current, fix)) return;
+        last.current = fix;
+        setPos({ lat: fix.lat, lon: fix.lon, acc: fix.acc });
+      },
       (e) => setErr(e.code === 1 ? 'Location is blocked for this site. Allow it in your phone’s settings, then try again.' : 'Finding you…'),
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
     );
-    return () => navigator.geolocation.clearWatch(id);
+    const t = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => { navigator.geolocation.clearWatch(id); window.clearInterval(t); };
   }, [on]);
+
+  // Keep the screen awake while GPS or the hole map is on (iPhone Safari 16.4+, most Androids); quietly skipped elsewhere.
+  useEffect(() => {
+    if (!on && !map) return;
+    type Lock = { release: () => Promise<void> };
+    const wl = (navigator as unknown as { wakeLock?: { request: (t: 'screen') => Promise<Lock> } }).wakeLock;
+    if (!wl) return;
+    let lock: Lock | null = null;
+    let live = true;
+    const ask = () => {
+      if (document.visibilityState !== 'visible') return;
+      wl.request('screen').then((l) => { if (live) lock = l; else void l.release(); }).catch(() => {});
+    };
+    ask();
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      live = false;
+      document.removeEventListener('visibilitychange', ask);
+      void lock?.release().catch(() => {});
+    };
+  }, [on, map]);
 
   if (!geo?.green) return null;
   const toggle = (v: boolean) => { setOn(v); write(v); if (!v) setPos(null); };
   const r = pos ? gpsReading(pos, geo) : null;
   const far = r !== null && r.toGreen > 700;
   const fb = pos && !far ? greenYards(pos, geo) : null;
+  const weak = on && !err && now > 0 && weakSignal(last.current, onAt.current, now);
+  const tile = (label: string, n: number | null, id: string, big = false) => (
+    <div className={`flex-1 rounded-lg border-2 px-2 py-1 text-center ${big ? 'border-gold-400 bg-gold-400/10' : 'border-white/25'}`} aria-label={`${label} ${n ?? 'not known'} yards`}>
+      <span className="block font-label text-xs font-semibold uppercase tracking-wider text-silver-300">{label}</span>
+      <span className={`display block tabular-nums ${big ? 'text-5xl text-gold-grad' : 'text-3xl text-white'}`} data-testid={id}>{n ?? '—'}</span>
+    </div>
+  );
   const mapButton = geo.tee ? (
     <button type="button" onClick={() => setMap(true)} className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border-2 border-gold-400/60 font-label text-lg font-semibold uppercase tracking-wider text-gold-400">
       🗺 Hole map
@@ -54,14 +96,17 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
           <div className="min-w-0 flex-1" aria-live="polite">
             {r && !far ? (
               <>
-                <p className="flex items-baseline gap-2">
-                  <span className="display text-5xl text-gold-grad" data-testid="gps-yards">{r.toGreen}</span>
-                  <span className="font-label uppercase tracking-wider text-silver-300">yds to the middle</span>
-                </p>
-                {fb && (fb.front !== null || fb.back !== null) && (
-                  <p className="text-silver-300" data-testid="gps-fb">Front <strong className="text-white">{fb.front ?? '—'}</strong> · Back <strong className="text-white">{fb.back ?? '—'}</strong></p>
-                )}
-                <p className="text-silver-300">
+                {/* Words on every number, not colour alone (Stephen is colourblind). */}
+                <div className="flex items-stretch gap-2" data-testid="gps-tiles">
+                  {fb && (fb.front !== null || fb.back !== null) ? (
+                    <>
+                      {tile('Front', fb.front, 'gps-front')}
+                      {tile('Middle', r.toGreen, 'gps-yards', true)}
+                      {tile('Back', fb.back, 'gps-back')}
+                    </>
+                  ) : tile('Middle of the green', r.toGreen, 'gps-yards', true)}
+                </div>
+                <p className="mt-1 text-silver-300">
                   {r.playsLike !== null && r.playsLike !== r.toGreen ? <>Plays like <strong className="text-white">{r.playsLike}</strong> · </> : null}
                   ±{Math.max(1, Math.round((pos?.acc ?? 0) / 0.9144))} yds
                 </p>
@@ -71,6 +116,7 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
             ) : (
               <p className="text-silver-300">{err ?? 'Finding you…'}</p>
             )}
+            {weak && <p className="mt-1 font-semibold text-amber-200" role="status" data-testid="gps-weak">GPS signal weak: numbers may be out of date</p>}
           </div>
           <button type="button" onClick={() => toggle(false)} className="min-h-[44px] shrink-0 rounded-lg border border-white/25 px-3 text-sm font-semibold">GPS off</button>
         </div>
