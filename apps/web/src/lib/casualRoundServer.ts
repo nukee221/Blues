@@ -100,9 +100,26 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     const ww = w as { weather: PlayedWeather | null; created_at: string } | null;
     if (!wErr && ww) played = ww.weather ?? (await saveCasualRoundWeather(admin, { id: r.id, tee_id: r.tee_id, created_at: ww.created_at, finished_at: r.finished_at, play_date: r.play_date }));
   }
+  // Hole timer + Nudge (0089): the clock, the pace target, the last nudge, and when each hole was finished (its last score).
+  let clock: RoundClockView | null = null;
+  const { data: ck, error: ckErr } = await admin.from('casual_rounds').select('clock_started_at, pace_minutes, nudged_at, nudged_by').eq('id', r.id).maybeSingle();
+  if (!ckErr && ck) {
+    const c = ck as { clock_started_at: string | null; pace_minutes: number; nudged_at: string | null; nudged_by: string | null };
+    const doneAt: Record<number, string> = {};
+    const { data: ts } = list.length ? await admin.from('casual_scores').select('round_player_id, hole, client_ts, created_at').in('round_player_id', list.map((x) => x.id)) : { data: [] };
+    const times = (ts ?? []) as { round_player_id: string; hole: number; client_ts: string | null; created_at: string }[];
+    for (const h of holes) {
+      const at = times.filter((x) => x.hole === h.number);
+      if (at.length < list.length) continue;
+      doneAt[h.number] = at.map((x) => x.client_ts ?? x.created_at).sort().at(-1)!;
+    }
+    const by = c.nudged_by ? (nameOf.get(c.nudged_by) ?? (await admin.from('players').select('name').eq('id', c.nudged_by).maybeSingle()).data?.name ?? 'Someone') : null;
+    clock = { startedAt: c.clock_started_at, paceMinutes: c.pace_minutes, nudgedAt: c.nudged_at, nudgedBy: by, nudgedByMe: !!playerId && c.nudged_by === playerId, doneAt };
+  }
   return {
     id: r.id,
     playDate: r.play_date,
+    clock,
     finished: !!r.finished_at,
     createdBy: r.created_by,
     courseName: t?.courses?.name ?? 'Course',
@@ -131,3 +148,6 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   };
 }
 export type CasualRoundView = Awaited<ReturnType<typeof casualRoundView>>;
+
+/** Hole timer + Nudge (0089); null before that update is on the database. */
+export type RoundClockView = { startedAt: string | null; paceMinutes: number; nudgedAt: string | null; nudgedBy: string | null; nudgedByMe: boolean; doneAt: Record<number, string> };

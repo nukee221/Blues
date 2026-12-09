@@ -200,3 +200,35 @@ export async function saveBag(clubs: string[]): Promise<ActionResult<null>> {
     return null;
   });
 }
+
+/** Hole timer (0089): the group tees off now, with a target for 18 holes. Anyone in the round. */
+export async function startClock(roundId: string, paceMinutes: number): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const pace = z.number().int().min(120).max(420).parse(paceMinutes);
+    const admin = createAdminClient();
+    const r = await roundForMe(admin, roundId, player.id);
+    if (!r) throw new ActionError(ACT.notFound, 'Round not found');
+    if (r.finished_at) throw new ActionError(ACT.invalid, 'This round is finished');
+    const { error } = await admin.from('casual_rounds').update({ clock_started_at: new Date().toISOString(), pace_minutes: pace }).eq('id', roundId);
+    if (error) throw new Error(/clock_started_at|pace_minutes/.test(error.message) ? 'The hole timer isn’t switched on yet (database update 0089)' : error.message);
+    return null;
+  });
+}
+
+/** Nudge (0089): tell the group to pick up the pace; every phone in the round shows it. At most once a minute. */
+export async function nudgeGroup(roundId: string): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    const r = await roundForMe(admin, roundId, player.id);
+    if (!r) throw new ActionError(ACT.notFound, 'Round not found');
+    if (r.finished_at) throw new ActionError(ACT.invalid, 'This round is finished');
+    const { data: last } = await admin.from('casual_rounds').select('nudged_at').eq('id', roundId).maybeSingle();
+    const at = (last as { nudged_at: string | null } | null)?.nudged_at;
+    if (at && Date.now() - Date.parse(at) < 60_000) throw new ActionError(ACT.invalid, 'The group was nudged a moment ago');
+    const { error } = await admin.from('casual_rounds').update({ nudged_at: new Date().toISOString(), nudged_by: player.id }).eq('id', roundId);
+    if (error) throw new Error(/nudged/.test(error.message) ? 'Nudge isn’t switched on yet (database update 0089)' : error.message);
+    return null;
+  });
+}

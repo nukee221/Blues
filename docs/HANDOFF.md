@@ -164,7 +164,13 @@ Stephen's answers: My bag then club off the tee; shot clock = hole timer vs pace
   can be tapped before the score and is sent with it). My stats › "Off the tee": tee shots, fairways %, hole to par by
   club. lib/bag.ts (tested). Before 0088 the card still works (no tee club saved; Save my bag says it isn't on yet).
   e2e my-bag.
-- NEXT: hole timer + nudge, password sign-in.
+- DONE (needs **0089_round_clock.sql**, for Builder): hole timer + Nudge on the everyday card (components/RoundClock,
+  lib/roundClock.ts tested, reuses lib/pace pacePosition). "Tee off: start the clock" with a target (3:30–4:30, default
+  4:15); without it the clock starts one hole's target before the first finished hole. Shows time on this hole, round
+  time, on pace / N min behind (green/amber/red like tour pace). "Nudge the group" (once a minute, actions/rounds
+  nudgeGroup) shows a banner + buzz on the other phones (within the card's 30 s refresh); OK hides it on that phone.
+  Before 0089 the timer is hidden. e2e round-clock.
+- NEXT: password sign-in.
 
 ## GolfCore import + duplicate merge: BUILT and APPLIED (0087, 2026-12-08)
 

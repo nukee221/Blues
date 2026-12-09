@@ -21,6 +21,7 @@ import { ShambleGame } from '@/components/ShambleGame';
 import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
+import RoundClock from '@/components/RoundClock';
 import HoleStatsPanel from '@/components/HoleStatsPanel';
 import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
 
@@ -153,6 +154,11 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
         {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">Played in <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
         {unsent > 0 && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
       </div>
+
+      {!view.finished && view.clock && (
+        <RoundClock roundId={view.id} clock={view.clock} order={view.holes.map((h) => h.number)}
+          done={view.holes.filter((_, i) => view.players.every((p) => grid[p.id]?.[i] != null)).map((h) => h.number)} />
+      )}
 
       <section aria-label={`Hole ${hole.number}`} className="space-y-3">
         <div className="flex items-baseline justify-between rounded-xl border-b-4 border-gold-400 bg-navy-950 px-4 py-3 text-white">
