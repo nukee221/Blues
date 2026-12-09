@@ -6,6 +6,7 @@ import type * as Leaflet from 'leaflet';
 import { fillElevations, setCourseCenter, setCoursePoint } from '@/actions/courseMap';
 import { importCourseFeatures, saveOsmHolePoints, type HolePreview } from '@/actions/holeMap';
 import { playsLike, yardsBetween } from '@/lib/geo';
+import { naipUrl } from '@/lib/holeMap';
 
 export type PointKind = 'tee' | 'green' | 'front' | 'back';
 export type MapFeature = { kind: 'green' | 'bunker' | 'water'; ring: [number, number][] };
@@ -31,6 +32,7 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
   const L = useRef<typeof Leaflet | null>(null);
   const tap = useRef<(lat: number, lon: number) => void>(() => {});
   const [ready, setReady] = useState(false);
+  const [sharpening, setSharpening] = useState(false);
   const [preview, setPreview] = useState<{ holes: HolePreview[]; twice: number[] } | null>(null);
 
   tap.current = (lat, lon) => {
@@ -57,7 +59,34 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
       const Lf = (mod as unknown as { default?: typeof Leaflet }).default ?? (mod as unknown as typeof Leaflet);
       L.current = Lf;
       const m = Lf.map(box.current, { zoomControl: true, attributionControl: false }).setView([center.lat, center.lon], 16);
+      // The USGS tile cache is sharp only to zoom 16 (about 2.4 m a pixel); zoomed in it is a blur.
       Lf.tileLayer(IMAGERY, { maxZoom: 20, maxNativeZoom: 16 }).addTo(m);
+      // One NAIP photo of the whole view (each USGS request takes seconds, so not tile by tile), swapped in when it
+      // arrives; the blurry tiles show meanwhile. Zoomed out, the tile cache is sharp enough.
+      let photo: Leaflet.ImageOverlay | null = null;
+      let asked = 0;
+      const sharpen = () => {
+        if (m.getZoom() < 16) { asked++; photo?.remove(); photo = null; setSharpening(false); return; }
+        const b = m.getBounds();
+        const sz = m.getSize();
+        const k = Math.min(2, 2048 / Math.max(sz.x, sz.y));
+        const url = naipUrl({ lat: b.getSouth(), lon: b.getWest() }, { lat: b.getNorth(), lon: b.getEast() }, Math.round(sz.x * k), Math.round(sz.y * k));
+        const mine = ++asked;
+        const img = new Image();
+        setSharpening(true);
+        img.onerror = () => { if (mine === asked) setSharpening(false); };
+        img.onload = () => {
+          if (mine !== asked || !map.current) return;
+          setSharpening(false);
+          const next = Lf.imageOverlay(url, b, { interactive: false }).addTo(m);
+          next.bringToBack(); // under the tee and green markers
+          photo?.remove();
+          photo = next;
+        };
+        img.src = url;
+      };
+      m.on('moveend', sharpen);
+      sharpen();
       layer.current = Lf.layerGroup().addTo(m);
       m.on('click', (e: Leaflet.LeafletMouseEvent) => tap.current(e.latlng.lat, e.latlng.lng));
       map.current = m;
@@ -162,7 +191,10 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
         ))}
       </div>
       <p className="font-semibold">Tap the map to place hole {hole}’s {kind === 'tee' ? 'tee (back of the tee box you play)' : kind === 'green' ? 'green (its middle)' : `${kind} edge of the green (only needed where there’s no green outline)`}.</p>
-      <div ref={box} aria-label="Course map" className="h-[60vh] min-h-[320px] w-full overflow-hidden rounded border bg-slate-800" />
+      <div className="relative">
+        <div ref={box} aria-label="Course map" className="h-[60vh] min-h-[320px] w-full overflow-hidden rounded border bg-slate-800" />
+        {sharpening && <p className="pointer-events-none absolute bottom-2 left-2 z-[1000] rounded bg-black/70 px-2 py-1 text-sm font-semibold text-white" aria-hidden="true" data-testid="map-sharpening">Sharpening the picture…</p>}
+      </div>
       <p className="text-xs text-gray-600">Imagery: USGS The National Map. Elevation: USGS 3DEP. Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI.</p>
       <p role="status" className="min-h-[1.5rem] text-sm font-semibold">{pending ? 'Saving…' : msg}</p>
       <section aria-label="Outlines" className="space-y-2 rounded border p-3">

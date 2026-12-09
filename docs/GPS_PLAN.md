@@ -111,6 +111,9 @@ The line starts where the player stands, so front and back change with the appro
    fix over 30 m or none for 30 s). HoleGps: watchPosition maximumAge 1000, screen Wake Lock while GPS or the map is on
    (re-asked when the page comes back; skipped quietly where unsupported), tiles labelled Front / Middle / Back
    (Middle big: testid gps-yards; gps-front, gps-back) or one "Middle of the green" tile with no outline.
+   Course map editor (2026-12-09): the USGS tile cache stops at zoom 16, so zoomed in it was a blur. From zoom 16 the
+   editor now asks NAIP for one photo of the whole view on each moveend (a request takes 5–20 s, so not per tile),
+   with "Sharpening the picture…" while it loads.
 6. Later: double greens, native app/watch.
 
 Next courses with OSM greens: Hampton Cove Highlands/River, The Ledges. Tests: `test/holeMap.test.ts`,

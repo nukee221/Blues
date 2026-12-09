@@ -30,6 +30,10 @@ test('course map: Goose Pond Lake loaded with elevations; a new course placed by
     await c.getByRole('group', { name: 'Hole' }).getByRole('button', { name: '1 ✓', exact: true }).click();
     await c.waitForTimeout(2500);
     await c.getByLabel('Course map').screenshot({ path: `${shots}/course-map-lake-1.png` });
+    // Zoomed right in, the green is still sharp (NAIP tiles, not the zoom-16 cache).
+    for (let i = 0; i < 2; i++) { await c.getByRole('button', { name: 'Zoom in' }).click(); await c.waitForTimeout(600); }
+    await c.waitForTimeout(25000); // USGS NAIP is slow
+    await c.getByLabel('Course map').screenshot({ path: `${shots}/course-map-close.png` });
     await holes.scrollIntoViewIfNeeded();
     await c.screenshot({ path: `${shots}/course-map-holes.png` });
   }
