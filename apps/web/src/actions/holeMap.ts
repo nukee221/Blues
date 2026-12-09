@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { osmHolePoints, overpassQuery, parseHoleLines, parseOverpass, type OsmHole } from '@/lib/holeMap';
 import { yardsBetween } from '@/lib/geo';
-import { usgsElevationFt } from '@/lib/elevation';
+import { usgsElevationsFt } from '@/lib/elevation';
 
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
@@ -58,7 +58,7 @@ const ll = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180
  * Commissioner confirmed the preview: place the OpenStreetMap tee and green points on holes that don't have one yet
  * (points already placed stay as they are), with their USGS elevation.
  */
-export async function saveOsmHolePoints(courseId: string, holes: { hole: number; tee: { lat: number; lon: number }; green: { lat: number; lon: number } }[]): Promise<ActionResult<{ placed: number; kept: number }>> {
+export async function saveOsmHolePoints(courseId: string, holes: { hole: number; tee: { lat: number; lon: number }; green: { lat: number; lon: number } }[]): Promise<ActionResult<{ placed: number; kept: number; noElev: number }>> {
   const { player } = await requireCommissioner();
   return toResult(async () => {
     const id = z.string().uuid().parse(courseId);
@@ -72,16 +72,19 @@ export async function saveOsmHolePoints(courseId: string, holes: { hole: number;
     const have = new Set(((pts ?? []) as { hole: number; kind: string }[]).map((x) => `${x.hole}-${x.kind}`));
     const rows = list.flatMap((h) => (['tee', 'green'] as const).filter((k) => !have.has(`${h.hole}-${k}`)).map((k) => ({ hole: h.hole, kind: k, ...h[k] })));
     const kept = list.length * 2 - rows.length;
-    if (!rows.length) return { placed: 0, kept };
+    if (!rows.length) return { placed: 0, kept, noElev: 0 };
     const now = new Date().toISOString();
-    const withElev = await Promise.all(rows.map(async (r) => ({
-      course_id: id, hole: r.hole, kind: r.kind, lat: r.lat, lon: r.lon, elev_ft: process.env.OSM_FAKE === '1' ? null : await usgsElevationFt(r.lat, r.lon),
+    // Save the points first (so a slow USGS can't lose them), then their heights a few at a time.
+    const { error } = await admin.from('course_points').insert(rows.map((r) => ({
+      course_id: id, hole: r.hole, kind: r.kind, lat: r.lat, lon: r.lon, elev_ft: null,
       osm_way: null, confidence: 'medium', note: 'From the OpenStreetMap hole line', updated_at: now,
     })));
-    const { error } = await admin.from('course_points').insert(withElev);
     if (error) throw new Error(error.message);
     await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_point', entity_id: id, before: null, after: { source: 'osm_hole_lines', placed: rows.map((r) => `${r.hole}-${r.kind}`), kept } });
-    return { placed: rows.length, kept };
+    const ft = process.env.OSM_FAKE === '1' ? rows.map(() => null) : await usgsElevationsFt(rows, 4, 40_000);
+    await Promise.all(rows.map((r, i) => (ft[i] === null ? null : admin.from('course_points').update({ elev_ft: ft[i] }).eq('course_id', id).eq('hole', r.hole).eq('kind', r.kind))));
+    const noElev = ft.filter((v) => v === null).length;
+    return { placed: rows.length, kept, noElev };
   });
 }
 

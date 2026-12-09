@@ -235,7 +235,7 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
                     return next;
                   });
                   setPreview(null);
-                  setMsg(`Placed ${r.data.placed} tee and green points from OpenStreetMap${r.data.kept ? ` (${r.data.kept} already placed, kept)` : ''}. Check them on the map; tap to move any.`);
+                  setMsg(`Placed ${r.data.placed} tee and green points from OpenStreetMap${r.data.kept ? ` (${r.data.kept} already placed, kept)` : ''}. Check them on the map; tap to move any.${r.data.noElev ? ` ${r.data.noElev} elevations didn’t come back from USGS: tap “Look up missing elevations”.` : ''}`);
                   router.refresh();
                 })}>Use these for {fill.length} hole{fill.length === 1 ? '' : 's'}</button>
               ) : <p className="text-sm">Every hole already has its tee and green: nothing to add.</p>}
@@ -247,7 +247,7 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
       {missingElev && (
         <button type="button" disabled={pending} className="min-h-[44px] w-full rounded border px-3 font-semibold" onClick={() => start(async () => {
           const r = await fillElevations(courseId);
-          setMsg(r.ok ? `Elevation found for ${r.data.filled}` : r.error);
+          setMsg(r.ok ? `Elevation found for ${r.data.filled}${r.data.left ? `; ${r.data.left} still missing (USGS is slow): tap again in a minute` : ''}` : r.error);
           if (r.ok) router.refresh();
         })}>Look up missing elevations</button>
       )}

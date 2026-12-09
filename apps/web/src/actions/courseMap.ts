@@ -4,7 +4,7 @@ import { requireCommissioner } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
-import { usgsElevationFt } from '@/lib/elevation';
+import { usgsElevationFt, usgsElevationsFt } from '@/lib/elevation';
 
 const point = z.object({
   courseId: z.string().uuid(),
@@ -50,18 +50,17 @@ export async function setCourseCenter(courseId: string, lat: number, lon: number
 }
 
 /** Look up elevation again for points saved without one (USGS was down). */
-export async function fillElevations(courseId: string): Promise<ActionResult<{ filled: number }>> {
-  await requireCommissioner();
+export async function fillElevations(courseId: string): Promise<ActionResult<{ filled: number; left: number }>> {
+  const me = await requireCommissioner();
   return toResult(async () => {
     const admin = createAdminClient();
     const { data } = await admin.from('course_points').select('hole, kind, lat, lon').eq('course_id', z.string().uuid().parse(courseId)).is('elev_ft', null);
-    let filled = 0;
-    for (const p of (data ?? []) as { hole: number; kind: string; lat: number; lon: number }[]) {
-      const ft = await usgsElevationFt(p.lat, p.lon);
-      if (ft === null) continue;
-      await admin.from('course_points').update({ elev_ft: ft }).eq('course_id', courseId).eq('hole', p.hole).eq('kind', p.kind);
-      filled++;
-    }
-    return { filled };
+    const ps = (data ?? []) as { hole: number; kind: string; lat: number; lon: number }[];
+    const ft = await usgsElevationsFt(ps, 4, 40_000);
+    const done = ps.filter((_, i) => ft[i] !== null);
+    await Promise.all(ps.map((p, i) => (ft[i] === null ? null : admin.from('course_points').update({ elev_ft: ft[i] }).eq('course_id', courseId).eq('hole', p.hole).eq('kind', p.kind))));
+    const filled = done.length;
+    if (filled) await admin.from('audit_log').insert({ actor_player_id: me.player.id, entity: 'course_point', entity_id: courseId, before: null, after: { source: 'usgs_elevation_fill', filled: done.map((p) => `${p.hole}-${p.kind}`) } });
+    return { filled, left: ps.length - filled };
   });
 }

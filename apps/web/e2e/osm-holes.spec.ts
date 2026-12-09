@@ -30,7 +30,7 @@ test('course map: OpenStreetMap hole lines place every empty tee and green after
   const { count: before } = await admin.from('course_points').select('hole', { count: 'exact', head: true }).eq('course_id', course!.id);
   expect(before).toBe(1); // nothing placed until confirmed
   await pv.getByRole('button', { name: 'Use these for 17 holes' }).click();
-  await expect(c.getByText('Placed 33 tee and green points from OpenStreetMap (1 already placed, kept). Check them on the map; tap to move any.')).toBeVisible();
+  await expect(c.getByText('Placed 33 tee and green points from OpenStreetMap (1 already placed, kept). Check them on the map; tap to move any. 33 elevations didn’t come back from USGS: tap “Look up missing elevations”.')).toBeVisible(); // OSM_FAKE: no USGS
 
   const { data: pts } = await admin.from('course_points').select('hole, kind, lat, lon, confidence').eq('course_id', course!.id);
   expect(pts).toHaveLength(34);

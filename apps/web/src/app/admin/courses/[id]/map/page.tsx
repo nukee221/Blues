@@ -5,6 +5,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import CourseMapEditor, { type MapFeature, type MapPoint, type PointKind } from '@/components/CourseMapEditor';
 
 export const dynamic = 'force-dynamic';
+/** Room for the USGS elevation lookups (up to 40 s) in this page's actions. */
+export const maxDuration = 60;
 
 export default async function CourseMapPage({ params }: { params: Promise<{ id: string }> }) {
   await requireCommissioner();
