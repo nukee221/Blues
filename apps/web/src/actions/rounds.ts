@@ -12,6 +12,7 @@ import { getTeeInfo } from '@/lib/courses';
 import { casualCourseHandicap, roundHoles } from '@/lib/casualRound';
 import { roundForMe } from '@/lib/casualRoundServer';
 import { statsToRow, type HoleStats } from '@/lib/golfStats';
+import { MAX_CLUBS, bagOf, isClub } from '@/lib/bag';
 
 const startSchema = z.object({
   teeId: z.string().uuid(),
@@ -66,6 +67,7 @@ const statsSchema = z.object({
   fairwayBunker: z.boolean().nullable().default(null),
   firstPutt: z.number().int().min(0).max(300).nullable().default(null),
   madePutt: z.number().int().min(0).max(300).nullable().default(null),
+  teeClub: z.string().refine(isClub).nullable().default(null), // 0088
 });
 /** `stats` (0063) only from the player's own phone; without it the hole's stats are left as they are. */
 const entry = z.object({ playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string(), stats: statsSchema.optional() });
@@ -104,12 +106,13 @@ export async function saveRoundScores(roundId: string, entries: unknown[]): Prom
     const myRow = (mine as { id: string } | null)?.id;
     const plain = rows.filter((x) => !x.stats || x.round_player_id !== myRow).map(({ stats: _s, ...x }) => x);
     const mineWith = rows.filter((x) => x.stats && x.round_player_id === myRow);
-    const full = (with77: boolean) => mineWith.map(({ stats, ...x }) => ({ ...x, ...statsToRow(stats as HoleStats, with77) }));
-    for (const batch of [plain, full(true)]) {
+    const full = (level: 88 | 77 | 63) => mineWith.map(({ stats, ...x }) => ({ ...x, ...statsToRow(stats as HoleStats, level) }));
+    for (const batch of [plain, full(88)]) {
       if (!batch.length) continue;
       let { error } = await admin.from('casual_scores').upsert(batch, { onConflict: 'round_player_id,hole' });
-      // Before 0077 is on the database: save what it can hold.
-      if (error && batch !== plain && /green|penalty_types|fairway_bunker|first_putt|made_putt/.test(error.message)) ({ error } = await admin.from('casual_scores').upsert(full(false), { onConflict: 'round_player_id,hole' }));
+      // Before 0088 / 0077 are on the database: save what it can hold.
+      if (error && batch !== plain && /tee_club/.test(error.message)) ({ error } = await admin.from('casual_scores').upsert(full(77), { onConflict: 'round_player_id,hole' }));
+      if (error && batch !== plain && /green|penalty_types|fairway_bunker|first_putt|made_putt/.test(error.message)) ({ error } = await admin.from('casual_scores').upsert(full(63), { onConflict: 'round_player_id,hole' }));
       if (error) throw new Error(error.message);
     }
     return { accepted: rows.length, rejected };
@@ -180,6 +183,20 @@ export async function setScoreEntry(mode: 'simple' | 'full'): Promise<ActionResu
   return toResult(async () => {
     const { error } = await createAdminClient().from('players').update({ score_entry: z.enum(['simple', 'full']).parse(mode) }).eq('id', player.id);
     if (error) throw new Error(error.message);
+    return null;
+  });
+}
+
+/** My bag (0088): the clubs I carry, at most 14. */
+export async function saveBag(clubs: string[]): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const list = z.array(z.string().refine(isClub)).max(23).parse(clubs);
+    const bag = bagOf(list);
+    if (!list.length) throw new ActionError(ACT.invalid, 'Pick at least one club');
+    if (bag.length > MAX_CLUBS) throw new ActionError(ACT.invalid, `The rules allow ${MAX_CLUBS} clubs; you picked ${bag.length}`);
+    const { error } = await createAdminClient().from('players').update({ bag }).eq('id', player.id);
+    if (error) throw new Error(/bag/.test(error.message) ? 'My bag isn’t switched on yet (database update 0088)' : error.message);
     return null;
   });
 }

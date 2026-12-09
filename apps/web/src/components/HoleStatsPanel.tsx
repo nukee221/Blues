@@ -1,7 +1,9 @@
 'use client';
 import { useState } from 'react';
 import { setScoreEntry } from '@/actions/rounds';
+import Link from 'next/link';
 import { PENALTY_TYPES, girOf, type Fairway, type HoleStats, type PenaltyType } from '@/lib/golfStats';
+import { DEFAULT_BAG, clubLabel, teeClubs, type Club } from '@/lib/bag';
 
 const chip = 'min-h-[44px] min-w-[44px] rounded-lg px-2 text-base font-bold';
 const on = 'bg-gold-400 text-navy-950';
@@ -32,12 +34,20 @@ const short = (t: PenaltyType) => (t === 'ob' ? 'OB' : PENALTY_TYPES.find((p) =>
 
 /** My stats for one hole on the everyday card. Simple: putts. Full: putts and lengths, fairway, green, penalties by type,
  * bunkers, up and down. Each player picks Simple or Full; it's saved for them (Batch 7 step 6). */
-export default function HoleStatsPanel({ par, gross, stats, disabled, onChange, mode: initial }: {
+export default function HoleStatsPanel({ par, gross, stats, disabled, locked = disabled, onChange, mode: initial, bag = DEFAULT_BAG, bagSet = true }: {
   par: number; gross: number | null; stats: HoleStats; disabled: boolean; onChange: (p: Partial<HoleStats>) => void; mode: 'simple' | 'full';
+  /** My bag (0088): the clubs to offer off the tee; bagSet false shows a "Set up My bag" link. */
+  bag?: Club[]; bagSet?: boolean;
+  /** Finished round: nothing can change. The club off the tee can be tapped before the score (it's hit first). */
+  locked?: boolean;
 }) {
   const [mode, setMode] = useState(initial);
   const b = (pressed: boolean, label: string, text: string, click: () => void) => (
     <button key={label} type="button" disabled={disabled} aria-pressed={pressed} aria-label={label} onClick={click} className={`${chip} ${pressed ? on : off} disabled:opacity-30`}>{text}</button>
+  );
+  const tee = (k: Club) => (
+    <button key={k} type="button" disabled={locked} aria-pressed={stats.teeClub === k} aria-label={`Off the tee: ${clubLabel(k)}`} onClick={() => onChange({ teeClub: stats.teeClub === k ? null : k })}
+      className={`${chip} ${stats.teeClub === k ? on : off} disabled:opacity-30`}>{k === 'D' ? 'Driver' : k}</button>
   );
   const green = gross === null ? null : girOf(gross, par, stats);
   const pick = (m: 'simple' | 'full') => {
@@ -61,10 +71,10 @@ export default function HoleStatsPanel({ par, gross, stats, disabled, onChange, 
     );
   };
   return (
-    <details className="rounded-lg bg-navy-950/50 px-2" open={!disabled} data-testid="hole-stats">
+    <details className="rounded-lg bg-navy-950/50 px-2" open={!locked} data-testid="hole-stats">
       <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-semibold text-gold-400">
-        My stats{stats.putts !== null ? ` · ${stats.putts} putt${stats.putts === 1 ? '' : 's'}` : ''}{green ? ' · green in regulation' : ''}
-        {disabled && gross === null ? ' (enter a score first)' : ''}
+        My stats{stats.teeClub ? ` · ${clubLabel(stats.teeClub)}` : ''}{stats.putts !== null ? ` · ${stats.putts} putt${stats.putts === 1 ? '' : 's'}` : ''}{green ? ' · green in regulation' : ''}
+        {!locked && gross === null ? ' (score first for the rest)' : ''}
       </summary>
       <div className="space-y-2 pb-3">
         <div role="group" aria-label="How much to enter" className="grid grid-cols-2 gap-1.5">
@@ -74,6 +84,10 @@ export default function HoleStatsPanel({ par, gross, stats, disabled, onChange, 
             </button>
           ))}
         </div>
+        <Row label="Off the tee">
+          {teeClubs(bag, stats.teeClub).map(tee)}
+          {!bagSet && <Link href="/me/bag" className="flex min-h-[44px] items-center text-sm text-gold-400 underline">Set up My bag</Link>}
+        </Row>
         <Row label="Putts">{[0, 1, 2, 3, 4].map((n) => b(stats.putts === n, `${n} putts`, n === 4 ? '4+' : String(n), () => onChange({ putts: stats.putts === n ? null : n })))}</Row>
         {mode === 'full' && (
           <>

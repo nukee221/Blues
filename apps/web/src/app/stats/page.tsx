@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { clubLabel } from '@/lib/bag';
 import { requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { playerStats } from '@/lib/golfStatsServer';
@@ -84,6 +85,23 @@ export default async function StatsPage() {
               </p>
             )}
           </section>
+
+          {s.byTeeClub.length > 0 && (
+            <section aria-label="Off the tee" className="space-y-2">
+              <h2 className="eyebrow text-silver-300">Off the tee</h2>
+              <table className="w-full text-sm" aria-label="By club off the tee">
+                <thead className="text-left text-[11px] uppercase tracking-wider text-silver-400">
+                  <tr><th className="py-1 font-semibold">Club</th><th className="text-right font-semibold">Tee shots</th><th className="text-right font-semibold">Fairways</th><th className="text-right font-semibold">Hole to par</th></tr>
+                </thead>
+                <tbody className="divide-y divide-white/10">
+                  {s.byTeeClub.map((r) => (
+                    <tr key={r.club}><td className="py-2 font-semibold">{clubLabel(r.club)}</td><td className="text-right">{r.shots}</td><td className="text-right">{r.fairways ? `${r.firPct}%` : '—'}</td><td className="text-right">{r.toPar === null ? '—' : `${r.toPar > 0 ? '+' : ''}${r.toPar.toFixed(2)}`}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="text-xs text-silver-400">Fairways: par 4s and 5s where you tapped the fairway. Hole to par: your average on holes you teed off with that club. <Link href="/me/bag" className="text-gold-400 underline">My bag</Link></p>
+            </section>
+          )}
 
           {s.firstPuttAvg !== null && (
             <section aria-label="Putting" className="space-y-2">

@@ -159,7 +159,12 @@ Stephen's answers: My bag then club off the tee; shot clock = hole timer vs pace
   (golfStats penaltyText). e2e round-in-play.
 - Cherokee GPS: needs its course map (Admin › Courses › Cherokee › Course map: "Bring in outlines from
   OpenStreetMap", or place tee + green on each hole). Not done yet.
-- NEXT: My bag + tee club (migration), hole timer + nudge, password sign-in.
+- DONE (needs **0088_my_bag.sql**, for Builder): My bag (/me/bag, link on Me; players.bag text[], typical 14-club bag
+  until set, max 14) and club off the tee (casual_scores.tee_club; "Off the tee" row on My stats in Simple and Full,
+  can be tapped before the score and is sent with it). My stats › "Off the tee": tee shots, fairways %, hole to par by
+  club. lib/bag.ts (tested). Before 0088 the card still works (no tee club saved; Save my bag says it isn't on yet).
+  e2e my-bag.
+- NEXT: hole timer + nudge, password sign-in.
 
 ## GolfCore import + duplicate merge: BUILT and APPLIED (0087, 2026-12-08)
 

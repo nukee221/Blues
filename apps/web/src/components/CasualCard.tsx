@@ -113,12 +113,13 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
     else void saveRoundScores(view.id, [e]);
   }
 
-  /** My own stats for this hole (needs a score first); saved with the score. */
+  /** My own stats for this hole; saved with the score (the club off the tee can come first: it goes with the score). */
   function setStat(patch: Partial<HoleStats>) {
-    const gross = view.myRow ? grid[view.myRow]?.[idx] : null;
-    if (!view.myRow || gross == null) return;
+    if (!view.myRow) return;
+    const gross = grid[view.myRow]?.[idx];
     const next = { ...(stats[idx] ?? EMPTY_STATS), ...patch };
     setStats((st) => st.map((v, k) => (k === idx ? next : v)));
+    if (gross == null) return;
     send({ playerId: view.myRow, hole: hole.number, gross, clientTs: new Date().toISOString(), stats: next });
   }
 
@@ -182,7 +183,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
                 {p.id === view.myRow && penaltyText(stats[idx]) && (
                   <p data-testid="hole-penalty" className="rounded-lg border-2 border-brandred-500 bg-brandred-600/20 px-3 py-1 text-center font-semibold text-red-200">⚠ {penaltyText(stats[idx])}</p>
                 )}
-                {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null} onChange={setStat} mode={view.scoreEntry} />}
+                {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null} locked={view.finished} onChange={setStat} mode={view.scoreEntry} bag={view.bag} bagSet={view.bagSet} />}
               </li>
             );
           })}

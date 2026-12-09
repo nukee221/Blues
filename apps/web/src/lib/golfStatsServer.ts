@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { handicapRounds } from '@/lib/leagueHandicapServer';
-import { STAT_COLS, STAT_COLS_77, golfStats, hasStats, statsFromRow, type HoleStats, type StatRow, type StatRound, type StatsSummary } from '@/lib/golfStats';
+import { STAT_COLS, STAT_COLS_77, STAT_COLS_88, golfStats, hasStats, statsFromRow, type HoleStats, type StatRow, type StatRound, type StatsSummary } from '@/lib/golfStats';
 
 const chunks = <T,>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
@@ -17,7 +17,8 @@ export async function playerStatRounds(admin: SupabaseClient, playerId: string):
   const rowOf = new Map(((mine ?? []) as { id: string; round_id: string }[]).map((r) => [r.round_id, r.id]));
   const byRow = new Map<string, Map<number, HoleStats>>();
   for (const ids of chunks([...rowOf.values()])) {
-    let { data, error } = await admin.from('casual_scores').select(`round_player_id, hole, ${STAT_COLS_77}`).in('round_player_id', ids);
+    let { data, error } = await admin.from('casual_scores').select(`round_player_id, hole, ${STAT_COLS_88}`).in('round_player_id', ids);
+    if (error) ({ data, error } = await admin.from('casual_scores').select(`round_player_id, hole, ${STAT_COLS_77}`).in('round_player_id', ids)); // before 0088
     if (error) ({ data, error } = await admin.from('casual_scores').select(`round_player_id, hole, ${STAT_COLS}`).in('round_player_id', ids)); // before 0077
     if (error) break; // before 0063
     for (const x of (data ?? []) as unknown as (StatRow & { round_player_id: string; hole: number })[]) {

@@ -17,20 +17,26 @@ export function penaltyText(s: { penalties: number | null; penaltyTypes: Penalty
 export type HoleStats = {
   putts: number | null; fairway: Fairway | null; penalties: number | null; sand: boolean | null; upDown: boolean | null;
   green: Fairway | null; penaltyTypes: PenaltyType[] | null; fairwayBunker: boolean | null; firstPutt: number | null; madePutt: number | null;
+  /** Club off the tee (0088), a lib/bag club key. */
+  teeClub: string | null;
 };
-export const EMPTY_STATS: HoleStats = { putts: null, fairway: null, penalties: null, sand: null, upDown: null, green: null, penaltyTypes: null, fairwayBunker: null, firstPutt: null, madePutt: null };
+export const EMPTY_STATS: HoleStats = { putts: null, fairway: null, penalties: null, sand: null, upDown: null, green: null, penaltyTypes: null, fairwayBunker: null, firstPutt: null, madePutt: null, teeClub: null };
 
 /** casual_scores columns for the stats: before 0077 and after. */
 export const STAT_COLS: string = 'putts, fairway, penalties, sand, up_down';
 export const STAT_COLS_77: string = `${STAT_COLS}, green, penalty_types, fairway_bunker, first_putt, made_putt`;
-export type StatRow = { putts: number | null; fairway: Fairway | null; penalties: number | null; sand: boolean | null; up_down: boolean | null; green?: Fairway | null; penalty_types?: PenaltyType[] | null; fairway_bunker?: boolean | null; first_putt?: number | null; made_putt?: number | null };
+export const STAT_COLS_88: string = `${STAT_COLS_77}, tee_club`;
+export type StatRow = { putts: number | null; fairway: Fairway | null; penalties: number | null; sand: boolean | null; up_down: boolean | null; green?: Fairway | null; penalty_types?: PenaltyType[] | null; fairway_bunker?: boolean | null; first_putt?: number | null; made_putt?: number | null; tee_club?: string | null };
 export const statsFromRow = (x: StatRow): HoleStats => ({
   putts: x.putts, fairway: x.fairway, penalties: x.penalties, sand: x.sand, upDown: x.up_down,
   green: x.green ?? null, penaltyTypes: x.penalty_types ?? null, fairwayBunker: x.fairway_bunker ?? null, firstPutt: x.first_putt ?? null, madePutt: x.made_putt ?? null,
+  teeClub: x.tee_club ?? null,
 });
-export const statsToRow = (s: HoleStats, with77 = true) => ({
+/** level: which database update is on (88 = tee club, 77 = full stats, else the first stats). */
+export const statsToRow = (s: HoleStats, level: 88 | 77 | 63 = 88) => ({
   putts: s.putts, fairway: s.fairway, penalties: s.penalties, sand: s.sand, up_down: s.upDown,
-  ...(with77 ? { green: s.green, penalty_types: s.penaltyTypes, fairway_bunker: s.fairwayBunker, first_putt: s.firstPutt, made_putt: s.madePutt } : {}),
+  ...(level >= 77 ? { green: s.green, penalty_types: s.penaltyTypes, fairway_bunker: s.fairwayBunker, first_putt: s.firstPutt, made_putt: s.madePutt } : {}),
+  ...(level >= 88 ? { tee_club: s.teeClub ?? null } : {}),
 });
 export const hasStats = (s: HoleStats) => Object.values(s).some((v) => v !== null);
 
@@ -89,6 +95,8 @@ export type StatsSummary = {
   byFirstPutt: { label: string; holes: number; onePuttPct: number | null; threePuttPct: number | null }[];
   madePuttAvg: number | null; // feet
   longestMade: number | null; // feet
+  /** Off the tee by club (0088), most used first: tee shots, fairways hit (par 4s and 5s with a fairway entered), average to par on those holes. */
+  byTeeClub: { club: string; shots: number; firPct: number | null; fairways: number; toPar: number | null }[];
   lines: RoundLine[]; // newest first, at most 20
 };
 
@@ -162,6 +170,11 @@ export function golfStats(input: StatRound[]): StatsSummary {
     }),
     madePuttAvg: made.length ? one(avg(made)) : null,
     longestMade: made.length ? Math.max(...made) : null,
+    byTeeClub: [...new Set(withStats.map((x) => x.s!.teeClub).filter((c): c is string => !!c))].map((club) => {
+      const hs = withStats.filter((x) => x.s!.teeClub === club);
+      const f = hs.filter((x) => x.h.par >= 4 && x.s!.fairway);
+      return { club, shots: hs.length, fairways: f.length, firPct: pct(f.filter((x) => x.s!.fairway === 'hit').length, f.length), toPar: Math.round((hs.reduce((a, x) => a + diff(x), 0) / hs.length) * 100) / 100 };
+    }).sort((a, b) => b.shots - a.shots),
     lines: rounds.slice(0, 20).map((r) => {
       const ss = r.holes.map((h, i) => ({ h, g: r.gross[i]!, s: r.stats?.[i] ?? null }));
       const p = ss.filter((x) => x.s?.putts != null);

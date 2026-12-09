@@ -29,7 +29,7 @@ test('stats: tap putts and fairway on the everyday card, then My stats', async (
   await expect(p.getByRole('heading', { name: 'Hole 1' })).toBeVisible();
   const panel = p.getByTestId('hole-stats');
   await expect(panel).toHaveCount(1); // only on my own row
-  await expect(panel).toContainText('enter a score first');
+  await expect(panel).toContainText('score first for the rest');
   await p.getByRole('button', { name: `${me.name} plus one` }).click();
   await p.getByRole('button', { name: 'Uncle Ray plus one' }).click();
   await panel.getByRole('button', { name: '2 putts' }).click();
