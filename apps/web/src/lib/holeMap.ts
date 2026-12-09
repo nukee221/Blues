@@ -69,10 +69,57 @@ export function parseOverpass(json: unknown): Feature[] {
   return out;
 }
 
-/** The Overpass query for a course: outlines within `radius` metres of its centre. */
+/** The Overpass query for a course: outlines and numbered hole lines (golf=hole) within `radius` metres of its centre. */
 export function overpassQuery(c: LatLon, radius = 1800): string {
   const a = `(around:${radius},${c.lat},${c.lon})`;
-  return `[out:json][timeout:60];(way["golf"~"^(green|bunker|water_hazard|lateral_water_hazard)$"]${a};way["natural"="water"]${a};);out geom;`;
+  return `[out:json][timeout:60];(way["golf"~"^(green|bunker|water_hazard|lateral_water_hazard|hole)$"]${a};way["natural"="water"]${a};);out geom;`;
+}
+
+/** A numbered hole line from OpenStreetMap: drawn from the tee (start) to the green (end). */
+export type HoleLine = { hole: number; par: number | null; start: LatLon; end: LatLon; osmWay: number | null };
+
+/** golf=hole lines with a hole number (ref 1–18) from an Overpass `out geom` answer. */
+export function parseHoleLines(json: unknown): HoleLine[] {
+  const els = (json as { elements?: { type?: string; id?: number; tags?: Record<string, string>; geometry?: { lat: number; lon: number }[] }[] })?.elements ?? [];
+  const out: HoleLine[] = [];
+  for (const e of els) {
+    const t = e.tags ?? {};
+    if (e.type !== 'way' || t.golf !== 'hole' || !e.geometry || e.geometry.length < 2) continue;
+    const hole = Number(t.ref);
+    if (!Number.isInteger(hole) || hole < 1 || hole > 18) continue;
+    const par = Number(t.par);
+    const g = e.geometry;
+    out.push({ hole, par: Number.isInteger(par) && par >= 3 && par <= 6 ? par : null, start: { lat: g[0]!.lat, lon: g[0]!.lon }, end: { lat: g[g.length - 1]!.lat, lon: g[g.length - 1]!.lon }, osmWay: e.id ?? null });
+  }
+  return out;
+}
+
+export type OsmHole = { hole: number; par: number | null; tee: LatLon; green: LatLon; outline: boolean };
+
+/**
+ * Tee and green points from the hole lines: tee = where the line starts; green = the middle of the green outline the line
+ * ends in (or the nearest within 35 m), else the line's end. A hole number drawn twice (two courses close together) is
+ * left out, to be placed by hand.
+ */
+export function osmHolePoints(lines: HoleLine[], features: Feature[]): { holes: OsmHole[]; twice: number[] } {
+  const count = new Map<number, number>();
+  for (const l of lines) count.set(l.hole, (count.get(l.hole) ?? 0) + 1);
+  const twice = [...count].filter(([, n]) => n > 1).map(([h]) => h).sort((a, b) => a - b);
+  const greens = features.filter((f) => f.kind === 'green');
+  const holes = lines.filter((l) => count.get(l.hole) === 1).map((l): OsmHole => {
+    const fr = frame(l.end);
+    let ring = greens.find((g) => pointInRing(l.end, g.ring))?.ring ?? null;
+    if (!ring) {
+      let best = 35;
+      for (const g of greens) {
+        const d = Math.hypot(...fr.xy(centroid(g.ring)));
+        if (d < best) { best = d; ring = g.ring; }
+      }
+    }
+    const r6 = (p: LatLon) => ({ lat: Math.round(p.lat * 1e7) / 1e7, lon: Math.round(p.lon * 1e7) / 1e7 });
+    return { hole: l.hole, par: l.par, tee: r6(l.start), green: r6(ring ? centroid(ring) : l.end), outline: !!ring };
+  }).sort((a, b) => a.hole - b.hole);
+  return { holes, twice };
 }
 
 /** Distance in metres from p to the segment a–b (in a frame's metres). */

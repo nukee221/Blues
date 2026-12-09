@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type * as Leaflet from 'leaflet';
 import { fillElevations, setCourseCenter, setCoursePoint } from '@/actions/courseMap';
-import { importCourseFeatures } from '@/actions/holeMap';
+import { importCourseFeatures, saveOsmHolePoints, type HolePreview } from '@/actions/holeMap';
 import { playsLike, yardsBetween } from '@/lib/geo';
 
 export type PointKind = 'tee' | 'green' | 'front' | 'back';
@@ -31,6 +31,7 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
   const L = useRef<typeof Leaflet | null>(null);
   const tap = useRef<(lat: number, lon: number) => void>(() => {});
   const [ready, setReady] = useState(false);
+  const [preview, setPreview] = useState<{ holes: HolePreview[]; twice: number[] } | null>(null);
 
   tap.current = (lat, lon) => {
     if (pending) return;
@@ -168,9 +169,48 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
         <p className="text-sm">{features.length ? `${features.filter((f) => f.kind === 'green').length} greens, ${features.filter((f) => f.kind === 'bunker').length} bunkers and ${features.filter((f) => f.kind === 'water').length} water outlines` : 'No green, bunker or water outlines yet'} for the hole map (front and back of the green, reach and carry).</p>
         <button type="button" disabled={pending} className="min-h-[44px] w-full rounded border px-3 font-semibold" onClick={() => start(async () => {
           const r = await importCourseFeatures(courseId);
-          setMsg(r.ok ? `Found ${r.data.green} greens, ${r.data.bunker} bunkers, ${r.data.water} water` : r.error);
-          if (r.ok) router.refresh();
+          setMsg(r.ok ? `Found ${r.data.green} greens, ${r.data.bunker} bunkers, ${r.data.water} water${r.data.holes.length ? ` and ${r.data.holes.length} numbered holes` : ''}` : r.error);
+          if (r.ok) {
+            setPreview(r.data.holes.length || r.data.twice.length ? { holes: r.data.holes, twice: r.data.twice } : null);
+            router.refresh();
+          }
         })}>{features.length ? 'Update outlines from OpenStreetMap' : 'Bring in outlines from OpenStreetMap'}</button>
+        {preview && (() => {
+          const fill = preview.holes.filter((h) => !h.have.tee || !h.have.green);
+          const off = preview.holes.filter((h) => h.par !== null && pars[h.hole] !== undefined && h.par !== pars[h.hole]);
+          return (
+            <div aria-label="Hole positions from OpenStreetMap" role="region" className="space-y-2 rounded border-2 border-green-700 bg-green-50 p-3">
+              <p className="font-semibold">OpenStreetMap has {preview.holes.length} numbered hole{preview.holes.length === 1 ? '' : 's'}: a tee and a green for each{preview.holes.some((h) => !h.outline) ? ` (${preview.holes.filter((h) => h.outline).length} with a green outline)` : ', each with its green outline'}.</p>
+              {preview.twice.length > 0 && <p className="text-sm">Drawn twice (another course nearby), left for you to place: hole{preview.twice.length === 1 ? '' : 's'} {preview.twice.join(', ')}.</p>}
+              {off.length > 0 && <p className="text-sm font-semibold text-red-800" data-testid="osm-par-warning">Check the numbering: OpenStreetMap’s par differs from the card on hole{off.length === 1 ? '' : 's'} {off.map((h) => `${h.hole} (${h.par} vs ${pars[h.hole]})`).join(', ')}.</p>}
+              <ul className="grid grid-cols-3 gap-1 text-sm">
+                {preview.holes.map((h) => (
+                  <li key={h.hole} className="rounded border bg-white px-2 py-1">
+                    <span className="font-semibold">Hole {h.hole}</span>{h.par ? ` · par ${h.par}` : ''}
+                    <span className="block text-xs text-gray-600">{h.have.tee && h.have.green ? 'placed already: kept' : h.have.tee || h.have.green ? `adds the ${h.have.tee ? 'green' : 'tee'}` : 'adds tee + green'}</span>
+                  </li>
+                ))}
+              </ul>
+              {fill.length ? (
+                <button type="button" disabled={pending} className="min-h-[48px] w-full rounded bg-green-800 px-3 font-semibold text-white" onClick={() => start(async () => {
+                  const r = await saveOsmHolePoints(courseId, fill.map((h) => ({ hole: h.hole, tee: h.tee, green: h.green })));
+                  if (!r.ok) return setMsg(r.error);
+                  setPoints((m) => {
+                    const next = new Map(m);
+                    for (const h of fill) for (const k of ['tee', 'green'] as const) {
+                      if (!h.have[k]) next.set(key(h.hole, k), { hole: h.hole, kind: k, lat: h[k].lat, lon: h[k].lon, elevFt: null, confidence: 'medium', note: 'From the OpenStreetMap hole line' });
+                    }
+                    return next;
+                  });
+                  setPreview(null);
+                  setMsg(`Placed ${r.data.placed} tee and green points from OpenStreetMap${r.data.kept ? ` (${r.data.kept} already placed, kept)` : ''}. Check them on the map; tap to move any.`);
+                  router.refresh();
+                })}>Use these for {fill.length} hole{fill.length === 1 ? '' : 's'}</button>
+              ) : <p className="text-sm">Every hole already has its tee and green: nothing to add.</p>}
+              <button type="button" className="min-h-[44px] w-full rounded border px-3" onClick={() => setPreview(null)}>Not now</button>
+            </div>
+          );
+        })()}
       </section>
       {missingElev && (
         <button type="button" disabled={pending} className="min-h-[44px] w-full rounded border px-3 font-semibold" onClick={() => start(async () => {

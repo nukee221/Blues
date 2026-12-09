@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { bearing, frame, greenDepth, hazardYards, holeFeatures, mercator, naipUrl, parseOverpass, pointInRing, ringYards, thin, type Ring } from '@/lib/holeMap';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { bearing, frame, greenDepth, hazardYards, holeFeatures, mercator, naipUrl, osmHolePoints, overpassQuery, parseHoleLines, parseOverpass, pointInRing, ringYards, thin, type Ring } from '@/lib/holeMap';
 
 // A hole running due north: tee at the origin, green 300 m north (≈ 328 yards).
 const tee = { lat: 34.58, lon: -86.08 };
@@ -80,5 +82,28 @@ describe('holeMap', () => {
     const url = naipUrl(tee, green, 400, 800);
     expect(url).toContain('USGSNAIPPlus/ImageServer/exportImage?bbox=');
     expect(url).toContain('size=400,800');
+  });
+});
+
+describe('OpenStreetMap hole lines (GPS plan step 2)', () => {
+  const fx = JSON.parse(readFileSync(join(process.cwd(), 'test', 'fixtures', 'overpass-course.json'), 'utf8'));
+  it('reads numbered golf=hole lines: tee at the start, green at the end', () => {
+    const lines = parseHoleLines(fx);
+    expect(lines).toHaveLength(19);
+    expect(lines.find((l) => l.hole === 5)).toMatchObject({ par: 3, start: { lat: 34.4175, lon: -86.57 } });
+    expect(parseHoleLines({ elements: [{ type: 'way', tags: { golf: 'hole', ref: '19' }, geometry: [{ lat: 1, lon: 1 }, { lat: 2, lon: 2 }] }] })).toEqual([]);
+  });
+  it('tee and green points: green = middle of the outline it ends in; a hole drawn twice is left out', () => {
+    const { holes, twice } = osmHolePoints(parseHoleLines(fx), parseOverpass(fx));
+    expect(twice).toEqual([18]);
+    expect(holes.map((h) => h.hole)).toEqual(Array.from({ length: 17 }, (_, i) => i + 1));
+    const h1 = holes[0]!;
+    expect(h1.outline).toBe(true);
+    expect(h1.tee).toEqual({ lat: 34.4115, lon: -86.57 });
+    expect(h1.green.lat).toBeCloseTo(34.4115, 6);
+    expect(h1.green.lon).toBeCloseTo(-86.566, 6);
+  });
+  it('the query asks for hole lines too', () => {
+    expect(overpassQuery({ lat: 34.4, lon: -86.5 })).toContain('|hole)$');
   });
 });

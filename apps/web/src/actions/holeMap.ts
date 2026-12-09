@@ -4,7 +4,11 @@ import { getCurrentPlayer, requireCommissioner, requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
-import { overpassQuery, parseOverpass } from '@/lib/holeMap';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { osmHolePoints, overpassQuery, parseHoleLines, parseOverpass, type OsmHole } from '@/lib/holeMap';
+import { yardsBetween } from '@/lib/geo';
+import { usgsElevationFt } from '@/lib/elevation';
 
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
@@ -12,15 +16,17 @@ const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.k
  * Commissioner: bring in this course's green, bunker and water outlines from OpenStreetMap (Overpass, no key), replacing
  * the last import. Needs the course's map centre. Holes are matched when a card is shown (lib/courseGeo).
  */
-export async function importCourseFeatures(courseId: string): Promise<ActionResult<{ green: number; bunker: number; water: number }>> {
+export type HolePreview = OsmHole & { have: { tee: boolean; green: boolean } };
+
+export async function importCourseFeatures(courseId: string): Promise<ActionResult<{ green: number; bunker: number; water: number; holes: HolePreview[]; twice: number[] }>> {
   const { player } = await requireCommissioner();
   return toResult(async () => {
     const id = z.string().uuid().parse(courseId);
     const admin = createAdminClient();
     const { data: c } = await admin.from('courses').select('lat, lon').eq('id', id).maybeSingle();
     if (c?.lat == null || c?.lon == null) throw new ActionError(ACT.invalid, 'Place the course on the map first');
-    let json: unknown = null;
-    for (const url of OVERPASS) {
+    let json: unknown = process.env.OSM_FAKE === '1' ? JSON.parse(readFileSync(join(process.cwd(), 'test', 'fixtures', 'overpass-course.json'), 'utf8')) : null;
+    for (const url of json ? [] : OVERPASS) {
       try {
         const res = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: overpassQuery({ lat: Number(c.lat), lon: Number(c.lon) }) }), headers: { 'User-Agent': 'GolfFormatClub hole map' }, signal: AbortSignal.timeout(60_000), cache: 'no-store' });
         if (res.ok) { json = await res.json(); break; }
@@ -38,7 +44,44 @@ export async function importCourseFeatures(courseId: string): Promise<ActionResu
     }
     const n = (k: string) => features.filter((f) => f.kind === k).length;
     await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_features', entity_id: id, before: null, after: { green: n('green'), bunker: n('bunker'), water: n('water') } });
-    return { green: n('green'), bunker: n('bunker'), water: n('water') };
+    // Numbered hole lines (golf=hole): a preview of tee and green points; nothing is placed until confirmed.
+    const { holes, twice } = osmHolePoints(parseHoleLines(json), features);
+    const { data: pts } = await admin.from('course_points').select('hole, kind').eq('course_id', id);
+    const have = new Set(((pts ?? []) as { hole: number; kind: string }[]).map((x) => `${x.hole}-${x.kind}`));
+    return { green: n('green'), bunker: n('bunker'), water: n('water'), twice, holes: holes.map((h) => ({ ...h, have: { tee: have.has(`${h.hole}-tee`), green: have.has(`${h.hole}-green`) } })) };
+  });
+}
+
+const ll = z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) });
+
+/**
+ * Commissioner confirmed the preview: place the OpenStreetMap tee and green points on holes that don't have one yet
+ * (points already placed stay as they are), with their USGS elevation.
+ */
+export async function saveOsmHolePoints(courseId: string, holes: { hole: number; tee: { lat: number; lon: number }; green: { lat: number; lon: number } }[]): Promise<ActionResult<{ placed: number; kept: number }>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const id = z.string().uuid().parse(courseId);
+    const list = z.array(z.object({ hole: z.number().int().min(1).max(18), tee: ll, green: ll })).min(1).max(18).parse(holes);
+    const admin = createAdminClient();
+    const { data: c } = await admin.from('courses').select('lat, lon').eq('id', id).maybeSingle();
+    if (c?.lat == null || c?.lon == null) throw new ActionError(ACT.invalid, 'Place the course on the map first');
+    const centre = { lat: Number(c.lat), lon: Number(c.lon) };
+    if (list.some((h) => yardsBetween(centre, h.tee) > 3500 || yardsBetween(centre, h.green) > 3500)) throw new ActionError(ACT.invalid, 'Those points are too far from the course');
+    const { data: pts } = await admin.from('course_points').select('hole, kind').eq('course_id', id);
+    const have = new Set(((pts ?? []) as { hole: number; kind: string }[]).map((x) => `${x.hole}-${x.kind}`));
+    const rows = list.flatMap((h) => (['tee', 'green'] as const).filter((k) => !have.has(`${h.hole}-${k}`)).map((k) => ({ hole: h.hole, kind: k, ...h[k] })));
+    const kept = list.length * 2 - rows.length;
+    if (!rows.length) return { placed: 0, kept };
+    const now = new Date().toISOString();
+    const withElev = await Promise.all(rows.map(async (r) => ({
+      course_id: id, hole: r.hole, kind: r.kind, lat: r.lat, lon: r.lon, elev_ft: process.env.OSM_FAKE === '1' ? null : await usgsElevationFt(r.lat, r.lon),
+      osm_way: null, confidence: 'medium', note: 'From the OpenStreetMap hole line', updated_at: now,
+    })));
+    const { error } = await admin.from('course_points').insert(withElev);
+    if (error) throw new Error(error.message);
+    await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_point', entity_id: id, before: null, after: { source: 'osm_hole_lines', placed: rows.map((r) => `${r.hole}-${r.kind}`), kept } });
+    return { placed: rows.length, kept };
   });
 }
 
