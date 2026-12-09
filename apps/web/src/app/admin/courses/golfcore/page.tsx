@@ -6,6 +6,7 @@ import { canAdd, diffTee, gcTeeName, matchTee, oldImportName, sameTeeName, type 
 import { storedTees } from '@/lib/golfCoreServer';
 import { searchName } from '@/lib/courseLibrary';
 import GolfCoreReview, { type ReviewAdd, type ReviewTee } from '@/components/GolfCoreReview';
+import { isPlaceholderRating } from '@/lib/leagueHandicap';
 
 export const dynamic = 'force-dynamic';
 
@@ -34,7 +35,7 @@ export default async function GolfCorePage({ searchParams }: { searchParams: Pro
         <p className="text-gray-700">Free plan: 500 lookups a month. Each search or course check is one lookup.</p>
         <ul className="space-y-2">
           {courses.map((c) => {
-            const fake = c.tees.some((t) => Number(t.rating) === 72 && t.slope === 113);
+            const fake = c.tees.some((t) => isPlaceholderRating({ rating: Number(t.rating), slope: t.slope }));
             const noYards = c.tees.length > 0 && c.tees.every((t) => t.yards === null);
             return (
               <li key={c.id}>

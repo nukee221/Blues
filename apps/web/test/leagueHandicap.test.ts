@@ -71,3 +71,28 @@ describe('league handicap', () => {
     expect(r.differentials[0]!.value).toBe(18.5);
   });
 });
+
+describe('league handicap: bad tees (Jeff Wolstenholme −4)', () => {
+  it('a round on the 72.0/113 placeholder tee is not counted, and is listed', () => {
+    const fake = { rating: 72, slope: 113, par: 70, holeCount: 18, name: 'Red', unrated: true };
+    const rs = [round('2026-03-01', 4), round('2026-03-02', 4), round('2026-03-03', 4), { ...round('2026-03-04', 4), tee: fake }];
+    const r = leagueHandicap(rs);
+    expect(r.counted).toBe(3);
+    expect(r.value).toBe(-2); // 72 on a 72 tee, three times: 0 − 2
+    expect(r.skipped).toEqual([expect.objectContaining({ tee: 'Red 72.0/113', reason: 'the tee has no real course rating yet' })]);
+  });
+  it('a 9-hole-only course counts as 9 holes, not as a full 18-hole score', () => {
+    const nineHoles = holes.slice(0, 9);
+    const nineTee = { rating: 34.5, slope: 120, par: 36, holeCount: 9 };
+    const r = leagueHandicap([1, 2].map((d) => ({ ...round(`2026-04-0${d}`, 5, nineHoles), tee: nineTee })));
+    // two 45s make one 18: (90 − 69) × 113 / 120 = 19.8, not two differentials of about 10
+    expect(r.counted).toBe(1);
+    expect(r.differentials[0]!.value).toBe(19.8);
+    expect(r.differentials[0]!.detail!.map((x) => x.gross)).toEqual([45, 45]);
+  });
+  it('each line shows the score, adjusted score and tee', () => {
+    const blowup = holes.map((h) => (h.number === 1 ? 12 : 4));
+    const r = leagueHandicap([round('2026-05-01', blowup)]);
+    expect(r.differentials[0]!.detail).toEqual([{ gross: 80, adjusted: 77, tee: '72.0/113' }]);
+  });
+});

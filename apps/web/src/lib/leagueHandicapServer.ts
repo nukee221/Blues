@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HoleInfo, TeeInfo } from '@hgt/scoring';
 import { getTeeInfo } from '@/lib/courses';
 import { roundHoles } from '@/lib/casualRound';
-import { leagueHandicap, type HcpRound, type LeagueHandicap } from '@/lib/leagueHandicap';
+import { isPlaceholderRating, leagueHandicap, type HcpRound, type LeagueHandicap } from '@/lib/leagueHandicap';
 
 type Admin = SupabaseClient;
 const chunks = <T,>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
@@ -30,6 +30,15 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     return tees.get(id)!;
   };
   const out: HcpRound[] = [];
+  const names = new Map<string, Promise<string | undefined>>();
+  const nameOf = (id: string) => {
+    if (!names.has(id)) names.set(id, Promise.resolve(admin.from('tees').select('name').eq('id', id).maybeSingle()).then((r) => (r.data as { name?: string } | null)?.name, () => undefined));
+    return names.get(id)!;
+  };
+  /** The tee as the handicap uses it; 72.0/113 is the placeholder an import left on unrated tees. */
+  const hcpTee = async (id: string, tee: TeeInfo): Promise<HcpRound['tee']> => ({
+    rating: tee.rating, slope: tee.slope, par: tee.par, holeCount: tee.holes.length, name: await nameOf(id), unrated: isPlaceholderRating(tee),
+  });
 
   // Tour rounds.
   const { data: gp } = await admin.from('group_players').select('group_id, withdrawn').eq('player_id', playerId);
@@ -64,7 +73,7 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     if (!played) continue;
     out.push({
       key: `tour:${g.id}`, date, order: Date.parse(g.created_at), label: g.rounds!.events!.name, holes: played,
-      gross: played.map((h) => gross.get(h.number)!), tee: { rating: tee.rating, slope: tee.slope, par: tee.par, holeCount: tee.holes.length },
+      gross: played.map((h) => gross.get(h.number)!), tee: await hcpTee(g.rounds!.tee_id, tee),
     });
   }
 
@@ -94,14 +103,15 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     }
   }
   for (const c of casual) {
-    const tee = await teeOf(myTee.get(c.id) ?? c.tee_id);
+    const teeId = myTee.get(c.id) ?? c.tee_id;
+    const tee = await teeOf(teeId);
     const gross = cs.get(rowOf.get(c.id)!);
     if (!tee || !gross) continue;
     const played = roundHoles(tee.holes, c.holes, c.start_hole);
     if (!played.length || !played.every((h) => gross.has(h.number))) continue;
     out.push({
       key: `everyday:${c.id}`, practice: !!c.practice, date: c.play_date, order: Date.parse(c.created_at), label: c.tees?.courses?.name ?? 'Everyday round', holes: played,
-      gross: played.map((h) => gross.get(h.number)!), tee: { rating: tee.rating, slope: tee.slope, par: tee.par, holeCount: tee.holes.length },
+      gross: played.map((h) => gross.get(h.number)!), tee: await hcpTee(teeId, tee),
     });
   }
   return out;

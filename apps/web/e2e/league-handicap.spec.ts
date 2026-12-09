@@ -46,6 +46,8 @@ test('league handicap from a tour round and everyday rounds; GHIN players keep t
   await expect(card.getByRole('listitem').nth(1)).toContainText('17.9');
   await expect(card.getByRole('listitem').nth(2)).toContainText('Spring Open');
   await expect(card.getByRole('listitem').nth(2)).toContainText('14.7');
+  await expect(card.getByTestId('hcp-detail').first()).toContainText(/Score \d+.* · Blue 71\.8\/\d+/);
+  if (shots) await card.screenshot({ path: `${shots}/league-card-detail.png` });
   if (shots) {
     await p.addStyleTag({ content: flow });
     await p.screenshot({ path: `${shots}/league-rounds.png`, fullPage: true });

@@ -259,7 +259,12 @@ Builder checked the 11 courses not yet linked to GolfCore (read-only, nothing sa
   - **Highlands women's tees** use the men's stroke index (there is no stored women's tee to copy from).
   - **Cherokee Blue (W):** USGA says par 73, but it is kept at **par 72** (matches its hole pars). GolfCore's women's Blue also has hole 9 as par 5.
   - **Colonial Red (W):** USGA says par 71, ours is **72**.
-  - **To investigate:** Jeff Wolstenholme's league handicap computes to **−4**.
+  - **Jeff Wolstenholme's league handicap −4 (2026-12-09, no migration; live data not checked from the sandbox).**
+    Two likely causes fixed in lib/leagueHandicap.ts: rounds on a tee with the **72.0/113 placeholder** rating are no
+    longer counted (listed under "Not counted" on the card), and a **9-hole-only course** now counts as 9 holes with
+    the 9-hole rule (before, a 9-hole score against a 9-hole rating counted as a full 18-hole differential near 0).
+    "Scores used" now shows each round's score, adjusted score and tee rating/slope. **Builder:** please open Jeff's
+    player page › League handicap › Scores used, and report his new number and any line that still looks wrong.
   - **Stephen's future goal:** pull league handicaps from **GHIN or TheGrint** so they're correct ("We will need to get handicaps from Ghin or TheGrint at some point so they're correct").
 
 ## For Claude: GolfCore course import + duplicate merge (Stephen said "Do it", 2026-12-07)

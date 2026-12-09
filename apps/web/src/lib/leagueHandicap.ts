@@ -9,6 +9,8 @@
  *   9-hole one plus the expected 9-hole differential (0.52 × handicap + 1.2); before one, two 9-hole rounds in a row
  *   are added together.
  * - League handicap = average of the best differentials of the last 20 (WHS table for fewer than 20), needs 3.
+ * - A round on an unrated tee (the 72.0/113 placeholder some imports left) is not counted: it is listed as skipped.
+ * - A 9-hole-only course counts as 9 holes (with the 9-hole rule), never as a full 18-hole score.
  * Not done: soft/hard caps, exceptional-score reductions, playing conditions (PCC).
  */
 import type { HoleInfo } from '@hgt/scoring';
@@ -24,11 +26,29 @@ export type HcpRound = {
   practice?: boolean; // everyday practice round (0077): stats only
   holes: HoleInfo[]; // the holes played (9 or 18), in order
   gross: number[]; // one per hole played
-  tee: { rating: number; slope: number; par: number; holeCount: number }; // the tee's own rating and par
+  tee: { rating: number; slope: number; par: number; holeCount: number; name?: string; unrated?: boolean }; // the tee's own rating and par
 };
 
-export type Differential = { keys: string[]; date: string; label: string; value: number; nine: boolean; used: boolean };
-export type LeagueHandicap = { value: number | null; differentials: Differential[]; counted: number; usedCount: number };
+/** What the line shows: the score, its adjusted score and the tee's rating and slope (as used: 18-hole). */
+export type DiffDetail = { gross: number; adjusted: number; tee: string };
+export type Differential = { keys: string[]; date: string; label: string; value: number; nine: boolean; used: boolean; detail?: DiffDetail[] };
+export type Skipped = { key: string; date: string; label: string; tee: string; reason: string };
+export type LeagueHandicap = { value: number | null; differentials: Differential[]; counted: number; usedCount: number; skipped?: Skipped[] };
+
+/** 72.0 / 113: the placeholder an early import put on tees with no real rating (the GolfCore screen flags it too). */
+export const isPlaceholderRating = (t: { rating: number; slope: number }) => Number(t.rating) === 72 && t.slope === 113;
+
+const teeText = (t: HcpRound['tee']) => `${t.name ? `${t.name} ` : ''}${t.rating.toFixed(1)}/${t.slope}`;
+
+/**
+ * A 9-hole-only course as an 18-hole tee (so the 9-hole rules apply). Its rating is a 9-hole one (about its par) unless it
+ * is clearly an 18-hole number (over 1.5 × par), then kept; par doubles.
+ */
+export function as18(t: HcpRound['tee']): HcpRound['tee'] {
+  if (t.holeCount > 9) return t;
+  const nineRating = t.rating <= t.par * 1.5;
+  return { ...t, rating: nineRating ? t.rating * 2 : t.rating, par: t.par * 2, holeCount: 18 };
+}
 
 const tenth = (x: number) => {
   const v = Math.round(x * 10) / 10;
@@ -77,23 +97,31 @@ export function adjustedGross(r: HcpRound, handicap: number | null): number {
 export const expectedNine = (handicap: number) => 0.52 * handicap + 1.2;
 
 export function leagueHandicap(rounds: HcpRound[]): LeagueHandicap {
-  const sorted = [...rounds].sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+  const skipped: Skipped[] = [];
+  const rated = rounds.filter((r) => {
+    if (!r.tee.unrated) return true;
+    skipped.push({ key: r.key, date: r.date, label: r.label, tee: teeText(r.tee), reason: 'the tee has no real course rating yet' });
+    return false;
+  });
+  const sorted = rated.map((r) => ({ ...r, tee: as18(r.tee) })).sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
   const diffs: Differential[] = [];
   let current: number | null = null;
-  let pending: { key: string; value: number } | null = null;
+  let pending: { key: string; value: number; detail: DiffDetail } | null = null;
   for (const r of sorted) {
     const nine = r.holes.length <= 9 && r.tee.holeCount > 9;
     const rating = nine ? r.tee.rating / 2 : r.tee.rating;
-    const d = ((adjustedGross(r, current) - rating) * 113) / r.tee.slope;
-    if (!nine) diffs.push({ keys: [r.key], date: r.date, label: r.label, value: tenth(d), nine: false, used: false });
-    else if (current !== null) diffs.push({ keys: [r.key], date: r.date, label: r.label, value: tenth(d + expectedNine(current)), nine: true, used: false });
+    const adjusted = adjustedGross(r, current);
+    const detail: DiffDetail = { gross: r.gross.reduce((a, g) => a + g, 0), adjusted, tee: teeText(r.tee) };
+    const d = ((adjusted - rating) * 113) / r.tee.slope;
+    if (!nine) diffs.push({ keys: [r.key], date: r.date, label: r.label, value: tenth(d), nine: false, used: false, detail: [detail] });
+    else if (current !== null) diffs.push({ keys: [r.key], date: r.date, label: r.label, value: tenth(d + expectedNine(current)), nine: true, used: false, detail: [detail] });
     else if (pending) {
-      diffs.push({ keys: [pending.key, r.key], date: r.date, label: `${r.label} + earlier 9`, value: tenth(pending.value + d), nine: true, used: false });
+      diffs.push({ keys: [pending.key, r.key], date: r.date, label: `${r.label} + earlier 9`, value: tenth(pending.value + d), nine: true, used: false, detail: [pending.detail, detail] });
       pending = null;
-    } else pending = { key: r.key, value: d };
+    } else pending = { key: r.key, value: d, detail };
     current = fromDiffs(diffs);
   }
   const value = fromDiffs(diffs);
   const last = diffs.slice(-20).reverse();
-  return { value, differentials: last, counted: diffs.length, usedCount: last.filter((d) => d.used).length };
+  return { value, differentials: last, counted: diffs.length, usedCount: last.filter((d) => d.used).length, skipped };
 }
