@@ -64,16 +64,40 @@ export function parseCourse(body: unknown): GcCourse | null {
   return { ...summary(r.data), tees };
 }
 
-/** The name a GolfCore tee gets in the app: women's tees "(W)", like GolfCourseAPI imports. */
-export const gcTeeName = (t: GcTee) => `${t.name}${t.gender === 'F' ? ' (W)' : ''}`;
+/**
+ * GolfCore spells roman-numeral tees with spaces ("I I", "I V / V"); ours are "II", "IV/V". Close up the spaces
+ * between single roman letters and around "/" (other names are left alone).
+ */
+export function compactRoman(name: string): string {
+  let out = name.trim().replace(/\s*\/\s*/g, '/');
+  let prev = '';
+  while (prev !== out) {
+    prev = out;
+    out = out.replace(/(^|[\s/])([ivxIVX]+)\s+(?=[ivxIVX]+(?:$|[\s/]))/g, '$1$2');
+  }
+  return out;
+}
+/** Two tee names that are the same tee name (case, roman-numeral spacing). */
+export const sameTeeName = (a: string, b: string) => compactRoman(a).toLowerCase() === compactRoman(b).toLowerCase();
+
+/** The name a GolfCore tee gets in the app: women's tees "(W)", like GolfCourseAPI imports; roman numerals closed up. */
+export const gcTeeName = (t: GcTee) => `${compactRoman(t.name)}${t.gender === 'F' ? ' (W)' : ''}`;
+
+/** The old tee's new name when a GolfCore tee takes its name: "X (old import)", then " 2", " 3", … if taken (as merge_courses does). */
+export function oldImportName(name: string, taken: string[]): string {
+  const base = `${name} (old import)`;
+  const used = (n: string) => taken.some((t) => t.toLowerCase() === n.toLowerCase());
+  if (!used(base)) return base;
+  for (let i = 2; ; i++) if (!used(`${base} ${i}`)) return `${base} ${i}`;
+}
 
 export type StoredTee = { id: string; name: string; rating: number; slope: number; par: number; yards: number | null; holes: { number: number; par: number; strokeIndex: number; yards: number | null }[]; protectedBy: string | null };
 
 /** GolfCore's tee for a stored one: same name (a stored "(W)" means the women's tee), men's first. */
 export function matchTee(stored: StoredTee, tees: GcTee[]): GcTee | null {
   const women = /\(w\)\s*$/i.test(stored.name);
-  const base = stored.name.replace(/\s*\((w|m|old import|old card)\)\s*/gi, ' ').trim().toLowerCase();
-  const same = tees.filter((t) => t.name.trim().toLowerCase() === base);
+  const base = stored.name.replace(/\s*\((old import|old card)\)(\s+\d+)?\s*/gi, ' ').replace(/\s*\((w|m)\)\s*/gi, ' ').trim();
+  const same = tees.filter((t) => sameTeeName(t.name, base));
   if (women) return same.find((t) => t.gender === 'F') ?? null;
   return same.find((t) => t.gender === 'M') ?? same.find((t) => t.gender === null) ?? same[0] ?? null;
 }

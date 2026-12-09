@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { requireCommissioner } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { golfCoreCourse, golfCoreReady, searchGolfCore } from '@/lib/golfCore';
-import { canAdd, diffTee, gcTeeName, matchTee, type GcCourse, type GcSummary } from '@/lib/golfCoreParse';
+import { canAdd, diffTee, gcTeeName, matchTee, oldImportName, sameTeeName, type GcCourse, type GcSummary } from '@/lib/golfCoreParse';
 import { storedTees } from '@/lib/golfCoreServer';
 import { searchName } from '@/lib/courseLibrary';
 import GolfCoreReview, { type ReviewAdd, type ReviewTee } from '@/components/GolfCoreReview';
@@ -73,8 +73,8 @@ export default async function GolfCorePage({ searchParams }: { searchParams: Pro
     });
     adds = gc.tees.map((t) => {
       const name = gcTeeName(t);
-      const same = stored.find((x) => x.name.toLowerCase() === name.toLowerCase());
-      return { key: t.key, label: `${t.layout ? `${t.layout} · ` : ''}${name}`, rating: t.rating, slope: t.slope, yards: t.yards, holes: t.holes.length, problem: canAdd(t), renames: same?.name ?? null };
+      const same = stored.find((x) => sameTeeName(x.name, name));
+      return { key: t.key, label: `${t.layout ? `${t.layout} · ` : ''}${name}`, rating: t.rating, slope: t.slope, yards: t.yards, holes: t.holes.length, problem: canAdd(t), renames: same?.name ?? null, renamedTo: same ? oldImportName(same.name, stored.map((x) => x.name)) : null };
     });
   }
 

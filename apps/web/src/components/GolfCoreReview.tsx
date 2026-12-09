@@ -5,7 +5,7 @@ import { applyGolfCore } from '@/actions/golfCore';
 import type { StoredTee, TeeDiff } from '@/lib/golfCoreParse';
 
 export type ReviewTee = { stored: StoredTee; diff: TeeDiff | null };
-export type ReviewAdd = { key: string; label: string; rating: number | null; slope: number | null; yards: number | null; holes: number; problem: string | null; renames: string | null };
+export type ReviewAdd = { key: string; label: string; rating: number | null; slope: number | null; yards: number | null; holes: number; problem: string | null; renames: string | null; renamedTo?: string | null };
 type Pick = { rating: boolean; slope: boolean; yards: boolean; fillYards: boolean; changeYards: boolean; parSi: boolean };
 const none: Pick = { rating: false, slope: false, yards: false, fillYards: false, changeYards: false, parSi: false };
 const v = (x: number | null | undefined) => (x === null || x === undefined ? '—' : String(x));
@@ -107,7 +107,7 @@ export default function GolfCoreReview({ courseId, slug, linked, tees, adds }: {
             <p key={a.key} className="min-h-[44px] py-2 text-sm text-gray-500">{a.label}: can’t add ({a.problem})</p>
           ) : (
             <Tick key={a.key} testid="gc-add" on={!!add[a.key]} onChange={(x) => setAdd({ ...add, [a.key]: x })}
-              label={<>{a.label} · {a.rating}/{a.slope} · {v(a.yards)} yds{a.renames ? <span className="block text-xs text-gray-600">The old “{a.renames}” becomes “{a.renames} (old import)” and keeps its past rounds.</span> : null}</>} />
+              label={<>{a.label} · {a.rating}/{a.slope} · {v(a.yards)} yds{a.renames ? <span className="block text-xs text-gray-600">The old “{a.renames}” becomes “{a.renamedTo ?? `${a.renames} (old import)`}” and keeps its past rounds.</span> : null}</>} />
           )
         ))}
       </section>

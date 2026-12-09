@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { golfCoreCourse } from '@/lib/golfCore';
-import { canAdd, diffTee, gcTeeName } from '@/lib/golfCoreParse';
+import { canAdd, diffTee, gcTeeName, oldImportName, sameTeeName } from '@/lib/golfCoreParse';
 import { storedTees } from '@/lib/golfCoreServer';
 
 /**
@@ -81,11 +81,13 @@ export async function applyGolfCore(input: unknown): Promise<ActionResult<{ chan
       const why = canAdd(t);
       if (why) throw new ActionError(ACT.invalid, `${gcTeeName(t)}: ${why}`);
       const name = gcTeeName(t);
-      const clash = tees.find((x) => x.name.toLowerCase() === name.toLowerCase());
+      const clash = tees.find((x) => sameTeeName(x.name, name));
       if (clash) {
         // The old tee keeps every past round; only its name changes, so players pick the new one from now on.
-        const { error } = await admin.from('tees').update({ name: `${clash.name} (old import)` }).eq('id', clash.id);
+        const renamed = oldImportName(clash.name, tees.map((x) => x.name));
+        const { error } = await admin.from('tees').update({ name: renamed }).eq('id', clash.id);
         if (error) throw new Error(error.message);
+        clash.name = renamed;
       }
       const par = t.holes.reduce((x, h) => x + h.par!, 0);
       const { data: tee, error } = await admin.from('tees').insert({

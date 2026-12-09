@@ -202,6 +202,11 @@ Stephen's answers: My bag then club off the tee; shot clock = hole timer vs pace
 
 ## For Claude: GolfCore review screen follow-ups from the read-only check (2026-12-07)
 
+**DONE 2026-12-09 (Claude):** (a) tee names are compared with roman numerals closed up (lib/golfCoreParse compactRoman /
+sameTeeName; new GolfCore tees are saved as "IV/V", not "I V / V"); (b) the old tee becomes "X (old import)", then " 2",
+" 3" if taken (oldImportName), and "X (old import) 2" pairs with GolfCore's X. Highlands, Huntsville CC and The
+Ledges can be saved now. Tests: test/golfCore.test.ts.
+
 Builder checked the 11 courses not yet linked to GolfCore (read-only, nothing saved). Findings for you:
 
 - **(a) Spaced roman numerals.** GolfCore names roman-numeral tees with spaces: "I I", "I I I", "I V", "V I",

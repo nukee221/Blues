@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { canAdd, diffTee, gcTeeName, matchTee, parseCourse, parseSearch, type StoredTee } from '@/lib/golfCoreParse';
+import { canAdd, compactRoman, diffTee, gcTeeName, matchTee, oldImportName, parseCourse, parseSearch, sameTeeName, type GcTee, type StoredTee } from '@/lib/golfCoreParse';
 
 const fx = JSON.parse(readFileSync(join(__dirname, 'fixtures', 'golfcore.json'), 'utf8'));
 const course = parseCourse(fx.course)!;
@@ -49,5 +49,27 @@ describe('GolfCore', () => {
     expect(canAdd(course.tees[3]!)).toBe('No rating or slope');
     expect(canAdd({ ...course.tees[0]!, holes: course.tees[0]!.holes.slice(0, 10) })).toBe('No full scorecard');
     expect(canAdd({ ...course.tees[0]!, holes: course.tees[0]!.holes.map((h, i) => (i === 2 ? { ...h, si: null } : h)) })).toMatch(/missing/);
+  });
+});
+
+describe('GolfCore tee names (Builder 2026-12-07)', () => {
+  it('closes up spaced roman numerals and slashes, leaves other names alone', () => {
+    expect(['I I', 'I I I', 'I V', 'V I', 'I / I I', 'I V / V', 'II', 'Blue', 'Blue / White', 'Vista', 'I Tee'].map(compactRoman))
+      .toEqual(['II', 'III', 'IV', 'VI', 'I/II', 'IV/V', 'II', 'Blue', 'Blue/White', 'Vista', 'I Tee']);
+    expect(sameTeeName('IV/V', 'I V / V')).toBe(true);
+    expect(sameTeeName('Blue', 'blue')).toBe(true);
+  });
+  it('matches a spaced GolfCore tee and an "(old import) 2" tee', () => {
+    const gc: GcTee = { key: 'x|I V / V|M', layout: '', name: 'I V / V', gender: 'M', rating: 70, slope: 120, par: 72, yards: null, holes: [] };
+    const st = { id: 'a', name: 'IV/V', rating: 70, slope: 120, par: 72, yards: null, holes: [], protectedBy: null };
+    expect(matchTee(st, [gc])).toBe(gc);
+    const white = { ...gc, key: 'x|White|M', name: 'White' };
+    expect(matchTee({ ...st, name: 'White (old import) 2' }, [white])).toBe(white);
+    expect(gcTeeName(gc)).toBe('IV/V');
+  });
+  it('old tee renamed without a clash: (old import), then 2, 3', () => {
+    expect(oldImportName('White', ['White'])).toBe('White (old import)');
+    expect(oldImportName('White', ['White', 'White (old import)'])).toBe('White (old import) 2');
+    expect(oldImportName('White', ['White', 'white (old import)', 'White (old import) 2'])).toBe('White (old import) 3');
   });
 });
