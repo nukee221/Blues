@@ -53,10 +53,18 @@ test('other groups out today: any game; see their lines, send a reaction, it pop
     await expect(mg.getByRole('list', { name: 'Their games' })).toHaveText('Wolf: Morgan Wolf +4, Sam -2, Lee -2');
     await expect(others).not.toContainText('Casey Solo');
     await expect(others).not.toContainText('Jo NoGame');
+    // Tucked away until React is tapped; it closes again after each send.
+    await expect(mg.getByRole('button', { name: 'Send 🔥' })).toHaveCount(0);
+    if (shots) await others.screenshot({ path: `${shots}/react-closed.png` });
+    await mg.getByRole('button', { name: 'React' }).click();
+    if (shots) await others.screenshot({ path: `${shots}/react-open.png` });
     await mg.getByRole('button', { name: 'Send 🔥' }).click();
     await expect(mg.getByRole('status')).toHaveText('Sent 🔥');
+    await expect(mg.getByRole('button', { name: 'Pay up!' })).toHaveCount(0);
+    await mg.getByRole('button', { name: 'React' }).click();
     await mg.getByRole('button', { name: 'Pay up!' }).click();
     await expect(mg.getByRole('status')).toHaveText('Sent “Pay up!”');
+    await mg.getByRole('button', { name: 'React' }).click();
     await mg.getByRole('button', { name: 'Write…' }).click();
     await mg.getByLabel('Message to Morgan Wolf, Sam and Lee').fill('Lone wolf birdie? Lucky.');
     await mg.getByRole('button', { name: 'Send', exact: true }).click();
@@ -122,6 +130,7 @@ test('tour event groups: see the other groups in the round and react from the sc
     await expect(card).toContainText('Thru 2');
     await expect(card.getByRole('list', { name: 'Their games' })).toHaveText(`Groups Day: ${ps![2]!.name} -2, ${ps![3]!.name} E`);
     await expect(card.getByTestId('their-last-hole')).toHaveText(`Hole 2: ${ps![2]!.name} & ${ps![3]!.name} par ${holes[1]!.par}`);
+    await card.getByRole('button', { name: 'React' }).click();
     await card.getByRole('button', { name: 'Send 👏' }).click();
     await expect(card.getByRole('status')).toHaveText('Sent 👏');
     if (shots) await one.getByTestId('other-groups').screenshot({ path: `${shots}/other-groups-tour.png` });

@@ -9,7 +9,8 @@ import type { ActionResult } from '@/lib/actionResult';
 const reactionText = (r: Reaction) => r.emoji ?? `“${r.body}”`;
 type Send = (to: string, x: { emoji?: string; body?: string }) => Promise<ActionResult<null>>;
 
-/** The other groups out with yours (0084, 0085): a line per game, thru, the last hole, and reaction buttons. */
+/** The other groups out with yours (0084, 0085): a line per game, thru, the last hole, and a React button that opens the
+ * emoji, needles and Write… (tucked away so many groups don't fill the screen; closes after sending). */
 export function OtherGroups({ groups, send, onSent }: { groups: OtherGroup[]; send: Send; onSent?: () => void }) {
   if (!groups.length) return null;
   return (
@@ -27,12 +28,14 @@ function Group({ g, send, onSent }: { g: OtherGroup; send: Send; onSent?: () => 
   const [msg, setMsg] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [writing, setWriting] = useState(false);
+  const [open, setOpen] = useState(false);
   const go = (x: { emoji?: string; body?: string }, label: string) => start(async () => {
     const r = await send(g.id, x);
     if (!r.ok) return setMsg(r.error);
     setMsg(`Sent ${label}`);
     setText('');
     setWriting(false);
+    setOpen(false);
     onSent?.();
   });
   return (
@@ -47,7 +50,12 @@ function Group({ g, send, onSent }: { g: OtherGroup; send: Send; onSent?: () => 
         </ul>
       )}
       {g.last && <p className="text-sm text-silver-300" data-testid="their-last-hole">{g.last}</p>}
-      <div role="group" aria-label={`React to ${g.label}`} className="space-y-2">
+      <button type="button" onClick={() => { setOpen((o) => !o); setMsg(null); }} aria-expanded={open} aria-controls={`react-${g.id}`}
+        className="press min-h-[44px] w-full rounded-lg border border-gold-400/60 px-3 text-sm font-semibold text-gold-400">
+        {open ? 'Close' : 'React'}
+      </button>
+      {open && (
+      <div role="group" id={`react-${g.id}`} aria-label={`React to ${g.label}`} className="space-y-2">
         <div className="flex gap-1">
           {REACTION_EMOJI.map((e) => (
             <button key={e} type="button" disabled={pending} onClick={() => go({ emoji: e }, e)} aria-label={`Send ${e}`} className="press flex min-h-[44px] flex-1 items-center justify-center rounded-lg border border-white/20 text-2xl disabled:opacity-50">{e}</button>
@@ -67,6 +75,7 @@ function Group({ g, send, onSent }: { g: OtherGroup; send: Send; onSent?: () => 
           </form>
         )}
       </div>
+      )}
       {msg && <p role="status" className="text-sm text-silver-300">{msg}</p>}
     </li>
   );

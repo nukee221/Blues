@@ -86,6 +86,8 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   group_id), actions/groupReactions.ts (sendReaction, tourNeighbours, sendTourReaction; 10 a minute per player or
   group). components/OtherGroups.tsx (RoundOtherGroups from the round page; TourOtherGroups polls on /c/[code]).
   Feed items carry `reactions` for both. e2e other-groups.spec.ts.
+  React button (2026-12-09, Stephen): each other group shows one "React" button; the emoji, needles and Write… open
+  under it and close after a send (OtherGroups.tsx).
 - Hole map motion (2026-12-07): lib/motion.ts (cubicBezier, EASE, SPRING, runSpring, runTween; all instant under
   Reduce motion). HoleMap: open/close is a clip-path animation from the GPS box (HoleGps passes `origin`); top bar
   swipe uses inline translateY + spring; the target has a drawn spot (`shown`) separate from the real one (numbers);
