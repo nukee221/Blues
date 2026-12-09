@@ -11,7 +11,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0089 round clock** (version 20261209002939; 0088 my bag version 20261209002935). Update this line after each one.
+- Migrations: applied on live through **0089 round clock** (version 20261209002939; 0088 my bag version 20261209002935). **0090 round player tees** is waiting for Builder. Update this line after each one.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -159,12 +159,12 @@ Stephen's answers: My bag then club off the tee; shot clock = hole timer vs pace
   (golfStats penaltyText). e2e round-in-play.
 - Cherokee GPS: needs its course map (Admin › Courses › Cherokee › Course map: "Bring in outlines from
   OpenStreetMap", or place tee + green on each hole). Not done yet.
-- DONE (needs **0088_my_bag.sql**, for Builder): My bag (/me/bag, link on Me; players.bag text[], typical 14-club bag
+- DONE (0088 applied on live): My bag (/me/bag, link on Me; players.bag text[], typical 14-club bag
   until set, max 14) and club off the tee (casual_scores.tee_club; "Off the tee" row on My stats in Simple and Full,
   can be tapped before the score and is sent with it). My stats › "Off the tee": tee shots, fairways %, hole to par by
   club. lib/bag.ts (tested). Before 0088 the card still works (no tee club saved; Save my bag says it isn't on yet).
   e2e my-bag.
-- DONE (needs **0089_round_clock.sql**, for Builder): hole timer + Nudge on the everyday card (components/RoundClock,
+- DONE (0089 applied on live): hole timer + Nudge on the everyday card (components/RoundClock,
   lib/roundClock.ts tested, reuses lib/pace pacePosition). "Tee off: start the clock" with a target (3:30–4:30, default
   4:15); without it the clock starts one hole's target before the first finished hole. Shows time on this hole, round
   time, on pace / N min behind (green/amber/red like tour pace). "Nudge the group" (once a minute, actions/rounds
