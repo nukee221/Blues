@@ -5,6 +5,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 ## Start here: latest state (2026-12-06, end of session)
 - **New task (Stephen: "Do it", 2026-12-07): GolfCore course import + duplicate course merge.** See the section
   "For Claude: GolfCore course import + duplicate merge" below.
+- **Export a round (Stephen, 2026-12-09, no migration):** "Export this round" under the everyday card and "Export all
+  my rounds" on My stats. Choices: Text for AI or coach (Copy / Share… / Download) or Spreadsheet (CSV), and for a round
+  Just me or Whole group (others' scores only, never their hole stats). lib/roundExport.ts (pure: roundText, roundsText,
+  toCsv with formula-safe cells), lib/roundExportServer.ts (exportCasualRound needs me in the round, exportMyRounds),
+  routes /rounds/[id]/export and /stats/export (?format=text|csv&who=me|group&download=1), components/ExportPanel.tsx.
+  Tour rounds are only in "all my rounds" (no per-tour-card export yet). e2e round-export.spec.ts.
 - **GPS front/middle/back plan (Stephen, 2026-12-08): see `docs/GPS_PLAN.md`.** Most of it is already built (0078 hole map); the gap is data, and OSM has Cherokee's 18 numbered hole lines.
 - Branch `claude/golf-league-app-jftcbi`, live at https://huntsville.golfformatclub.com (deploys on push). Always
   `git pull --no-rebase origin claude/golf-league-app-jftcbi` first: Builder (a bot that runs migrations on the live

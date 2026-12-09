@@ -4,6 +4,7 @@ import { requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { casualRoundView, roundForMe } from '@/lib/casualRoundServer';
 import CasualCard from '@/components/CasualCard';
+import ExportPanel from '@/components/ExportPanel';
 import { otherGroups, reactionsFor } from '@/lib/otherGroupsServer';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +22,7 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
     <div className="space-y-2">
       <Link href="/rounds" className="inline-flex min-h-[44px] items-center text-silver-300">← My rounds</Link>
       <CasualCard view={view} me={player.id} groups={groups} reactions={reactions.get(r.id) ?? []} />
+      <ExportPanel href={`/rounds/${r.id}/export`} title="Export this round" group={view.players.length > 1} />
     </div>
   );
 }

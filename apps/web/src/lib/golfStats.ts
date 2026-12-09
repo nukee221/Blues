@@ -51,6 +51,10 @@ export type StatRound = {
   stats?: (HoleStats | null)[];
   /** Everyday practice round (0077). */
   practice?: boolean;
+  /** The tee as rated (for exports). */
+  tee?: { rating: number; slope: number; name?: string };
+  /** The round's name without "(practice)" (course or event), for exports. */
+  name?: string;
   order?: number;
 };
 

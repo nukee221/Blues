@@ -31,7 +31,7 @@ export async function playerStatRounds(admin: SupabaseClient, playerId: string):
   const input: StatRound[] = rounds.map((r) => {
     const everyday = r.key.startsWith('everyday:');
     const st = everyday ? byRow.get(rowOf.get(r.key.slice('everyday:'.length)) ?? '') : undefined;
-    return { key: r.key, date: r.date, order: r.order, practice: !!r.practice, label: r.practice ? `${r.label} (practice)` : r.label, everyday, holes: r.holes, gross: r.gross, stats: st ? r.holes.map((h) => st.get(h.number) ?? null) : undefined };
+    return { key: r.key, date: r.date, order: r.order, practice: !!r.practice, label: r.practice ? `${r.label} (practice)` : r.label, name: r.label, tee: { rating: r.tee.rating, slope: r.tee.slope, name: r.tee.name }, everyday, holes: r.holes, gross: r.gross, stats: st ? r.holes.map((h) => st.get(h.number) ?? null) : undefined };
   });
   return input;
 }

@@ -8,6 +8,7 @@ import { toParText } from '@/lib/casualRound';
 import { PENALTY_TYPES } from '@/lib/golfStats';
 import { loadGoals } from '@/lib/goalsServer';
 import GoalsCard from '@/components/GoalsCard';
+import ExportPanel from '@/components/ExportPanel';
 
 export const dynamic = 'force-dynamic';
 
@@ -44,6 +45,7 @@ export default async function StatsPage() {
         <p className="text-silver-300">{s.rounds ? `${s.rounds} finished round${s.rounds === 1 ? '' : 's'}.` : 'No finished rounds yet.'} Putts, fairways, greens and the rest come from everyday rounds where you tapped them in. Practice rounds count here only.</p>
       </div>
 
+      <ExportPanel href="/stats/export" title="Export all my rounds" testId="export-all" />
       {goals.ready && <GoalsCard goals={goals.goals} suggestion={goals.suggestions[0] ?? null} />}
 
       {s.rounds > 0 && (
