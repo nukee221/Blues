@@ -5,6 +5,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 ## Start here: latest state (2026-12-06, end of session)
 - **New task (Stephen: "Do it", 2026-12-07): GolfCore course import + duplicate course merge.** See the section
   "For Claude: GolfCore course import + duplicate merge" below.
+- **GPS front/middle/back plan (Stephen, 2026-12-08): see `docs/GPS_PLAN.md`.** Most of it is already built (0078 hole map); the gap is data, and OSM has Cherokee's 18 numbered hole lines.
 - Branch `claude/golf-league-app-jftcbi`, live at https://huntsville.golfformatclub.com (deploys on push). Always
   `git pull --no-rebase origin claude/golf-league-app-jftcbi` first: Builder (a bot that runs migrations on the live
   Supabase) pushes doc notes to this branch.
