@@ -13,7 +13,7 @@ import { getTeeInfo } from '@/lib/courses';
 import { casualCourseHandicap, roundHoles } from '@/lib/casualRound';
 import { casualRoundView, roundForMe, type CasualRoundView } from '@/lib/casualRoundServer';
 import { statsToRow, type HoleStats } from '@/lib/golfStats';
-import { MAX_CLUBS, bagOf, isClub } from '@/lib/bag';
+import { CLUBS, MAX_CLUBS, NEW_92, bagOf, isClub } from '@/lib/bag';
 
 const startSchema = z.object({
   teeId: z.string().uuid(),
@@ -207,11 +207,12 @@ export async function setScoreEntry(mode: 'simple' | 'full'): Promise<ActionResu
 export async function saveBag(clubs: string[]): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
-    const list = z.array(z.string().refine(isClub)).max(23).parse(clubs);
+    const list = z.array(z.string().refine(isClub)).max(CLUBS.length).parse(clubs);
     const bag = bagOf(list);
     if (!list.length) throw new ActionError(ACT.invalid, 'Pick at least one club');
     if (bag.length > MAX_CLUBS) throw new ActionError(ACT.invalid, `The rules allow ${MAX_CLUBS} clubs; you picked ${bag.length}`);
     const { error } = await createAdminClient().from('players').update({ bag }).eq('id', player.id);
+    if (error && /bag/.test(error.message) && bag.some((k) => (NEW_92 as readonly string[]).includes(k))) throw new Error('Mini driver, 4 wood, 7 hybrid and chipper aren’t switched on yet (database update 0092)');
     if (error) throw new Error(/bag/.test(error.message) ? 'My bag isn’t switched on yet (database update 0088)' : error.message);
     return null;
   });

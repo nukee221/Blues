@@ -47,7 +47,7 @@ export default function HoleStatsPanel({ par, gross, stats, disabled, locked = d
   );
   const tee = (k: Club) => (
     <button key={k} type="button" disabled={locked} aria-pressed={stats.teeClub === k} aria-label={`Off the tee: ${clubLabel(k)}`} onClick={() => onChange({ teeClub: stats.teeClub === k ? null : k })}
-      className={`${chip} ${stats.teeClub === k ? on : off} disabled:opacity-30`}>{k === 'D' ? 'Driver' : k}</button>
+      className={`${chip} ${stats.teeClub === k ? on : off} disabled:opacity-30`}>{k === 'D' ? 'Driver' : k === 'MD' ? 'Mini D' : k === 'Ch' ? 'Chipper' : k}</button>
   );
   const green = gross === null ? null : girOf(gross, par, stats);
   const pick = (m: 'simple' | 'full') => {

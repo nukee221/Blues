@@ -14,6 +14,10 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - **"Terry added you to a round · Join" (2026-12-10):** the Home / My rounds / Feed "Round in play" card names who
   started an everyday round when it wasn't me (inPlayServer addedBy, first name) and says Join; my own round still says
   "Back to it". e2e round-in-play.spec.ts.
+- **More clubs in My bag (Stephen, 2026-12-10, migration 0092_more_clubs.sql — Builder: please run on live):**
+  Mini driver, 4 wood, 7 hybrid and chipper (keys MD, 4W, 7H, Ch in lib/bag.ts CLUBS; off-the-tee chips say "Mini D"
+  and "Chipper"). 0092 widens players_bag_check and casual_scores_tee_club_check. Before it runs, saving a bag with a
+  new club says it isn't switched on yet (database update 0092); scores are not affected. e2e my-bag.spec.ts.
 - **Terry's offline bugs (2026-12-10, Android, issues #1 and #2, no migration):** (1) the everyday card's 30 s
   `router.refresh()` with no signal made Next 15 do a full page load (its fallback when a refresh fetch fails), which is
   Chrome's offline dinosaur, losing a half-typed score; it now polls with the `roundLatest` server action only when

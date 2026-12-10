@@ -5,10 +5,10 @@ import { saveBag } from '@/actions/rounds';
 import { CLUBS, MAX_CLUBS, type Club } from '@/lib/bag';
 
 const GROUPS: { name: string; test: (k: string) => boolean }[] = [
-  { name: 'Woods', test: (k) => k === 'D' || (k.endsWith('W') && !['PW', 'GW', 'SW', 'LW'].includes(k)) },
+  { name: 'Woods', test: (k) => k === 'D' || k === 'MD' || (k.endsWith('W') && !['PW', 'GW', 'SW', 'LW'].includes(k)) },
   { name: 'Hybrids', test: (k) => k.endsWith('H') },
   { name: 'Irons', test: (k) => k.endsWith('i') },
-  { name: 'Wedges and putter', test: (k) => ['PW', 'GW', 'SW', 'LW', 'Pu'].includes(k) },
+  { name: 'Wedges, chipper and putter', test: (k) => ['PW', 'GW', 'SW', 'LW', 'Ch', 'Pu'].includes(k) },
 ];
 
 export default function BagForm({ initial }: { initial: Club[] }) {

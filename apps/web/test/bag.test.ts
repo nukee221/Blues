@@ -41,3 +41,10 @@ describe('my bag', () => {
     ]);
   });
 });
+
+describe('more clubs (0092)', () => {
+  it('mini driver, 4 wood, 7 hybrid and chipper sit in order', () => {
+    expect(bagOf(['Pu', 'Ch', '7H', '4W', 'MD', 'D'])).toEqual(['D', 'MD', '4W', '7H', 'Ch', 'Pu']);
+    expect(clubLabel('MD')).toBe('Mini driver');
+  });
+});

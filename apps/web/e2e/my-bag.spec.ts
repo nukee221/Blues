@@ -61,3 +61,35 @@ test('my bag: set my clubs, tap the club off the tee (before the score), fairway
   await admin.from('casual_rounds').delete().eq('id', r!.id);
   await removePlayer(me);
 });
+
+test('my bag: mini driver, 4 wood, 7 hybrid and chipper (Stephen, 0092)', async ({ browser }) => {
+  const { data: tee } = await admin.from('tees').select('id').eq('name', 'Blue').eq('rating', 71.8).limit(1).single();
+  const me = await freshPlayer('bag92', 'Stephen Bag');
+  try {
+    const p = await (await phoneAs(browser, baseURL, me.email)).newPage();
+    await p.goto('/me/bag');
+    // Typical 14: take out the 5 wood, 4 hybrid, gap wedge and lob wedge; put in the four new clubs.
+    for (const out of ['5 wood', '4 hybrid', 'Gap wedge', 'Lob wedge']) await p.getByRole('button', { name: out, exact: true }).click();
+    for (const add of ['Mini driver', '4 wood', '7 hybrid', 'Chipper']) await p.getByRole('button', { name: add, exact: true }).click();
+    await expect(p.getByTestId('bag-count')).toHaveText('14 clubs');
+    await p.getByRole('button', { name: 'Save my bag' }).click();
+    await expect(p.getByRole('status')).toHaveText('Bag saved');
+    if (shots) {
+      await p.addStyleTag({ content: flow });
+      await p.screenshot({ path: `${shots}/my-bag-new-clubs.png` });
+    }
+    const { data: saved } = await admin.from('players').select('bag').eq('id', me.id).single();
+    expect(saved!.bag).toEqual(['D', 'MD', '3W', '4W', '7H', '5i', '6i', '7i', '8i', '9i', 'PW', 'SW', 'Ch', 'Pu']);
+
+    const { data: r } = await admin.from('casual_rounds').insert({ created_by: me.id, tee_id: tee!.id, play_date: centralToday(), holes: 18, start_hole: 1 }).select('id').single();
+    const { data: rp } = await admin.from('casual_round_players').insert({ round_id: r!.id, player_id: me.id, position: 0 }).select('id').single();
+    await p.goto(`/rounds/${r!.id}`);
+    const tees = p.getByRole('group', { name: 'Off the tee' });
+    await expect(tees.getByRole('button')).toHaveText(['Driver', 'Mini D', '3W', '4W', '7H', '5i', '6i', '7i', '8i', '9i', 'PW', 'SW', 'Chipper']);
+    await tees.getByRole('button', { name: 'Off the tee: Mini driver' }).click();
+    await p.getByRole('button', { name: 'Stephen Bag plus one' }).click();
+    await expect.poll(async () => (await admin.from('casual_scores').select('tee_club').eq('round_player_id', rp!.id).eq('hole', 1).maybeSingle()).data?.tee_club, { timeout: 30_000 }).toBe('MD');
+  } finally {
+    await removePlayer(me);
+  }
+});
