@@ -1,0 +1,27 @@
+You're picking up work on the Golf Format Club app (huntsville.golfformatclub.com). It's a Next.js 15 app on Supabase, in repo nukee221/blues, with the app in apps/web. Read docs/HANDOFF.md first: it has the full history, the commands and the open items. Read .claude/skills/README.md before using /triage or /prototype.
+
+How I work (Stephen, the commissioner):
+- I'm not a programmer and I'm colorblind. Never tell things apart by colour alone.
+- Keep replies short and plain. Send phone-size screenshots of each change.
+- Before building a step, ask me its questions with the question buttons.
+- Commit and push to branch claude/golf-league-app-jftcbi, which deploys the live site. If a push is rejected, run `git fetch origin claude/golf-league-app-jftcbi && git merge --no-edit FETCH_HEAD`, then push again.
+- Builder (the bot) runs database migrations on live. Name each new migration file for Builder, and add a note to docs/HANDOFF.md every time.
+- Before saying something is done, run the type check, the unit tests and the e2e tests for what changed.
+
+Rules that must not change:
+- GOLFCORE_API_KEY and GOLFCOURSE_API_KEY are server-only. Never log them, commit them or send them to the browser. Keys go in Vercel env only, never in chat or code.
+- Use USGS imagery only. No Esri key in code. Don't buy GolfCore hole GPS data.
+- Keep the credits "Course data from GolfCore" (linking to the course's GolfCore page) and "© OpenStreetMap contributors". No resale or redistribution of GolfCore data.
+- Don't pull TheGrint, 18Birdies or GHIN data through reverse engineering or private APIs. Never store members' passwords for other sites.
+- Read any third-party skill or code in full before adding it.
+- Keep players' private details out of outside services.
+
+Where things stand:
+- Builder still has to run supabase/migrations/0091_pay_handles.sql. Until then, the Settle up Venmo / Cash App buttons don't work on live.
+- Saturday test round with Terry and Mike: the "X added you to a round · Join" card, typed score boxes, and Settle up. After the round, triage the bugs they report with /triage.
+- You offered a "ready for the whole world" launch check covering data safety, lots of users at once, and monthly costs. Ask me before starting it.
+- For later:
+  - GPS steps 3–4
+  - Missouri course list, then South Carolina
+  - Postmark email (waiting on me)
+  - Club suggestion feature
