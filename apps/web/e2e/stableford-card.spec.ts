@@ -29,7 +29,7 @@ test('Stableford scorecard: points for the hole under each score, and a points t
   await plus.nth(1).click();
   await plus.nth(1).click();
   const par = holes[0]!.par;
-  await expect(page.getByLabel(/gross$/).nth(1)).toHaveText(String(par + 1));
+  await expect(page.getByLabel(/gross$/).nth(1)).toHaveValue(String(par + 1));
   const cards = page.locator('li.row-card');
   await expect(cards.nth(0)).toContainText('2 pts');
   await expect(cards.nth(1)).toContainText('2 pts');

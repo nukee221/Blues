@@ -23,11 +23,13 @@ import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
 import RoundClock from '@/components/RoundClock';
 import RoundGroupEditor from '@/components/RoundGroupEditor';
+import ScoreBox from '@/components/ScoreBox';
 import HoleStatsPanel from '@/components/HoleStatsPanel';
 import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
 
 type Grid = Record<string, (number | null)[]>;
-const btn = 'flex min-h-[56px] min-w-[56px] items-center justify-center rounded-lg text-2xl font-bold';
+// touch-manipulation: on iPhone a quick second tap would otherwise be taken as a double-tap zoom and lost (Dave, Dec 10).
+const btn = 'flex min-h-[56px] min-w-[56px] touch-manipulation select-none items-center justify-center rounded-lg text-2xl font-bold';
 
 function storage(): Storage | null {
   try {
@@ -39,9 +41,21 @@ function storage(): Storage | null {
   }
 }
 
-/** Server scores with this phone's unsent ones on top. */
-function merge(view: CasualRoundView, q: ScoreQueue | null): Grid {
+/** Scores tapped on this phone in the last 2 minutes: a page refresh that started before the tap can't undo them. */
+type Recent = Map<string, { gross: number; at: number }>;
+const RECENT_MS = 120_000;
+
+/** Server scores with this phone's unsent ones, and its recent ones, on top. */
+function merge(view: CasualRoundView, q: ScoreQueue | null, recent?: Recent): Grid {
   const g: Grid = Object.fromEntries(Object.entries(view.scores).map(([k, v]) => [k, [...v]]));
+  const now = Date.now();
+  for (const [k, r] of recent ?? []) {
+    const [pid, hole] = k.split(':');
+    const i = view.holes.findIndex((h) => h.number === Number(hole));
+    if (now - r.at > RECENT_MS || i < 0 || !g[pid!]) { recent!.delete(k); continue; }
+    if (g[pid!]![i] === r.gross) recent!.delete(k); // the server has it
+    else g[pid!]![i] = r.gross;
+  }
   for (const e of q?.entries() ?? []) {
     const i = view.holes.findIndex((h) => h.number === e.hole);
     if (i >= 0 && g[e.playerId]) g[e.playerId]![i] = e.gross;
@@ -63,6 +77,7 @@ function mergeStats(view: CasualRoundView, q: ScoreQueue | null): (HoleStats | n
 export default function CasualCard({ view, me, groups = [], reactions = [] }: { view: CasualRoundView; me: string; groups?: OtherGroup[]; reactions?: Reaction[] }) {
   const router = useRouter();
   const queue = useRef<ScoreQueue | null>(null);
+  const recent = useRef<Recent>(new Map());
   const [grid, setGrid] = useState<Grid>(() => merge(view, null));
   const [editing, setEditing] = useState(false);
   const [stats, setStats] = useState<(HoleStats | null)[]>(() => mergeStats(view, null));
@@ -83,7 +98,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
     if (!s) return;
     const q = createScoreQueue(s, async (entries) => unwrap(await saveRoundScores(view.id, entries)), { code: `round_${view.id}`, onChange: setQs });
     queue.current = q;
-    setGrid(merge(view, q));
+    setGrid(merge(view, q, recent.current));
     setStats(mergeStats(view, q));
     const flush = () => void q.flush().catch(() => {});
     flush();
@@ -95,7 +110,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
 
   // Another player in the group may be keeping score too: pick up the server's copy now and then.
   useEffect(() => {
-    setGrid(merge(view, queue.current));
+    setGrid(merge(view, queue.current, recent.current));
     setStats(mergeStats(view, queue.current));
   }, [view]);
   useEffect(() => {
@@ -106,7 +121,11 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
 
   function bump(pid: string, delta: number) {
     const cur = grid[pid]?.[idx] ?? null;
-    const gross = cur == null ? hole.par : Math.min(20, Math.max(1, cur + delta));
+    setScore(pid, cur == null ? hole.par : Math.min(20, Math.max(1, cur + delta)));
+  }
+
+  function setScore(pid: string, gross: number) {
+    recent.current.set(`${pid}:${hole.number}`, { gross, at: Date.now() });
     setGrid((g) => ({ ...g, [pid]: (g[pid] ?? []).map((v, k) => (k === idx ? gross : v)) }));
     send({ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString(), ...(pid === view.myRow ? { stats: stats[idx] ?? EMPTY_STATS } : {}) });
   }
@@ -131,6 +150,14 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
   const scrambleIn = !!view.scramble && view.scramble.settings.teams.every((_, t) => (view.scramble!.scores[t]?.score ?? []).every((g) => g != null));
   const allIn = view.players.every((p) => (grid[p.id] ?? []).every((g) => g != null)) || scrambleIn;
   const unsent = qs?.pending ?? 0;
+  // Only say scores are waiting when they really are (no signal): a normal save takes a second, and a banner that
+  // came and went on every tap made the page jump (Dave, Dec 10).
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!unsent) { setSlow(false); return; }
+    const t = window.setTimeout(() => setSlow(true), 5000);
+    return () => window.clearTimeout(t);
+  }, [unsent]);
 
   return (
     <div className="space-y-4">
@@ -164,7 +191,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
         )}
         {practice && <p className="mt-1 text-sm text-silver-300" data-testid="practice-note">Practice: counts for your stats only, not your handicap, trophies or the feed.</p>}
         {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">Played in <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
-        {unsent > 0 && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
+        {unsent > 0 && (slow || qs?.error) && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
       </div>
 
       {!view.finished && view.clock && (
@@ -195,7 +222,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
                 </div>
                 <div className="flex items-center justify-between gap-3">
                   <button type="button" disabled={view.finished} onClick={() => bump(p.id, -1)} aria-label={`${p.name} minus one`} className={`${btn} border-2 border-white/50 text-white disabled:opacity-30`}>−</button>
-                  <span className="display min-w-[3ch] text-center text-5xl" aria-label={`${p.name} score`}>{g ?? '–'}</span>
+                  <ScoreBox value={g} label={`${p.name} score`} disabled={view.finished} onCommit={(v) => setScore(p.id, v)} />
                   <button type="button" disabled={view.finished} onClick={() => bump(p.id, 1)} aria-label={`${p.name} plus one`} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
                 </div>
                 {p.id === view.myRow && penaltyText(stats[idx]) && (

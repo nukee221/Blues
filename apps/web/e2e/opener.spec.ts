@@ -262,7 +262,7 @@ async function tapHole(page: Page, hole: number, entries: { name: string; gross:
     await plus.click();
     for (let k = e.par; k < e.gross; k++) await plus.click();
     for (let k = e.par; k > e.gross; k--) await minus.click();
-    await expect(page.getByLabel(`${e.name} gross`)).toHaveText(String(e.gross));
+    await expect(page.getByLabel(`${e.name} gross`)).toHaveValue(String(e.gross));
   }
 }
 

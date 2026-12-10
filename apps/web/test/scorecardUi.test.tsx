@@ -62,9 +62,9 @@ describe('Scorecard', () => {
     await waitFor(() => expect(h.openGroup).toHaveBeenCalled());
 
     fireEvent.click(screen.getByRole('button', { name: 'Alex Turner plus one' }));
-    expect(screen.getByLabelText('Alex Turner gross').textContent).toBe('5'); // par 5
+    expect((screen.getByLabelText('Alex Turner gross') as HTMLInputElement).value).toBe('5'); // par 5
     fireEvent.click(screen.getByRole('button', { name: 'Alex Turner minus one' }));
-    expect(screen.getByLabelText('Alex Turner gross').textContent).toBe('4');
+    expect((screen.getByLabelText('Alex Turner gross') as HTMLInputElement).value).toBe('4');
     expect(screen.getByRole('status').textContent).toMatch(/Waiting for signal \(1\)/);
     expect(JSON.parse(localStorage.getItem('hgt_queue_ABC234')!)).toEqual([
       expect.objectContaining({ playerId: 'a', hole: 1, gross: 4 }),
@@ -126,8 +126,8 @@ describe('Scorecard', () => {
     // Synced scores are shown, not blank, and the card resumes at the first open hole.
     expect(screen.getByRole('heading', { name: 'Hole 2' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '← Prev' }));
-    expect(screen.getByLabelText('Alex Turner gross').textContent).toBe('4');
-    expect(screen.getByLabelText('Blake Morgan gross').textContent).toBe('5');
+    expect((screen.getByLabelText('Alex Turner gross') as HTMLInputElement).value).toBe('4');
+    expect((screen.getByLabelText('Blake Morgan gross') as HTMLInputElement).value).toBe('5');
     // The cache still holds the newer view.
     const cached = JSON.parse(localStorage.getItem('hgt_view_ABC234')!).view as GroupView;
     expect(cached).toMatchObject({ asOf: at(30), eventName: 'Cached Opener' });
@@ -146,7 +146,7 @@ describe('Scorecard', () => {
     render(<Scorecard code="ABC234" initial={view({ asOf: at(0), scores })} />);
     await waitFor(() => expect(h.openGroup).toHaveBeenCalled());
     await act(async () => {});
-    expect(screen.getByLabelText('Alex Turner gross').textContent).toBe('4');
+    expect((screen.getByLabelText('Alex Turner gross') as HTMLInputElement).value).toBe('4');
   });
 
   it('shows the live match label using match strokes', async () => {

@@ -82,7 +82,7 @@ test('offline: one online visit, then enter scores, reload with no signal, enter
 
   const tap = async (hole: number) => {
     for (const p of [p1, p2]) await page.getByRole('button', { name: `${p.name} plus one` }).click(); // par
-    await expect(page.getByLabel(`${p1.name} gross`)).toHaveText(String(pars[hole - 1]));
+    await expect(page.getByLabel(`${p1.name} gross`)).toHaveValue(String(pars[hole - 1]));
   };
 
   // --- hole 1 online (proves the happy path), then the signal dies
@@ -103,8 +103,8 @@ test('offline: one online visit, then enter scores, reload with no signal, enter
   await page.locator('summary', { hasText: 'Go to hole' }).click();
   for (const hole of [1, 2, 3]) {
     await page.getByRole('button', { name: new RegExp(`^Hole ${hole}(, scored)?$`) }).click();
-    await expect(page.getByLabel(`${p1.name} gross`)).toHaveText(String(pars[hole - 1]));
-    await expect(page.getByLabel(`${p2.name} gross`)).toHaveText(String(pars[hole - 1]));
+    await expect(page.getByLabel(`${p1.name} gross`)).toHaveValue(String(pars[hole - 1]));
+    await expect(page.getByLabel(`${p2.name} gross`)).toHaveValue(String(pars[hole - 1]));
   }
   await expect(page.getByRole('status')).toContainText('Waiting for signal');
 

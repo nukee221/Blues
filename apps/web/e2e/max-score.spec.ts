@@ -42,7 +42,7 @@ test('max score: the commissioner sets it on the event; the phone scorecard stop
     const plus = page.getByRole('button', { name: `${ps![0]!.name} plus one` });
     for (let i = 0; i < 6; i++) await plus.click();
     const par = holes![0]!.par;
-    await expect(page.getByLabel(`${ps![0]!.name} gross`)).toHaveText(String(par + 2));
+    await expect(page.getByLabel(`${ps![0]!.name} gross`)).toHaveValue(String(par + 2));
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
     if (shots) {
       await page.screenshot({ path: `${shots}/max-score-card.png` });

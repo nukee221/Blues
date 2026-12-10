@@ -1,4 +1,5 @@
 'use client';
+import ScoreBox from '@/components/ScoreBox';
 import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { ClubRuleNote } from '@/components/ClubRuleNote';
@@ -192,7 +193,16 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     // The event's maximum score per hole (0046): the + button stops there.
     const pl = view.players.find((x) => x.id === playerId);
     const cap = Math.min(15, maxOnHole(view.maxScore ?? null, hole.par, hole.strokeIndex, pl?.playingHandicap ?? null, view.holes.length) ?? 15);
-    const gross = current == null ? Math.min(hole.par, cap) : Math.min(cap, Math.max(1, current + delta));
+    put(playerId, current == null ? Math.min(hole.par, cap) : Math.min(cap, Math.max(1, current + delta)));
+  }
+
+  /** Set a score (from +/− or typed), never over the event's maximum for the hole. */
+  function put(playerId: string, wanted: number) {
+    if (!canEdit) return;
+    const current = grid[playerId]?.[idx] ?? null;
+    const pl = view.players.find((x) => x.id === playerId);
+    const cap = Math.min(15, maxOnHole(view.maxScore ?? null, hole.par, hole.strokeIndex, pl?.playingHandicap ?? null, view.holes.length) ?? 15);
+    const gross = Math.min(cap, Math.max(1, wanted));
     if (gross === current) return;
     lastEditAt.current = Date.now();
     setGrid((g) => {
@@ -281,7 +291,8 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   else status = 'Saved';
   const statusOk = status === 'Saved';
 
-  const btn = 'flex min-h-[56px] min-w-[56px] items-center justify-center rounded-lg text-2xl font-bold';
+  // touch-manipulation: an iPhone takes a quick second tap as a double-tap zoom otherwise (Dave, Dec 10).
+  const btn = 'flex min-h-[56px] min-w-[56px] touch-manipulation select-none items-center justify-center rounded-lg text-2xl font-bold';
 
   return (
     <div className="space-y-4 text-white">
@@ -451,9 +462,13 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       </button>
                     )}
                     <div className="w-16 text-center">
-                      <span aria-label={`${p.name} gross`} className="block text-5xl font-black tabular-nums">
-                        {gross ?? '–'}
-                      </span>
+                      {canEdit ? (
+                        <ScoreBox value={gross ?? null} label={`${p.name} gross`} onCommit={(v) => put(p.id, v)} className="font-black" />
+                      ) : (
+                        <span aria-label={`${p.name} gross`} className="block text-5xl font-black tabular-nums">
+                          {gross ?? '–'}
+                        </span>
+                      )}
                       {sf && gross != null ? (
                         <span className="text-sm font-bold text-gold-400">
                           {holeStableford(gross, p.playingHandicap, hole, view.holes.length, ptsMode, sf)} pts
