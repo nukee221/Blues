@@ -1,4 +1,5 @@
 'use client';
+import { useGameMoney } from '@/components/SettleUp';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
@@ -38,6 +39,7 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
     : s.format === 'match' ? `${teamName(leader)} is ${n} up` : `${teamName(leader)} leads by ${n}`;
   const balances = leader && game.stakeCents > 0 ? settleTeams(leader === 'A' ? r.a : r.b, leader === 'A' ? r.b : r.a, game.stakeCents) : {};
   const pays = payments(balances);
+  useGameMoney('best_ball', 'Best ball', balances);
   return (
     <section aria-labelledby="best-ball" className="row-card space-y-3 p-3" data-testid="best-ball">
       <div className="flex items-baseline justify-between gap-2">

@@ -1,4 +1,5 @@
 'use client';
+import { useGameMoney } from '@/components/SettleUp';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
@@ -71,11 +72,13 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
     else if (margin === 0) state = s.scoring === 'match' ? 'All square' : 'Tied';
     else state = s.scoring === 'match' ? `${teamName(margin > 0 ? 'A' : 'B', s)} is ${Math.abs(margin)} up` : `${teamName(margin > 0 ? 'A' : 'B', s)} leads by ${Math.abs(margin)} ${unit}`;
   }
-  const pays = (() => {
-    if (!margin || game.stakeCents === 0 || !lb) return [];
+  const balances = (() => {
+    if (!margin || game.stakeCents === 0 || !lb) return null;
     const [w, l] = margin > 0 ? [la!.ids, lb.ids] : [lb.ids, la!.ids];
-    return payments(settleTeams(w, l, s.money === 'point' ? game.stakeCents * Math.abs(margin) : game.stakeCents));
+    return settleTeams(w, l, s.money === 'point' ? game.stakeCents * Math.abs(margin) : game.stakeCents);
   })();
+  const pays = balances ? payments(balances) : [];
+  useGameMoney('shamble', 'Shamble', balances);
   const score = (l: ShambleTeamLine) => (l.thru === 0 ? '—' : s.scoring === 'stableford' ? `${l.total} pts` : `${l.total} (${toPar(l.total - l.par)})`);
   return (
     <section aria-labelledby="shamble" className="row-card space-y-3 p-3" data-testid="shamble">

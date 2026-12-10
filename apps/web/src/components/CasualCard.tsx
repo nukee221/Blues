@@ -24,6 +24,7 @@ import { playedText } from '@/lib/weather';
 import RoundClock from '@/components/RoundClock';
 import RoundGroupEditor from '@/components/RoundGroupEditor';
 import ScoreBox from '@/components/ScoreBox';
+import { MoneyProvider, SettleUp } from '@/components/SettleUp';
 import HoleStatsPanel from '@/components/HoleStatsPanel';
 import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
 
@@ -269,6 +270,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
 
       {view.gamesReady && (
         <section aria-label="Games" className="space-y-3">
+          <MoneyProvider>
           <StablefordGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.stableford} finished={view.finished} />
           <SkinsGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.skins} finished={view.finished} />
           <NassauGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.nassau} finished={view.finished} />
@@ -277,6 +279,8 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
           <VegasGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.vegas} finished={view.finished} />
           <ShambleGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.shamble} finished={view.finished} holeIdx={idx} />
           <ScrambleGame roundId={view.id} holes={view.holes} players={view.players} game={view.scramble} finished={view.finished} holeIdx={idx} />
+          <SettleUp players={view.players} me={me} course={view.courseName} finished={view.finished} />
+          </MoneyProvider>
           <RoundOtherGroups roundId={view.id} groups={groups} reactions={reactions} />
         </section>
       )}

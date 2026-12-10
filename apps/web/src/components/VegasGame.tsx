@@ -1,4 +1,5 @@
 'use client';
+import { useGameMoney } from '@/components/SettleUp';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
@@ -44,7 +45,9 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
   const names = (ids: string[]) => ids.map((id) => nameOf.get(id)).join(' & ');
   const played = r.holes.filter((h) => h.numA !== null);
   const sorted = [...r.order].sort((a, b) => r.totals[b]! - r.totals[a]!);
-  const pays = game.stakeCents > 0 ? payments(Object.fromEntries(r.order.map((id) => [id, r.totals[id]! * game.stakeCents]))) : [];
+  const balances = game.stakeCents > 0 ? Object.fromEntries(r.order.map((id) => [id, r.totals[id]! * game.stakeCents])) : null;
+  const pays = balances ? payments(balances) : [];
+  useGameMoney('vegas', 'Vegas', balances);
   const segments = s.switch === 'six' ? [0, 6, 12].filter((i) => i < holes.length) : [0];
   return (
     <section aria-labelledby="vegas" className="row-card space-y-3 p-3" data-testid="vegas">

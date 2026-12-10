@@ -1,4 +1,5 @@
 'use client';
+import { useGameMoney } from '@/components/SettleUp';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
@@ -48,7 +49,9 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
   };
   const pickText = (p: WolfPick | null) => (p === null ? 'no pick yet' : p === 'lone' ? 'lone wolf (×2)' : p === 'blind' ? 'blind wolf (×3)' : `with ${nameOf.get(p)}`);
   const sorted = [...r.order].sort((a, b) => r.totals[b]! - r.totals[a]!);
-  const pays = game.stakeCents > 0 ? payments(Object.fromEntries(r.order.map((id) => [id, r.totals[id]! * game.stakeCents]))) : [];
+  const balances = game.stakeCents > 0 ? Object.fromEntries(r.order.map((id) => [id, r.totals[id]! * game.stakeCents])) : null;
+  const pays = balances ? payments(balances) : [];
+  useGameMoney('wolf', 'Wolf', balances);
   const any = r.holes.some((h) => h.result !== 'open');
   const btnCls = (on: boolean) => `min-h-[48px] rounded-lg border-2 px-2 font-semibold ${on ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`;
   return (

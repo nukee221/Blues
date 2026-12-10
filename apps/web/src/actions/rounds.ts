@@ -1,4 +1,5 @@
 'use server';
+import { cleanCashApp, cleanVenmo } from '@/lib/settleUp';
 import { z } from 'zod';
 import { after } from 'next/server';
 import { forecastFor, HUNTSVILLE, saveCasualRoundWeather } from '@/lib/weatherServer';
@@ -198,6 +199,20 @@ export async function saveBag(clubs: string[]): Promise<ActionResult<null>> {
     const { error } = await createAdminClient().from('players').update({ bag }).eq('id', player.id);
     if (error) throw new Error(/bag/.test(error.message) ? 'My bag isn’t switched on yet (database update 0088)' : error.message);
     return null;
+  });
+}
+
+/** Settle up (0091): my Venmo username and Cash App $cashtag, so the people who owe me can pay with one tap. */
+export async function savePayHandles(venmo: string, cashapp: string): Promise<ActionResult<{ venmo: string | null; cashapp: string | null }>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const v = venmo.trim() ? cleanVenmo(venmo) : null;
+    const c = cashapp.trim() ? cleanCashApp(cashapp) : null;
+    if (venmo.trim() && !v) throw new ActionError(ACT.invalid, 'That doesn’t look like a Venmo username (5–30 letters, numbers, - or _)');
+    if (cashapp.trim() && !c) throw new ActionError(ACT.invalid, 'That doesn’t look like a Cash App $cashtag');
+    const { error } = await createAdminClient().from('players').update({ venmo: v, cashapp: c }).eq('id', player.id);
+    if (error) throw new Error(/venmo|cashapp/.test(error.message) ? 'Pay buttons aren’t switched on yet (database update 0091)' : error.message);
+    return { venmo: v, cashapp: c };
   });
 }
 

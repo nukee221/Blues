@@ -1,4 +1,5 @@
 'use client';
+import { useGameMoney } from '@/components/SettleUp';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
@@ -36,6 +37,7 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
   const sorted = [...players].sort((a, b) => res.won[b.id]! - res.won[a.id]!);
   const balances = settleSkins(res.won, s.money, game.stakeCents);
   const pays = game.stakeCents > 0 ? payments(balances) : [];
+  useGameMoney('skins', 'Skins', game.stakeCents > 0 ? balances : null);
   const wonHoles = res.holes.filter((h) => h.result === 'won');
   return (
     <section aria-labelledby="skins" className="row-card space-y-3 p-3" data-testid="skins">

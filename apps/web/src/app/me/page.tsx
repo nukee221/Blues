@@ -70,6 +70,7 @@ export default async function MePage() {
         <Link href="/rounds" className="btn-red min-h-[56px]">My rounds</Link>
         <Link href="/stats" className="btn-red min-h-[56px]">My stats</Link>
         <Link href="/me/bag" className="btn-red min-h-[56px]">My bag</Link>
+        <Link href="/me/pay" className="btn-red min-h-[56px]">Venmo / Cash App</Link>
         <Link href="/trophies" className="btn-red min-h-[56px]">Trophy room</Link>
         <Link href="/clubs" className="btn-red min-h-[56px]">My clubs{invites ? ` (${invites})` : ''}</Link>
       </section>

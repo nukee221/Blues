@@ -5,6 +5,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 ## Start here: latest state (2026-12-06, end of session)
 - **New task (Stephen: "Do it", 2026-12-07): GolfCore course import + duplicate course merge.** See the section
   "For Claude: GolfCore course import + duplicate merge" below.
+- **Settle up with Venmo / Cash App (Stephen, 2026-12-10; needs 0091_pay_handles.sql, for Builder).** Me › "Venmo /
+  Cash App" (/me/pay) saves players.venmo / players.cashapp (typed @/$ and links cleaned; lib/settleUp.ts). On the
+  everyday card a "Settle up" box under the games adds every money game together (each game reports its balances
+  through useGameMoney in components/SettleUp.tsx) into the fewest payments; the payer gets "Pay with Venmo" /
+  "Pay with Cash App" links (person, amount, note "Golf at <course>: Skins + Nassau"). Stephen chose no paid ticks.
+  Before 0091 the page says it isn't switched on and the card shows payments without buttons. e2e settle-up.spec.ts.
 - **"Terry added you to a round · Join" (2026-12-10):** the Home / My rounds / Feed "Round in play" card names who
   started an everyday round when it wasn't me (inPlayServer addedBy, first name) and says Join; my own round still says
   "Back to it". e2e round-in-play.spec.ts.

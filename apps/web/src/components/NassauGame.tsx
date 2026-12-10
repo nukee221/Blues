@@ -1,4 +1,5 @@
 'use client';
+import { useGameMoney } from '@/components/SettleUp';
 import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
@@ -31,6 +32,7 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
   const nameOf = new Map(players.map((p) => [p.id, p.name]));
   const { won, cents } = settleNassau(pairs, players.map((p) => p.id), game.stakeCents);
   const pays = game.stakeCents > 0 ? payments(cents) : [];
+  useGameMoney('nassau', 'Nassau', game.stakeCents > 0 ? cents : null);
   const any = pairs.some((p) => p.bets.some((b) => b.thru > 0));
   const top = Math.max(...Object.values(won));
   const leaders = players.filter((p) => won[p.id] === top).map((p) => p.name);

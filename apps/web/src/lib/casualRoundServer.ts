@@ -29,7 +29,7 @@ export async function roundForMe(admin: Admin, roundId: string, playerId: string
 }
 
 
-export type CasualPlayer = { id: string; playerId: string | null; name: string; courseHandicap: number | null; teeId?: string | null; teeName?: string | null };
+export type CasualPlayer = { id: string; playerId: string | null; name: string; courseHandicap: number | null; teeId?: string | null; teeName?: string | null; venmo?: string | null; cashapp?: string | null };
 
 /** Everything the everyday-round card shows (service role; call after roundForMe). */
 export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<ReturnType<typeof roundForMe>>>, playerId?: string) {
@@ -42,8 +42,12 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   ]);
   const list = (rps ?? []) as { id: string; player_id: string | null; guest_name: string | null; course_handicap: number | null; tee_id?: string | null }[];
   const ids = list.map((x) => x.player_id).filter((x): x is string => !!x);
-  const { data: ppl } = ids.length ? await admin.from('players').select('id, name').in('id', ids) : { data: [] };
-  const nameOf = new Map(((ppl ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+  // Venmo / Cash App names for Settle up (0091); none before that update is on the database.
+  const withPay = ids.length ? await admin.from('players').select('id, name, venmo, cashapp').in('id', ids) : { data: [], error: null };
+  const ppl = withPay.error ? (await admin.from('players').select('id, name').in('id', ids)).data : withPay.data;
+  const pplRows = (ppl ?? []) as { id: string; name: string; venmo?: string | null; cashapp?: string | null }[];
+  const nameOf = new Map(pplRows.map((p) => [p.id, p.name]));
+  const payOf = new Map(pplRows.map((p) => [p.id, { venmo: p.venmo ?? null, cashapp: p.cashapp ?? null }]));
   const holes = roundHoles(tee.holes, r.holes, r.start_hole);
   const { data: sc } = list.length ? await admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', list.map((x) => x.id)) : { data: [] };
   const scores: Record<string, (number | null)[]> = Object.fromEntries(list.map((x) => [x.id, holes.map(() => null)]));
@@ -140,7 +144,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     courseName: t?.courses?.name ?? 'Course',
     teeName: t?.name ?? '',
     holes,
-    players: list.map((x): CasualPlayer => ({ id: x.id, playerId: x.player_id, name: x.player_id ? (nameOf.get(x.player_id) ?? 'Player') : (x.guest_name ?? 'Guest'), courseHandicap: x.course_handicap, teeId: x.tee_id ?? null, teeName: x.tee_id ? (edit.tees.find((t) => t.id === x.tee_id)?.name ?? null) : null })),
+    players: list.map((x): CasualPlayer => ({ id: x.id, playerId: x.player_id, name: x.player_id ? (nameOf.get(x.player_id) ?? 'Player') : (x.guest_name ?? 'Guest'), courseHandicap: x.course_handicap, teeId: x.tee_id ?? null, teeName: x.tee_id ? (edit.tees.find((t) => t.id === x.tee_id)?.name ?? null) : null, ...(x.player_id ? payOf.get(x.player_id) : {}) })),
     teeId: r.tee_id,
     edit,
     scores,

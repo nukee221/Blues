@@ -1,4 +1,5 @@
 'use client';
+import { useGameMoney } from '@/components/SettleUp';
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
@@ -63,7 +64,9 @@ function Board({ roundId, holes, game, finished, holeIdx, onEdit }: {
   const winners = winner === null ? [] : s.teams[winner]!.members.map((m) => m.key);
   const losers = winner === null ? [] : s.teams.flatMap((t, i) => (i === winner ? [] : t.members.map((m) => m.key)));
   const nameOf = new Map(s.teams.flatMap((t) => t.members.map((m) => [m.key, m.name] as const)));
-  const pays = winner !== null && game.stakeCents > 0 ? payments(settleTeams(winners, losers, game.stakeCents)) : [];
+  const balances = winner !== null && game.stakeCents > 0 ? settleTeams(winners, losers, game.stakeCents) : null;
+  const pays = balances ? payments(balances) : [];
+  useGameMoney('scramble', 'Scramble', balances);
 
   return (
     <section aria-labelledby="scramble" className="row-card space-y-3 p-3" data-testid="scramble">
