@@ -27,7 +27,8 @@ test('round in play: on the front page for everyone in it (not just who started 
   const t = await (await phoneAs(browser, baseURL, terry.email)).newPage();
   await t.goto('/');
   const card = t.getByRole('region', { name: 'Round in play' });
-  await expect(card).toContainText('Back to it');
+  await expect(card).toContainText('Steve added you to a round');
+  await expect(card.getByRole('link')).toContainText('Join');
   if (shots) {
     await t.addStyleTag({ content: flow });
     await t.screenshot({ path: `${shots}/round-in-play-home.png` });
@@ -39,6 +40,10 @@ test('round in play: on the front page for everyone in it (not just who started 
 
   // Steve's card: hole 2 is marked in the hole list, and the penalty shows under his score.
   const s = await (await phoneAs(browser, baseURL, steve.email)).newPage();
+  // Steve started it: his own front page says "Back to it".
+  await s.goto('/');
+  await expect(s.getByRole('region', { name: 'Round in play' })).toContainText('Back to it');
+  await expect(s.getByRole('region', { name: 'Round in play' })).not.toContainText('added you');
   await s.goto(`/rounds/${r!.id}`);
   await expect(s.getByRole('button', { name: 'Hole 1', exact: true })).toBeVisible();
   const h2 = s.getByRole('button', { name: /^Hole 2, .*2 penalties: OB, Water$/ });

@@ -5,6 +5,9 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 ## Start here: latest state (2026-12-06, end of session)
 - **New task (Stephen: "Do it", 2026-12-07): GolfCore course import + duplicate course merge.** See the section
   "For Claude: GolfCore course import + duplicate merge" below.
+- **"Terry added you to a round · Join" (2026-12-10):** the Home / My rounds / Feed "Round in play" card names who
+  started an everyday round when it wasn't me (inPlayServer addedBy, first name) and says Join; my own round still says
+  "Back to it". e2e round-in-play.spec.ts.
 - **Dave's scoring bugs (2026-12-10, iPhone, no migration):** (1) quick taps on +/− were lost or the number went
   wrong: iPhone took a fast second tap as a double-tap zoom (buttons now `touch-manipulation`), and the card's 30 s
   page refresh could arrive with older scores and undo a tap (CasualCard keeps this phone's taps from the last 2 minutes

@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import type { InPlay } from '@/lib/inPlayServer';
 
-/** "Back to your round": shown at the top of Home, My rounds and the Feed while a round is going. */
+/** "Back to your round" (or "Terry added you to a round · Join" when someone else started it): shown at the top of Home, My rounds and the Feed while a round is going. */
 export function RoundsInPlay({ rounds }: { rounds: InPlay[] }) {
   if (!rounds.length) return null;
   return (
@@ -13,11 +13,11 @@ export function RoundsInPlay({ rounds }: { rounds: InPlay[] }) {
             <span className="relative inline-flex h-3 w-3 rounded-full bg-gold-400" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="eyebrow block text-gold-400">Round in play</span>
+            <span className="eyebrow block text-gold-400">{r.addedBy ? `${r.addedBy} added you to a round` : 'Round in play'}</span>
             <span className="block truncate font-semibold text-white">{r.course}</span>
             <span className="block truncate text-sm text-silver-300">{r.detail}</span>
           </span>
-          <span className="btn-gold shrink-0 px-4">Back to it</span>
+          <span className="btn-gold shrink-0 px-4">{r.addedBy ? 'Join' : 'Back to it'}</span>
         </Link>
       ))}
     </section>
