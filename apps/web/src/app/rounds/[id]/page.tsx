@@ -6,6 +6,7 @@ import { casualRoundView, roundForMe } from '@/lib/casualRoundServer';
 import CasualCard from '@/components/CasualCard';
 import ExportPanel from '@/components/ExportPanel';
 import { otherGroups, reactionsFor } from '@/lib/otherGroupsServer';
+import RegisterServiceWorker from '@/app/c/RegisterServiceWorker';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +20,9 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   // Other groups out today playing games (0084): them, and the reactions this group got.
   const [groups, reactions] = await Promise.all([otherGroups(admin, r.id), reactionsFor(admin, [r.id])]);
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" data-hgt-round="">
+      {/* Opens with no signal after one visit (Terry's dinosaur, Dec 2026). */}
+      {!view.finished && <RegisterServiceWorker scope="/rounds/" />}
       <Link href="/rounds" className="inline-flex min-h-[44px] items-center text-silver-300">← My rounds</Link>
       <CasualCard view={view} me={player.id} groups={groups} reactions={reactions.get(r.id) ?? []} />
       <ExportPanel href={`/rounds/${r.id}/export`} title="Export this round" group={view.players.length > 1} />

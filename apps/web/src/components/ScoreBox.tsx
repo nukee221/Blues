@@ -15,6 +15,13 @@ export default function ScoreBox({ value, onCommit, label, disabled, className =
 }) {
   const [text, setText] = useState(value == null ? '' : String(value));
   const focused = useRef(false);
+  const box = useRef<HTMLInputElement>(null);
+  // Switching apps or locking the phone saves what was typed: Android may reload the tab later (Terry, Dec 2026).
+  useEffect(() => {
+    const away = () => { if (document.visibilityState === 'hidden' && focused.current) box.current?.blur(); };
+    document.addEventListener('visibilitychange', away);
+    return () => document.removeEventListener('visibilitychange', away);
+  }, []);
   // Follow the saved number (+/−, another phone), but never while typing in it.
   useEffect(() => { if (!focused.current) setText(value == null ? '' : String(value)); }, [value]);
   const commit = () => {
@@ -25,6 +32,7 @@ export default function ScoreBox({ value, onCommit, label, disabled, className =
   };
   return (
     <input
+      ref={box}
       type="text"
       inputMode="numeric"
       pattern="[0-9]*"

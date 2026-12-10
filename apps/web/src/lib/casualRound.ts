@@ -59,3 +59,16 @@ export function totals(holes: HoleInfo[], scores: (number | null)[], handicap: n
 }
 
 export const toParText = (n: number) => (n === 0 ? 'E' : n > 0 ? `+${n}` : `${n}`);
+
+/**
+ * Which hole the everyday card opens on (Terry, Dec 2026: it kept going back a hole). The hole this phone was last on
+ * if it is in the round; otherwise the first hole someone still needs a score on, counting scores waiting on this phone.
+ */
+export function openingHole(holes: { number: number }[], grid: Record<string, (number | null)[]>, playerIds: string[], lastHole: number | null): number {
+  if (lastHole != null) {
+    const i = holes.findIndex((h) => h.number === lastHole);
+    if (i >= 0) return i;
+  }
+  const i = holes.findIndex((_, k) => playerIds.some((p) => grid[p]?.[k] == null));
+  return i < 0 ? 0 : i;
+}

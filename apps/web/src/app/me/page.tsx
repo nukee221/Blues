@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/auth';
 import { Avatar } from '@/components/Avatar';
 import { formatHandicap } from '@/lib/handicapFormat';
 import ProfileForm from './ProfileForm';
+import LogOutForm from './LogOutForm';
 import { StylePicker } from '@/components/StylePicker';
 import { getMyFollows } from '@/actions/follows';
 import FollowButton from '@/components/FollowButton';
@@ -143,14 +144,7 @@ export default async function MePage() {
         <span className="text-gold-400">{player.has_pin ? 'Change' : 'Set PIN'} →</span>
       </Link>}
 
-      <form action="/auth/signout" method="post">
-        <button
-          type="submit"
-          className="flex min-h-[56px] w-full items-center justify-center rounded-xl border-2 border-white/30 font-label text-lg font-semibold uppercase tracking-wider text-white hover:border-brandred-500 hover:text-brandred-500"
-        >
-          Log out
-        </button>
-      </form>
+      <LogOutForm className="flex min-h-[56px] w-full items-center justify-center rounded-xl border-2 border-white/30 font-label text-lg font-semibold uppercase tracking-wider text-white hover:border-brandred-500 hover:text-brandred-500" />
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { getTeeInfo } from '@/lib/courses';
 import { casualCourseHandicap, roundHoles } from '@/lib/casualRound';
-import { roundForMe } from '@/lib/casualRoundServer';
+import { casualRoundView, roundForMe, type CasualRoundView } from '@/lib/casualRoundServer';
 import { statsToRow, type HoleStats } from '@/lib/golfStats';
 import { MAX_CLUBS, bagOf, isClub } from '@/lib/bag';
 
@@ -72,6 +72,21 @@ const statsSchema = z.object({
 });
 /** `stats` (0063) only from the player's own phone; without it the hole's stats are left as they are. */
 const entry = z.object({ playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string(), stats: statsSchema.optional() });
+
+/**
+ * The card's latest copy, for its 30-second check on the other phones' scores. A server action, not router.refresh():
+ * a refresh that fails with no signal makes Next load the whole page, and Android showed its offline dinosaur and lost
+ * what was being typed (Terry, Dec 2026). A failed action is only a failed call.
+ */
+export async function roundLatest(roundId: string): Promise<ActionResult<CasualRoundView>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    const r = await roundForMe(admin, roundId, player.id);
+    if (!r) throw new ActionError(ACT.notFound, 'Round not found');
+    return casualRoundView(admin, r, player.id);
+  });
+}
 
 /** Score queue send: `playerId` is the round player's row. Newest client time wins per hole. */
 export async function saveRoundScores(roundId: string, entries: unknown[]): Promise<ActionResult<{ accepted: number; rejected: { playerId: string; hole: number; reason: string }[] }>> {

@@ -1,13 +1,13 @@
 'use client';
 import { useEffect } from 'react';
 
-/** Same-origin /_next/static files this page loaded (scripts, styles, fonts), as absolute URLs. */
+/** Same-origin /_next/static files this page loaded (scripts, styles, fonts), and the header logo, as absolute URLs. */
 export function loadedStaticUrls(entries: { name: string }[], origin: string): string[] {
   const out = new Set<string>();
   for (const e of entries) {
     try {
       const u = new URL(e.name, origin);
-      if (u.origin === origin && u.pathname.startsWith('/_next/static/')) out.add(u.href);
+      if (u.origin === origin && (u.pathname.startsWith('/_next/static/') || u.pathname === '/brand/flag-icon.png')) out.add(u.href);
     } catch {
       // not a URL
     }
@@ -16,17 +16,18 @@ export function loadedStaticUrls(entries: { name: string }[], origin: string): s
 }
 
 /**
- * Registers /sw.js for the scorecard pages only (scope /c/), so a reload works offline. On a
+ * Registers /sw.js for the scorecard pages (scope /c/), or with scope="/rounds/" for an everyday round (Terry, Dec
+ * 2026), so a reload works offline. On a
  * /c/<code> page, once the worker is active, it also asks the worker to cache this page and the
  * /_next/static files it loaded: the first visit ran before the worker existed, so without this
  * a scorer would need a second online visit. (/c itself is outside the /c/ scope, so there is
  * nothing to cache or wait for there.)
  */
-export default function RegisterServiceWorker() {
+export default function RegisterServiceWorker({ scope = '/c/' }: { scope?: '/c/' | '/rounds/' }) {
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
-    navigator.serviceWorker.register('/sw.js', { scope: '/c/' }).catch(() => {});
-    if (!location.pathname.startsWith('/c/')) return;
+    navigator.serviceWorker.register('/sw.js', { scope }).catch(() => {});
+    if (!location.pathname.startsWith(scope) || location.pathname.length <= scope.length) return;
     let cancelled = false;
     const send = async () => {
       try {

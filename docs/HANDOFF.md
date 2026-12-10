@@ -14,6 +14,15 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - **"Terry added you to a round · Join" (2026-12-10):** the Home / My rounds / Feed "Round in play" card names who
   started an everyday round when it wasn't me (inPlayServer addedBy, first name) and says Join; my own round still says
   "Back to it". e2e round-in-play.spec.ts.
+- **Terry's offline bugs (2026-12-10, Android, issues #1 and #2, no migration):** (1) the everyday card's 30 s
+  `router.refresh()` with no signal made Next 15 do a full page load (its fallback when a refresh fetch fails), which is
+  Chrome's offline dinosaur, losing a half-typed score; it now polls with the `roundLatest` server action only when
+  online and on screen. sw.js also keeps `/rounds/<uuid>` (marker `data-hgt-round`, second registration with scope
+  /rounds/, RegisterServiceWorker scope prop) and the header logo, so the card opens with no signal; Log out
+  (me/LogOutForm) drops those copies. ScoreBox saves what was typed when the phone switches apps. Stats entered before
+  the score are kept on the phone (localStorage hgt_stats_draft_round_<id>). (2) "goes back a hole": the card opened on
+  the first hole the server had no score for; it now reopens on the hole this phone was last on (hgt_hole_round_<id>,
+  lib/casualRound openingHole, Stephen chose). e2e round-offline.spec.ts.
 - **Dave's scoring bugs (2026-12-10, iPhone, no migration):** (1) quick taps on +/− were lost or the number went
   wrong: iPhone took a fast second tap as a double-tap zoom (buttons now `touch-manipulation`), and the card's 30 s
   page refresh could arrive with older scores and undo a tap (CasualCard keeps this phone's taps from the last 2 minutes

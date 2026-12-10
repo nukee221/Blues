@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { casualCourseHandicap, mixedTeeHandicap, rankIn, roundHoles, strokesOn, toParText, totals } from '@/lib/casualRound';
+import { casualCourseHandicap, openingHole, mixedTeeHandicap, rankIn, roundHoles, strokesOn, toParText, totals } from '@/lib/casualRound';
 
 const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: ((i * 7) % 18) + 1 }));
 
@@ -43,5 +43,19 @@ describe('mixed tees (0090)', () => {
     // Women's Red par 74 against a par-72 group: 2 more strokes.
     expect(mixedTeeHandicap(10, { rating: 72, slope: 125, par: 74 }, 74, 72, 18)).toBe(11 - 2 + 2);
     expect(mixedTeeHandicap(null, { rating: 72, slope: 125, par: 74 }, 74, 72, 18)).toBeNull();
+  });
+});
+
+describe('openingHole (Terry: the card kept going back a hole)', () => {
+  const nine = Array.from({ length: 9 }, (_, i) => ({ number: i + 10 }));
+  const grid = { a: [4, 5, 3, null, null, null, null, null, null], b: [4, 4, null, null, null, null, null, null, null] };
+  it('goes back to the hole this phone was on', () => {
+    expect(openingHole(nine, grid, ['a', 'b'], 15)).toBe(5);
+    expect(openingHole(nine, grid, ['a', 'b'], 10)).toBe(0);
+  });
+  it('otherwise the first hole someone still needs, counting scores waiting on the phone', () => {
+    expect(openingHole(nine, grid, ['a', 'b'], null)).toBe(2);
+    expect(openingHole(nine, grid, ['a', 'b'], 3)).toBe(2); // hole 3 is not in this back-nine round
+    expect(openingHole(nine, { a: Array(9).fill(4) }, ['a'], null)).toBe(0);
   });
 });

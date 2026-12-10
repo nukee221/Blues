@@ -4,8 +4,8 @@ import { useRouter } from 'next/navigation';
 import { unwrap } from '@/lib/actionResult';
 import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
 import Link from 'next/link';
-import { deleteRound, finishRound, saveRoundScores, setPractice } from '@/actions/rounds';
-import { rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
+import { deleteRound, finishRound, roundLatest, saveRoundScores, setPractice } from '@/actions/rounds';
+import { openingHole, rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
 import { formatRoundDate } from '@/lib/time';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
 import { StablefordGame } from '@/components/StablefordGame';
@@ -42,6 +42,31 @@ function storage(): Storage | null {
   }
 }
 
+/** The hole this phone was last on, per round, so the card reopens there (Terry: it kept going back a hole). */
+const holeKey = (id: string) => `hgt_hole_round_${id}`;
+/** My stats for holes with no score yet: kept on the phone until the score goes with them (a reload lost them). */
+const draftKey = (id: string) => `hgt_stats_draft_round_${id}`;
+function readDrafts(id: string): Record<string, HoleStats> {
+  try {
+    const v = JSON.parse(window.localStorage.getItem(draftKey(id)) ?? '{}') as unknown;
+    return v && typeof v === 'object' ? (v as Record<string, HoleStats>) : {};
+  } catch {
+    return {};
+  }
+}
+function writeDraft(id: string, hole: number, st: HoleStats | null) {
+  try {
+    const d = readDrafts(id);
+    if (st) d[hole] = st;
+    else if (!(hole in d)) return;
+    else delete d[hole];
+    if (Object.keys(d).length) window.localStorage.setItem(draftKey(id), JSON.stringify(d));
+    else window.localStorage.removeItem(draftKey(id));
+  } catch {
+    // no storage: the stats still go with the score
+  }
+}
+
 /** Scores tapped on this phone in the last 2 minutes: a page refresh that started before the tap can't undo them. */
 type Recent = Map<string, { gross: number; at: number }>;
 const RECENT_MS = 120_000;
@@ -64,9 +89,10 @@ function merge(view: CasualRoundView, q: ScoreQueue | null, recent?: Recent): Gr
   return g;
 }
 
-/** My own hole stats with this phone's unsent ones on top. */
-function mergeStats(view: CasualRoundView, q: ScoreQueue | null): (HoleStats | null)[] {
+/** My own hole stats with this phone's unsent ones, and its stats for holes not scored yet, on top. */
+function mergeStats(view: CasualRoundView, q: ScoreQueue | null, drafts: Record<string, HoleStats> = {}): (HoleStats | null)[] {
   const st = [...view.myStats];
+  view.holes.forEach((h, i) => { if (st[i] == null && drafts[h.number]) st[i] = drafts[h.number]!; });
   for (const e of q?.entries() ?? []) {
     const i = view.holes.findIndex((h) => h.number === e.hole);
     if (i >= 0 && e.playerId === view.myRow && e.stats) st[i] = e.stats;
@@ -75,18 +101,19 @@ function mergeStats(view: CasualRoundView, q: ScoreQueue | null): (HoleStats | n
 }
 
 /** The everyday-round scorecard: one hole at a time, GPS, +/− per player, saved on the phone first. */
-export default function CasualCard({ view, me, groups = [], reactions = [] }: { view: CasualRoundView; me: string; groups?: OtherGroup[]; reactions?: Reaction[] }) {
+export default function CasualCard({ view: fromPage, me, groups = [], reactions = [] }: { view: CasualRoundView; me: string; groups?: OtherGroup[]; reactions?: Reaction[] }) {
   const router = useRouter();
+  // The page's copy, then the 30-second check's newer ones.
+  const [view, setView] = useState(fromPage);
+  useEffect(() => setView(fromPage), [fromPage]);
+  const restored = useRef(false);
   const queue = useRef<ScoreQueue | null>(null);
   const recent = useRef<Recent>(new Map());
   const [grid, setGrid] = useState<Grid>(() => merge(view, null));
   const [editing, setEditing] = useState(false);
   const [stats, setStats] = useState<(HoleStats | null)[]>(() => mergeStats(view, null));
   const [qs, setQs] = useState<QueueState | null>(null);
-  const [idx, setIdx] = useState(() => {
-    const i = view.holes.findIndex((_, k) => view.players.some((p) => view.scores[p.id]?.[k] == null));
-    return i < 0 ? 0 : i;
-  });
+  const [idx, setIdx] = useState(() => openingHole(view.holes, view.scores, view.players.map((p) => p.id), null));
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   const [practice, setPracticeOn] = useState(view.practice);
@@ -99,8 +126,13 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
     if (!s) return;
     const q = createScoreQueue(s, async (entries) => unwrap(await saveRoundScores(view.id, entries)), { code: `round_${view.id}`, onChange: setQs });
     queue.current = q;
-    setGrid(merge(view, q, recent.current));
-    setStats(mergeStats(view, q));
+    const g = merge(view, q, recent.current);
+    setGrid(g);
+    setStats(mergeStats(view, q, readDrafts(view.id)));
+    let last: number | null = null;
+    try { last = Number(s.getItem(holeKey(view.id))) || null; } catch { /* none */ }
+    setIdx(openingHole(view.holes, g, view.players.map((p) => p.id), last));
+    restored.current = true;
     const flush = () => void q.flush().catch(() => {});
     flush();
     const t = window.setInterval(flush, 15000);
@@ -112,13 +144,25 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
   // Another player in the group may be keeping score too: pick up the server's copy now and then.
   useEffect(() => {
     setGrid(merge(view, queue.current, recent.current));
-    setStats(mergeStats(view, queue.current));
+    setStats(mergeStats(view, queue.current, readDrafts(view.id)));
   }, [view]);
+  // Only when there is signal and the card is on screen, and never router.refresh(): with no signal a failed refresh
+  // made Next reload the whole page, which is Android's offline dinosaur (Terry, Dec 2026).
   useEffect(() => {
     if (view.finished) return;
-    const t = window.setInterval(() => router.refresh(), 30000);
+    let busy = false;
+    const check = () => {
+      if (busy || !navigator.onLine || document.visibilityState !== 'visible') return;
+      busy = true;
+      roundLatest(view.id).then((r) => { if (r.ok) setView(r.data); }).catch(() => {}).finally(() => { busy = false; });
+    };
+    const t = window.setInterval(check, 30000);
     return () => window.clearInterval(t);
-  }, [view.finished, router]);
+  }, [view.finished, view.id]);
+  useEffect(() => {
+    if (!restored.current) return;
+    try { window.localStorage.setItem(holeKey(view.id), String(hole.number)); } catch { /* no storage */ }
+  }, [view.id, hole.number]);
 
   function bump(pid: string, delta: number) {
     const cur = grid[pid]?.[idx] ?? null;
@@ -127,6 +171,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
 
   function setScore(pid: string, gross: number) {
     recent.current.set(`${pid}:${hole.number}`, { gross, at: Date.now() });
+    if (pid === view.myRow) writeDraft(view.id, hole.number, null); // the stats go with the score now
     setGrid((g) => ({ ...g, [pid]: (g[pid] ?? []).map((v, k) => (k === idx ? gross : v)) }));
     send({ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString(), ...(pid === view.myRow ? { stats: stats[idx] ?? EMPTY_STATS } : {}) });
   }
@@ -142,7 +187,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
     const gross = grid[view.myRow]?.[idx];
     const next = { ...(stats[idx] ?? EMPTY_STATS), ...patch };
     setStats((st) => st.map((v, k) => (k === idx ? next : v)));
-    if (gross == null) return;
+    if (gross == null) return writeDraft(view.id, hole.number, next);
     send({ playerId: view.myRow, hole: hole.number, gross, clientTs: new Date().toISOString(), stats: next });
   }
 
@@ -305,6 +350,7 @@ export default function CasualCard({ view, me, groups = [], reactions = [] }: { 
             const r = await deleteRound(view.id);
             if (!r.ok) return setMsg(r.error);
             queue.current?.clear();
+            try { window.localStorage.removeItem(holeKey(view.id)); window.localStorage.removeItem(draftKey(view.id)); } catch { /* none */ }
             router.push('/rounds');
           });
         }}>Delete round</button>

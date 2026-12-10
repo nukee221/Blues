@@ -1,4 +1,6 @@
-/* Scorecard service worker: lets a scorer reload /c/<code> with no signal.
+/* Scorecard service worker: lets a scorer reload /c/<code>, and a player their everyday round /rounds/<id>, with no
+ * signal (Terry, Dec 2026: Android showed its offline dinosaur on the round page). Registered twice, scopes /c/ and
+ * /rounds/; the cache is shared.
  * Network-first (3 s timeout, then the cache) for /c/<code> page loads and same-origin
  * /_next/static/* assets. Nothing else is cached or intercepted (server actions,
  * API calls and other pages always go to the network). Registered with scope /c/.
@@ -11,7 +13,14 @@ const CACHE = 'hgt-scorecard-v2';
 const NETWORK_TIMEOUT_MS = 3000;
 /** The scorecard page renders this attribute only when a group was found; the "no group has that code" page does not. */
 const CARD_MARKER = 'data-hgt-card';
+/** The everyday card renders this only when the signed-in player's round was found (not the sign-in page). */
+const ROUND_MARKER = 'data-hgt-round';
 const MAX_DOCS = 20;
+/** The header logo, so an offline page has no broken picture. */
+const FLAG = '/brand/flag-icon.png';
+/** /rounds/<uuid> exactly: the round card, not /rounds, its Whole card or export pages. */
+const ROUND_PAGE = /^\/rounds\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const isDoc = (p) => p.startsWith('/c/') || ROUND_PAGE.test(p);
 
 /** 'page' | 'static' | null — what to do with a request (exported for tests via self.hgtRoute). */
 function route(url, method, mode, origin) {
@@ -23,9 +32,8 @@ function route(url, method, mode, origin) {
     return null;
   }
   if (u.origin !== origin) return null;
-  // Scope is /c/, so only /c/<code> page loads reach this worker.
-  if (mode === 'navigate' && u.pathname.startsWith('/c/')) return 'page';
-  if (u.pathname.startsWith('/_next/static/')) return 'static';
+  if (mode === 'navigate' && (u.pathname.startsWith('/c/') || ROUND_PAGE.test(u.pathname))) return 'page';
+  if (u.pathname.startsWith('/_next/static/') || u.pathname === FLAG) return 'static';
   return null;
 }
 self.hgtRoute = route;
@@ -39,8 +47,9 @@ function cacheable(url, origin) {
     return null;
   }
   if (u.origin !== origin) return null;
-  if (u.pathname.startsWith('/_next/static/')) return u.href;
+  if (u.pathname.startsWith('/_next/static/') || u.pathname === FLAG) return u.href;
   if (u.pathname.startsWith('/c/') && u.pathname.length > 3) return u.origin + u.pathname + u.search;
+  if (ROUND_PAGE.test(u.pathname)) return u.origin + u.pathname;
   return null;
 }
 self.hgtCacheable = cacheable;
@@ -52,9 +61,10 @@ const pathOf = (url) => new URL(url).pathname;
 /** Only a good, direct answer is worth keeping: OK, not redirected, same origin, and for a /c/ document an actual scorecard. */
 async function storable(url, response) {
   if (!response.ok || response.redirected || response.type !== 'basic') return false;
-  if (pathOf(url).startsWith('/c/')) {
+  const p = pathOf(url);
+  if (p.startsWith('/c/') || ROUND_PAGE.test(p)) {
     const text = await response.clone().text();
-    return text.indexOf(CARD_MARKER) !== -1;
+    return text.indexOf(p.startsWith('/c/') ? CARD_MARKER : ROUND_MARKER) !== -1;
   }
   return true;
 }
@@ -65,9 +75,9 @@ async function put(cache, request, response) {
   await capDocs(cache);
 }
 
-/** Keep the MAX_DOCS most recently written /c/ documents (Cache API keys come back oldest first). */
+/** Keep the MAX_DOCS most recently written page documents (Cache API keys come back oldest first). */
 async function capDocs(cache) {
-  const docs = (await cache.keys()).filter((r) => pathOf(r.url).startsWith('/c/'));
+  const docs = (await cache.keys()).filter((r) => isDoc(pathOf(r.url)));
   await Promise.all(docs.slice(0, Math.max(0, docs.length - MAX_DOCS)).map((r) => cache.delete(r)));
 }
 
