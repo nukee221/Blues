@@ -17,7 +17,7 @@ Rules that must not change:
 - Keep players' private details out of outside services.
 
 Where things stand:
-- Builder still has to run supabase/migrations/0091_pay_handles.sql. Until then, the Settle up Venmo / Cash App buttons don't work on live.
+- Settle up with Venmo / Cash App is live (Builder ran 0091). Players add their @handle under Me › Venmo / Cash App.
 - Saturday test round with Terry and Mike: the "X added you to a round · Join" card, typed score boxes, and Settle up. After the round, triage the bugs they report with /triage.
 - You offered a "ready for the whole world" launch check covering data safety, lots of users at once, and monthly costs. Ask me before starting it.
 - For later:
