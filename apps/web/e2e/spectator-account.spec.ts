@@ -51,7 +51,7 @@ test('spectator account: sign up, sign in by link, stars saved to the account, n
   await phone2.addCookies(await ctx.cookies());
   const p2 = await phone2.newPage();
   await p2.goto(`/watch/${ev!.id}`);
-  await expect(p2.getByRole('button', { name: `Unfollow ${players![1]!.name}` })).toBeVisible();
+  await expect(p2.getByRole('button', { name: `Unfollow ${players![1]!.name}` })).toBeEnabled();
 
   // Player pages send a spectator back to Watch.
   await fan.goto('/standings');

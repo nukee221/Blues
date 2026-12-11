@@ -34,7 +34,7 @@ test('feed: follow a player from their page, see their round with highlights, li
   await expect(card).toContainText('Cherokee Ridge Country Club');
   await expect(card.getByTestId('feed-best')).toHaveText('Birdie on 4');
   await s.getByRole('button', { name: `Follow ${evan.name}` }).click();
-  await expect(s.getByRole('button', { name: `Unfollow ${evan.name}` })).toBeVisible();
+  await expect(s.getByRole('button', { name: `Unfollow ${evan.name}` })).toBeEnabled();
 
   // The feed: Evan's round; like and comment.
   await s.goto('/feed');

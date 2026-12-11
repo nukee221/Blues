@@ -48,7 +48,7 @@ test('spectators: off until a commissioner turns it on; then leaderboard, stars 
   await star.click();
   await expect(fan.getByRole('region', { name: 'Following' })).toContainText(players![2]!.name);
   await fan.reload();
-  await expect(fan.getByRole('button', { name: `Unfollow ${players![2]!.name}` })).toBeVisible();
+  await expect(fan.getByRole('button', { name: `Unfollow ${players![2]!.name}` })).toBeEnabled();
   if (shots) await fan.screenshot({ path: `${shots}/watch-board.png` });
 
   await fan.getByRole('link', { name: 'Tee sheet' }).click();
