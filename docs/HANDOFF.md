@@ -29,6 +29,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)
   and say which in this file. (b) Supabase Auth › JWT Keys: if it still uses the legacy JWT secret, tell Stephen;
   moving to the new asymmetric signing keys lets the sign-in check skip the Auth server (do not rotate without asking).
+  **Builder result (2026-12-10, Stephen approved):** (a) they differed: Supabase is us-east-2, Vercel functions were iad1. Builder set the blues-web function region to cle1 (project setting functionDefaultRegions, no code change) and redeployed production commit ec363bb (deployment dpl_FD2VmnYPjUfvAKUwdjxoAaUA9JhM, regions [cle1]; live x-vercel-id iad1::cle1). The Ignored Build Step skips a redeploy of an unchanged commit, so it was set to "exit 1" for that redeploy and then restored to its old value. (b) already asymmetric: user tokens are ES256, and /auth/v1/user calls stopped after the getClaims deploy, so getClaims checks locally. No key changes.
 - **More clubs in My bag (Stephen, 2026-12-10, migration 0092_more_clubs.sql — Builder: please run on live):**
   Mini driver, 4 wood, 7 hybrid and chipper (keys MD, 4W, 7H, Ch in lib/bag.ts CLUBS; off-the-tee chips say "Mini D"
   and "Chipper"). 0092 widens players_bag_check and casual_scores_tee_club_check. Before it runs, saving a bag with a
