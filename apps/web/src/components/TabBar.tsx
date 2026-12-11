@@ -3,13 +3,15 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { chatHasNew } from '@/actions/chat';
 import { Icon } from '@/components/Icons';
 import { tabsFor } from '@/lib/nav';
 
 /**
  * Bottom tabs: a floating rounded bar, the current tab in a soft bubble, and a round Play button beside it that starts
  * a round from any page. Clear of the phone's home bar. Admin is in the side menu.
+ *
+ * Each tab and Play load in the background (Stephen, Dec 2026), so a tap opens at once; a copy older than 30 seconds
+ * (next.config staleTimes) is fetched fresh instead.
  */
 export function TabBar({ onTour = true }: { onTour?: boolean }) {
   const pathname = usePathname();
@@ -19,7 +21,10 @@ export function TabBar({ onTour = true }: { onTour?: boolean }) {
     let alive = true;
     const check = () => {
       if (!onTour || pathname === '/chat') return setChatNew(false);
-      chatHasNew().then((r) => alive && r.ok && setChatNew(r.data)).catch(() => {});
+      fetch('/api/chat/new', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((r: { new?: boolean } | null) => alive && r && setChatNew(!!r.new))
+        .catch(() => {});
     };
     check();
     const t = setInterval(check, 60_000);
@@ -68,6 +73,7 @@ export function TabBar({ onTour = true }: { onTour?: boolean }) {
                 <li key={t.href}>
                   <Link
                     href={t.href}
+                    prefetch
                     aria-current={active ? 'page' : undefined}
                     className={`tab flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-full font-label text-[10px] font-semibold uppercase tracking-wide ${
                       active ? 'tab-on bg-gold-400/15 text-gold-400' : 'text-silver-300'
@@ -86,6 +92,7 @@ export function TabBar({ onTour = true }: { onTour?: boolean }) {
         </nav>
         <Link
           href="/rounds/new"
+          prefetch
           aria-label="Play"
           aria-current={playing ? 'page' : undefined}
           className="play-button pointer-events-auto flex h-[62px] w-[62px] shrink-0 flex-col items-center justify-center rounded-full border-2 border-white/25 bg-gold-400 font-label text-[11px] font-bold uppercase tracking-wide text-navy-950 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-4 ring-navy-950/60"

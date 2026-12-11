@@ -32,6 +32,7 @@ export default function ChatRoom({ initial }: { initial: ChatView }) {
   }
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' });
+    void fetch('/api/chat/read', { method: 'POST' }).catch(() => {});
     const t = setInterval(() => void refresh(), POLL_MS);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

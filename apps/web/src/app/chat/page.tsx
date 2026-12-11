@@ -1,5 +1,5 @@
 import { requireTourPlayer } from '@/lib/auth';
-import { getChat, markChatRead } from '@/actions/chat';
+import { getChat } from '@/actions/chat';
 import ChatRoom from './ChatRoom';
 
 export const dynamic = 'force-dynamic';
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 export default async function ChatPage() {
   await requireTourPlayer();
   const result = await getChat();
-  await markChatRead();
+  // Marked read by ChatRoom once it's on screen: the tab loads this page in the background too.
   return (
     <div className="space-y-4">
       <h1 className="display text-5xl">

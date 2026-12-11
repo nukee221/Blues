@@ -34,6 +34,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   with a message if the save fails: Feed like / comment ("sending…") / delete comment (FeedCard), Follow (FollowButton),
   Tee off and Nudge (RoundClock), Register / Withdraw (RegisterButton), Join / Leave the skins or Nassau (SkinsOptIn).
   e2e instant-buttons.spec.ts slows every server action to 2 s and expects each change within 0.7 s.
+  **Part 4 (2026-12-11, Stephen chose):** the bottom tabs and Play load in the background (TabBar Link prefetch), and a
+  copy is used for up to 30 seconds (next.config experimental.staleTimes.static = 30), then fetched fresh. Found on the
+  way: the chat-dot check was a server action, and Next queues server actions with page changes, so a tab tapped while
+  it ran made Next reload the whole page afterwards (and drop the early copies). It is now GET /api/chat/new; opening
+  the chat marks it read with POST /api/chat/read from ChatRoom, not in the page (a background load must not mark it
+  read). No migration. e2e tab-preload.spec.ts. Keep global, always-running checks off server actions.
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

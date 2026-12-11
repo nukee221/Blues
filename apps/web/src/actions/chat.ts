@@ -137,19 +137,3 @@ export async function markChatRead(): Promise<ActionResult<null>> {
     return null;
   });
 }
-
-/** Whether anything was posted (by someone else) since the player last opened the chat: the tab's dot. */
-export async function chatHasNew(): Promise<ActionResult<boolean>> {
-  const { player } = await requireUser();
-  return toResult(async () => {
-    assertOnTour(player);
-    const admin = createAdminClient();
-    const { data: read } = await admin.from('chat_reads').select('last_read_at').eq('player_id', player.id).maybeSingle();
-    // Everyone's messages and my own private notes (0032), not my own posts.
-    let q = admin.from('chat_messages').select('id', { count: 'exact', head: true }).is('deleted_at', null).or(`author_id.is.null,author_id.neq.${player.id}`).or(`for_player_id.is.null,for_player_id.eq.${player.id}`);
-    if (read?.last_read_at) q = q.gt('created_at', read.last_read_at as string);
-    const { count, error } = await q;
-    if (error) throw new Error(error.message);
-    return (count ?? 0) > 0;
-  });
-}
