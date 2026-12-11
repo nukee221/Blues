@@ -2,14 +2,10 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TeeInfo } from '@hgt/scoring';
 import { createServerClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { COURSES_TAG, remember } from '@/lib/remember';
 
-/**
- * Rating/slope/par and the 18 holes (sorted by number) for a tee. Reads with the
- * signed-in user's client unless given one (the scorecard passes the service role,
- * since code holders are anonymous).
- */
-export async function getTeeInfo(teeId: string, client?: SupabaseClient): Promise<TeeInfo> {
-  const supabase = client ?? (await createServerClient());
+async function readTee(teeId: string, supabase: SupabaseClient): Promise<TeeInfo> {
   const { data: tee, error } = await supabase
     .from('tees')
     .select('rating, slope, par, holes(number, par, stroke_index)')
@@ -20,4 +16,13 @@ export async function getTeeInfo(teeId: string, client?: SupabaseClient): Promis
     .map((h) => ({ number: h.number, par: h.par, strokeIndex: h.stroke_index }))
     .sort((a, b) => a.number - b.number);
   return { rating: Number(tee.rating), slope: tee.slope, par: tee.par, holes };
+}
+
+/**
+ * Rating/slope/par and the 18 holes (sorted by number) for a tee, remembered for a few minutes (lib/remember; a course
+ * save clears it). Tee data isn't private, so the remembered copy is read with the service role. Outside Next (unit
+ * tests) it reads with the given client, or the signed-in user's.
+ */
+export async function getTeeInfo(teeId: string, client?: SupabaseClient): Promise<TeeInfo> {
+  return remember((id: string) => readTee(id, createAdminClient()), 'tee-info', [COURSES_TAG], async (id: string) => readTee(id, client ?? (await createServerClient())))(teeId);
 }

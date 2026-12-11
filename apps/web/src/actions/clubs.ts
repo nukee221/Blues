@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { isClubAdmin, type Club } from '@/lib/clubs';
+import { clubsChanged } from '@/lib/remember';
 
 /** Clubs and rosters (Batch 7 step 1b, 0065). Service role after the checks here; RLS has no policies. */
 type Admin = ReturnType<typeof createAdminClient>;
@@ -31,11 +32,13 @@ async function membership(admin: Admin, clubId: string, playerId: string) {
 async function setStatus(admin: Admin, clubId: string, playerId: string, status: 'invited' | 'requested' | 'active') {
   const { error } = await admin.from('club_members').upsert({ club_id: clubId, player_id: playerId, status });
   if (error) throw new Error(error.message);
+  clubsChanged();
 }
 
 async function drop(admin: Admin, clubId: string, playerId: string) {
   const { error } = await admin.from('club_members').delete().eq('club_id', clubId).eq('player_id', playerId);
   if (error) throw new Error(error.message);
+  clubsChanged();
 }
 
 /** Ask to start a club: waits for a commissioner; the asker is its first admin. */
@@ -50,6 +53,7 @@ export async function requestClub(name: string): Promise<ActionResult<{ id: stri
     if (error || !data) throw new Error(error?.message ?? 'Could not save the club');
     const { error: e2 } = await admin.from('club_members').insert({ club_id: data.id, player_id: player.id, status: 'active', role: 'admin' });
     if (e2) throw new Error(e2.message);
+    clubsChanged();
     return { id: data.id as string };
   });
 }
@@ -63,6 +67,7 @@ export async function reviewClub(clubId: string, approve: boolean): Promise<Acti
     if (club.status !== 'pending') throw new ActionError(ACT.invalid, 'That club was already reviewed');
     const { error } = await admin.from('clubs').update({ status: approve ? 'active' : 'declined' }).eq('id', club.id);
     if (error) throw new Error(error.message);
+    clubsChanged();
     await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'club', entity_id: club.id, before: { status: 'pending' }, after: { status: approve ? 'active' : 'declined', name: club.name } });
     return null;
   });
@@ -221,6 +226,7 @@ export async function renameTour(name: string): Promise<ActionResult<null>> {
     const { error } = await admin.from('clubs').update({ name: n }).eq('id', tour.id);
     if (error?.code === '23505') throw new ActionError(ACT.invalid, 'There is already a club with that name');
     if (error) throw new Error(error.message);
+    clubsChanged();
     await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'club', entity_id: tour.id, before: { name: tour.name }, after: { name: n } });
     return null;
   });

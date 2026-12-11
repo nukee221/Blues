@@ -6,6 +6,8 @@ import { getCourse, searchCourses, type LookupCourse } from '@/lib/golfCourseApi
 import { bestMatch, courseHistory, nearbyResults, sameTee, type CourseHistory, type FinderTee } from '@/lib/courseFinder';
 import { trophyRounds } from '@/lib/trophiesServer';
 import { HUNTSVILLE } from '@/lib/weatherServer';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { COURSES_TAG, coursesChanged, remember } from '@/lib/remember';
 
 type Admin = SupabaseClient;
 
@@ -23,8 +25,17 @@ export type FinderCourseRow = {
   golfcoreUrl?: string | null;
 };
 
-type TeeRow = { id: string; name: string; par: number; rating: number | string; slope: number; yards?: number | null; holes: { number: number; par: number; yards?: number | null }[] };
-type CourseRow = { id: string; name: string; lat: number | null; lon: number | null; city?: string | null; state?: string | null; golfcore_url?: string | null; tees: TeeRow[] };
+export type TeeRow = { id: string; name: string; par: number; rating: number | string; slope: number; yards?: number | null; holes: { number: number; par: number; yards?: number | null }[] };
+export type CourseRow = { id: string; name: string; lat: number | null; lon: number | null; city?: string | null; state?: string | null; golfcore_url?: string | null; tees: TeeRow[] };
+
+// The remembered course list keeps each hole as [number, par, yards] (a remembered copy must stay under 2 MB, and
+// several hundred courses with every hole spelled out would not).
+type PackedTee = Omit<TeeRow, 'holes'> & { h: [number, number, number | null][] };
+type PackedCourse = Omit<CourseRow, 'tees'> & { tees: PackedTee[] };
+export const pack = (rows: CourseRow[]): PackedCourse[] =>
+  rows.map((c) => ({ ...c, tees: c.tees.map(({ holes, ...t }) => ({ ...t, h: holes.map((x): [number, number, number | null] => [x.number, x.par, x.yards ?? null]) })) }));
+export const unpack = (rows: PackedCourse[]): CourseRow[] =>
+  rows.map((c) => ({ ...c, tees: c.tees.map(({ h, ...t }) => ({ ...t, holes: h.map(([number, par, yards]) => ({ number, par, yards })) })) }));
 
 /** Every course with playable tees, my favorites and my history at each (Start a round). Works before 0079. */
 export async function finderCourses(admin: Admin, playerId: string): Promise<FinderCourseRow[]> {
@@ -32,19 +43,22 @@ export async function finderCourses(admin: Admin, playerId: string): Promise<Fin
   const selOld = 'id, name, lat, lon, tees(id, name, par, rating, slope, holes(number, par))';
   // Closed courses are hidden (0081); before it, every course. The GolfCore link is there from 0087.
   // The courses, my favourites and my rounds all at once (speed, Dec 2026).
+  // The course list is the same for everyone: remembered for a few minutes (a course save clears it: coursesChanged).
+  const readList = async (db: Admin) => {
+    let res = await db.from('courses').select(`${sel79}, golfcore_url` as string).is('closed_at', null).order('name');
+    if (res.error) res = await db.from('courses').select(sel79 as string).is('closed_at', null).order('name');
+    if (res.error) res = await db.from('courses').select(sel79 as string).order('name');
+    if (res.error) res = await db.from('courses').select(selOld as string).order('name');
+    if (res.error) throw new Error(res.error.message); // not remembered
+    return pack((res.data ?? []) as unknown as CourseRow[]);
+  };
   const [res, favs, rounds] = await Promise.all([
-    (async () => {
-      let res = await admin.from('courses').select(`${sel79}, golfcore_url` as string).is('closed_at', null).order('name');
-      if (res.error) res = await admin.from('courses').select(sel79 as string).is('closed_at', null).order('name');
-      if (res.error) res = await admin.from('courses').select(sel79 as string).order('name');
-      if (res.error) res = await admin.from('courses').select(selOld as string).order('name');
-      return res;
-    })(),
+    remember(() => readList(createAdminClient()), 'finder-courses', [COURSES_TAG], () => readList(admin))().then(unpack, () => []),
     admin.from('course_favorites').select('course_id').eq('player_id', playerId),
     trophyRounds(admin, playerId).catch(() => []),
   ]);
   const fav = new Set(favs.error ? [] : ((favs.data ?? []) as { course_id: string }[]).map((f) => f.course_id));
-  return ((res.data ?? []) as unknown as CourseRow[])
+  return res
     .map((c) => {
       const tees = c.tees.filter((t) => t.holes.length).map((t): FinderTee => ({
         id: t.id, name: t.name, par: t.par, rating: Number(t.rating), slope: t.slope, yards: t.yards ?? null,
@@ -103,6 +117,7 @@ export async function locateCourses(admin: Admin, limit: number): Promise<{ chec
       console.warn('[course finder] lookup failed for', c.name, e instanceof Error ? e.message : e);
     }
   }
+  if (checked) coursesChanged();
   return { checked, matched };
 }
 
@@ -123,6 +138,7 @@ export async function saveLookupCourse(admin: Admin, c: LookupCourse, addedBy: s
   const { data: same } = await admin.from('courses').select('id').is('gcapi_id', null).ilike('name', name).limit(1).maybeSingle();
   if (same) {
     await admin.from('courses').update({ gcapi_id: c.id, city: c.city || null, state: c.state || null, address: c.address || null }).eq('id', same.id);
+    coursesChanged();
     return { kind: 'linked', id: same.id as string };
   }
   const tees = c.tees.filter((t) => !t.issues.length);
@@ -138,5 +154,6 @@ export async function saveLookupCourse(admin: Admin, c: LookupCourse, addedBy: s
     const { error: he } = await admin.from('holes').insert(t.holes.map((h) => ({ tee_id: tr.id, number: h.number, par: h.par, stroke_index: h.strokeIndex, yards: h.yards && h.yards >= 30 && h.yards <= 800 ? h.yards : null })));
     if (he) throw new Error(he.message);
   }
+  coursesChanged();
   return { kind: 'added', id: row.id as string, tees: tees.length };
 }

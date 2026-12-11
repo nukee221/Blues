@@ -14,6 +14,7 @@ import { matchesOf } from '@/lib/squabbitMatches';
 import { cupAwards, cupEvent, type CupSheet } from '@/lib/teamCup';
 import { parsePlaces } from '@/lib/placesList';
 import { parsePointsList, withPointsOptions } from '@/lib/pointsOptions';
+import { coursesChanged } from '@/lib/remember';
 
 type Admin = ReturnType<typeof createAdminClient>;
 const MAX_CSV = 600_000;
@@ -223,6 +224,7 @@ async function teeFor(admin: Admin, course: string, teeName: string, g: SqGroup,
   if (tErr) throw new Error(tErr.message);
   const { error: hErr } = await admin.from('holes').insert(g.par.map((p, i) => ({ tee_id: nt!.id, number: i + 1, par: p, stroke_index: g.si[i] })));
   if (hErr) throw new Error(hErr.message);
+  coursesChanged();
   cache.set(key, nt!.id as string);
   return nt!.id as string;
 }

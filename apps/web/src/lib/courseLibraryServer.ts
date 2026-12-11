@@ -9,6 +9,7 @@ import { bestMatch, milesBetween } from '@/lib/courseFinder';
 import { saveLookupCourse } from '@/lib/courseFinderServer';
 import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, bothNames, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
 import { LIBRARY } from '@/data/courseLibrary';
+import { coursesChanged } from '@/lib/remember';
 
 type Admin = SupabaseClient;
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
@@ -128,6 +129,7 @@ export async function runCourseLibrary(admin: Admin, today: string, maxCourses =
       out.checked++;
     }
   }
+  coursesChanged();
   return out;
 }
 

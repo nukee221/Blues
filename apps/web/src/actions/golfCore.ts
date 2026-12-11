@@ -7,6 +7,7 @@ import { ACT } from '@/lib/actionCodes';
 import { golfCoreCourse } from '@/lib/golfCore';
 import { canAdd, diffTee, gcTeeName, oldImportName, sameTeeName } from '@/lib/golfCoreParse';
 import { storedTees } from '@/lib/golfCoreServer';
+import { coursesChanged } from '@/lib/remember';
 
 /**
  * Commissioner: apply what was ticked on the GolfCore review screen. Rechecked here against a fresh read of GolfCore
@@ -109,6 +110,7 @@ export async function applyGolfCore(input: unknown): Promise<ActionResult<{ chan
       after: { action: 'golfcore_import', slug: gc.slug, url: gc.url, changes: log },
     });
     if (ae) throw new Error(ae.message);
+    coursesChanged();
     return { changed };
   });
 }

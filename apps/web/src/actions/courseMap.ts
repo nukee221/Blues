@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { usgsElevationFt, usgsElevationsFt } from '@/lib/elevation';
+import { coursesChanged } from '@/lib/remember';
 
 const point = z.object({
   courseId: z.string().uuid(),
@@ -31,7 +32,10 @@ export async function setCoursePoint(input: z.input<typeof point>): Promise<Acti
     if (error) throw new Error(error.message);
     if (!before) {
       const { data: c } = await admin.from('courses').select('lat').eq('id', p.courseId).single();
-      if (c?.lat == null) await admin.from('courses').update({ lat: p.lat, lon: p.lon }).eq('id', p.courseId);
+      if (c?.lat == null) {
+        await admin.from('courses').update({ lat: p.lat, lon: p.lon }).eq('id', p.courseId);
+        coursesChanged();
+      }
     }
     await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_point', entity_id: p.courseId, before: before ?? null, after: { hole: p.hole, kind: p.kind, lat: p.lat, lon: p.lon, elev_ft: elevFt } });
     return { hole: p.hole, kind: p.kind, lat: p.lat, lon: p.lon, elevFt };
@@ -45,6 +49,7 @@ export async function setCourseCenter(courseId: string, lat: number, lon: number
     const p = z.object({ courseId: z.string().uuid(), lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).parse({ courseId, lat, lon });
     const { error } = await createAdminClient().from('courses').update({ lat: p.lat, lon: p.lon }).eq('id', p.courseId);
     if (error) throw new Error(error.message);
+    coursesChanged();
     return null;
   });
 }

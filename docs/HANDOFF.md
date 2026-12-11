@@ -40,6 +40,14 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   it ran made Next reload the whole page afterwards (and drop the early copies). It is now GET /api/chat/new; opening
   the chat marks it read with POST /api/chat/read from ChatRoom, not in the page (a background load must not mark it
   read). No migration. e2e tab-preload.spec.ts. Keep global, always-running checks off server actions.
+  **Part 5 (2026-12-11, Stephen chose 5 minutes, all three):** lib/remember.ts keeps tee details (getTeeInfo), the
+  tour / first-club name at the top (brandServer) and the Play course list (finderCourses, stored compactly to stay
+  under Next's 2 MB a cache entry) for 5 minutes in Next's data cache. Saves in the app clear them: coursesChanged()
+  in saveCourse, applyGolfCore, the course map centre, close/reopen, the course library run, lookups and the Squabbit
+  import; clubsChanged() in every club and membership save and renameTour. **A change made straight in the database
+  (Builder SQL) shows within 5 minutes**, or at once after any course save in the app. Any new code that writes
+  courses, tees, holes, clubs or club_members must call coursesChanged() / clubsChanged(). Normal e2e runs set
+  REMEMBER_OFF=1 (tests write courses directly); e2e remember.spec.ts checks it with E2E_REMEMBER=1. No migration.
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

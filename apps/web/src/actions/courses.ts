@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { signedTeeIds } from '@/lib/editLocks';
+import { coursesChanged } from '@/lib/remember';
 
 type Admin = ReturnType<typeof createAdminClient>;
 type TeeRow = { id: string; course_id: string; name: string; rating: number | string; slope: number; par: number };
@@ -131,6 +132,7 @@ export async function saveCourse(input: CourseInput): Promise<ActionResult<{ id:
       }
       teeIds.push(teeId);
     }
+    coursesChanged();
     return { id: courseId, teeIds };
   });
 }

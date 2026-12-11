@@ -7,6 +7,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { runCourseLibrary, type LibraryRun } from '@/lib/courseLibraryServer';
 import { todayCentral } from '@/lib/goalsServer';
+import { coursesChanged } from '@/lib/remember';
 
 /** Commissioner: run the course library now (up to 4 courses, within its daily share of lookups). */
 export async function runLibraryNow(): Promise<ActionResult<LibraryRun>> {
@@ -15,6 +16,7 @@ export async function runLibraryNow(): Promise<ActionResult<LibraryRun>> {
     const r = await runCourseLibrary(createAdminClient(), todayCentral(), 4);
     revalidatePath('/admin/courses/library');
     revalidatePath('/rounds/new');
+    coursesChanged();
     return r;
   });
 }
@@ -27,6 +29,7 @@ export async function setCourseClosed(courseId: string, closed: boolean): Promis
     if (error) throw new ActionError(ACT.lookupUnavailable, 'Closing courses needs migration 0081 first');
     revalidatePath('/admin/courses/library');
     revalidatePath('/rounds/new');
+    coursesChanged();
     return null;
   });
 }

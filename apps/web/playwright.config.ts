@@ -38,6 +38,8 @@ export default defineConfig({
       GOLFCORE_FAKE: '1',
       COURSE_LOCATE_OFF: '1',
       COURSE_LIBRARY_OFF: '1',
+      // The tests change courses straight in the database, so nothing is remembered (lib/remember; checked by hand).
+      REMEMBER_OFF: process.env.E2E_REMEMBER === '1' ? '0' : '1',
       OSM_FAKE: '1',
       APP_URL: baseURL,
     },
