@@ -22,15 +22,18 @@ export default function FollowButton({ playerId, following, name, dark = false }
       aria-pressed={on}
       aria-label={on ? `Unfollow ${name}` : `Follow ${name}`}
       onClick={() =>
-        start(async () => {
-          const r = on ? await unfollowPlayer(playerId) : await followPlayer(playerId);
-          if (r.ok) {
-            setOn(!on);
-            router.refresh();
-          }
-        })
+        {
+          // Changes at once (Stephen, Dec 2026); back if it couldn't be saved.
+          const was = on;
+          setOn(!was);
+          start(async () => {
+            const r = await (was ? unfollowPlayer(playerId) : followPlayer(playerId)).catch(() => null);
+            if (r?.ok) router.refresh();
+            else setOn(was);
+          });
+        }
       }
-      className={`inline-flex min-h-[44px] min-w-[96px] items-center justify-center rounded-lg px-3 font-label text-sm font-semibold uppercase tracking-wider disabled:opacity-50 ${cls}`}
+      className={`inline-flex min-h-[44px] min-w-[96px] items-center justify-center rounded-lg px-3 font-label text-sm font-semibold uppercase tracking-wider ${cls}`}
     >
       {on ? 'Following' : 'Follow'}
     </button>

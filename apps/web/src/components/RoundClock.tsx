@@ -38,8 +38,12 @@ export default function RoundClock({ roundId, clock, order, done }: { roundId: s
     if (fresh) navigator.vibrate?.([200, 100, 200]);
   }, [fresh]);
 
+  // Started on this phone, before the server's copy says so (Stephen, Dec 2026: show it at once).
+  const [startedHere, setStartedHere] = useState<{ at: string; pace: number } | null>(null);
+  const startedAt = clock.startedAt ?? startedHere?.at ?? null;
+  const paceMinutes = clock.startedAt ? clock.paceMinutes : (startedHere?.pace ?? clock.paceMinutes);
   const doneAt = { ...Object.fromEntries(done.map((h) => [h, local[h]]).filter(([, v]) => v)), ...clock.doneAt };
-  const st = clockState({ startedAt: clock.startedAt, paceMinutes: clock.paceMinutes, doneAt, order, now });
+  const st = clockState({ startedAt, paceMinutes, doneAt, order, now });
 
   return (
     <section aria-label="Hole timer" className="space-y-2">
@@ -61,12 +65,15 @@ export default function RoundClock({ roundId, clock, order, done }: { roundId: s
               {PACE_CHOICES.map((p) => <option key={p} value={p}>{hm(p)} for 18</option>)}
             </select>
           </label>
-          <button type="button" disabled={pending} className="btn-gold min-h-[44px] flex-1 px-3" onClick={() => start(async () => {
-            const r = await startClock(roundId, pace);
-            if (!r.ok) return setMsg(r.error);
+          <button type="button" disabled={pending} className="btn-gold min-h-[44px] flex-1 px-3" onClick={() => {
+            setStartedHere({ at: new Date().toISOString(), pace });
             setMsg(null);
-            router.refresh();
-          })}>Tee off: start the clock</button>
+            start(async () => {
+              const r = await startClock(roundId, pace).catch(() => null);
+              if (!r?.ok) { setStartedHere(null); return setMsg(r && !r.ok ? r.error : 'Not started: check your connection'); }
+              router.refresh();
+            });
+          }}>Tee off: start the clock</button>
         </div>
       ) : st.pace && st.pace.status !== 'done' && st.hole !== null ? (
         <div className={`rounded-xl border-2 p-3 ${TONE[st.pace.status as keyof typeof TONE] ?? TONE.on_pace}`} data-testid="hole-timer" data-status={st.pace.status}>
@@ -75,13 +82,16 @@ export default function RoundClock({ roundId, clock, order, done }: { roundId: s
             <p className="text-sm text-silver-300">target {Math.round(st.perHole)} min a hole</p>
           </div>
           <p className="text-sm font-semibold text-white" data-testid="round-pace">
-            Round {st.pace.elapsed !== null ? hm(Math.max(0, st.pace.elapsed)) : '0:00'} · {st.pace.status === 'on_pace' ? 'on pace' : `${st.pace.behind} min behind`} ({hm(clock.paceMinutes)} for 18)
+            Round {st.pace.elapsed !== null ? hm(Math.max(0, st.pace.elapsed)) : '0:00'} · {st.pace.status === 'on_pace' ? 'on pace' : `${st.pace.behind} min behind`} ({hm(paceMinutes)} for 18)
           </p>
-          <button type="button" disabled={pending} className="mt-2 min-h-[44px] w-full rounded-lg border-2 border-white/40 font-semibold text-white" onClick={() => start(async () => {
-            const r = await nudgeGroup(roundId);
-            setMsg(r.ok ? 'Nudge sent to the group' : r.error);
-            if (r.ok) router.refresh();
-          })}>Nudge the group ⏱</button>
+          <button type="button" disabled={pending} className="mt-2 min-h-[44px] w-full rounded-lg border-2 border-white/40 font-semibold text-white" onClick={() => {
+            setMsg('Nudge sent to the group');
+            start(async () => {
+              const r = await nudgeGroup(roundId).catch(() => null);
+              if (!r?.ok) return setMsg(r && !r.ok ? r.error : 'Nudge not sent: check your connection');
+              router.refresh();
+            });
+          }}>Nudge the group ⏱</button>
         </div>
       ) : null}
       {msg && <p role="status" className="text-sm font-semibold text-gold-400">{msg}</p>}

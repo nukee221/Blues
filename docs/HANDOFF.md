@@ -30,6 +30,10 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   rounds and scores together, every tee looked up at once), roundsInPlay, playerStatRounds, loadFeed, finderCourses,
   My rounds, Home's standings, roundForMe and the rest of casualRoundView. After: Home 160, My rounds 200, Me 260,
   Stats 250, round card 250, Play 290, Feed 290 ms (Events 110–170).
+  **Part 3 (2026-12-11, Stephen chose):** buttons change the screen at once and save in the background, going back
+  with a message if the save fails: Feed like / comment ("sending…") / delete comment (FeedCard), Follow (FollowButton),
+  Tee off and Nudge (RoundClock), Register / Withdraw (RegisterButton), Join / Leave the skins or Nassau (SkinsOptIn).
+  e2e instant-buttons.spec.ts slows every server action to 2 s and expects each change within 0.7 s.
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

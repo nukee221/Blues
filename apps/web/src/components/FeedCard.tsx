@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { TrophyIcon } from '@/components/TrophyIcon';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { Avatar } from '@/components/Avatar';
 import { addComment, deleteComment, toggleLike } from '@/actions/feed';
@@ -18,6 +18,11 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
   const [likes, setLikes] = useState(item.likes);
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
+  const [sending, setSending] = useState<string[]>([]);
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  // Once the page's fresh copy has my comment, stop showing the "sending…" one.
+  useEffect(() => { setSending((s) => s.filter((b) => !item.comments.some((c) => c.mine && c.body === b))); }, [item.comments]);
+  const comments = item.comments.filter((c) => !gone.has(c.id));
   const [pending, start] = useTransition();
   const h = item.h;
   const counts = [h.eagles && plural(h.eagles, 'eagle'), h.birdies && plural(h.birdies, 'birdie'), plural(h.pars, 'par'), h.bogeys && plural(h.bogeys, 'bogey', 'bogeys'), h.doubles && `${h.doubles} double+`].filter(Boolean).join(' · ');
@@ -54,25 +59,44 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
           aria-pressed={liked}
           aria-label={liked ? 'Unlike' : 'Like'}
           disabled={pending}
-          onClick={() => start(async () => {
-            const r = await toggleLike(item.key);
-            if (r.ok) { setLiked(r.data.liked); setLikes(likes + (r.data.liked ? 1 : -1)); }
-          })}
+          onClick={() => {
+            // The heart changes at once (Stephen, Dec 2026); the server's answer settles it, a failure puts it back.
+            const was = liked;
+            setLiked(!was); setLikes((n) => n + (was ? -1 : 1));
+            start(async () => {
+              const r = await toggleLike(item.key).catch(() => null);
+              if (!r?.ok) { setLiked(was); setLikes((n) => n + (was ? 1 : -1)); setErr(r && !r.ok ? r.error : 'Not saved: check your connection'); return; }
+              if (r.data.liked === was) { setLiked(was); setLikes((n) => n + (was ? 1 : -1)); } // someone else's tap got there first
+            });
+          }}
           className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 font-semibold ${liked ? 'text-brandred-500' : 'text-silver-300'}`}
         >
           <span aria-hidden>{liked ? '♥' : '♡'}</span> {likes > 0 ? likes : ''}<span className="sr-only"> likes</span>
         </button>
         <span className="text-sm text-silver-300">{item.comments.length ? plural(item.comments.length, 'comment') : ''}</span>
       </div>
-      {item.comments.length > 0 && (
+      {comments.length + sending.length > 0 && (
         <ul className="space-y-2" aria-label="Comments">
-          {item.comments.map((c) => (
+          {comments.map((c) => (
             <li key={c.id} className="flex items-start gap-2 text-sm">
               <p className="min-w-0 flex-1"><Link href={`/players/${c.playerId}`} className="font-semibold text-white">{c.name}</Link> <span className="text-silver-200">{c.body}</span></p>
               {(c.mine || item.playerId === viewerId || canModerate) && (
                 <button type="button" aria-label={`Delete comment by ${c.name}`} className="min-h-[32px] px-1 text-silver-400"
-                  onClick={() => start(async () => { const r = await deleteComment(c.id); if (r.ok) router.refresh(); })}>✕</button>
+                  onClick={() => {
+                    setGone((g) => new Set(g).add(c.id)); // gone at once; back if it couldn't be deleted
+                    start(async () => {
+                      const r = await deleteComment(c.id).catch(() => null);
+                      if (r?.ok) return router.refresh();
+                      setGone((g) => { const n = new Set(g); n.delete(c.id); return n; });
+                      setErr(r && !r.ok ? r.error : 'Not deleted: check your connection');
+                    });
+                  }}>✕</button>
               )}
+            </li>
+          ))}
+          {sending.map((body, i) => (
+            <li key={`sending-${i}`} className="flex items-start gap-2 text-sm" data-testid="comment-sending">
+              <p className="min-w-0 flex-1"><span className="font-semibold text-white">You</span> <span className="text-silver-200">{body}</span> <span className="text-silver-400">· sending…</span></p>
             </li>
           ))}
         </ul>
@@ -81,11 +105,15 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault();
+          // The comment shows at once as "sending…"; the box gets the words back if it fails.
+          const body = text.trim();
+          if (!body) return;
+          setSending((s) => [...s, body]);
+          setText('');
+          setErr('');
           start(async () => {
-            const r = await addComment(item.key, text);
-            if (!r.ok) return setErr(r.error);
-            setErr('');
-            setText('');
+            const r = await addComment(item.key, body).catch(() => null);
+            if (!r?.ok) { setSending((s) => s.filter((x) => x !== body)); setText(body); return setErr(r && !r.ok ? r.error : 'Not posted: check your connection'); }
             router.refresh();
           });
         }}
