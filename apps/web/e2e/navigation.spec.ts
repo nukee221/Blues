@@ -92,7 +92,7 @@ test('a tapped link shows the loading bar at once, until the next page is on scr
     await p.goto('/events');
     await p.waitForLoadState('networkidle'); // the page is ready for taps
     await expect(p.getByTestId('nav-progress')).toHaveCount(0);
-    await p.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Me' }).click();
+    await p.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Me', exact: true }).click();
     await expect(p.getByTestId('nav-progress')).toBeVisible({ timeout: 1000 });
     if (shots) await p.emulateMedia({ reducedMotion: 'reduce' }); // a still bar for the picture
     if (shots) await p.screenshot({ path: `${shots}/nav-progress.png`, clip: { x: 0, y: 0, width: 390, height: 120 } });
