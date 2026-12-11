@@ -22,10 +22,11 @@ type Admin = SupabaseClient;
 /** The round if the signed-in player is in it (any tour player in a round can keep its score). */
 export async function roundForMe(admin: Admin, roundId: string, playerId: string) {
   if (!z.string().uuid().safeParse(roundId).success) return null;
-  const { data: r } = await admin.from('casual_rounds').select('id, created_by, tee_id, play_date, holes, start_hole, finished_at').eq('id', roundId).maybeSingle();
-  if (!r) return null;
-  const { data: me } = await admin.from('casual_round_players').select('id').eq('round_id', roundId).eq('player_id', playerId).maybeSingle();
-  return me ? (r as { id: string; created_by: string; tee_id: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; finished_at: string | null }) : null;
+  const [{ data: r }, { data: me }] = await Promise.all([
+    admin.from('casual_rounds').select('id, created_by, tee_id, play_date, holes, start_hole, finished_at').eq('id', roundId).maybeSingle(),
+    admin.from('casual_round_players').select('id').eq('round_id', roundId).eq('player_id', playerId).maybeSingle(),
+  ]);
+  return r && me ? (r as { id: string; created_by: string; tee_id: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; finished_at: string | null }) : null;
 }
 
 
@@ -35,7 +36,7 @@ export type CasualPlayer = { id: string; playerId: string | null; name: string; 
 export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<ReturnType<typeof roundForMe>>>, playerId?: string) {
   const [tee, { data: teeRow }, { data: rps }, gps] = await Promise.all([
     getTeeInfo(r.tee_id, admin),
-    admin.from('tees').select('name, courses(name)').eq('id', r.tee_id).maybeSingle(),
+    admin.from('tees').select('name, course_id, courses(name)').eq('id', r.tee_id).maybeSingle(),
     admin.from('casual_round_players').select('id, player_id, guest_name, course_handicap, position, tee_id').eq('round_id', r.id).order('position')
       .then((res) => (res.error ? admin.from('casual_round_players').select('id, player_id, guest_name, course_handicap, position').eq('round_id', r.id).order('position') : res)), // tee_id: 0090
     courseGeoForTee(admin, r.tee_id),
@@ -45,7 +46,8 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   const holes = roundHoles(tee.holes, r.holes, r.start_hole);
   const rowIds = list.map((x) => x.id);
   const myRow = playerId ? list.find((x) => x.player_id === playerId)?.id ?? null : null;
-  const t = teeRow as unknown as { name: string; courses: { name: string } | null } | null;
+  const t = teeRow as unknown as { name: string; course_id: string | null; courses: { name: string } | null } | null;
+  const courseId = t?.course_id ?? null;
 
   // Everything below is asked at the same time, not one after another (Stephen, Dec 2026: "everything lags").
   const [pplRows, sc, gamesRes, myStats, pr, se, bgRes, played, edit, ck, times, weather] = await Promise.all([
@@ -94,14 +96,14 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     // Editing the group (0090): the course's tees, and tour players I can add (a tour player adds tour players; anyone adds guests).
     (async () => {
       const [courseTees, tourPeople] = await Promise.all([
-        (async () => {
-          const { data: courseRow } = await admin.from('tees').select('course_id').eq('id', r.tee_id).maybeSingle();
-          return courseRow ? (await admin.from('tees').select('id, name, rating, slope, par, holes(number)').eq('course_id', (courseRow as { course_id: string }).course_id).order('name')).data : [];
-        })(),
-        (async () => {
-          const me = playerId ? (await admin.from('players').select('on_tour').eq('id', playerId).maybeSingle()).data as { on_tour: boolean } | null : null;
-          return me?.on_tour ? (await admin.from('players').select('id, name').eq('on_tour', true).order('name')).data : [];
-        })(),
+        courseId ? admin.from('tees').select('id, name, rating, slope, par, holes(number)').eq('course_id', courseId).order('name').then((x) => x.data) : Promise.resolve([]),
+        // Asked together; the list is used only if I'm on the tour.
+        playerId
+          ? Promise.all([
+            admin.from('players').select('on_tour').eq('id', playerId).maybeSingle(),
+            admin.from('players').select('id, name').eq('on_tour', true).order('name'),
+          ]).then(([me, all]) => ((me.data as { on_tour: boolean } | null)?.on_tour ? all.data : []))
+          : Promise.resolve([]),
       ]);
       const inRound = new Set(ids);
       return {

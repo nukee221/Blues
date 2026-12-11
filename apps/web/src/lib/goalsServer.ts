@@ -40,9 +40,12 @@ export function currentValues(rounds: StatRound[], handicap: number | null, toda
  * marked reached (once) the first time its target is met with enough rounds. Before 0080: nothing, ready false.
  */
 export async function loadGoals(admin: Admin, player: PlayerRow): Promise<GoalsPage> {
-  const { data, error } = await admin.from('goals').select('*').eq('player_id', player.id).order('created_at');
+  const [{ data, error }, rounds, handicap] = await Promise.all([
+    admin.from('goals').select('*').eq('player_id', player.id).order('created_at'),
+    playerStatRounds(admin, player.id),
+    myHandicap(admin, player),
+  ]);
   if (error) return { goals: [], suggestions: [], asks: [], now: {}, ready: false };
-  const [rounds, handicap] = await Promise.all([playerStatRounds(admin, player.id), myHandicap(admin, player)]);
   const today = todayCentral();
   const goals: GoalView[] = [];
   for (const row of (data ?? []) as Row[]) {

@@ -31,11 +31,15 @@ export async function finderCourses(admin: Admin, playerId: string): Promise<Fin
   const sel79 = 'id, name, lat, lon, city, state, tees(id, name, par, rating, slope, yards, holes(number, par, yards))';
   const selOld = 'id, name, lat, lon, tees(id, name, par, rating, slope, holes(number, par))';
   // Closed courses are hidden (0081); before it, every course. The GolfCore link is there from 0087.
-  let res = await admin.from('courses').select(`${sel79}, golfcore_url` as string).is('closed_at', null).order('name');
-  if (res.error) res = await admin.from('courses').select(sel79 as string).is('closed_at', null).order('name');
-  if (res.error) res = await admin.from('courses').select(sel79 as string).order('name');
-  if (res.error) res = await admin.from('courses').select(selOld as string).order('name');
-  const [favs, rounds] = await Promise.all([
+  // The courses, my favourites and my rounds all at once (speed, Dec 2026).
+  const [res, favs, rounds] = await Promise.all([
+    (async () => {
+      let res = await admin.from('courses').select(`${sel79}, golfcore_url` as string).is('closed_at', null).order('name');
+      if (res.error) res = await admin.from('courses').select(sel79 as string).is('closed_at', null).order('name');
+      if (res.error) res = await admin.from('courses').select(sel79 as string).order('name');
+      if (res.error) res = await admin.from('courses').select(selOld as string).order('name');
+      return res;
+    })(),
     admin.from('course_favorites').select('course_id').eq('player_id', playerId),
     trophyRounds(admin, playerId).catch(() => []),
   ]);

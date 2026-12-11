@@ -13,6 +13,8 @@ const dayBefore = (d: string) => new Date(Date.parse(`${d}T12:00:00Z`) - 864e5).
  */
 export async function roundsInPlay(admin: SupabaseClient, playerId: string): Promise<InPlay[]> {
   const today = centralToday();
+  // Everyday rounds and today's tour card are looked up at the same time (speed, Dec 2026).
+  const everyday = async (): Promise<InPlay[]> => {
   const out: InPlay[] = [];
   const { data: mine } = await admin.from('casual_round_players').select('round_id').eq('player_id', playerId);
   const ids = ((mine ?? []) as { round_id: string }[]).map((r) => r.round_id);
@@ -30,6 +32,10 @@ export async function roundsInPlay(admin: SupabaseClient, playerId: string): Pro
       });
     }
   }
+  return out;
+  };
+  const tour = async (): Promise<InPlay[]> => {
+  const out: InPlay[] = [];
   const { data: gp } = await admin.from('group_players').select('group_id, withdrawn').eq('player_id', playerId);
   const gids = ((gp ?? []) as { group_id: string; withdrawn: boolean | null }[]).filter((g) => !g.withdrawn).map((g) => g.group_id);
   if (gids.length) {
@@ -41,4 +47,7 @@ export async function roundsInPlay(admin: SupabaseClient, playerId: string): Pro
     }
   }
   return out;
+  };
+  const [a, b] = await Promise.all([everyday(), tour()]);
+  return [...a, ...b];
 }

@@ -12,8 +12,11 @@ export const dynamic = 'force-dynamic';
 export default async function FeedPage() {
   const { player } = await requireUser();
   const admin = createAdminClient();
-  const people = await feedPeople(admin, player.id);
-  const [items, inPlay] = await Promise.all([loadFeed(admin, player.id, people), roundsInPlay(admin, player.id)]);
+  // The feed and the rounds in play at the same time (speed, Dec 2026).
+  const [[people, items], inPlay] = await Promise.all([
+    feedPeople(admin, player.id).then(async (people) => [people, await loadFeed(admin, player.id, people)] as const),
+    roundsInPlay(admin, player.id),
+  ]);
   return (
     <div className="space-y-4">
       <RoundsInPlay rounds={inPlay} />

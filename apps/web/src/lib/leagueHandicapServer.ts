@@ -29,7 +29,6 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     if (!tees.has(id)) tees.set(id, getTeeInfo(id, admin).catch(() => null));
     return tees.get(id)!;
   };
-  const out: HcpRound[] = [];
   const names = new Map<string, Promise<string | undefined>>();
   const nameOf = (id: string) => {
     if (!names.has(id)) names.set(id, Promise.resolve(admin.from('tees').select('name').eq('id', id).maybeSingle()).then((r) => (r.data as { name?: string } | null)?.name, () => undefined));
@@ -40,15 +39,23 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     rating: tee.rating, slope: tee.slope, par: tee.par, holeCount: tee.holes.length, name: await nameOf(id), unrated: isPlaceholderRating(tee),
   });
 
+  // Speed (Stephen, Dec 2026): tour and everyday rounds are read at the same time, and every tee they need is looked up
+  // at once before the loops (the loops used to wait for one tee after another).
+  const warm = (ids: string[]) => Promise.all([...new Set(ids)].flatMap((id) => [teeOf(id), nameOf(id)]));
+
+  const tourRounds = async (): Promise<HcpRound[]> => {
+  const out: HcpRound[] = [];
   // Tour rounds.
   const { data: gp } = await admin.from('group_players').select('group_id, withdrawn').eq('player_id', playerId);
   const groupIds = ((gp ?? []) as { group_id: string; withdrawn: boolean | null }[]).filter((g) => !g.withdrawn).map((g) => g.group_id);
   type G = { id: string; created_at: string; play_date: string | null; signed_at: string | null; locked: boolean; rounds: { play_date: string | null; tee_id: string; kind: string; events: { name: string; format: string; scoring: string | null; status: string; mg_format: string | null; mg_match_holes: unknown } | null } | null };
-  const groups: G[] = [];
-  for (const ids of chunks(groupIds)) {
-    const { data } = await admin.from('groups').select('id, created_at, play_date, signed_at, locked, rounds(play_date, tee_id, kind, events(name, format, scoring, status, mg_format, mg_match_holes))').in('id', ids);
-    groups.push(...((data ?? []) as unknown as G[]));
-  }
+  // The groups and my scores in them at the same time; scores for groups that don't count are dropped below.
+  const [groups, scoreRows] = await Promise.all([
+    Promise.all(chunks(groupIds).map((ids) => admin.from('groups').select('id, created_at, play_date, signed_at, locked, rounds(play_date, tee_id, kind, events(name, format, scoring, status, mg_format, mg_match_holes))').in('id', ids)
+      .then(({ data }) => (data ?? []) as unknown as G[]))).then((x) => x.flat()),
+    Promise.all(chunks(groupIds).map((ids) => admin.from('scores').select('group_id, hole, gross').eq('player_id', playerId).in('group_id', ids).lte('hole', 18)
+      .then(({ data }) => (data ?? []) as { group_id: string; hole: number; gross: number | null }[]))).then((x) => x.flat()),
+  ]);
   const counting = groups.filter((g) => {
     const r = g.rounds, e = r?.events;
     if (!r || !e || e.status === 'draft' || e.format !== 'stroke' || r.kind !== 'stroke') return false;
@@ -56,14 +63,13 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     return !!g.signed_at || g.locked || e.status === 'final';
   });
   const scores = new Map<string, Map<number, number>>();
-  for (const ids of chunks(counting.map((g) => g.id))) {
-    const { data } = await admin.from('scores').select('group_id, hole, gross').eq('player_id', playerId).in('group_id', ids).lte('hole', 18);
-    for (const s of (data ?? []) as { group_id: string; hole: number; gross: number | null }[]) {
-      if (s.gross == null) continue;
-      if (!scores.has(s.group_id)) scores.set(s.group_id, new Map());
-      scores.get(s.group_id)!.set(s.hole, s.gross);
-    }
+  const countingIds = new Set(counting.map((g) => g.id));
+  for (const s of scoreRows) {
+    if (s.gross == null || !countingIds.has(s.group_id)) continue;
+    if (!scores.has(s.group_id)) scores.set(s.group_id, new Map());
+    scores.get(s.group_id)!.set(s.hole, s.gross);
   }
+  await warm(counting.map((g) => g.rounds!.tee_id));
   for (const g of counting) {
     const tee = await teeOf(g.rounds!.tee_id);
     const gross = scores.get(g.id);
@@ -77,6 +83,11 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     });
   }
 
+  return out;
+  };
+
+  const everydayRounds = async (): Promise<HcpRound[]> => {
+  const out: HcpRound[] = [];
   // Everyday rounds.
   // My own tee in each round (0090; null = the round's tee).
   const withTee = await admin.from('casual_round_players').select('id, round_id, tee_id').eq('player_id', playerId);
@@ -84,24 +95,26 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
   const rows = (mine ?? []) as { id: string; round_id: string; tee_id?: string | null }[];
   const myTee = new Map(rows.map((r) => [r.round_id, r.tee_id ?? null]));
   type C = { id: string; created_at: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; tee_id: string; practice?: boolean; tees: { courses: { name: string } | null } | null };
-  const casual: C[] = [];
   const cols: string = 'id, created_at, play_date, holes, start_hole, tee_id, tees(courses(name))';
-  for (const ids of chunks(rows.map((r) => r.round_id))) {
-    const withPractice: string = `${cols}, practice`;
-    let { data, error } = await admin.from('casual_rounds').select(withPractice).in('id', ids).not('finished_at', 'is', null);
-    if (error) ({ data, error } = await admin.from('casual_rounds').select(cols).in('id', ids).not('finished_at', 'is', null)); // before 0077
-    // Practice rounds (0077) count for stats only.
-    casual.push(...((data ?? []) as unknown as C[]).filter((c) => opts.practice || !c.practice));
-  }
+  // The finished rounds and my scores at the same time; scores of rounds not finished are simply not used.
+  const [casual, csRows] = await Promise.all([
+    Promise.all(chunks(rows.map((r) => r.round_id)).map(async (ids) => {
+      const withPractice: string = `${cols}, practice`;
+      let { data, error } = await admin.from('casual_rounds').select(withPractice).in('id', ids).not('finished_at', 'is', null);
+      if (error) ({ data, error } = await admin.from('casual_rounds').select(cols).in('id', ids).not('finished_at', 'is', null)); // before 0077
+      // Practice rounds (0077) count for stats only.
+      return ((data ?? []) as unknown as C[]).filter((c) => opts.practice || !c.practice);
+    })).then((x) => x.flat()),
+    Promise.all(chunks(rows.map((r) => r.id)).map((ids) => admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', ids)
+      .then(({ data }) => (data ?? []) as { round_player_id: string; hole: number; gross: number }[]))).then((x) => x.flat()),
+  ]);
   const rowOf = new Map(rows.map((r) => [r.round_id, r.id]));
   const cs = new Map<string, Map<number, number>>();
-  for (const ids of chunks(casual.map((c) => rowOf.get(c.id)!))) {
-    const { data } = await admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', ids);
-    for (const s of (data ?? []) as { round_player_id: string; hole: number; gross: number }[]) {
-      if (!cs.has(s.round_player_id)) cs.set(s.round_player_id, new Map());
-      cs.get(s.round_player_id)!.set(s.hole, s.gross);
-    }
+  for (const s of csRows) {
+    if (!cs.has(s.round_player_id)) cs.set(s.round_player_id, new Map());
+    cs.get(s.round_player_id)!.set(s.hole, s.gross);
   }
+  await warm(casual.map((c) => myTee.get(c.id) ?? c.tee_id));
   for (const c of casual) {
     const teeId = myTee.get(c.id) ?? c.tee_id;
     const tee = await teeOf(teeId);
@@ -115,6 +128,10 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     });
   }
   return out;
+  };
+
+  const [tour, everyday] = await Promise.all([tourRounds(), everydayRounds()]);
+  return [...tour, ...everyday];
 }
 
 /** A player's league handicap, or null for GHIN players (they keep their index). */

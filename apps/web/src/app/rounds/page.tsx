@@ -14,14 +14,22 @@ export const dynamic = 'force-dynamic';
 export default async function RoundsPage() {
   const { player } = await requireUser();
   const admin = createAdminClient();
-  const [league, inPlay] = await Promise.all([playerLeagueHandicap(admin, player), roundsInPlay(admin, player.id)]);
+  // All at once (speed, Dec 2026).
+  const [league, inPlay, { rows, rounds, sc }] = await Promise.all([
+    playerLeagueHandicap(admin, player),
+    roundsInPlay(admin, player.id),
+    (async () => {
+      const { data: mine } = await admin.from('casual_round_players').select('id, round_id').eq('player_id', player.id);
+      const rows = (mine ?? []) as { id: string; round_id: string }[];
+      if (!rows.length) return { rows, rounds: [], sc: [] };
+      const [{ data: rounds }, { data: sc }] = await Promise.all([
+        admin.from('casual_rounds').select('id, play_date, holes, finished_at, tees(name, holes(number, par), courses(name))').in('id', rows.map((r) => r.round_id)).order('play_date', { ascending: false }).order('created_at', { ascending: false }).limit(50),
+        admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', rows.map((r) => r.id)),
+      ]);
+      return { rows, rounds: rounds ?? [], sc: sc ?? [] };
+    })(),
+  ]);
   const diffOf = new Map((league?.differentials ?? []).flatMap((d) => d.keys.map((k) => [k, d] as const)));
-  const { data: mine } = await admin.from('casual_round_players').select('id, round_id').eq('player_id', player.id);
-  const rows = (mine ?? []) as { id: string; round_id: string }[];
-  const { data: rounds } = rows.length
-    ? await admin.from('casual_rounds').select('id, play_date, holes, finished_at, tees(name, holes(number, par), courses(name))').in('id', rows.map((r) => r.round_id)).order('play_date', { ascending: false }).order('created_at', { ascending: false }).limit(50)
-    : { data: [] };
-  const { data: sc } = rows.length ? await admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', rows.map((r) => r.id)) : { data: [] };
   const myRow = new Map(rows.map((r) => [r.round_id, r.id]));
   const list = ((rounds ?? []) as unknown as { id: string; play_date: string; holes: number; finished_at: string | null; tees: { name: string; holes: { number: number; par: number }[]; courses: { name: string } | null } | null }[]).map((r) => {
     const s = ((sc ?? []) as { round_player_id: string; hole: number; gross: number }[]).filter((x) => x.round_player_id === myRow.get(r.id));

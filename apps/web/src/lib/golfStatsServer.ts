@@ -12,8 +12,11 @@ export async function playerStats(admin: SupabaseClient, playerId: string): Prom
 
 /** Every finished round with its hole stats, practice rounds included (marked). Labels say "(practice)". */
 export async function playerStatRounds(admin: SupabaseClient, playerId: string): Promise<StatRound[]> {
-  const rounds = await handicapRounds(admin, playerId, { practice: true });
-  const { data: mine } = await admin.from('casual_round_players').select('id, round_id').eq('player_id', playerId);
+  // Both at once (speed, Dec 2026).
+  const [rounds, { data: mine }] = await Promise.all([
+    handicapRounds(admin, playerId, { practice: true }),
+    admin.from('casual_round_players').select('id, round_id').eq('player_id', playerId),
+  ]);
   const rowOf = new Map(((mine ?? []) as { id: string; round_id: string }[]).map((r) => [r.round_id, r.id]));
   const byRow = new Map<string, Map<number, HoleStats>>();
   for (const ids of chunks([...rowOf.values()])) {

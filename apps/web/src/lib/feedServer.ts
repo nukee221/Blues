@@ -19,9 +19,12 @@ const MAX_PEOPLE = 40;
 export async function loadFeed(admin: Admin, viewerId: string, playerIds: string[], limit = 30): Promise<FeedItem[]> {
   const ids = [...new Set(playerIds)].slice(0, MAX_PEOPLE);
   if (!ids.length) return [];
-  const { data: people } = await admin.from('players').select('id, name, photo_version').in('id', ids);
+  const [{ data: people }, perPlayer] = await Promise.all([
+    admin.from('players').select('id, name, photo_version').in('id', ids),
+    Promise.all(ids.map(async (id) => (await handicapRounds(admin, id)).map((r) => ({ playerId: id, r })))),
+  ]);
   const who = new Map(((people ?? []) as { id: string; name: string; photo_version: number }[]).map((p) => [p.id, p]));
-  const all = (await Promise.all(ids.map(async (id) => (await handicapRounds(admin, id)).map((r) => ({ playerId: id, r })))))
+  const all = perPlayer
     .flat()
     .sort((a, b) => b.r.date.localeCompare(a.r.date) || b.r.order - a.r.order)
     .slice(0, limit);
@@ -30,30 +33,26 @@ export async function loadFeed(admin: Admin, viewerId: string, playerIds: string
   // Weather each round was played in.
   const everyday = all.filter((x) => x.r.key.startsWith('everyday:')).map((x) => x.r.key.slice(9));
   const tour = all.filter((x) => x.r.key.startsWith('tour:')).map((x) => x.r.key.slice(5));
-  const wx = new Map<string, string>();
-  if (everyday.length) {
-    const { data } = await admin.from('casual_rounds').select('id, weather').in('id', everyday);
-    for (const c of (data ?? []) as { id: string; weather: PlayedWeather | null }[]) if (c.weather) wx.set(`everyday:${c.id}`, playedText(c.weather));
-  }
-  if (tour.length) {
-    const { data } = await admin.from('groups').select('id, rounds(weather)').in('id', tour);
-    for (const g of (data ?? []) as unknown as { id: string; rounds: { weather: PlayedWeather | null } | null }[]) if (g.rounds?.weather) wx.set(`tour:${g.id}`, playedText(g.rounds.weather));
-  }
-
   const keys = all.map((x) => feedItemKey(x.playerId, x.r.key));
-  const [{ data: likes }, { data: comments }] = await Promise.all([
+  // Weather, likes, comments, shared records and reactions all at once (speed, Dec 2026).
+  const [cw, gw, { data: likes }, { data: comments }, { data: tr }, rx, rxTour] = await Promise.all([
+    everyday.length ? admin.from('casual_rounds').select('id, weather').in('id', everyday).then((x) => x.data) : Promise.resolve([]),
+    tour.length ? admin.from('groups').select('id, rounds(weather)').in('id', tour).then((x) => x.data) : Promise.resolve([]),
     admin.from('feed_likes').select('item, player_id').in('item', keys),
     admin.from('feed_comments').select('id, item, player_id, body, created_at, players(name)').in('item', keys).order('created_at'),
+    // Records and holes-in-one the player chose to share (0076).
+    admin.from('trophy_shares').select('player_id, round_key, title, detail').eq('shared', true).in('player_id', [...new Set(all.map((x) => x.playerId))]).in('round_key', [...new Set(all.map((x) => x.r.key))]),
+    // Reactions other groups sent the round (0084, 0085).
+    reactionsFor(admin, everyday),
+    reactionsFor(admin, tour, 'group_id'),
   ]);
+  // Weather each round was played in.
+  const wx = new Map<string, string>();
+  for (const c of (cw ?? []) as { id: string; weather: PlayedWeather | null }[]) if (c.weather) wx.set(`everyday:${c.id}`, playedText(c.weather));
+  for (const g of (gw ?? []) as unknown as { id: string; rounds: { weather: PlayedWeather | null } | null }[]) if (g.rounds?.weather) wx.set(`tour:${g.id}`, playedText(g.rounds.weather));
   const likeRows = (likes ?? []) as { item: string; player_id: string }[];
   const commentRows = (comments ?? []) as unknown as { id: string; item: string; player_id: string; body: string; created_at: string; players: { name: string } | null }[];
-
-  // Records and holes-in-one the player chose to share (0076).
-  const { data: tr } = await admin.from('trophy_shares').select('player_id, round_key, title, detail').eq('shared', true).in('player_id', [...new Set(all.map((x) => x.playerId))]).in('round_key', [...new Set(all.map((x) => x.r.key))]);
   const trophyRows = (tr ?? []) as { player_id: string; round_key: string; title: string; detail: string }[];
-
-  // Reactions other groups sent the round (0084, 0085).
-  const [rx, rxTour] = await Promise.all([reactionsFor(admin, everyday), reactionsFor(admin, tour, 'group_id')]);
 
   return all.map(({ playerId, r }, i) => {
     const key = keys[i]!;

@@ -24,6 +24,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   groups alongside. (3) components/NavProgress.tsx: a gold bar across the top the moment a link is tapped (capture-phase
   click; Next's Link cancels the bubbling one). A root loading.tsx was tried and dropped: once a page streams, notFound()
   can't send 404 (everyday-round and watch e2e check it). e2e navigation.spec.ts "a tapped link shows the loading bar".
+  **Part 2 (2026-12-11, Stephen: Events/Standings/Code/Chat felt 2–3x faster than the rest):** measured with a 40 ms
+  delay on every database call (a temporary proxy in front of local Supabase; /me was 800 ms, Events 120 ms). Now in
+  parallel: Me (getMyFollows' ~15 lookups, league handicap, goals), handicapRounds (tour and everyday halves together,
+  rounds and scores together, every tee looked up at once), roundsInPlay, playerStatRounds, loadFeed, finderCourses,
+  My rounds, Home's standings, roundForMe and the rest of casualRoundView. After: Home 160, My rounds 200, Me 260,
+  Stats 250, round card 250, Play 290, Feed 290 ms (Events 110–170).
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

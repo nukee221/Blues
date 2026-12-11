@@ -61,19 +61,58 @@ export async function getMyFollows(): Promise<ActionResult<{ following: Followin
   return toResult(async () => {
     const supabase = await createServerClient();
     const admin = createAdminClient();
-    const { data: f } = await supabase.from('follows').select('followee_id').eq('follower_id', player.id);
-    const followIds = ((f ?? []) as { followee_id: string }[]).map((x) => x.followee_id);
+    // Speed (Dec 2026): every question below goes out at once; each "then" waits only for the answer it needs.
+    type Link = { playerId: string; reason: Reason };
+    const pick = (rows: unknown, key: string, reason: Reason): Link[] => ((rows ?? []) as Record<string, string>[]).map((m) => ({ playerId: m[key]!, reason }));
+    const [followIds, season, groupLinks, teamLinks, ryderLinks, clubLinks, eventLinks, roundLinks, clubmateLinks] = await Promise.all([
+      supabase.from('follows').select('followee_id').eq('follower_id', player.id).then(({ data }) => ((data ?? []) as { followee_id: string }[]).map((x) => x.followee_id)),
+      supabase.from('seasons').select('id, year').then(({ data }) => pickCurrentSeason((data ?? []) as { id: string; year: number }[])),
+      // People you may know: group mates, same home club, teammates, same upcoming events.
+      (async () => {
+        const gids = (((await admin.from('group_players').select('group_id').eq('player_id', player.id)).data ?? []) as { group_id: string }[]).map((g) => g.group_id);
+        return gids.length ? pick((await admin.from('group_players').select('player_id').in('group_id', gids)).data, 'player_id', 'group') : [];
+      })(),
+      (async () => {
+        const tids = (((await admin.from('team_members').select('team_id').eq('player_id', player.id)).data ?? []) as { team_id: string }[]).map((t) => t.team_id);
+        return tids.length ? pick((await admin.from('team_members').select('player_id').in('team_id', tids)).data, 'player_id', 'team') : [];
+      })(),
+      (async () => {
+        const mine = ((await admin.from('ryder_picks').select('event_id, team').eq('player_id', player.id)).data ?? []) as { event_id: string; team: string }[];
+        const same = await Promise.all(mine.map((r) => admin.from('ryder_picks').select('player_id').eq('event_id', r.event_id).eq('team', r.team).then((x) => pick(x.data, 'player_id', 'team'))));
+        return same.flat();
+      })(),
+      player.home_club
+        ? admin.from('players').select('id').eq('on_tour', true).ilike('home_club', player.home_club).then((x) => pick(x.data, 'id', 'club'))
+        : Promise.resolve([] as Link[]),
+      (async () => {
+        const myRegs = (await admin.from('registrations').select('event_id, events(status)').eq('player_id', player.id).eq('status', 'registered')).data;
+        const upcoming = ((myRegs ?? []) as unknown as { event_id: string; events: { status: string } | null }[])
+          .filter((r) => r.events && ['published', 'registration_closed'].includes(r.events.status))
+          .map((r) => r.event_id);
+        return upcoming.length ? pick((await admin.from('registrations').select('player_id').in('event_id', upcoming).eq('status', 'registered')).data, 'player_id', 'event') : [];
+      })(),
+      // Everyday rounds played together, and players on the same (non-tour) clubs.
+      (async () => {
+        const rids = (((await admin.from('casual_round_players').select('round_id').eq('player_id', player.id)).data ?? []) as { round_id: string }[]).map((r) => r.round_id);
+        return rids.length ? pick((await admin.from('casual_round_players').select('player_id').in('round_id', rids).not('player_id', 'is', null)).data, 'player_id', 'round') : [];
+      })(),
+      (async () => {
+        const rows = (await admin.from('club_members').select('club_id, clubs(is_tour)').eq('player_id', player.id).eq('status', 'active')).data;
+        const cids = ((rows ?? []) as unknown as { club_id: string; clubs: { is_tour: boolean } | null }[]).filter((c) => !c.clubs?.is_tour).map((c) => c.club_id);
+        return cids.length ? pick((await admin.from('club_members').select('player_id').in('club_id', cids).eq('status', 'active')).data, 'player_id', 'clubmate') : [];
+      })(),
+    ]);
+    const links: Link[] = [...groupLinks, ...teamLinks, ...ryderLinks, ...clubLinks, ...eventLinks, ...roundLinks, ...clubmateLinks];
 
-    // Season standing for the followed players.
-    const { data: seasons } = await supabase.from('seasons').select('id, year');
-    const season = pickCurrentSeason((seasons ?? []) as { id: string; year: number }[]);
-    const standings = season && followIds.length ? await getStandings(season.id) : null;
+    // Season standing and the next event for the followed players.
+    const [standings, regs] = await Promise.all([
+      season && followIds.length ? getStandings(season.id) : Promise.resolve(null),
+      followIds.length
+        ? supabase.from('registrations').select('player_id, events(id, name, status, rounds(play_date))').in('player_id', followIds).eq('status', 'registered').then((x) => x.data)
+        : Promise.resolve([]),
+    ]);
     const rowOf = new Map((standings?.ok ? standings.data : []).map((r) => [r.playerId, r]));
-
     // Next event each followed player is registered for (published / closed / in progress, by first round date).
-    const { data: regs } = followIds.length
-      ? await supabase.from('registrations').select('player_id, events(id, name, status, rounds(play_date))').in('player_id', followIds).eq('status', 'registered')
-      : { data: [] };
     const today = new Date().toISOString().slice(0, 10);
     const nextOf = new Map<string, { id: string; name: string; date: string }>();
     for (const r of (regs ?? []) as unknown as { player_id: string; events: { id: string; name: string; status: string; rounds: { play_date: string | null }[] } | null }[]) {
@@ -83,52 +122,6 @@ export async function getMyFollows(): Promise<ActionResult<{ following: Followin
       const date = dates.find((d) => d >= today) ?? dates.at(-1) ?? '9999-12-31';
       const cur = nextOf.get(r.player_id);
       if (!cur || date < cur.date) nextOf.set(r.player_id, { id: ev.id, name: ev.name, date });
-    }
-
-    // People you may know: group mates, same home club, teammates, same upcoming events.
-    const links: { playerId: string; reason: Reason }[] = [];
-    const { data: myGroups } = await admin.from('group_players').select('group_id').eq('player_id', player.id);
-    const gids = ((myGroups ?? []) as { group_id: string }[]).map((g) => g.group_id);
-    if (gids.length) {
-      const { data: mates } = await admin.from('group_players').select('player_id').in('group_id', gids);
-      for (const m of (mates ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'group' });
-    }
-    const { data: myTeams } = await admin.from('team_members').select('team_id').eq('player_id', player.id);
-    const tids = ((myTeams ?? []) as { team_id: string }[]).map((t) => t.team_id);
-    if (tids.length) {
-      const { data: tm } = await admin.from('team_members').select('player_id').in('team_id', tids);
-      for (const m of (tm ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'team' });
-    }
-    const { data: myRyder } = await admin.from('ryder_picks').select('event_id, team').eq('player_id', player.id);
-    for (const r of (myRyder ?? []) as { event_id: string; team: string }[]) {
-      const { data: same } = await admin.from('ryder_picks').select('player_id').eq('event_id', r.event_id).eq('team', r.team);
-      for (const m of (same ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'team' });
-    }
-    if (player.home_club) {
-      const { data: club } = await admin.from('players').select('id').eq('on_tour', true).ilike('home_club', player.home_club);
-      for (const m of (club ?? []) as { id: string }[]) links.push({ playerId: m.id, reason: 'club' });
-    }
-    const { data: myRegs } = await admin.from('registrations').select('event_id, events(status)').eq('player_id', player.id).eq('status', 'registered');
-    const upcoming = ((myRegs ?? []) as unknown as { event_id: string; events: { status: string } | null }[])
-      .filter((r) => r.events && ['published', 'registration_closed'].includes(r.events.status))
-      .map((r) => r.event_id);
-    if (upcoming.length) {
-      const { data: same } = await admin.from('registrations').select('player_id').in('event_id', upcoming).eq('status', 'registered');
-      for (const m of (same ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'event' });
-    }
-
-    // Everyday rounds played together, and players on the same (non-tour) clubs.
-    const { data: myCasual } = await admin.from('casual_round_players').select('round_id').eq('player_id', player.id);
-    const rids = ((myCasual ?? []) as { round_id: string }[]).map((r) => r.round_id);
-    if (rids.length) {
-      const { data: mates } = await admin.from('casual_round_players').select('player_id').in('round_id', rids).not('player_id', 'is', null);
-      for (const m of (mates ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'round' });
-    }
-    const { data: myClubRows } = await admin.from('club_members').select('club_id, clubs(is_tour)').eq('player_id', player.id).eq('status', 'active');
-    const cids = ((myClubRows ?? []) as unknown as { club_id: string; clubs: { is_tour: boolean } | null }[]).filter((c) => !c.clubs?.is_tour).map((c) => c.club_id);
-    if (cids.length) {
-      const { data: mates } = await admin.from('club_members').select('player_id').in('club_id', cids).eq('status', 'active');
-      for (const m of (mates ?? []) as { player_id: string }[]) links.push({ playerId: m.player_id, reason: 'clubmate' });
     }
 
     const ids = [...new Set([...followIds, ...links.map((l) => l.playerId)])];

@@ -19,15 +19,16 @@ export const dynamic = 'force-dynamic';
 
 export default async function MePage() {
   const { player } = await requireUser();
-  const follows = await getMyFollows();
-  const f = follows?.ok ? follows.data : { following: [], suggestions: [] };
-  const league = await playerLeagueHandicap(createAdminClient(), player);
   const admin = createAdminClient();
-  const [{ count: followerCount }, { count: invites }, goals] = await Promise.all([
+  // All at once (Stephen, Dec 2026: Me was the slowest page).
+  const [follows, league, { count: followerCount }, { count: invites }, goals] = await Promise.all([
+    getMyFollows(),
+    playerLeagueHandicap(admin, player),
     admin.from('follows').select('follower_id', { count: 'exact', head: true }).eq('followee_id', player.id),
     admin.from('club_members').select('club_id', { count: 'exact', head: true }).eq('player_id', player.id).eq('status', 'invited'),
     loadGoals(admin, player),
   ]);
+  const f = follows?.ok ? follows.data : { following: [], suggestions: [] };
   return (
     <div className="space-y-6">
       <p className="eyebrow text-gold-400">Your profile</p>

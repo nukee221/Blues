@@ -20,15 +20,17 @@ export default async function Home() {
   const { player } = await requireTourPlayer();
   // User-scoped client: RLS hides draft events.
   const supabase = await createServerClient();
-  const [{ data: events }, { data: seasons }, inPlay] = await Promise.all([
+  // All at once; the standings start as soon as the season is known (speed, Dec 2026).
+  const [{ data: events }, { season, standings }, inPlay] = await Promise.all([
     supabase.from('events').select('id, name, format, status, rounds(play_date, tees(courses(name)))'),
-    supabase.from('seasons').select('id, year'),
+    supabase.from('seasons').select('id, year').then(async ({ data: seasons }) => {
+      const season = pickCurrentSeason((seasons ?? []) as { id: string; year: number }[]);
+      return { season, standings: season ? await getStandings(season.id) : null };
+    }),
     roundsInPlay(createAdminClient(), player.id),
   ]);
   const next = pickNextEvent(events ?? [], centralToday());
   const course = next?.rounds.map((r) => (r.tees as unknown as Tee)?.courses?.name).find(Boolean);
-  const season = pickCurrentSeason((seasons ?? []) as { id: string; year: number }[]);
-  const standings = season ? await getStandings(season.id) : null;
   const mine = standings?.ok ? findMyStanding(standings.data, player.id) : null;
 
   const year = season?.year ?? Number(centralToday().slice(0, 4));
