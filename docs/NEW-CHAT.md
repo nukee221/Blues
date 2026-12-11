@@ -17,7 +17,8 @@ Rules that must not change:
 - Keep players' private details out of outside services.
 
 Where things stand:
-- Settle up with Venmo / Cash App is live (Builder ran 0091). Players add their @handle under Me › Venmo / Cash App.
+- Settle up with Venmo / Cash App is live (Builder ran 0091). My bag has mini driver, 4 wood, 7 hybrid and chipper (0092 live).
+- Terry's offline dinosaur and "goes back a hole" bugs are fixed (issues #1, #2; close them once Terry confirms). The app is faster: website moved to Cleveland next to the database, and pages ask the database in parallel. Players add their @handle under Me › Venmo / Cash App.
 - Saturday test round with Terry and Mike: the "X added you to a round · Join" card, typed score boxes, and Settle up. After the round, triage the bugs they report with /triage.
 - You offered a "ready for the whole world" launch check covering data safety, lots of users at once, and monthly costs. Ask me before starting it.
 - For later:
@@ -25,3 +26,4 @@ Where things stand:
   - Missouri course list, then South Carolina
   - Postmark email (waiting on me)
   - Club suggestion feature
+  - More speed (see HANDOFF "Speed"): (1) buttons that wait for the server, like game picks and Practice round, should change the screen first and save in the background, as +/− already does; (2) load the main tab pages in the background before they're tapped; (3) remember course details, tees and the club name for a few minutes instead of asking the database every page
