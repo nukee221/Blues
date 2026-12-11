@@ -42,22 +42,90 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   ]);
   const list = (rps ?? []) as { id: string; player_id: string | null; guest_name: string | null; course_handicap: number | null; tee_id?: string | null }[];
   const ids = list.map((x) => x.player_id).filter((x): x is string => !!x);
-  // Venmo / Cash App names for Settle up (0091); none before that update is on the database.
-  const withPay = ids.length ? await admin.from('players').select('id, name, venmo, cashapp').in('id', ids) : { data: [], error: null };
-  const ppl = withPay.error ? (await admin.from('players').select('id, name').in('id', ids)).data : withPay.data;
-  const pplRows = (ppl ?? []) as { id: string; name: string; venmo?: string | null; cashapp?: string | null }[];
+  const holes = roundHoles(tee.holes, r.holes, r.start_hole);
+  const rowIds = list.map((x) => x.id);
+  const myRow = playerId ? list.find((x) => x.player_id === playerId)?.id ?? null : null;
+  const t = teeRow as unknown as { name: string; courses: { name: string } | null } | null;
+
+  // Everything below is asked at the same time, not one after another (Stephen, Dec 2026: "everything lags").
+  const [pplRows, sc, gamesRes, myStats, pr, se, bgRes, played, edit, ck, times, weather] = await Promise.all([
+    // Venmo / Cash App names for Settle up (0091); none before that update is on the database.
+    (async () => {
+      if (!ids.length) return [];
+      const withPay = await admin.from('players').select('id, name, venmo, cashapp').in('id', ids);
+      const ppl = withPay.error ? (await admin.from('players').select('id, name').in('id', ids)).data : withPay.data;
+      return (ppl ?? []) as { id: string; name: string; venmo?: string | null; cashapp?: string | null }[];
+    })(),
+    list.length ? admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', rowIds).then((x) => x.data) : Promise.resolve([]),
+    // Games (0068), with the scramble's team scores; none before that update is on the database.
+    (async () => {
+      const { data: gm, error: gmErr } = await admin.from('casual_round_games').select('id, kind, settings, stake_cents').eq('round_id', r.id);
+      const games = (gmErr ? [] : (gm ?? [])) as { id: string; kind: string; settings: unknown; stake_cents: number }[];
+      const scr = games.find((g) => g.kind === 'scramble');
+      const ss = scr ? (await admin.from('casual_game_scores').select('team, hole, score, drive').eq('game_id', scr.id)).data : null;
+      return { games, gmErr, ss: (ss ?? []) as { team: number; hole: number; score: number; drive: string | null }[] };
+    })(),
+    // My own hole stats (0063); empty before that update is on the database.
+    (async () => {
+      const out: (HoleStats | null)[] = holes.map(() => null);
+      if (!myRow) return out;
+      let { data: st, error: stErr } = await admin.from('casual_scores').select(`hole, ${STAT_COLS_88}`).eq('round_player_id', myRow);
+      if (stErr) ({ data: st, error: stErr } = await admin.from('casual_scores').select(`hole, ${STAT_COLS_77}`).eq('round_player_id', myRow)); // before 0088
+      if (stErr) ({ data: st, error: stErr } = await admin.from('casual_scores').select(`hole, ${STAT_COLS}`).eq('round_player_id', myRow)); // before 0077
+      if (!stErr) for (const x of (st ?? []) as unknown as (StatRow & { hole: number })[]) {
+        const i = holes.findIndex((h) => h.number === x.hole);
+        if (i >= 0) out[i] = statsFromRow(x);
+      }
+      return out;
+    })(),
+    // Practice round and my Simple / Full choice (0077); off and full before that update is on the database.
+    admin.from('casual_rounds').select('practice').eq('id', r.id).maybeSingle().then((x) => x.data),
+    playerId ? admin.from('players').select('score_entry').eq('id', playerId).maybeSingle().then((x) => x.data) : Promise.resolve(null),
+    // My bag (0088), for the club off the tee; a typical bag before that update or until set.
+    playerId ? admin.from('players').select('bag').eq('id', playerId).maybeSingle().then((x) => ({ data: x.data, error: x.error })) : Promise.resolve({ data: null, error: null }),
+    // Weather (0062): once finished, what it was played in (saved now if it was missed).
+    (async (): Promise<PlayedWeather | null> => {
+      if (!r.finished_at) return null;
+      const { data: w, error: wErr } = await admin.from('casual_rounds').select('weather, created_at').eq('id', r.id).maybeSingle();
+      const ww = w as { weather: PlayedWeather | null; created_at: string } | null;
+      if (wErr || !ww) return null;
+      return ww.weather ?? (await saveCasualRoundWeather(admin, { id: r.id, tee_id: r.tee_id, created_at: ww.created_at, finished_at: r.finished_at, play_date: r.play_date }));
+    })(),
+    // Editing the group (0090): the course's tees, and tour players I can add (a tour player adds tour players; anyone adds guests).
+    (async () => {
+      const [courseTees, tourPeople] = await Promise.all([
+        (async () => {
+          const { data: courseRow } = await admin.from('tees').select('course_id').eq('id', r.tee_id).maybeSingle();
+          return courseRow ? (await admin.from('tees').select('id, name, rating, slope, par, holes(number)').eq('course_id', (courseRow as { course_id: string }).course_id).order('name')).data : [];
+        })(),
+        (async () => {
+          const me = playerId ? (await admin.from('players').select('on_tour').eq('id', playerId).maybeSingle()).data as { on_tour: boolean } | null : null;
+          return me?.on_tour ? (await admin.from('players').select('id, name').eq('on_tour', true).order('name')).data : [];
+        })(),
+      ]);
+      const inRound = new Set(ids);
+      return {
+        tees: ((courseTees ?? []) as { id: string; name: string; rating: number | string; slope: number; par: number; holes: unknown[] }[])
+          .filter((t) => t.holes.length >= (r.holes === 9 ? 9 : 18) || t.id === r.tee_id)
+          .map((t) => ({ id: t.id, name: t.name, rating: Number(t.rating), slope: t.slope })),
+        people: ((tourPeople ?? []) as { id: string; name: string }[]).filter((p) => !inRound.has(p.id)),
+        perPlayerTees: !list.length || 'tee_id' in list[0]!,
+      };
+    })(),
+    // Hole timer + Nudge (0089): the clock, and when each hole was finished (its last score).
+    admin.from('casual_rounds').select('clock_started_at, pace_minutes, nudged_at, nudged_by').eq('id', r.id).maybeSingle().then((x) => ({ data: x.data, error: x.error })),
+    list.length ? admin.from('casual_scores').select('round_player_id, hole, client_ts, created_at').in('round_player_id', rowIds).then((x) => x.data) : Promise.resolve([]),
+    r.finished_at ? Promise.resolve(null) : weatherNowAtTee(admin, r.tee_id),
+  ]);
+
   const nameOf = new Map(pplRows.map((p) => [p.id, p.name]));
   const payOf = new Map(pplRows.map((p) => [p.id, { venmo: p.venmo ?? null, cashapp: p.cashapp ?? null }]));
-  const holes = roundHoles(tee.holes, r.holes, r.start_hole);
-  const { data: sc } = list.length ? await admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', list.map((x) => x.id)) : { data: [] };
   const scores: Record<string, (number | null)[]> = Object.fromEntries(list.map((x) => [x.id, holes.map(() => null)]));
   for (const s of (sc ?? []) as { round_player_id: string; hole: number; gross: number }[]) {
     const i = holes.findIndex((h) => h.number === s.hole);
     if (i >= 0 && scores[s.round_player_id]) scores[s.round_player_id]![i] = s.gross;
   }
-  // Games (0068); none before that update is on the database.
-  const { data: gm, error: gmErr } = await admin.from('casual_round_games').select('id, kind, settings, stake_cents').eq('round_id', r.id);
-  const games = (gmErr ? [] : (gm ?? [])) as { id: string; kind: string; settings: unknown; stake_cents: number }[];
+  const { games, gmErr } = gamesRes;
   const sf = games.find((g) => g.kind === 'stableford');
   const sk = games.find((g) => g.kind === 'skins');
   const na = games.find((g) => g.kind === 'nassau');
@@ -69,66 +137,25 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   const scrScores: ScrambleScores = {};
   if (scr) {
     const n = (scr.settings as ScrambleSettings).teams.length;
-    for (let t = 0; t < n; t++) scrScores[t] = { score: holes.map(() => null), drive: holes.map(() => null) };
-    const { data: ss } = await admin.from('casual_game_scores').select('team, hole, score, drive').eq('game_id', scr.id);
-    for (const x of (ss ?? []) as { team: number; hole: number; score: number; drive: string | null }[]) {
+    for (let tm = 0; tm < n; tm++) scrScores[tm] = { score: holes.map(() => null), drive: holes.map(() => null) };
+    for (const x of gamesRes.ss) {
       const i = holes.findIndex((h) => h.number === x.hole);
       if (i >= 0 && scrScores[x.team]) { scrScores[x.team]!.score[i] = x.score; scrScores[x.team]!.drive[i] = x.drive; }
     }
   }
-  const t = teeRow as unknown as { name: string; courses: { name: string } | null } | null;
-  // My own hole stats (0063); empty before that update is on the database.
-  const myRow = playerId ? list.find((x) => x.player_id === playerId)?.id ?? null : null;
-  const myStats: (HoleStats | null)[] = holes.map(() => null);
-  if (myRow) {
-    let { data: st, error: stErr } = await admin.from('casual_scores').select(`hole, ${STAT_COLS_88}`).eq('round_player_id', myRow);
-    if (stErr) ({ data: st, error: stErr } = await admin.from('casual_scores').select(`hole, ${STAT_COLS_77}`).eq('round_player_id', myRow)); // before 0088
-    if (stErr) ({ data: st, error: stErr } = await admin.from('casual_scores').select(`hole, ${STAT_COLS}`).eq('round_player_id', myRow)); // before 0077
-    if (!stErr) for (const x of (st ?? []) as unknown as (StatRow & { hole: number })[]) {
-      const i = holes.findIndex((h) => h.number === x.hole);
-      if (i >= 0) myStats[i] = statsFromRow(x);
-    }
-  }
-  // Practice round and my Simple / Full choice (0077); off and full before that update is on the database.
-  const { data: pr } = await admin.from('casual_rounds').select('practice').eq('id', r.id).maybeSingle();
-  const { data: se } = playerId ? await admin.from('players').select('score_entry').eq('id', playerId).maybeSingle() : { data: null };
-  // My bag (0088), for the club off the tee; a typical bag before that update or until set.
-  const { data: bg, error: bgErr } = playerId ? await admin.from('players').select('bag').eq('id', playerId).maybeSingle() : { data: null, error: null };
-  const bag = bagOf(bgErr ? null : (bg as { bag?: unknown } | null)?.bag);
-  const bagSet = !bgErr && Array.isArray((bg as { bag?: unknown } | null)?.bag);
+  const bg = bgRes.data as { bag?: unknown } | null;
+  const bag = bagOf(bgRes.error ? null : bg?.bag);
+  const bagSet = !bgRes.error && Array.isArray(bg?.bag);
   const practice = !!(pr as { practice?: boolean } | null)?.practice;
   const scoreEntry: 'simple' | 'full' = (se as { score_entry?: string } | null)?.score_entry === 'simple' ? 'simple' : 'full';
-  // Weather (0062): now while playing; once finished, what it was played in (saved now if it was missed).
-  let played: PlayedWeather | null = null;
-  if (r.finished_at) {
-    const { data: w, error: wErr } = await admin.from('casual_rounds').select('weather, created_at').eq('id', r.id).maybeSingle();
-    const ww = w as { weather: PlayedWeather | null; created_at: string } | null;
-    if (!wErr && ww) played = ww.weather ?? (await saveCasualRoundWeather(admin, { id: r.id, tee_id: r.tee_id, created_at: ww.created_at, finished_at: r.finished_at, play_date: r.play_date }));
-  }
-  // Editing the group (0090): the course's tees, and tour players I can add (a tour player adds tour players; anyone adds guests).
-  const { data: courseRow } = await admin.from('tees').select('course_id').eq('id', r.tee_id).maybeSingle();
-  const { data: courseTees } = courseRow ? await admin.from('tees').select('id, name, rating, slope, par, holes(number)').eq('course_id', (courseRow as { course_id: string }).course_id).order('name') : { data: [] };
-  const me = playerId ? (await admin.from('players').select('on_tour').eq('id', playerId).maybeSingle()).data as { on_tour: boolean } | null : null;
-  const { data: tourPeople } = me?.on_tour ? await admin.from('players').select('id, name').eq('on_tour', true).order('name') : { data: [] };
-  const inRound = new Set(ids);
-  const edit = {
-    tees: ((courseTees ?? []) as { id: string; name: string; rating: number | string; slope: number; par: number; holes: unknown[] }[])
-      .filter((t) => t.holes.length >= (r.holes === 9 ? 9 : 18) || t.id === r.tee_id)
-      .map((t) => ({ id: t.id, name: t.name, rating: Number(t.rating), slope: t.slope })),
-    people: ((tourPeople ?? []) as { id: string; name: string }[]).filter((p) => !inRound.has(p.id)),
-    perPlayerTees: !list.length || 'tee_id' in list[0]!,
-  };
 
-  // Hole timer + Nudge (0089): the clock, the pace target, the last nudge, and when each hole was finished (its last score).
   let clock: RoundClockView | null = null;
-  const { data: ck, error: ckErr } = await admin.from('casual_rounds').select('clock_started_at, pace_minutes, nudged_at, nudged_by').eq('id', r.id).maybeSingle();
-  if (!ckErr && ck) {
-    const c = ck as { clock_started_at: string | null; pace_minutes: number; nudged_at: string | null; nudged_by: string | null };
+  if (!ck.error && ck.data) {
+    const c = ck.data as { clock_started_at: string | null; pace_minutes: number; nudged_at: string | null; nudged_by: string | null };
     const doneAt: Record<number, string> = {};
-    const { data: ts } = list.length ? await admin.from('casual_scores').select('round_player_id, hole, client_ts, created_at').in('round_player_id', list.map((x) => x.id)) : { data: [] };
-    const times = (ts ?? []) as { round_player_id: string; hole: number; client_ts: string | null; created_at: string }[];
+    const tsRows = (times ?? []) as { round_player_id: string; hole: number; client_ts: string | null; created_at: string }[];
     for (const h of holes) {
-      const at = times.filter((x) => x.hole === h.number);
+      const at = tsRows.filter((x) => x.hole === h.number);
       if (at.length < list.length) continue;
       doneAt[h.number] = at.map((x) => x.client_ts ?? x.created_at).sort().at(-1)!;
     }
@@ -149,7 +176,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     edit,
     scores,
     gps,
-    weather: r.finished_at ? null : await weatherNowAtTee(admin, r.tee_id),
+    weather,
     played,
     myRow,
     myStats,

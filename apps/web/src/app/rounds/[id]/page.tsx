@@ -16,9 +16,8 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
   const admin = createAdminClient();
   const r = await roundForMe(admin, id, player.id);
   if (!r) notFound();
-  const view = await casualRoundView(admin, r, player.id);
-  // Other groups out today playing games (0084): them, and the reactions this group got.
-  const [groups, reactions] = await Promise.all([otherGroups(admin, r.id), reactionsFor(admin, [r.id])]);
+  // The card, and other groups out today playing games (0084) with the reactions this group got, all at once.
+  const [view, groups, reactions] = await Promise.all([casualRoundView(admin, r, player.id), otherGroups(admin, r.id), reactionsFor(admin, [r.id])]);
   return (
     <div className="space-y-2" data-hgt-round="">
       {/* Opens with no signal after one visit (Terry's dinosaur, Dec 2026). */}

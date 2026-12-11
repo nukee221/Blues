@@ -15,6 +15,20 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - **"Terry added you to a round · Join" (2026-12-10):** the Home / My rounds / Feed "Round in play" card names who
   started an everyday round when it wasn't me (inPlayServer addedBy, first name) and says Join; my own round still says
   "Back to it". e2e round-in-play.spec.ts.
+- **Speed (Stephen, 2026-12-11: "everything lags when pushing buttons", no migration):** (1) every page and server
+  action did 2–3 trips to the Supabase Auth server (middleware, layout and page each called `auth.getUser()`); now
+  `getClaims()` in middleware.ts and lib/auth getCurrentPlayer, which is wrapped in React `cache()` (once per request).
+  getClaims checks the token locally only with asymmetric signing keys; with the legacy shared secret it still calls
+  the Auth server (see Builder item b). The middleware also skips /sw.js, /brand/ and image files. (2) casualRoundView
+  asked ~20 database questions one after another; now in parallel (one Promise.all), and the round page loads other
+  groups alongside. (3) components/NavProgress.tsx: a gold bar across the top the moment a link is tapped (capture-phase
+  click; Next's Link cancels the bubbling one). A root loading.tsx was tried and dropped: once a page streams, notFound()
+  can't send 404 (everyday-round and watch e2e check it). e2e navigation.spec.ts "a tapped link shows the loading bar".
+  **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
+  Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
+  function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)
+  and say which in this file. (b) Supabase Auth › JWT Keys: if it still uses the legacy JWT secret, tell Stephen;
+  moving to the new asymmetric signing keys lets the sign-in check skip the Auth server (do not rotate without asking).
 - **More clubs in My bag (Stephen, 2026-12-10, migration 0092_more_clubs.sql — Builder: please run on live):**
   Mini driver, 4 wood, 7 hybrid and chipper (keys MD, 4W, 7H, Ch in lib/bag.ts CLUBS; off-the-tee chips say "Mini D"
   and "Chipper"). 0092 widens players_bag_check and casual_scores_tee_club_check. Before it runs, saving a bag with a

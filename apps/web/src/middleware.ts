@@ -23,10 +23,11 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getUser(); // refreshes the session cookie
+  // Refreshes the session cookie; checks the sign-in's signature locally when it can, not a trip to the Auth server.
+  const { data } = await supabase.auth.getClaims();
   const path = request.nextUrl.pathname;
   const isPublic = isPublicPath(path);
-  if (!data.user && !isPublic) {
+  if (!data?.claims?.sub && !isPublic) {
     const redirect = NextResponse.redirect(new URL('/login', publicOrigin(request)));
     response.cookies.getAll().forEach((c) => redirect.cookies.set(c));
     return redirect;
@@ -35,5 +36,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  // Not for files: the service worker and pictures need no sign-in check.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|sw.js|brand/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|txt|json)$).*)'],
 };

@@ -12,6 +12,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { RememberClub } from '@/components/RememberClub';
 import { SideMenu } from '@/components/SideMenu';
 import { BackButton } from '@/components/BackButton';
+import NavProgress from '@/components/NavProgress';
+import { Suspense } from 'react';
 import '@fontsource-variable/inter';
 import '@fontsource/anton/400.css';
 import '@fontsource/oswald/500.css';
@@ -54,6 +56,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" data-theme={style}>
       <body className="edge-slashes">
+        <Suspense fallback={null}><NavProgress /></Suspense>
         <header className="app-header relative z-10 border-b-2 border-gold-400/70 bg-navy-950/90 backdrop-blur">
           <div className="mx-auto flex max-w-xl items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
             <div className="flex min-w-0 items-center gap-1">

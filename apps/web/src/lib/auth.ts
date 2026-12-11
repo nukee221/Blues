@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServerClient } from '@/lib/supabase/server';
@@ -30,13 +31,17 @@ export type PlayerRow = {
 };
 
 /** Current session's user and own player row (RLS lets a player read only their own row). Null when signed out. */
-export async function getCurrentPlayer(): Promise<{ userId: string; player: PlayerRow | null } | null> {
+// Speed (Stephen, Dec 2026: "everything lags"): once per request (the layout and the page both ask), and getClaims checks
+// the sign-in's signature here instead of a trip to the Auth server each time (it still asks the server when the
+// project's keys can't be checked locally).
+export const getCurrentPlayer = cache(async (): Promise<{ userId: string; player: PlayerRow | null } | null> => {
   const supabase = await createServerClient();
-  const { data } = await supabase.auth.getUser();
-  if (!data.user) return null;
-  const { data: player } = await supabase.from('players').select(PLAYER_COLS).eq('user_id', data.user.id).maybeSingle();
-  return { userId: data.user.id, player: (player as PlayerRow | null) ?? null };
-}
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) return null;
+  const { data: player } = await supabase.from('players').select(PLAYER_COLS).eq('user_id', userId).maybeSingle();
+  return { userId, player: (player as PlayerRow | null) ?? null };
+});
 
 export async function requireUser(): Promise<{ userId: string; player: PlayerRow }> {
   const current = await getCurrentPlayer();

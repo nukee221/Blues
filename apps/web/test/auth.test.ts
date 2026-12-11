@@ -1,9 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { serverClient, adminClient } = vi.hoisted(() => ({
-  serverClient: { auth: { getUser: vi.fn(), exchangeCodeForSession: vi.fn(), signOut: vi.fn() }, from: vi.fn() },
-  adminClient: { from: vi.fn() },
-}));
+const { serverClient, adminClient } = vi.hoisted(() => {
+  const auth = {
+    getUser: vi.fn(),
+    // getClaims (the pages' sign-in check) answers from the same fake session as getUser.
+    getClaims: vi.fn(async () => {
+      const r = (await auth.getUser()) as { data?: { user?: { id: string } | null } } | undefined;
+      return { data: r?.data?.user ? { claims: { sub: r.data.user.id } } : null, error: null };
+    }),
+    exchangeCodeForSession: vi.fn(),
+    signOut: vi.fn(),
+  };
+  return { serverClient: { auth, from: vi.fn() }, adminClient: { from: vi.fn() } };
+});
 vi.mock('next/navigation', () => ({
   redirect: (url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);

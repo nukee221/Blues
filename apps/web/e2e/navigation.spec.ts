@@ -82,3 +82,23 @@ test('navigation: floating tabs with a Play button, a side menu, and a back arro
     await removePlayer(me);
   }
 });
+
+test('a tapped link shows the loading bar at once, until the next page is on screen (Stephen: taps felt laggy)', async ({ browser }) => {
+  const me = await freshPlayer('navbar', 'Riley Bar');
+  try {
+    const p = await (await phoneAs(browser, baseURL, me.email)).newPage();
+    // A slow signal: hold the Me page for 2 seconds.
+    await p.route(/\/me(\?|$)/, async (r) => { await new Promise((res) => setTimeout(res, 2000)); await r.continue(); });
+    await p.goto('/events');
+    await p.waitForLoadState('networkidle'); // the page is ready for taps
+    await expect(p.getByTestId('nav-progress')).toHaveCount(0);
+    await p.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Me' }).click();
+    await expect(p.getByTestId('nav-progress')).toBeVisible({ timeout: 1000 });
+    if (shots) await p.emulateMedia({ reducedMotion: 'reduce' }); // a still bar for the picture
+    if (shots) await p.screenshot({ path: `${shots}/nav-progress.png`, clip: { x: 0, y: 0, width: 390, height: 120 } });
+    await expect(p).toHaveURL(/\/me$/);
+    await expect(p.getByTestId('nav-progress')).toHaveCount(0);
+  } finally {
+    await removePlayer(me);
+  }
+});
