@@ -24,7 +24,7 @@ test('Season Championship: top 8 sign up, others see why; a tie for 1st shows th
   await q.goto(`/events/${ch!.id}`);
   await expect(q.getByText(/54 holes, net/)).toBeVisible();
   await q.getByRole('button', { name: 'Register' }).click();
-  await expect(q.getByRole('button', { name: 'Withdraw' })).toBeVisible();
+  await expect(q.getByRole('button', { name: 'Withdraw' })).toBeEnabled();
 
   // 9th in points: no button, and the reason.
   const out = await (await phoneAs(browser, baseURL, 'player02@example.test')).newPage();

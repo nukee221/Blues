@@ -189,7 +189,8 @@ test('stage 1: draft event, publish, registration, groups and tee sheet', async 
     const page = await pageFor(browser, email, `/events/${w.eventId}`);
     await expect(page.getByRole('heading', { name: w.eventName })).toBeVisible();
     await page.getByRole('button', { name: 'Register' }).click();
-    await expect(page.getByRole('button', { name: 'Withdraw' })).toBeVisible();
+    // The button flips at once; it's enabled again when the save has landed.
+    await expect(page.getByRole('button', { name: 'Withdraw' })).toBeEnabled();
     await page.close();
   }
   const rest = [...w.players.values()].filter((p) => !uiRegistrants.includes(p.email));

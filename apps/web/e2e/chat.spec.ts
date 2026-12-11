@@ -18,7 +18,7 @@ test('league chat: a sign-up posts tour news; players post, react and delete; th
   const me = await (await phoneAs(browser, baseURL, 'player03@example.test')).newPage();
   await me.goto(`/events/${ev!.id}`);
   await me.getByRole('button', { name: 'Register' }).click();
-  await expect(me.getByRole('button', { name: 'Withdraw' })).toBeVisible();
+  await expect(me.getByRole('button', { name: 'Withdraw' })).toBeEnabled();
   await me.getByRole('link', { name: 'Chat' }).click();
   await expect(me.getByRole('listitem', { name: 'Tour news' }).last()).toContainText('signed up for Huntsville Open (1 of 16)');
   await me.getByLabel('Message', { exact: true }).fill('Who’s in for the Open? ⛳');
