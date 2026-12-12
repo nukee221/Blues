@@ -38,7 +38,9 @@ test('password sign-in: set it on Me › Password, then sign in with it (the ema
   await q.goto('/me');
   await expect(q.getByText('Pat Password').first()).toBeVisible();
   // Forgot it (Dave, Dec 2026): "Forgot password?" emails a link that opens Choose a new password.
+  // Each phone its own address: the 5-links-per-10-minutes limit is per address, shared with the other tests.
   const r = await (await anonymousPhone(browser, baseURL)).newPage();
+  await r.context().setExtraHTTPHeaders({ 'x-forwarded-for': '203.0.113.71' });
   await r.goto('/login');
   await r.getByRole('button', { name: 'Sign in with a password' }).click();
   await r.getByRole('button', { name: 'Forgot password?' }).click();
@@ -71,6 +73,7 @@ test('password sign-in: set it on Me › Password, then sign in with it (the ema
   await t.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(t).not.toHaveURL(/\/login/);
   const u = await (await anonymousPhone(browser, baseURL)).newPage();
+  await u.context().setExtraHTTPHeaders({ 'x-forwarded-for': '203.0.113.72' });
   await u.goto('/login');
   await u.getByLabel('Email').fill(me.email);
   const since2 = Date.now() - 2000;
