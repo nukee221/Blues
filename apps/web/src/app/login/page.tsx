@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { LoginForm } from './LoginForm';
+import ForgetSavedPages from './ForgetSavedPages';
 import { APP_NAME, CLUB_COOKIE } from '@/lib/brand';
 import { tourName } from '@/lib/brandServer';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -17,6 +18,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const onTour = !!club && club === (await tourName(createAdminClient()));
   return (
     <div className="space-y-6">
+      <ForgetSavedPages />
       {onTour ? (
         // eslint-disable-next-line @next/next/no-img-element -- static brand art
         <img src="/brand/shield-2027-transparent.png" alt="" width={512} height={504} className="mx-auto h-auto w-44 drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" />

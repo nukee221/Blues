@@ -10,6 +10,7 @@ import { championsFor, defendingChampion } from '@/lib/champions';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { roundsInPlay } from '@/lib/inPlayServer';
 import { RoundsInPlay } from '@/components/RoundsInPlay';
+import SavedScreen from '@/components/SavedScreen';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +38,8 @@ export default async function Home() {
   const defending = next ? defendingChampion(next.name, year) : null;
   const lastChampions = championsFor(year - 1);
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-hgt-home="">
+      <SavedScreen renderedAt={Date.now()} />
       <RoundsInPlay rounds={inPlay} />
       <div className="flex items-center justify-between">
         <span className="eyebrow text-silver-300">Welcome back</span>

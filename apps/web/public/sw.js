@@ -8,7 +8,11 @@
  * 'cache-urls' message (its own /c/<code> URL and the /_next/static files it loaded) and
  * one online visit is enough. Only a real scorecard document is stored (not the "no group has
  * that code" page, errors or redirects); /c/ documents are capped at the 20 most recent, and the
- * page's message also prunes /_next/static files of older builds. */
+ * page's message also prunes /_next/static files of older builds.
+ * Home (/ and /feed, Stephen Dec 2026: opening the app felt slow), registered with scope /: the last saved copy is shown
+ * at once and a fresh one fetched behind it; the page then refreshes itself (SavedScreen). If the same page is asked for
+ * again within REPEAT_MS (that refresh falling back to a full load), it goes to the network first instead, so it can't
+ * loop. /_next/static files never change (their names carry a hash), so they come from the cache when there. */
 const CACHE = 'hgt-scorecard-v2';
 const NETWORK_TIMEOUT_MS = 3000;
 /** The scorecard page renders this attribute only when a group was found; the "no group has that code" page does not. */
@@ -16,13 +20,18 @@ const CARD_MARKER = 'data-hgt-card';
 /** The everyday card renders this only when the signed-in player's round was found (not the sign-in page). */
 const ROUND_MARKER = 'data-hgt-round';
 const MAX_DOCS = 20;
+/** The home pages render this only for a signed-in player (not the sign-in page). */
+const HOME_MARKER = 'data-hgt-home';
+const HOME = ['/', '/feed'];
+const REPEAT_MS = 15000;
 /** The header logo, so an offline page has no broken picture. */
 const FLAG = '/brand/flag-icon.png';
 /** /rounds/<uuid> exactly: the round card, not /rounds, its Whole card or export pages. */
 const ROUND_PAGE = /^\/rounds\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const isDoc = (p) => p.startsWith('/c/') || ROUND_PAGE.test(p);
+const isHome = (p) => HOME.indexOf(p) !== -1;
+const isDoc = (p) => p.startsWith('/c/') || ROUND_PAGE.test(p) || isHome(p);
 
-/** 'page' | 'static' | null — what to do with a request (exported for tests via self.hgtRoute). */
+/** 'page' | 'home' | 'static' | null — what to do with a request (exported for tests via self.hgtRoute). */
 function route(url, method, mode, origin) {
   if (method !== 'GET') return null;
   let u;
@@ -33,6 +42,7 @@ function route(url, method, mode, origin) {
   }
   if (u.origin !== origin) return null;
   if (mode === 'navigate' && (u.pathname.startsWith('/c/') || ROUND_PAGE.test(u.pathname))) return 'page';
+  if (mode === 'navigate' && isHome(u.pathname) && !u.search) return 'home';
   if (u.pathname.startsWith('/_next/static/') || u.pathname === FLAG) return 'static';
   return null;
 }
@@ -49,7 +59,7 @@ function cacheable(url, origin) {
   if (u.origin !== origin) return null;
   if (u.pathname.startsWith('/_next/static/') || u.pathname === FLAG) return u.href;
   if (u.pathname.startsWith('/c/') && u.pathname.length > 3) return u.origin + u.pathname + u.search;
-  if (ROUND_PAGE.test(u.pathname)) return u.origin + u.pathname;
+  if (ROUND_PAGE.test(u.pathname) || (isHome(u.pathname) && !u.search)) return u.origin + u.pathname;
   return null;
 }
 self.hgtCacheable = cacheable;
@@ -62,9 +72,9 @@ const pathOf = (url) => new URL(url).pathname;
 async function storable(url, response) {
   if (!response.ok || response.redirected || response.type !== 'basic') return false;
   const p = pathOf(url);
-  if (p.startsWith('/c/') || ROUND_PAGE.test(p)) {
+  if (isDoc(p)) {
     const text = await response.clone().text();
-    return text.indexOf(p.startsWith('/c/') ? CARD_MARKER : ROUND_MARKER) !== -1;
+    return text.indexOf(p.startsWith('/c/') ? CARD_MARKER : isHome(p) ? HOME_MARKER : ROUND_MARKER) !== -1;
   }
   return true;
 }
@@ -89,11 +99,11 @@ async function pruneStatic(cache, keep) {
 }
 
 /** Network first; when the network is slow (lie-fi) or down, the cached copy. */
-async function networkFirst(request) {
+async function networkFirst(request, key = request) {
   const cache = await caches.open(CACHE);
-  const cached = await cache.match(request, MATCH);
+  const cached = await cache.match(key, MATCH);
   const network = fetch(request).then(async (response) => {
-    await put(cache, request, response);
+    await put(cache, key, response);
     return response;
   });
   if (!cached) return network;
@@ -102,6 +112,29 @@ async function networkFirst(request) {
     network.catch(() => cached),
     new Promise((resolve) => setTimeout(() => resolve(cached), NETWORK_TIMEOUT_MS)),
   ]);
+}
+
+/** Static files: the cached copy when there (they never change), else the network. */
+async function cacheFirst(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request, MATCH);
+  if (cached) return cached;
+  const response = await fetch(request);
+  await put(cache, request, response).catch(() => {});
+  return response;
+}
+
+const servedAt = new Map();
+/** Home: the saved copy at once while a fresh one is fetched and saved; network first if just served (see top). */
+async function savedFirst(event, request) {
+  const key = new URL(request.url).origin + pathOf(request.url);
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(key, MATCH);
+  const recent = Date.now() - (servedAt.get(key) || 0) < REPEAT_MS;
+  if (!cached || recent) return networkFirst(request, key);
+  servedAt.set(key, Date.now());
+  event.waitUntil(fetch(request).then((response) => put(cache, key, response)).catch(() => {}));
+  return cached;
 }
 
 /** Fetch and store the given URLs (best effort, one failure does not stop the others). */
@@ -132,7 +165,10 @@ self.addEventListener('activate', (event) => {
 });
 self.addEventListener('fetch', (event) => {
   const r = event.request;
-  if (route(r.url, r.method, r.mode, self.location.origin)) event.respondWith(networkFirst(r));
+  const what = route(r.url, r.method, r.mode, self.location.origin);
+  if (what === 'home') event.respondWith(savedFirst(event, r));
+  else if (what === 'static' && pathOf(r.url).startsWith('/_next/static/')) event.respondWith(cacheFirst(r).catch(() => networkFirst(r)));
+  else if (what) event.respondWith(networkFirst(r));
 });
 self.addEventListener('message', (event) => {
   const d = event.data;

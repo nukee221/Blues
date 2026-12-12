@@ -48,6 +48,14 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   (Builder SQL) shows within 5 minutes**, or at once after any course save in the app. Any new code that writes
   courses, tees, holes, clubs or club_members must call coursesChanged() / clubsChanged(). Normal e2e runs set
   REMEMBER_OFF=1 (tests write courses directly); e2e remember.spec.ts checks it with E2E_REMEMBER=1. No migration.
+  **Part 6 (2026-12-12, Stephen: opening the app felt slow; chose "show last screen at once"):** sw.js is now also
+  registered with scope / (SavedScreen on / and /feed). A home page load gets the phone's saved copy at once and a
+  fresh copy is fetched and saved behind it; the page sees its server time (renderedAt) is over 30 s old and does one
+  router.refresh, showing "Updating…" (or "No signal · showing your last saved screen"). Within 15 s of serving a saved
+  copy the worker goes network-first, so a refresh that falls back to a full load can't loop. /_next/static files are
+  now cache-first (hashed names never change). Only pages carrying data-hgt-home are saved (not the sign-in page or a
+  redirect). Log out and the sign-in page wipe the saved home and round pages (lib/savedPages). No migration.
+  e2e saved-screen.spec.ts; unit test/serviceWorker.test.ts.
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

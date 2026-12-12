@@ -245,3 +245,58 @@ describe('service worker: everyday round pages (Terry, Dec 2026)', () => {
     expect(route(`${O}/rounds/${id}`, 'POST', 'cors', O)).toBeNull();
   });
 });
+
+describe('service worker: home screen opens from the saved copy (Stephen, Dec 2026)', () => {
+  const route = loadRoute();
+  const home = (body = 'home') => basic(`<div data-hgt-home="">${body}</div>`);
+  const nav = (url: string) => ({ url, method: 'GET', mode: 'navigate' }) as unknown as Request;
+  const respond = (sb: Sandbox, req: Request) => {
+    let p!: Promise<Response>;
+    const waits: Promise<unknown>[] = [];
+    sb.handlers.fetch!({ request: req, respondWith: (x: Promise<Response>) => (p = x), waitUntil: (w: Promise<unknown>) => waits.push(w) });
+    return p.then(async (r) => (await Promise.all(waits), r));
+  };
+
+  it('routes / and /feed page loads, not with a query or other pages', () => {
+    expect(route(`${O}/`, 'GET', 'navigate', O)).toBe('home');
+    expect(route(`${O}/feed`, 'GET', 'navigate', O)).toBe('home');
+    expect(route(`${O}/?x=1`, 'GET', 'navigate', O)).toBeNull();
+    expect(route(`${O}/?_rsc=1`, 'GET', 'cors', O)).toBeNull();
+    expect(route(`${O}/events`, 'GET', 'navigate', O)).toBeNull();
+  });
+
+  it('first visit: from the network, saved only when it is the signed-in home screen', async () => {
+    const sb = boot();
+    sb.fetch.mockResolvedValueOnce(basic('<form>Sign in</form>'));
+    expect(await (await respond(sb, nav(`${O}/`))).text()).toContain('Sign in');
+    expect(sb.store.size).toBe(0);
+    sb.fetch.mockResolvedValueOnce(home('fresh'));
+    expect(await (await respond(sb, nav(`${O}/`))).text()).toContain('fresh');
+    expect(sb.store.has(`${O}/`)).toBe(true);
+  });
+
+  it('later: the saved copy at once, and the fresh one saved behind it', async () => {
+    const sb = boot();
+    sb.store.set(`${O}/`, home('saved'));
+    sb.fetch.mockResolvedValue(home('new'));
+    expect(await (await respond(sb, nav(`${O}/`))).text()).toContain('saved');
+    expect(await sb.store.get(`${O}/`)!.clone().text()).toContain('new');
+  });
+
+  it('asked again straight away (a refresh that fell back to a full load): the network, so it cannot loop', async () => {
+    const sb = boot();
+    sb.store.set(`${O}/`, home('saved'));
+    sb.fetch.mockResolvedValue(home('new'));
+    await respond(sb, nav(`${O}/`));
+    sb.fetch.mockResolvedValue(home('newer'));
+    expect(await (await respond(sb, nav(`${O}/`))).text()).toContain('newer');
+  });
+
+  it('static files come from the cache when saved', async () => {
+    const sb = boot();
+    sb.store.set(`${O}/_next/static/chunks/a.js`, basic('cached js'));
+    const req = { url: `${O}/_next/static/chunks/a.js`, method: 'GET', mode: 'no-cors' } as unknown as Request;
+    expect(await (await respond(sb, req)).text()).toBe('cached js');
+    expect(sb.fetch).not.toHaveBeenCalled();
+  });
+});

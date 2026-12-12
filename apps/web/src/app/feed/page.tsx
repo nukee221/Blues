@@ -5,6 +5,7 @@ import { feedPeople, loadFeed } from '@/lib/feedServer';
 import FeedCard from '@/components/FeedCard';
 import { roundsInPlay } from '@/lib/inPlayServer';
 import { RoundsInPlay } from '@/components/RoundsInPlay';
+import SavedScreen from '@/components/SavedScreen';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,7 +19,8 @@ export default async function FeedPage() {
     roundsInPlay(admin, player.id),
   ]);
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-hgt-home="">
+      <SavedScreen renderedAt={Date.now()} />
       <RoundsInPlay rounds={inPlay} />
       <div>
         <p className="eyebrow text-gold-400">Rounds from you and the people you follow</p>
