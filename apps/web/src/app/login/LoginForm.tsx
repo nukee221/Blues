@@ -1,13 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { requestSignInLink, requestSignUpLink, signInWithPassword } from '@/actions/login';
+import { requestPasswordReset, requestSignInLink, requestSignUpLink, signInWithPassword } from '@/actions/login';
 
 export const LINK_SENT = 'If that email is on the roster, a link is on its way.';
 export const SIGNUP_SENT = 'Check your email: your sign-in link is on its way.';
+export const RESET_SENT = 'If that email is on the roster, a link is on its way. Tap it on this phone and you’ll be asked to choose a new password.';
 
 export function LoginForm() {
-  const [mode, setMode] = useState<'in' | 'up' | 'pw'>('in');
+  const [mode, setMode] = useState<'in' | 'up' | 'pw' | 'reset'>('in');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -28,7 +29,7 @@ export function LoginForm() {
         setStatus('error');
         return;
       }
-      const result = mode === 'up' ? await requestSignUpLink(name, email) : await requestSignInLink(email);
+      const result = mode === 'up' ? await requestSignUpLink(name, email) : mode === 'reset' ? await requestPasswordReset(email) : await requestSignInLink(email);
       if (result.ok) {
         setStatus('sent');
         return;
@@ -43,10 +44,16 @@ export function LoginForm() {
   }
 
   if (status === 'sent') {
-    return <p role="status" className="card-dark p-4 text-lg">{mode === 'up' ? SIGNUP_SENT : LINK_SENT}</p>;
+    return <p role="status" className="card-dark p-4 text-lg">{mode === 'up' ? SIGNUP_SENT : mode === 'reset' ? RESET_SENT : LINK_SENT}</p>;
   }
   return (
     <form onSubmit={onSubmit} className="space-y-4">
+      {mode === 'reset' && (
+        <>
+          <h2 className="display text-3xl text-white">Forgot your password?</h2>
+          <p className="text-silver-300">Enter your email. We’ll send a link that signs you in and lets you choose a new password.</p>
+        </>
+      )}
       {mode === 'up' && (
         <>
           <p className="text-silver-300">Track your rounds, stats and League handicap. Clubs can find you and add you to their roster.</p>
@@ -92,15 +99,24 @@ export function LoginForm() {
         disabled={status === 'sending'}
         className="btn-red w-full disabled:opacity-60"
       >
-        {status === 'sending' ? (mode === 'pw' ? 'Signing in...' : 'Sending...') : mode === 'up' ? 'Create my account' : mode === 'pw' ? 'Sign in' : 'Email me a sign-in link'}
+        {status === 'sending' ? (mode === 'pw' ? 'Signing in...' : 'Sending...') : mode === 'up' ? 'Create my account' : mode === 'pw' ? 'Sign in' : mode === 'reset' ? 'Email me a reset link' : 'Email me a sign-in link'}
       </button>
+      {(mode === 'pw' || mode === 'in') && (
+        <button
+          type="button"
+          onClick={() => { setMode('reset'); setStatus('idle'); }}
+          className="min-h-[48px] w-full font-semibold text-white underline"
+        >
+          Forgot password?
+        </button>
+      )}
       {mode !== 'up' && (
         <button
           type="button"
-          onClick={() => { setMode(mode === 'pw' ? 'in' : 'pw'); setStatus('idle'); }}
+          onClick={() => { setMode(mode === 'in' ? 'pw' : 'in'); setStatus('idle'); }}
           className="min-h-[48px] w-full font-semibold text-white underline"
         >
-          {mode === 'pw' ? 'Forgot it? Email me a sign-in link' : 'Sign in with a password'}
+          {mode === 'in' ? 'Sign in with a password' : 'Email me a sign-in link instead'}
         </button>
       )}
       <button

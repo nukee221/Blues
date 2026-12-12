@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { linkPlayerByEmail } from '@/lib/auth';
 import { linkSpectatorByEmail } from '@/lib/spectators';
 import { publicOrigin } from '@/lib/publicOrigin';
+import { afterLinkSignIn } from '@/lib/passwordReset';
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -27,5 +28,5 @@ export async function GET(request: Request) {
     await supabase.auth.signOut();
     return fail(result.reason);
   }
-  return NextResponse.redirect(new URL('/', origin));
+  return NextResponse.redirect(new URL(await afterLinkSignIn(createAdminClient(), data.user), origin));
 }

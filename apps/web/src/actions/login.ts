@@ -10,6 +10,7 @@ import { allowLoginRequest, allowPasswordTry, clientIp } from '@/lib/loginLimit'
 import { linkPlayerByEmail } from '@/lib/auth';
 import { linkSpectatorByEmail } from '@/lib/spectators';
 import { watchOpen } from '@/lib/watch';
+import { markPasswordReset } from '@/lib/passwordReset';
 
 /** Supabase Auth's email rate limit / resend cooldown (429, over_email_send_rate_limit, "for security purposes ... after N seconds"). */
 function isRateLimit(e: { status?: number; code?: string; message?: string }): boolean {
@@ -29,6 +30,18 @@ const emailSchema = z.string().trim().toLowerCase().email('Enter a valid email')
  * exchanges the code with it and links the player by email.
  */
 export async function requestSignInLink(email: string): Promise<ActionResult<null>> {
+  return linkFor(email, false);
+}
+
+/**
+ * "Forgot password?" (Dave, Dec 2026): the same sign-in link, and a note on the player's account so the link opens
+ * Choose a new password (lib/passwordReset). Same neutral answer as the sign-in link.
+ */
+export async function requestPasswordReset(email: string): Promise<ActionResult<null>> {
+  return linkFor(email, true);
+}
+
+async function linkFor(email: string, reset: boolean): Promise<ActionResult<null>> {
   return toResult(async () => {
     const address = emailSchema.parse(email);
     const h = await headers();
@@ -42,7 +55,9 @@ export async function requestSignInLink(email: string): Promise<ActionResult<nul
     // Not on the roster: a spectator account (0038) signs in the same way; anyone else gets the neutral answer.
     const account = player ?? (await admin.from('spectators').select('id, user_id').eq('email', address).maybeSingle()).data;
     if (!account) return null; // neutral: nothing sent, nothing created
-    await sendLink(admin, address, !account.user_id);
+    const created = await sendLink(admin, address, !account.user_id);
+    const userId = (account.user_id as string | null) ?? created;
+    if (reset && player && userId) await markPasswordReset(admin, userId);
     return null;
   });
 }
@@ -106,13 +121,16 @@ export async function requestSignUpLink(name: string, email: string): Promise<Ac
 }
 
 /** Create the auth user when needed (roster or spectator emails only) and email the sign-in link. */
-async function sendLink(admin: ReturnType<typeof createAdminClient>, address: string, ensureUser: boolean): Promise<void> {
+/** Send the link; returns the new sign-in account's id when it had to make one. */
+async function sendLink(admin: ReturnType<typeof createAdminClient>, address: string, ensureUser: boolean): Promise<string | null> {
   const h = await headers();
+  let made: string | null = null;
   if (ensureUser) {
     const created = await admin.auth.admin.createUser({ email: address, email_confirm: true });
     if (created.error && created.error.code !== 'email_exists' && !/already|registered|exists/i.test(created.error.message)) {
       throw new Error(created.error.message);
     }
+    made = created.data?.user?.id ?? null;
   }
 
   const origin = originFromHeaders(h, 'http://localhost:3000');
@@ -125,11 +143,12 @@ async function sendLink(admin: ReturnType<typeof createAdminClient>, address: st
     if (isRateLimit(otpError)) {
       // Neutral, like an unknown email: a distinct message would reveal that the address is on the roster.
       console.warn('[login] magic link rate limited by auth', otpError.message);
-      return;
+      return made;
     }
     console.error('[login] magic link send failed', otpError.message);
     throw new ActionError(ACT.emailFailed, 'Could not send the link. Try again in a minute.');
   }
+  return made;
 }
 
 const WRONG_PASSWORD = 'That email and password don’t match. Try again, or get a sign-in link.';

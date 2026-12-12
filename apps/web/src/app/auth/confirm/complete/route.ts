@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { linkPlayerByEmail } from '@/lib/auth';
 import { linkSpectatorByEmail } from '@/lib/spectators';
 import { publicOrigin } from '@/lib/publicOrigin';
+import { afterLinkSignIn } from '@/lib/passwordReset';
 import { isEmailOtpType } from '../otpType';
 
 /** 303 so a form POST is followed by a GET. A 307 would re-POST, which Mail's in-app browser can mishandle. */
@@ -35,5 +36,5 @@ export async function POST(request: Request) {
     await supabase.auth.signOut();
     return fail(result.reason);
   }
-  return applyCookies(redirect(origin, '/'));
+  return applyCookies(redirect(origin, await afterLinkSignIn(createAdminClient(), data.user)));
 }

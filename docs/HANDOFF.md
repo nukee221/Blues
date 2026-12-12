@@ -270,6 +270,12 @@ Stephen's answers: My bag then club off the tee; shot clock = hole timer vs pace
   link. **For Builder:** in live Supabase Auth, confirm the Email provider allows password sign-in (default on) and set
   minimum password length to 8. e2e password-login.
 - Not built: Google / Apple sign-in (Stephen chose password only for now).
+- DONE 2026-12-12 (no migration): **Forgot password?** (Dave couldn't find a reset). On the sign-in page, under the
+  password box and the link button. actions/login requestPasswordReset sends the same sign-in link (same neutral answer)
+  and, for a player, sets app_metadata.password_reset_at on their auth user (lib/passwordReset). When a link signs them
+  in within the hour (/auth/callback or /auth/confirm/complete, afterLinkSignIn), it clears that and goes to
+  /me/password?reset=1, "Choose a new password" (with "Skip for now" and, after saving, "Go to the app"). The Supabase
+  email template is unchanged. e2e password-login (the whole reset through Mailpit); unit test/confirm.test.ts.
 - DONE (needs **0090_round_player_tees.sql**, for Builder): "Edit group" on the everyday card (components/
   RoundGroupEditor, actions/roundPlayers.ts). Anyone in the round, while it's being played: add a tour player (tour
   players) or a guest (up to 5), remove a player with their scores (asks "Remove X and their N scores?"; refused if a

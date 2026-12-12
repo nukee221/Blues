@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { serverClient, adminClient, applyCookies } = vi.hoisted(() => ({
   serverClient: { auth: { getUser: vi.fn(), verifyOtp: vi.fn(), signOut: vi.fn() }, from: vi.fn() },
-  adminClient: { from: vi.fn() },
+  adminClient: { from: vi.fn(), auth: { admin: { updateUserById: vi.fn(async () => ({ error: null })) } } },
   applyCookies: vi.fn((res: Response) => res),
 }));
 vi.mock('@/lib/supabase/server', () => ({
@@ -110,5 +110,30 @@ describe('confirm complete route', () => {
     );
     expect(res.status).toBe(303);
     expect(res.headers.get('location')).toBe('https://127.0.0.1:3000/');
+  });
+});
+
+describe('confirm complete route: "Forgot password?" (Dave, Dec 2026)', () => {
+  const signIn = async (appMeta: Record<string, unknown>) => {
+    serverClient.auth.verifyOtp.mockResolvedValue({ error: null });
+    serverClient.auth.getUser.mockResolvedValue({ data: { user: { id: 'u1', email: 'pat@x.com', app_metadata: appMeta } } });
+    adminClient.from.mockReturnValueOnce(builder({ data: player() })).mockReturnValueOnce(builder({ data: null }));
+    return post({ token_hash: 'abc', type: 'email' });
+  };
+  it('a reset asked for within the hour opens Choose a new password, once', async () => {
+    const res = await signIn({ password_reset_at: new Date(Date.now() - 5 * 60_000).toISOString() });
+    const to = new URL(res.headers.get('location')!);
+    expect(to.pathname + to.search).toBe('/me/password?reset=1');
+    expect(adminClient.auth.admin.updateUserById).toHaveBeenCalledWith('u1', { app_metadata: { password_reset_at: null } });
+  });
+  it('an old reset request goes home (and is cleared)', async () => {
+    const old = await signIn({ password_reset_at: new Date(Date.now() - 2 * 3600_000).toISOString() });
+    expect(new URL(old.headers.get('location')!).pathname).toBe('/');
+    expect(adminClient.auth.admin.updateUserById).toHaveBeenCalled();
+  });
+  it('no reset request goes home', async () => {
+    const none = await signIn({});
+    expect(new URL(none.headers.get('location')!).pathname).toBe('/');
+    expect(adminClient.auth.admin.updateUserById).not.toHaveBeenCalled();
   });
 });
