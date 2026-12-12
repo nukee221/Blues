@@ -134,7 +134,13 @@ async function savedFirst(event, request) {
   if (!cached || recent) return networkFirst(request, key);
   servedAt.set(key, Date.now());
   event.waitUntil(fetch(request).then((response) => put(cache, key, response)).catch(() => {}));
-  return cached;
+  return tagSaved(cached);
+}
+
+/** Mark a saved copy so the page knows to fetch fresh info (React leaves an extra tag in <head> alone). */
+async function tagSaved(response) {
+  const html = (await response.text()).replace('</head>', '<meta name="hgt-saved" content="1"></head>');
+  return new Response(html, { status: response.status, statusText: response.statusText, headers: response.headers });
 }
 
 /** Fetch and store the given URLs (best effort, one failure does not stop the others). */

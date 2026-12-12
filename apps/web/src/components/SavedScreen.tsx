@@ -3,7 +3,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import RegisterServiceWorker from '@/app/c/RegisterServiceWorker';
 
-/** Older than this, the page came from the phone's saved copy (or Next's own), so fetch it fresh. */
+/** Next's own copy of the page older than this is fetched fresh too (the phone's saved copy always is). */
 const STALE_MS = 30_000;
 /** One refresh each time the app opens: a phone whose clock runs fast would otherwise find every copy old. */
 let refreshed = false;
@@ -17,12 +17,15 @@ export default function SavedScreen({ renderedAt }: { renderedAt: number }) {
   const [, start] = useTransition();
   const [note, setNote] = useState<'updating' | 'offline' | null>(null);
   useEffect(() => {
-    if (Date.now() - renderedAt < STALE_MS || refreshed) return setNote(null);
+    // A saved copy (sw.js tags it), or Next's own copy over 30 s old.
+    const saved = !!document.querySelector('meta[name="hgt-saved"]');
+    if ((!saved && Date.now() - renderedAt < STALE_MS) || refreshed) return setNote(null);
     if (!navigator.onLine) return setNote('offline');
-    // Once per saved copy: if the refresh fell back to a full load that brought the same copy, don't go round again.
+    // An untagged old copy: once only, in case the refresh fell back to a full load that brought the same copy (a
+    // tagged one can't: sw.js goes to the network when asked again straight away).
     const key = `hgt-refreshed-${renderedAt}`;
     try {
-      if (sessionStorage.getItem(key)) return setNote(null);
+      if (!saved && sessionStorage.getItem(key)) return setNote(null);
       sessionStorage.setItem(key, '1');
     } catch {
       // private mode: refresh anyway
@@ -34,7 +37,7 @@ export default function SavedScreen({ renderedAt }: { renderedAt: number }) {
   useEffect(() => {
     // Signal back while showing the saved copy: fetch the fresh one now.
     const on = () => {
-      if (refreshed || Date.now() - renderedAt < STALE_MS) return setNote(null);
+      if (refreshed) return setNote(null);
       refreshed = true;
       setNote('updating');
       start(() => router.refresh());

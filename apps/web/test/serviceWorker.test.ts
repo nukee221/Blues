@@ -79,6 +79,7 @@ function boot(): Sandbox {
     String,
     setTimeout,
     fetch,
+    Response,
     caches: {
       open: async () => cache,
       keys: async () => cacheNames,
@@ -248,7 +249,7 @@ describe('service worker: everyday round pages (Terry, Dec 2026)', () => {
 
 describe('service worker: home screen opens from the saved copy (Stephen, Dec 2026)', () => {
   const route = loadRoute();
-  const home = (body = 'home') => basic(`<div data-hgt-home="">${body}</div>`);
+  const home = (body = 'home') => basic(`<html><head></head><body><div data-hgt-home="">${body}</div></body></html>`);
   const nav = (url: string) => ({ url, method: 'GET', mode: 'navigate' }) as unknown as Request;
   const respond = (sb: Sandbox, req: Request) => {
     let p!: Promise<Response>;
@@ -279,8 +280,12 @@ describe('service worker: home screen opens from the saved copy (Stephen, Dec 20
     const sb = boot();
     sb.store.set(`${O}/`, home('saved'));
     sb.fetch.mockResolvedValue(home('new'));
-    expect(await (await respond(sb, nav(`${O}/`))).text()).toContain('saved');
-    expect(await sb.store.get(`${O}/`)!.clone().text()).toContain('new');
+    const shown = await (await respond(sb, nav(`${O}/`))).text();
+    expect(shown).toContain('saved');
+    expect(shown).toContain('<meta name="hgt-saved" content="1"></head>'); // so the page fetches fresh info
+    const kept = await sb.store.get(`${O}/`)!.clone().text();
+    expect(kept).toContain('new');
+    expect(kept).not.toContain('hgt-saved');
   });
 
   it('asked again straight away (a refresh that fell back to a full load): the network, so it cannot loop', async () => {
