@@ -25,7 +25,7 @@ const HOME_MARKER = 'data-hgt-home';
 const HOME = ['/', '/feed'];
 const REPEAT_MS = 15000;
 /** The header logo, so an offline page has no broken picture. */
-const FLAG = '/brand/flag-icon.png';
+const FLAG = '/brand/flag-icon.webp';
 /** /rounds/<uuid> exactly: the round card, not /rounds, its Whole card or export pages. */
 const ROUND_PAGE = /^\/rounds\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const isHome = (p) => HOME.indexOf(p) !== -1;

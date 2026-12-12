@@ -2,11 +2,11 @@ import { defendingChampion, type Champion } from '@/lib/champions';
 
 /** Logos cut from the 2027 season poster, matched by words in the event name. */
 const LOGOS: [string, string][] = [
-  ['masters', '/brand/events/masters.png'],
-  ['huntsville open', '/brand/events/huntsville-open.png'],
-  ['hackers cup', '/brand/events/hackers-cup.png'],
+  ['masters', '/brand/events/masters.webp'],
+  ['huntsville open', '/brand/events/huntsville-open.webp'],
+  ['hackers cup', '/brand/events/hackers-cup.webp'],
 ];
-const DEFAULT_LOGO = '/brand/flag-icon.png';
+const DEFAULT_LOGO = '/brand/flag-icon.webp';
 
 export function eventLogo(name: string): string {
   const n = name.toLowerCase();

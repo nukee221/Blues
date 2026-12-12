@@ -56,6 +56,11 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   now cache-first (hashed names never change). Only pages carrying data-hgt-home are saved (not the sign-in page or a
   redirect). Log out and the sign-in page wipe the saved home and round pages (lib/savedPages). No migration.
   e2e saved-screen.spec.ts; unit test/serviceWorker.test.ts.
+  **Part 7 (2026-12-12, Stephen chose Home only and WebP):** Home shows its top at once (name, shield, season, the
+  Enter code and Feed buttons, last year's champions) and streams the round in play, Next event and Your standing in
+  with Suspense ("Loading…" boxes, words not just grey). Pictures: shield 172 KB → 25 KB, flag 48 KB → 6 KB, event logos
+  ~15 KB → ~3 KB as .webp next to the PNGs (public/brand). The app uses the .webp; emails, the favicon and the
+  home-screen (apple) icon keep the PNGs. sw.js now keeps flag-icon.webp for offline. No migration.
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

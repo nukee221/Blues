@@ -64,7 +64,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               {/* Signed out (login, scorecard): no background load of Home, which only redirects to login. */}
               <Link href={path.startsWith('/watch') && !current?.player ? '/watch' : '/'} prefetch={current?.player ? undefined : false} className="flex min-h-[52px] min-w-0 items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element -- small static mark, no optimizer needed */}
-                <img src="/brand/flag-icon.png" alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
+                <img src="/brand/flag-icon.webp" alt="" width={36} height={36} className="h-9 w-9 shrink-0" />
                 <span className="display truncate pr-1 text-xl text-white" data-testid="top-name">
                   {before}{golf && <span className="text-gold-grad">{golf}</span>}{after}
                 </span>

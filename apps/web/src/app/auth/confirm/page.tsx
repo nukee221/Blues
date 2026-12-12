@@ -14,7 +14,7 @@ export default async function ConfirmPage({
     <div className="space-y-6">
       {/* eslint-disable-next-line @next/next/no-img-element -- static brand art */}
       <img
-        src="/brand/shield-2027-transparent.png"
+        src="/brand/shield-2027-transparent.webp"
         alt=""
         width={512}
         height={504}

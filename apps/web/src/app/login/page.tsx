@@ -21,10 +21,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <ForgetSavedPages />
       {onTour ? (
         // eslint-disable-next-line @next/next/no-img-element -- static brand art
-        <img src="/brand/shield-2027-transparent.png" alt="" width={512} height={504} className="mx-auto h-auto w-44 drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" />
+        <img src="/brand/shield-2027-transparent.webp" alt="" width={512} height={504} className="mx-auto h-auto w-44 drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)]" />
       ) : (
         // eslint-disable-next-line @next/next/no-img-element -- static brand art
-        <img src="/brand/flag-icon.png" alt="" width={96} height={96} className="mx-auto h-24 w-24" />
+        <img src="/brand/flag-icon.webp" alt="" width={96} height={96} className="mx-auto h-24 w-24" />
       )}
       <div className="text-center">
         <p className="eyebrow text-gold-400" data-testid="login-brand">{APP_NAME}</p>

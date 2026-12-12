@@ -8,11 +8,11 @@ const ev = (id: string, name: string, status: string, dates: (string | null)[], 
 
 describe('eventLogo', () => {
   it('known events get their poster logo, everything else the tour flag', () => {
-    expect(eventLogo('Masters 2027')).toBe('/brand/events/masters.png');
-    expect(eventLogo('4th Huntsville Open')).toBe('/brand/events/huntsville-open.png');
-    expect(eventLogo('Hackers Cup')).toBe('/brand/events/hackers-cup.png');
-    expect(eventLogo('Season Championship')).toBe('/brand/flag-icon.png');
-    expect(eventLogo('February Opener')).toBe('/brand/flag-icon.png');
+    expect(eventLogo('Masters 2027')).toBe('/brand/events/masters.webp');
+    expect(eventLogo('4th Huntsville Open')).toBe('/brand/events/huntsville-open.webp');
+    expect(eventLogo('Hackers Cup')).toBe('/brand/events/hackers-cup.webp');
+    expect(eventLogo('Season Championship')).toBe('/brand/flag-icon.webp');
+    expect(eventLogo('February Opener')).toBe('/brand/flag-icon.webp');
   });
 });
 

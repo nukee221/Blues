@@ -7,7 +7,7 @@ export function loadedStaticUrls(entries: { name: string }[], origin: string): s
   for (const e of entries) {
     try {
       const u = new URL(e.name, origin);
-      if (u.origin === origin && (u.pathname.startsWith('/_next/static/') || u.pathname === '/brand/flag-icon.png')) out.add(u.href);
+      if (u.origin === origin && (u.pathname.startsWith('/_next/static/') || u.pathname === '/brand/flag-icon.webp')) out.add(u.href);
     } catch {
       // not a URL
     }

@@ -223,7 +223,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       {/* Banner, as in public/brand/event-banner-example.png: logo on white, red stripe, navy title. */}
       <header className="event-banner -mx-5 flex min-h-[176px] overflow-hidden border-y border-white/10 shadow-lg shadow-black/40">
         <div className="flex w-[34%] shrink-0 items-center justify-center bg-navy-900 p-3">
-          <LogoTile src={logo === '/brand/flag-icon.png' ? '/brand/shield-2027-transparent.png' : logo} size={100} />
+          <LogoTile src={logo === '/brand/flag-icon.webp' ? '/brand/shield-2027-transparent.webp' : logo} size={100} />
         </div>
         <div className="poster-only w-1.5 shrink-0 bg-brandred-600 shadow-[2px_0_0_0_theme(colors.silver.300)]" />
         <div className="flex min-w-0 flex-1 flex-col justify-center bg-navy-800 px-4 py-4">

@@ -26,4 +26,4 @@ Where things stand:
   - Missouri course list, then South Carolina
   - Postmark email (waiting on me)
   - Club suggestion feature
-  - More speed (see HANDOFF "Speed"): (1) buttons that wait for the server, like game picks and Practice round, should change the screen first and save in the background, as +/− already does; (2) done Dec 11 (tabs load in the background); (3) done Dec 11 (5 minutes)
+  - More speed (see HANDOFF "Speed"): (1) buttons that wait for the server, like game picks and Practice round, should change the screen first and save in the background, as +/− already does; (2) done Dec 11 (tabs load in the background); (3) done Dec 11 (5 minutes); also Dec 12: home opens from a saved copy, fills in as it loads, smaller pictures

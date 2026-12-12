@@ -46,7 +46,7 @@ describe('root layout tab bar', () => {
 describe('root layout brand header', () => {
   it('shows the flag mark and the tour name, linking Home', async () => {
     const out = await html();
-    expect(out).toContain('src="/brand/flag-icon.png"');
+    expect(out).toContain('src="/brand/flag-icon.webp"');
     expect(out.replace(/<[^>]+>/g, '')).toContain('Huntsville Golf Tour');
     expect(out).toMatch(/<a[^>]*href="\/"/);
   });
@@ -59,7 +59,7 @@ describe('root layout brand header', () => {
   });
   it('the scorecard keeps the brand header (it holds nothing about the account)', async () => {
     h.path = '/c/ABC234';
-    expect(await html()).toContain('src="/brand/flag-icon.png"');
+    expect(await html()).toContain('src="/brand/flag-icon.webp"');
     h.path = '/events';
   });
 });

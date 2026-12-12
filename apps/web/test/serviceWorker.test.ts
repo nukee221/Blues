@@ -234,7 +234,7 @@ describe('service worker: everyday round pages (Terry, Dec 2026)', () => {
   const id = '0187e5d2-1111-4abc-9def-0123456789ab';
   it('keeps the round card itself for offline', () => {
     expect(route(`${O}/rounds/${id}`, 'GET', 'navigate', O)).toBe('page');
-    expect(route(`${O}/brand/flag-icon.png`, 'GET', 'no-cors', O)).toBe('static'); // the header logo
+    expect(route(`${O}/brand/flag-icon.webp`, 'GET', 'no-cors', O)).toBe('static'); // the header logo
     expect(route(`${O}/brand/shield-2027.png`, 'GET', 'no-cors', O)).toBeNull();
   });
   it('not the rounds list, the whole card, exports or RSC fetches', () => {
