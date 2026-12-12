@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { HoleGeo, LatLon } from '@/lib/geo';
-import { bearing, centroid, frame, greenDepth, hazardYards, naipUrl, ringYards, USGS_CREDIT, yds } from '@/lib/holeMap';
+import { bearing, centroid, frame, greenDepth, hazardYards, holePictures, ringYards, roughTiles, USGS_CREDIT, yds, type MapPic } from '@/lib/holeMap';
 import { myHoleNotes, saveHoleNote } from '@/actions/holeMap';
 import { EASE, SPRING, lerp, reduceMotion, runSpring, runTween } from '@/lib/motion';
 
@@ -183,25 +183,31 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin }: { hol
   };
   const s = Math.min(vb.w / size.w, vb.h / size.h); // one screen pixel in metres, for text and marks
 
-  // The image: the lat/lon box around the (final) view's corners, drawn in the turned frame.
+  // The pictures. The quick, rougher USGS tiles for the view show at once; the sharp one (the same picture the
+  // scorecard started loading when you reached this hole) fades in over them when it arrives.
   const corners = [[final.x, final.y], [final.x + final.w, final.y], [final.x, final.y + final.h], [final.x + final.w, final.y + final.h]].map((c) => L(c as Pt));
   const sw = { lat: Math.min(...corners.map((c) => c.lat)), lon: Math.min(...corners.map((c) => c.lon)) };
   const ne = { lat: Math.max(...corners.map((c) => c.lat)), lon: Math.max(...corners.map((c) => c.lon)) };
-  const [ex0, ny0] = f.xy(sw);
-  const [ex1, ny1] = f.xy(ne);
-  const px = Math.min(1600, Math.round(Math.max(size.w, size.h) * 2));
-  const ratio = (ex1 - ex0) / (ny1 - ny0);
-  const img = naipUrl(sw, ne, ratio >= 1 ? px : Math.round(px * ratio), ratio >= 1 ? Math.round(px / ratio) : px);
-  // 8. Each new photo loads out of sight, then fades in (180ms) over the one before, which stays until it has;
+  const place = (m: MapPic, pad = 0): Pic => {
+    const [ex0, ny0] = f.xy(m.sw);
+    const [ex1, ny1] = f.xy(m.ne);
+    return { href: m.url, x: ex0 - pad, y: -ny1 - pad, w: ex1 - ex0 + 2 * pad, h: ny1 - ny0 + 2 * pad };
+  };
+  const rough = roughTiles(sw, ne).map((t) => place(t, 0.3)); // a hair of overlap so no seams show between tiles
+  const sharp = useMemo(() => holePictures(tee, green), [tee.lat, tee.lon, green.lat, green.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+  const img = (view === 'green' ? sharp.green : sharp.hole).url;
+  // 8. Each new sharp photo loads out of sight, then fades in (180ms) over the one before, which stays until it has;
   // nothing waits on it.
   const [pics, setPics] = useState<Pic[]>([]);
+  const [loaded, setLoaded] = useState<string | null>(null);
   useEffect(() => {
     setImgOk(true);
     let live = true;
-    const pic = { href: img, x: ex0, y: -ny1, w: ex1 - ex0, h: ny1 - ny0 };
+    const pic = place(view === 'green' ? sharp.green : sharp.hole);
     const im = new Image();
     im.onload = () => {
       if (!live) return;
+      setLoaded(img);
       setPics((ps) => [...ps.filter((q) => q.href !== img).slice(-1), pic]);
       setTimeout(() => live && setPics((ps) => ps.slice(-1)), 220);
     };
@@ -271,6 +277,9 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin }: { hol
       <div ref={box} className="relative min-h-0 flex-1 touch-none bg-[#1f3a22]">
         <svg ref={svg} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`} preserveAspectRatio="xMidYMid slice" className="h-full w-full select-none" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} data-testid="hole-map-svg">
           <g transform={`rotate(${(-B * 180) / Math.PI} ${0} ${0})`}>
+            {rough.map((q) => (
+              <image key={q.href} href={q.href} x={q.x} y={q.y} width={q.w} height={q.h} preserveAspectRatio="none" data-testid="rough-tile" />
+            ))}
             {pics.map((q) => (
               <image key={q.href} href={q.href} x={q.x} y={q.y} width={q.w} height={q.h} preserveAspectRatio="none" className="fade-in" />
             ))}
@@ -309,7 +318,8 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin }: { hol
             );
           })()}
         </svg>
-        {!imgOk && <p className="absolute inset-x-0 top-2 text-center text-sm text-silver-300">Satellite picture didn’t load. Distances still work.</p>}
+        {!imgOk ? <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-sm text-silver-300">Sharp picture didn’t load. Distances still work.</p>
+          : loaded !== img && <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-xs text-white/80 [text-shadow:0_1px_2px_#000]" data-testid="sharp-loading">Sharper picture loading…</p>}
       </div>
 
       <div className="space-y-2 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2">

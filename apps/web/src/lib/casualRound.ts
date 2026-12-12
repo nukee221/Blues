@@ -58,6 +58,18 @@ export function totals(holes: HoleInfo[], scores: (number | null)[], handicap: n
   return { gross, toPar: gross - par, net, netToPar: net - par, thru: n };
 }
 
+/** Front 9 (Out, holes 1–9) and back 9 (In, holes 10–18) gross, for the scorecard; null for a nine with no scores yet. */
+export function nines(holes: HoleInfo[], scores: (number | null)[]): { out: number | null; in: number | null } {
+  let out: number | null = null, back: number | null = null;
+  holes.forEach((h, i) => {
+    const g = scores[i];
+    if (g == null) return;
+    if (h.number <= 9) out = (out ?? 0) + g;
+    else back = (back ?? 0) + g;
+  });
+  return { out, in: back };
+}
+
 export const toParText = (n: number) => (n === 0 ? 'E' : n > 0 ? `+${n}` : `${n}`);
 
 /**

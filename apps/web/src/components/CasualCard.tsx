@@ -5,7 +5,7 @@ import { unwrap } from '@/lib/actionResult';
 import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
 import Link from 'next/link';
 import { deleteRound, finishRound, roundLatest, saveRoundScores, setPractice } from '@/actions/rounds';
-import { openingHole, rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
+import { nines, openingHole, rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
 import { formatRoundDate } from '@/lib/time';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
 import { StablefordGame } from '@/components/StablefordGame';
@@ -191,6 +191,8 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     send({ playerId: view.myRow, hole: hole.number, gross, clientTs: new Date().toISOString(), stats: next });
   }
 
+  const bothNines = view.holes.some((h) => h.number <= 9) && view.holes.some((h) => h.number >= 10);
+  const anyNet = view.players.some((p) => p.courseHandicap !== null);
   const sums = useMemo(() => Object.fromEntries(view.players.map((p) => [p.id, totals(view.holes, grid[p.id] ?? [], p.courseHandicap)])), [grid, view]);
   // A scramble-only round finishes once every team has a score on every hole.
   const scrambleIn = !!view.scramble && view.scramble.settings.teams.every((_, t) => (view.scramble!.scores[t]?.score ?? []).every((g) => g != null));
@@ -301,16 +303,37 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         </div>
       </nav>
 
-      <section aria-label="Totals" className="row-card divide-y divide-white/10 p-3">
-        {view.players.map((p) => {
-          const t = sums[p.id]!;
-          return (
-            <p key={p.id} className="flex min-h-[44px] items-center justify-between gap-2">
-              <span className="truncate font-semibold">{p.name}</span>
-              <span>{t.thru ? <><strong className="text-xl">{t.gross}</strong> {toParText(t.toPar)}{p.courseHandicap !== null ? ` · net ${t.net}` : ''}{t.thru < n ? ` · thru ${t.thru}` : ''}</> : '—'}</span>
-            </p>
-          );
-        })}
+      {/* Out (front 9), In (back 9), Total and Net, in a small table (Stephen, Dec 2026). A 9-hole round shows Total and Net only. */}
+      <section aria-label="Totals" className="row-card p-3">
+        <table className="w-full table-fixed text-right tabular-nums">
+          <thead>
+            <tr className="font-label text-xs uppercase tracking-wider text-silver-300">
+              <th scope="col" className="w-[38%] pb-1 text-left font-semibold"><span className="sr-only">Player</span></th>
+              {bothNines && <th scope="col" className="pb-1 font-semibold">Out</th>}
+              {bothNines && <th scope="col" className="pb-1 font-semibold">In</th>}
+              <th scope="col" className="pb-1 font-semibold">Total</th>
+              {anyNet && <th scope="col" className="pb-1 font-semibold">Net</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-white/10">
+            {view.players.map((p) => {
+              const t = sums[p.id]!;
+              const nn = nines(view.holes, grid[p.id] ?? []);
+              return (
+                <tr key={p.id} className="h-[48px]" data-testid="totals-row">
+                  <th scope="row" className="truncate text-left font-semibold">
+                    {p.name}
+                    {t.thru > 0 && t.thru < n && <span className="block text-xs font-normal text-silver-300">thru {t.thru}</span>}
+                  </th>
+                  {bothNines && <td>{nn.out ?? '—'}</td>}
+                  {bothNines && <td>{nn.in ?? '—'}</td>}
+                  <td>{t.thru ? <><strong className="text-xl">{t.gross}</strong> <span className="block text-xs text-silver-300">{toParText(t.toPar)}</span></> : '—'}</td>
+                  {anyNet && <td>{t.thru && p.courseHandicap !== null ? t.net : '—'}</td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </section>
 
       {view.gamesReady && (

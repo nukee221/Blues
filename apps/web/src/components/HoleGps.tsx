@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { gpsReading, type HoleGeo } from '@/lib/geo';
 import HoleMap, { greenYards } from '@/components/HoleMap';
 import { keepFix, weakSignal, type Fix } from '@/lib/gpsFix';
+import { holePictures } from '@/lib/holeMap';
 
 const KEY = 'hgt_gps';
 const read = () => { try { return window.localStorage.getItem(KEY) === 'on'; } catch { return false; } };
@@ -22,6 +23,14 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
   const closeMap = useCallback(() => setMap(false), []);
 
   useEffect(() => setOn(read()), []);
+  // With GPS on (out on the course), start loading this hole's sharp map pictures now, so the hole map has them
+  // ready when it opens. USGS lets phones keep them for 12 hours.
+  const tee = geo?.tee, green = geo?.green;
+  useEffect(() => {
+    if (!on || !tee || !green) return;
+    const p = holePictures(tee, green);
+    for (const u of [p.hole.url, p.green.url]) new Image().src = u;
+  }, [on, tee?.lat, tee?.lon, green?.lat, green?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!on) return;
     if (!navigator.geolocation) {

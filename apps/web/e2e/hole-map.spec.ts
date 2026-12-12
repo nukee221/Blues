@@ -62,6 +62,8 @@ test('hole map: satellite view, front/middle/back, tap to measure, hazards and a
   await gps.getByRole('button', { name: /Hole map/ }).click();
   const map = p.getByTestId('hole-map');
   await expect(map).toBeVisible();
+  // The quick, rougher USGS picture shows straight away under the sharp one.
+  await expect(map.getByTestId('rough-tile').first()).toBeAttached();
   const fromTee = greenDepth(TEE, GREEN, greenRing)!;
   const fmb = map.getByTestId('fmb');
   await expect(fmb).toContainText(`Front${fromTee.front}`);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { bearing, frame, greenDepth, hazardYards, holeFeatures, mercator, naipUrl, osmHolePoints, overpassQuery, parseHoleLines, parseOverpass, pointInRing, ringYards, thin, type Ring } from '@/lib/holeMap';
+import { bearing, frame, greenDepth, hazardYards, holeFeatures, holePictures, mercator, naipUrl, osmHolePoints, overpassQuery, parseHoleLines, parseOverpass, pointInRing, ringYards, roughTiles, thin, type Ring } from '@/lib/holeMap';
 
 // A hole running due north: tee at the origin, green 300 m north (≈ 328 yards).
 const tee = { lat: 34.58, lon: -86.08 };
@@ -82,6 +82,34 @@ describe('holeMap', () => {
     const url = naipUrl(tee, green, 400, 800);
     expect(url).toContain('USGSNAIPPlus/ImageServer/exportImage?bbox=');
     expect(url).toContain('size=400,800');
+  });
+
+  it('works out the sharp hole and green pictures from the tee and green alone, covering both', () => {
+    const a = holePictures(tee, green);
+    expect(holePictures(tee, green)).toEqual(a); // the same address every time, so a picture loaded ahead is reused
+    for (const p of [tee, green]) {
+      expect(p.lat).toBeGreaterThan(a.hole.sw.lat);
+      expect(p.lat).toBeLessThan(a.hole.ne.lat);
+      expect(p.lon).toBeGreaterThan(a.hole.sw.lon);
+      expect(p.lon).toBeLessThan(a.hole.ne.lon);
+    }
+    expect(green.lat).toBeGreaterThan(a.green.sw.lat);
+    expect(green.lat).toBeLessThan(a.green.ne.lat);
+    expect(tee.lat < a.green.sw.lat || tee.lat > a.green.ne.lat || tee.lon < a.green.sw.lon || tee.lon > a.green.ne.lon).toBe(true);
+    const size = (u: string) => u.match(/size=(\d+),(\d+)/)!.slice(1).map(Number);
+    expect(Math.max(...size(a.hole.url))).toBe(1400);
+    expect(Math.max(...size(a.green.url))).toBe(700);
+  });
+
+  it('lists the quick USGS tiles that cover a box', () => {
+    const sw = { lat: 34.588, lon: -86.081 }, ne = { lat: 34.590, lon: -86.077 };
+    const t = roughTiles(sw, ne);
+    expect(t.length).toBeGreaterThan(0);
+    expect(t[0]!.url).toMatch(/USGSImageryOnly\/MapServer\/tile\/16\/\d+\/\d+$/);
+    expect(Math.min(...t.map((q) => q.sw.lat))).toBeLessThanOrEqual(sw.lat);
+    expect(Math.max(...t.map((q) => q.ne.lat))).toBeGreaterThanOrEqual(ne.lat);
+    expect(Math.min(...t.map((q) => q.sw.lon))).toBeLessThanOrEqual(sw.lon);
+    expect(Math.max(...t.map((q) => q.ne.lon))).toBeGreaterThanOrEqual(ne.lon);
   });
 });
 

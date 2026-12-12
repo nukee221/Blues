@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { casualCourseHandicap, openingHole, mixedTeeHandicap, rankIn, roundHoles, strokesOn, toParText, totals } from '@/lib/casualRound';
+import { casualCourseHandicap, openingHole, mixedTeeHandicap, nines, rankIn, roundHoles, strokesOn, toParText, totals } from '@/lib/casualRound';
 
 const holes = Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: ((i * 7) % 18) + 1 }));
 
@@ -27,6 +27,11 @@ describe('everyday rounds', () => {
     expect(rankIn(front, sis[8]!)).toBe(9);
     // 8 strokes over nine holes: 8, not 9
     expect(totals(front, front.map((h) => h.par), 8).net).toBe(front.reduce((a, h) => a + h.par, 0) - 8);
+  });
+  it('front 9 (Out) and back 9 (In)', () => {
+    expect(nines(holes, holes.map((h) => (h.number <= 9 ? 5 : 4)))).toEqual({ out: 45, in: 36 });
+    expect(nines(holes, [5, 4, null])).toEqual({ out: 9, in: null });
+    expect(nines(roundHoles(holes, 9, 10), [4, 4])).toEqual({ out: null, in: 8 });
   });
   it('totals', () => {
     const t = totals(holes, [5, 4, null], 18);

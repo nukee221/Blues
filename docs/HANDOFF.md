@@ -61,6 +61,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   with Suspense ("Loading…" boxes, words not just grey). Pictures: shield 172 KB → 25 KB, flag 48 KB → 6 KB, event logos
   ~15 KB → ~3 KB as .webp next to the PNGs (public/brand). The app uses the .webp; emails, the favicon and the
   home-screen (apple) icon keep the PNGs. sw.js now keeps flag-icon.webp for offline. No migration.
+  **Hole map picture and score totals (2026-12-12, from Stephen's round):** the hole map stayed plain green because the
+  sharp USGS NAIP picture is made to order and took ~10 s cold. Now the quick USGS tiles (USGSImageryOnly, zoom 16, the
+  deepest USGS serves) show at once with "Sharper picture loading…", and the sharp picture fades in over them. Its
+  address now depends on the tee and green only (lib/holeMap holePictures), so with GPS on the scorecard loads each
+  hole's sharp pictures ahead (USGS lets phones keep them 12 h). Scorecard totals are a table: Out (holes 1–9), In
+  (10–18), Total with to-par, Net; a 9-hole round shows Total and Net. USGS imagery only, no keys. No migration.
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

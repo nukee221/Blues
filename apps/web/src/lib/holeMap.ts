@@ -232,4 +232,60 @@ export function naipUrl(sw: LatLon, ne: LatLon, w: number, h: number): string {
   return `https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage?bbox=${x0.toFixed(1)},${y0.toFixed(1)},${x1.toFixed(1)},${y1.toFixed(1)}&bboxSR=3857&imageSR=3857&size=${w},${h}&format=jpg&f=image`;
 }
 
+/** A picture placed on the map: where to get it and the lat/lon box it covers. */
+export type MapPic = { url: string; sw: LatLon; ne: LatLon };
+
+/**
+ * The sharp USGS pictures for one hole, worked out from the tee and green alone, so the scorecard can start loading
+ * them as soon as you reach the hole and the map finds them already loaded. One for the whole hole (tee at the bottom,
+ * green at the top, wide enough for a phone held upright) and one close up on the green. NAIP is about 0.6 m a pixel,
+ * so 1400 pixels covers a long hole without wasting data.
+ */
+export function holePictures(tee: LatLon, green: LatLon): { hole: MapPic; green: MapPic } {
+  const B = (bearing(tee, green) * Math.PI) / 180;
+  const f = frame({ lat: (tee.lat + green.lat) / 2, lon: (tee.lon + green.lon) / 2 });
+  const P = (p: LatLon): [number, number] => {
+    const [e, n] = f.xy(p);
+    return [e * Math.cos(B) - n * Math.sin(B), -(e * Math.sin(B) + n * Math.cos(B))];
+  };
+  const L = (X: number, Y: number): LatLon => f.ll(X * Math.cos(B) - Y * Math.sin(B), -(X * Math.sin(B) + Y * Math.cos(B)));
+  const pic = (x: number, y: number, w: number, h: number, px: number): MapPic => {
+    const c = [L(x, y), L(x + w, y), L(x, y + h), L(x + w, y + h)];
+    const sw = { lat: Math.min(...c.map((q) => q.lat)), lon: Math.min(...c.map((q) => q.lon)) };
+    const ne = { lat: Math.max(...c.map((q) => q.lat)), lon: Math.max(...c.map((q) => q.lon)) };
+    const [ex0, ny0] = f.xy(sw);
+    const [ex1, ny1] = f.xy(ne);
+    const r = (ex1 - ex0) / (ny1 - ny0);
+    return { url: naipUrl(sw, ne, r >= 1 ? px : Math.round(px * r), r >= 1 ? Math.round(px / r) : px), sw, ne };
+  };
+  const [tx, ty] = P(tee);
+  const [gx, gy] = P(green);
+  const top = gy - 60;
+  const h = ty + 60 - top;
+  const w = Math.max(h * 0.75, 120);
+  return { hole: pic((tx + gx) / 2 - w / 2, top, w, h, 1400), green: pic(gx - 50, gy - 50, 100, 100, 700) };
+}
+
+const TILE_Z = 16; // the deepest zoom USGS serves its quick, ready-made picture tiles at (about 2.4 m a pixel)
+
+/** The quick, rougher USGS picture tiles that cover a lat/lon box: they show at once while the sharp one loads. */
+export function roughTiles(sw: LatLon, ne: LatLon, z = TILE_Z): MapPic[] {
+  const n = 2 ** z;
+  const tx = (lon: number) => Math.floor(((lon + 180) / 360) * n);
+  const ty = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n);
+  const lonOf = (x: number) => (x / n) * 360 - 180;
+  const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
+  const out: MapPic[] = [];
+  for (let y = ty(ne.lat); y <= ty(sw.lat); y++) {
+    for (let x = tx(sw.lon); x <= tx(ne.lon); x++) {
+      out.push({
+        url: `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}`,
+        sw: { lat: latOf(y + 1), lon: lonOf(x) },
+        ne: { lat: latOf(y), lon: lonOf(x + 1) },
+      });
+    }
+  }
+  return out.slice(0, 30);
+}
+
 export const USGS_CREDIT = 'Map services and data available from U.S. Geological Survey, National Geospatial Program.';

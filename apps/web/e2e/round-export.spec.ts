@@ -22,6 +22,14 @@ test('export a round (text for AI or a coach, or a spreadsheet; just me or the g
 
     const p = await (await phoneAs(browser, baseURL, me.email)).newPage();
     await p.goto(`/rounds/${r!.id}`);
+    // The card's totals: Out (front 9), In (back 9), Total and Net.
+    const parOut = holes.filter((h) => h.number <= 9).reduce((a, h) => a + h.par, 0);
+    const parIn = holes.filter((h) => h.number >= 10).reduce((a, h) => a + h.par, 0);
+    const totals = p.getByRole('region', { name: 'Totals' });
+    await expect(totals.getByRole('columnheader')).toHaveText(['Player', 'Out', 'In', 'Total', 'Net']);
+    await expect(totals.getByTestId('totals-row').filter({ hasText: 'Riley Export' }).getByRole('cell')).toHaveText([String(parOut + 9), String(parIn + 9), '90 +18', '76']);
+    await expect(totals.getByTestId('totals-row').filter({ hasText: 'Uncle Ray' }).getByRole('cell')).toHaveText([String(parOut), String(parIn), '72 E', '—']);
+    if (shots) { await p.addStyleTag({ content: flow }); await totals.scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/round-totals.png` }); }
     const ex = p.getByTestId('export');
     await ex.getByText('Export this round').click();
     const pre = ex.getByTestId('export-preview');

@@ -52,8 +52,11 @@ test('everyday round: start at Goose Pond with a tour player and a guest, score 
   }
   const totals = p.getByRole('region', { name: 'Totals' });
   await expect(totals).toContainText('Uncle Ray38 +2');
-  await expect(totals).toContainText(`${me!.name}36 E · net ${36 - ch(Number(me!.handicap_index))}`);
-  await expect(totals).toContainText(`${friend!.name}36 E · net ${36 - ch(Number(friend!.handicap_index))}`);
+  // A 9-hole round: Total and Net only.
+  await expect(totals.getByRole('columnheader')).toHaveText(['Player', 'Total', 'Net']);
+  const row = (name: string) => totals.getByTestId('totals-row').filter({ hasText: name }).getByRole('cell');
+  await expect(row(me!.name)).toHaveText(['36 E', String(36 - ch(Number(me!.handicap_index)))]);
+  await expect(row(friend!.name)).toHaveText(['36 E', String(36 - ch(Number(friend!.handicap_index)))]);
   await expect.poll(async () => (await admin.from('casual_scores').select('hole', { count: 'exact', head: true })).count, { timeout: 30000 }).toBe(27);
   await p.getByRole('button', { name: 'Finish round' }).click();
   await expect(p.getByText(/9 holes · finished/)).toBeVisible();
