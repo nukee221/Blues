@@ -1578,3 +1578,6 @@ Every player screen checked on a phone, in the apple and retro styles: no page e
 Noted, not changed:
 - Match-play event rounds don't count in stats, handicap or trophy rooms (stroke events only, by design). Ask Stephen if he wants that changed.
 - A React #418 hydration warning showed once on /events in the opener e2e. Not reproduced in 15+ reruns.
+
+## Remove any library course (Stephen, 2026-12-13: Golf Panama)
+Remove now shows on every course in a part, not just ones not looked up yet. A course already in the app is also marked closed (hidden from Start a round, past rounds kept). Put back reopens it and restores its old status, with no new lookup. No migration.

@@ -160,6 +160,16 @@ test('course library: both lists checked, added straight into the app, closed co
   await expect(rows.filter({ hasText: /^Hidden Creek Golf Course/ })).toContainText('Now called Hidden Creek Links');
   const { data: renamed } = await admin.from('courses').select('name').eq('id', hc!.id).single();
   expect(renamed!.name).toBe('Hidden Creek Links');
+
+  // Any course can be removed, even one already found (Stephen, 2026-12-13: Golf Panama): hidden from Start a round, Put back reopens it.
+  await p.getByRole('button', { name: 'Remove: Hidden Creek Golf Course' }).click();
+  await expect(rows.filter({ hasText: /^Hidden Creek Golf Course/ })).toContainText('Removed by the commissioner');
+  await expect.poll(async () => (await admin.from('courses').select('closed_at').eq('id', hc!.id).single()).data!.closed_at).not.toBeNull();
+  await p.getByRole('button', { name: 'Put back: Hidden Creek Golf Course' }).click();
+  await expect(rows.filter({ hasText: /^Hidden Creek Golf Course/ })).not.toContainText('Removed by the commissioner');
+  await expect.poll(async () => (await admin.from('courses').select('closed_at').eq('id', hc!.id).single()).data!.closed_at).toBeNull();
+  const { data: back } = await admin.from('course_library').select('status').eq('name', 'Hidden Creek Golf Course').single();
+  expect(['linked', 'added']).toContain(back!.status);
   // Leave nothing behind for tests that count courses.
   await admin.from('course_library').delete().neq('state', '');
   await admin.from('courses').delete().in('id', [old!.id, hc!.id]);

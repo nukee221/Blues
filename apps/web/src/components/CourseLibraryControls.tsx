@@ -50,7 +50,7 @@ export function StartPartButton({ state, part, label }: { state: string; part: n
   );
 }
 
-/** Take a course off a part's list before it is looked up, or put it back. */
+/** Take any course off a part's list (one in the app is hidden from Start a round, rounds kept), or put it back. */
 export function RemoveRowButton({ id, name, removed }: { id: string; name: string; removed: boolean }) {
   const router = useRouter();
   const [pending, start] = useTransition();

@@ -57,9 +57,9 @@ export default async function CourseLibraryPage({ searchParams }: { searchParams
                           <div className="flex flex-wrap gap-x-2"><span className={r.status === 'removed' ? 'font-semibold line-through' : 'font-semibold'}>{r.name}</span><span>{STATUS_TEXT[r.status as LibraryStatus]}</span></div>
                           <div className="text-gray-600">{[r.city, SOURCE[r.source], r.access !== 'unknown' ? r.access : null, r.note].filter(Boolean).join(' · ')}</div>
                         </div>
-                        {(r.status === 'held' || r.status === 'queued' || r.status === 'removed') && <RemoveRowButton id={r.id} name={r.name} removed={r.status === 'removed'} />}
+                        <RemoveRowButton id={r.id} name={r.name} removed={r.status === 'removed'} />
                       </div>
-                      {(['held', 'queued', 'no_match'].includes(r.status) || (['linked', 'added', 'incomplete'].includes(r.status) && r.course_id)) && <div className="mt-1 flex justify-end"><RenameRowButton id={r.id} name={r.name} found={r.status !== 'held' && r.status !== 'queued' && r.status !== 'no_match'} /></div>}
+                      {r.status !== 'removed' && (['held', 'queued', 'no_match'].includes(r.status) || (['linked', 'added', 'incomplete'].includes(r.status) && r.course_id)) && <div className="mt-1 flex justify-end"><RenameRowButton id={r.id} name={r.name} found={r.status !== 'held' && r.status !== 'queued' && r.status !== 'no_match'} /></div>}
                     </li>
                   ))}
                 </ul>

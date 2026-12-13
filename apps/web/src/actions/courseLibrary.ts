@@ -150,15 +150,31 @@ export async function setLibraryRowRemoved(id: string, removed: boolean): Promis
   await requireCommissioner();
   return toResult(async () => {
     const admin = createAdminClient();
-    const { data: row } = await admin.from('course_library').select('state, part, status').eq('id', z.string().uuid().parse(id)).maybeSingle();
+    const { data: row } = await admin.from('course_library').select('state, part, status, course_id, note').eq('id', z.string().uuid().parse(id)).maybeSingle();
     if (!row) throw new ActionError(ACT.lookupUnavailable, 'That course is no longer in the library');
+    // Any course can come off now (Stephen, 2026-12-13: "Golf Panama"). One already in the app is hidden from Start a round
+    // (closed, past rounds kept) and Put back reopens it, so no lookup is spent again.
+    const courseId = row.course_id as string | null;
     let status = 'removed';
+    let note = row.note as string | null;
     if (!removed) {
-      const { count } = await admin.from('course_library').select('id', { head: true, count: 'exact' }).eq('state', row.state).eq('part', row.part).eq('status', 'held');
-      status = count ? 'held' : 'queued';
-    } else if (row.status !== 'held' && row.status !== 'queued') throw new ActionError(ACT.lookupUnavailable, 'Only courses not looked up yet can be removed');
-    const { error } = await admin.from('course_library').update({ status }).eq('id', id);
+      const was = /^Removed by the commissioner \(was (\w+)\)$/.exec(note ?? '')?.[1];
+      if (courseId) status = was && was !== 'removed' ? was : 'linked';
+      else if (was && !['held', 'queued'].includes(was)) status = was;
+      else {
+        const { count } = await admin.from('course_library').select('id', { head: true, count: 'exact' }).eq('state', row.state).eq('part', row.part).eq('status', 'held');
+        status = count ? 'held' : 'queued';
+      }
+      if (was) note = null;
+    } else if (row.status === 'removed') return null;
+    else if (courseId || !['held', 'queued'].includes(row.status)) note = `Removed by the commissioner (was ${row.status})`;
+    const { error } = await admin.from('course_library').update({ status, note }).eq('id', id);
     if (error) throw new ActionError(ACT.lookupUnavailable, 'Removing courses needs migration 0095 first');
+    if (courseId) {
+      await admin.from('courses').update({ closed_at: removed ? new Date().toISOString() : null }).eq('id', courseId);
+      revalidatePath('/rounds/new');
+      coursesChanged();
+    }
     revalidatePath('/admin/courses/library');
     return null;
   });
