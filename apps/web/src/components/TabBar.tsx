@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Icon } from '@/components/Icons';
 import { tabsFor } from '@/lib/nav';
+import { RoundInPlayBar } from '@/components/RoundInPlayBar';
 
 /**
  * Bottom tabs: a floating rounded bar, the current tab in a soft bubble, and a round Play button beside it that starts
@@ -64,6 +65,7 @@ export function TabBar({ onTour = true }: { onTour?: boolean }) {
   if (typing) return null;
   return (
     <div className="app-dock pointer-events-none fixed inset-x-0 bottom-0 z-10 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+      <div className="mx-auto max-w-xl px-3"><RoundInPlayBar /></div>
       <div className="mx-auto flex max-w-xl items-center gap-2 px-3">
         <nav aria-label="Primary" className="app-tabbar pointer-events-auto flex-1 rounded-full border border-white/15 bg-navy-900/85 p-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md">
           <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>

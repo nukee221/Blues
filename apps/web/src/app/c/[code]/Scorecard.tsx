@@ -1,4 +1,5 @@
 'use client';
+import { cardHoleKey } from '@/lib/roundHole';
 import ScoreBox from '@/components/ScoreBox';
 import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
@@ -121,6 +122,13 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     else if (r.code === SC.notFound) setGone(true);
   }, [code, apply]);
 
+  // Remember the hole on this phone (after it has been read back below, so the first render can't overwrite it).
+  const holeRestored = useRef(false);
+  useEffect(() => {
+    if (!holeRestored.current) return;
+    try { storageRef.current?.setItem(cardHoleKey(code), String(idx)); } catch { /* full or blocked */ }
+  }, [code, idx]);
+
   // Browser-only state, once per code: storage, the queue, the cached view.
   useEffect(() => {
     const storage = browserStorage();
@@ -145,6 +153,10 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     setView(base);
     setGrid(start);
     if (base !== initial) setIdx(firstOpenHole(base, start));
+    // Back on the hole this phone was last on, when it is still a hole of this card.
+    const last = Number(storage.getItem(cardHoleKey(code)) ?? NaN);
+    if (Number.isInteger(last) && last >= 0 && last < base.holes.length) setIdx(last);
+    holeRestored.current = true;
     // The server render could not set the device cookie; this call does, and folds in unsent entries.
     void refresh();
     return () => {

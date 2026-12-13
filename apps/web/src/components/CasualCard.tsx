@@ -1,4 +1,5 @@
 'use client';
+import { roundHoleKey } from '@/lib/roundHole';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { unwrap } from '@/lib/actionResult';
@@ -43,7 +44,7 @@ function storage(): Storage | null {
 }
 
 /** The hole this phone was last on, per round, so the card reopens there (Terry: it kept going back a hole). */
-const holeKey = (id: string) => `hgt_hole_round_${id}`;
+const holeKey = roundHoleKey;
 /** My stats for holes with no score yet: kept on the phone until the score goes with them (a reload lost them). */
 const draftKey = (id: string) => `hgt_stats_draft_round_${id}`;
 function readDrafts(id: string): Record<string, HoleStats> {

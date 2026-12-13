@@ -87,6 +87,17 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   and a failed save brings the form back with the entries and the reason. Practice round flips at once and stays
   tappable (latest tap wins; a failed save flips back). In-round picks (wolf partner, shamble and scramble drives)
   were already instant. e2e instant-buttons covers Practice round and Start/Stop Stableford. No migration.
+- **Round in play bar (2026-12-13, Stephen chose: bar above the tabs, opens on the hole I was on).** Leave the
+  scorecard for another page and "⛳ Round in play · Hole N · Back to it →" sits just above the bottom tabs
+  (components/RoundInPlayBar, in TabBar). Not on the round's own pages (/rounds/<id>…, /c/<code>) or on Home, Feed and
+  My rounds, which already show the card. GET /api/me/in-play gives the first roundsInPlay entry (rounds others added
+  me to count); cached 30 s, asked again straight after leaving a round. The hole comes from this phone's saved spot
+  (lib/roundHole: casual card key, and the tour card /c/<code> now remembers its hole slot too and reopens on it).
+  body[data-in-play] adds room under the page (globals.css). e2e round-in-play-bar. No migration.
+- **Wedge swings (2026-12-13, Stephen chose: PW, GW, SW, LW; allow for both; show a guess).** My bag's wedge rows have
+  Full, 10:30 and 9:00 boxes (guess 70% / 50% of full until typed). Saved in players.club_yards under keys like
+  "SW:1030" and "SW:9" (no migration). Suggestions can name a swing, e.g. "Sand wedge 10:30 (70)". lib/bag WEDGES /
+  SWINGS / swingKey (tested); e2e club-suggest covers it.
 - **Club suggestions (2026-12-13, Stephen chose: type my yards, show in the GPS box, off the tee and on the hole map,
   both clubs when between).** **Builder, please run migration `0094_club_yards.sql` on live** (players.club_yards jsonb,
   object or null; no grant to other players; changes no rows; safe to rerun). My bag has "How far I hit them" boxes
