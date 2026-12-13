@@ -113,6 +113,10 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   const { id } = await params;
   const supabase = await createServerClient();
 
+  // The event is asked for alongside the seasons and tees (speed, Dec 2026).
+  const eventP = id === 'new'
+    ? null
+    : supabase.from('events').select('*, rounds(id, round_number, tee_id, play_date, kind, reminder_sent_at)').eq('id', id).maybeSingle();
   const [{ data: seasons }, { data: tees }] = await Promise.all([
     supabase.from('seasons').select('id, year').order('year', { ascending: false }),
     supabase.from('tees').select('id, name, courses(name)').order('name'),
@@ -154,11 +158,7 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     return <EventForm initial={initial} seasons={seasonOptions} tees={teeOptions} players={everyone ?? []} />;
   }
 
-  const { data: event } = await supabase
-    .from('events')
-    .select('*, rounds(id, round_number, tee_id, play_date, kind, reminder_sent_at)')
-    .eq('id', id)
-    .maybeSingle();
+  const { data: event } = await eventP!;
   if (!event) notFound();
   // Per-match rounds (createMatchCard) are managed from the bracket page, not the event form.
   const matchRounds = event.format === 'match_play' ? await bracketRoundIds(supabase, id) : new Set<string>();
@@ -217,122 +217,137 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
       : Promise.resolve({ data: null }),
   ]);
   const rosterList = roster ?? [];
-  const unsigned = event.status === 'in_progress' ? await unsignedGroups(supabase, event.rounds) : [];
+  // Every part below needs only the event and the roster, so they are all asked for at once
+  // (speed, Dec 2026: this page made ~35 trips to the database one after another).
+  const unsignedP = event.status === 'in_progress' ? unsignedGroups(supabase, event.rounds) : Promise.resolve([] as Awaited<ReturnType<typeof unsignedGroups>>);
   // End event anyway: who on each unsigned card is missing holes.
-  const forceCards: ForceCard[] = [];
-  if (unsigned.length) {
+  const forceCardsP = unsignedP.then((unsigned) => {
     const admin = createAdminClient();
-    for (const g of unsigned) {
+    return Promise.all(unsigned.map(async (g): Promise<ForceCard> => {
       const card = await loadCard(admin, { id: g.id, round_id: g.roundId });
-      forceCards.push({ groupId: g.id, label: `Round ${g.roundNumber} · ${g.names || 'Empty group'}`, kind: card.round.kind, holeCount: card.holes.length, missing: missingHoles(card) });
-    }
-  }
+      return { groupId: g.id, label: `Round ${g.roundNumber} · ${g.names || 'Empty group'}`, kind: card.round.kind, holeCount: card.holes.length, missing: missingHoles(card) };
+    }));
+  });
   const allRounds = event.rounds as { id: string; play_date: string | null; reminder_sent_at: string | null }[];
-  const matchReminders = event.format === 'match_play' ? await openMatchRounds(supabase, id) : [];
+  const matchRemindersP = event.format === 'match_play' ? openMatchRounds(supabase, id) : Promise.resolve([] as Awaited<ReturnType<typeof openMatchRounds>>);
   const regIds = new Set((regs ?? []).map((r) => r.player_id));
   // Season Championship: players tied for 1st once every round is done (strokePlacings needs complete cards).
-  let playoffTied: { id: string; name: string }[] = [];
-  if (event.event_type === 'championship') {
+  const playoffTiedP = (async (): Promise<{ id: string; name: string }[]> => {
+    if (event.event_type !== 'championship') return [];
     try {
       const adm = createAdminClient();
       const ids = tiedLeaders(await strokePlacings(adm, await loadPointsEvent(adm, id)));
-      if (ids.length) {
-        const { data: ps } = await adm.from('public_players').select('id, name').in('id', ids);
-        playoffTied = ((ps ?? []) as { id: string; name: string }[]).sort((a, b) => a.name.localeCompare(b.name));
-      }
+      if (!ids.length) return [];
+      const { data: ps } = await adm.from('public_players').select('id, name').in('id', ids);
+      return ((ps ?? []) as { id: string; name: string }[]).sort((a, b) => a.name.localeCompare(b.name));
     } catch {
-      playoffTied = [];
+      return [];
     }
-  }
-  // TV link token (0033, service role only) and this site's address for the link.
+  })();
   // Flights (0036): individual stroke-play events; registered players with their index and flight.
   const flightable = event.format === 'stroke' && event.scoring !== 'best_ball' && event.scoring !== 'shamble';
-  let flightPlayers: { id: string; name: string; index: number | null; flight: string | null }[] = [];
-  if (flightable) {
+  const flightPlayersP = (async (): Promise<{ id: string; name: string; index: number | null; flight: string | null }[]> => {
+    if (!flightable) return [];
     const adm = createAdminClient();
     const { data: fr } = await adm.from('registrations').select('player_id, flight').eq('event_id', id).eq('status', 'registered');
     const fids = ((fr ?? []) as { player_id: string }[]).map((r) => r.player_id);
     const { data: fp } = fids.length ? await adm.from('players').select('id, name, handicap_index').in('id', fids) : { data: [] };
     const fOf = new Map(((fr ?? []) as { player_id: string; flight: string | null }[]).map((r) => [r.player_id, r.flight]));
-    flightPlayers = ((fp ?? []) as { id: string; name: string; handicap_index: unknown }[]).map((p) => ({ id: p.id, name: p.name, index: p.handicap_index == null ? null : Number(p.handicap_index), flight: fOf.get(p.id) ?? null }));
-  }
+    return ((fp ?? []) as { id: string; name: string; handicap_index: unknown }[]).map((p) => ({ id: p.id, name: p.name, index: p.handicap_index == null ? null : Number(p.handicap_index), flight: fOf.get(p.id) ?? null }));
+  })();
   // Skins (0049): individual stroke-play events; registered players and who is in.
   // 'skins_mode' in event: only once 0049 is on the database.
   const skinsable = 'skins_mode' in event && skinsAllowed(event) && event.status !== 'final' && !event.source;
-  let skinsPlayers: { id: string; name: string; inSkins: boolean }[] = [];
-  if (skinsable) {
+  const skinsPlayersP = (async (): Promise<{ id: string; name: string; inSkins: boolean }[]> => {
+    if (!skinsable) return [];
     const { data: sr } = await createAdminClient().from('registrations').select('player_id, in_skins').eq('event_id', id).eq('status', 'registered');
     const inOf = new Map(((sr ?? []) as { player_id: string; in_skins: boolean }[]).map((r) => [r.player_id, r.in_skins]));
-    skinsPlayers = rosterList.filter((p) => inOf.has(p.id)).map((p) => ({ id: p.id, name: p.name, inSkins: !!inOf.get(p.id) }));
-  }
+    return rosterList.filter((p) => inOf.has(p.id)).map((p) => ({ id: p.id, name: p.name, inSkins: !!inOf.get(p.id) }));
+  })();
   // Nassau (0052): same events as skins; only once 0052 is on the database.
   const nassauable = 'nassau_mode' in event && skinsAllowed(event) && event.status !== 'final' && !event.source;
-  let nassauPlayers: { id: string; name: string; inNassau: boolean }[] = [];
-  if (nassauable) {
+  const nassauPlayersP = (async (): Promise<{ id: string; name: string; inNassau: boolean }[]> => {
+    if (!nassauable) return [];
     const { data: nr } = await createAdminClient().from('registrations').select('player_id, in_nassau').eq('event_id', id).eq('status', 'registered');
     const inOf = new Map(((nr ?? []) as { player_id: string; in_nassau: boolean }[]).map((r) => [r.player_id, r.in_nassau]));
-    nassauPlayers = rosterList.filter((p) => inOf.has(p.id)).map((p) => ({ id: p.id, name: p.name, inNassau: !!inOf.get(p.id) }));
-  }
+    return rosterList.filter((p) => inOf.has(p.id)).map((p) => ({ id: p.id, name: p.name, inNassau: !!inOf.get(p.id) }));
+  })();
   // Calcutta (0053): same events as skins; null settings before 0053 is on the database.
-  let calSettings = skinsAllowed(event) && event.status !== 'final' && !event.source ? await calcuttaSettings(createAdminClient(), id) : null;
-  let calHighs: { playerId: string; bidderName: string; amountCents: number; bids: number }[] = [];
-  let calLots: LotRow[] = [];
-  let calField: { id: string; name: string }[] = [];
-  if (calSettings) {
-    // Silent bids (0054): close at the deadline; while open, the high bids with the bidders' names.
-    calSettings = await closeIfDue(createAdminClient(), id, calSettings).catch(() => calSettings!);
-    if (biddingOpen(calSettings)) {
-      const hs = [...(await highBids(createAdminClient(), id).catch(() => new Map())).values()] as { playerId: string; bidderId: string; amountCents: number; bids: number }[];
-      const nameOf = new Map(rosterList.map((p) => [p.id, p.name]));
-      calHighs = hs.map((h) => ({ playerId: h.playerId, bidderName: nameOf.get(h.bidderId) ?? 'Player', amountCents: h.amountCents, bids: h.bids }));
+  const calP = (async () => {
+    let calSettings = skinsAllowed(event) && event.status !== 'final' && !event.source ? await calcuttaSettings(createAdminClient(), id) : null;
+    let calHighs: { playerId: string; bidderName: string; amountCents: number; bids: number }[] = [];
+    let calLots: LotRow[] = [];
+    let calField: { id: string; name: string }[] = [];
+    if (calSettings) {
+      // Silent bids (0054): close at the deadline; while open, the high bids with the bidders' names.
+      calSettings = await closeIfDue(createAdminClient(), id, calSettings).catch(() => calSettings!);
+      const open = biddingOpen(calSettings);
+      const [hsMap, lots, { data: cr }] = await Promise.all([
+        open ? highBids(createAdminClient(), id).catch(() => new Map()) : Promise.resolve(new Map()),
+        calcuttaLots(createAdminClient(), id).catch(() => [] as LotRow[]),
+        createAdminClient().from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered'),
+      ]);
+      if (open) {
+        const hs = [...hsMap.values()] as { playerId: string; bidderId: string; amountCents: number; bids: number }[];
+        const nameOf = new Map(rosterList.map((p) => [p.id, p.name]));
+        calHighs = hs.map((h) => ({ playerId: h.playerId, bidderName: nameOf.get(h.bidderId) ?? 'Player', amountCents: h.amountCents, bids: h.bids }));
+      }
+      calLots = lots;
+      const reg = new Set(((cr ?? []) as { player_id: string }[]).map((r) => r.player_id));
+      calField = rosterList.filter((p) => reg.has(p.id)).map((p) => ({ id: p.id, name: p.name }));
     }
-    calLots = await calcuttaLots(createAdminClient(), id).catch(() => []);
-    const { data: cr } = await createAdminClient().from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered');
-    const reg = new Set(((cr ?? []) as { player_id: string }[]).map((r) => r.player_id));
-    calField = rosterList.filter((p) => reg.has(p.id)).map((p) => ({ id: p.id, name: p.name }));
-  }
+    return { calSettings, calHighs, calLots, calField };
+  })();
   // Changes & weather (0042): each round's state, its groups' tee times and players.
   const adm2 = createAdminClient();
-  const { data: rstate } = await adm2.from('rounds').select('id, cancelled_at, change_note, holes_counted, suspended_at').in('id', formRounds.map((r) => r.id));
-  const stateOf = new Map(((rstate ?? []) as { id: string; cancelled_at: string | null; change_note: string | null; holes_counted: number[] | null; suspended_at: string | null }[]).map((x) => [x.id, x]));
-  const { data: cg } = formRounds.length ? await adm2.from('groups').select('id, round_id, tee_time, group_players(player_id, withdrawn)').in('round_id', formRounds.map((r) => r.id)).order('tee_time') : { data: [] };
-  const cgList = (cg ?? []) as unknown as { id: string; round_id: string; tee_time: string | null; group_players: { player_id: string; withdrawn: boolean }[] }[];
-  // Weather (0043): each round's scores, for the holes everyone finished and who has not started.
-  const cgScores = new Map<string, { player_id: string; hole: number; gross: number | null }[]>();
-  for (const r of formRounds) {
-    const gids = cgList.filter((g) => g.round_id === r.id).map((g) => g.id);
-    cgScores.set(r.id, gids.length ? await allRows<{ player_id: string; hole: number; gross: number | null }>((from, to) => adm2.from('scores').select('player_id, hole, gross').in('group_id', gids).lte('hole', 18).order('id').range(from, to)) : []);
-  }
-  const teeHoles = new Map<string, number[]>();
-  for (const t of new Set(formRounds.map((r) => r.tee_id).filter(Boolean))) teeHoles.set(t, (await getTeeInfo(t, adm2)).holes.map((h) => h.number));
-  const cgIds = [...new Set(cgList.flatMap((g) => g.group_players.map((m) => m.player_id)))];
-  const { data: cgPeople } = cgIds.length ? await adm2.from('players').select('id, name').in('id', cgIds) : { data: [] };
-  const cgName = new Map(((cgPeople ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
-  const teeLabel = new Map(teeOptions.map((t) => [t.id, t.label]));
-  const changeRounds: ChangeRound[] = [...formRounds].sort((a, b) => a.round_number - b.round_number).map((r) => ({
-    id: r.id,
-    number: r.round_number,
-    date: r.play_date,
-    dateLabel: r.play_date ? formatRoundDate(r.play_date) : 'Date to be announced',
-    course: teeLabel.get(r.tee_id) ?? 'Course',
-    cancelled: !!stateOf.get(r.id)?.cancelled_at,
-    note: stateOf.get(r.id)?.change_note ?? null,
-    groups: cgList.filter((g) => g.round_id === r.id).map((g) => ({ id: g.id, time: g.tee_time ? String(g.tee_time).slice(0, 5) : null, players: g.group_players.map((m) => cgName.get(m.player_id) ?? 'Player').join(', ') })),
-    stroke: r.kind === 'stroke',
-    holes: teeHoles.get(r.tee_id) ?? [],
-    common: holesEveryoneFinished(cgList.filter((g) => g.round_id === r.id).flatMap((g) => g.group_players.filter((m) => !m.withdrawn).map((m) => m.player_id)), cgScores.get(r.id) ?? [], teeHoles.get(r.tee_id) ?? []),
-    holesCounted: stateOf.get(r.id)?.holes_counted ?? null,
-    suspended: !!stateOf.get(r.id)?.suspended_at,
-    members: cgList.filter((g) => g.round_id === r.id).flatMap((g) => g.group_players.map((m) => ({ id: m.player_id, name: cgName.get(m.player_id) ?? 'Player', scored: (cgScores.get(r.id) ?? []).some((x) => x.player_id === m.player_id) }))),
-  }));
-  const { data: entRegs } = await adm2.from('registrations').select('player_id, wd_points').eq('event_id', id).eq('status', 'registered');
-  const entList = (entRegs ?? []) as { player_id: string; wd_points: 'none' | 'last' | null }[];
-  const { data: entPeople } = entList.length ? await adm2.from('players').select('id, name').in('id', entList.map((e) => e.player_id)) : { data: [] };
-  const entName = new Map(((entPeople ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
-  const entrants: Entrant[] = entList.map((e) => ({ id: e.player_id, name: entName.get(e.player_id) ?? 'Player', wd: e.wd_points ?? null })).sort((a, b) => a.name.localeCompare(b.name));
+  const changeRoundsP = (async (): Promise<ChangeRound[]> => {
+    const [{ data: rstate }, { data: cg }, teeList] = await Promise.all([
+      adm2.from('rounds').select('id, cancelled_at, change_note, holes_counted, suspended_at').in('id', formRounds.map((r) => r.id)),
+      formRounds.length ? adm2.from('groups').select('id, round_id, tee_time, group_players(player_id, withdrawn)').in('round_id', formRounds.map((r) => r.id)).order('tee_time') : Promise.resolve({ data: [] }),
+      Promise.all([...new Set(formRounds.map((r) => r.tee_id).filter(Boolean))].map(async (t) => [t, (await getTeeInfo(t, adm2)).holes.map((h) => h.number)] as const)),
+    ]);
+    const stateOf = new Map(((rstate ?? []) as { id: string; cancelled_at: string | null; change_note: string | null; holes_counted: number[] | null; suspended_at: string | null }[]).map((x) => [x.id, x]));
+    const cgList = (cg ?? []) as unknown as { id: string; round_id: string; tee_time: string | null; group_players: { player_id: string; withdrawn: boolean }[] }[];
+    const teeHoles = new Map<string, number[]>(teeList);
+    const cgIds = [...new Set(cgList.flatMap((g) => g.group_players.map((m) => m.player_id)))];
+    // Weather (0043): each round's scores, for the holes everyone finished and who has not started.
+    const [roundScores, { data: cgPeople }] = await Promise.all([
+      Promise.all(formRounds.map(async (r) => {
+        const gids = cgList.filter((g) => g.round_id === r.id).map((g) => g.id);
+        return [r.id, gids.length ? await allRows<{ player_id: string; hole: number; gross: number | null }>((from, to) => adm2.from('scores').select('player_id, hole, gross').in('group_id', gids).lte('hole', 18).order('id').range(from, to)) : []] as const;
+      })),
+      cgIds.length ? adm2.from('players').select('id, name').in('id', cgIds) : Promise.resolve({ data: [] }),
+    ]);
+    const cgScores = new Map<string, { player_id: string; hole: number; gross: number | null }[]>(roundScores);
+    const cgName = new Map(((cgPeople ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+    const teeLabel = new Map(teeOptions.map((t) => [t.id, t.label]));
+    return [...formRounds].sort((a, b) => a.round_number - b.round_number).map((r) => ({
+      id: r.id,
+      number: r.round_number,
+      date: r.play_date,
+      dateLabel: r.play_date ? formatRoundDate(r.play_date) : 'Date to be announced',
+      course: teeLabel.get(r.tee_id) ?? 'Course',
+      cancelled: !!stateOf.get(r.id)?.cancelled_at,
+      note: stateOf.get(r.id)?.change_note ?? null,
+      groups: cgList.filter((g) => g.round_id === r.id).map((g) => ({ id: g.id, time: g.tee_time ? String(g.tee_time).slice(0, 5) : null, players: g.group_players.map((m) => cgName.get(m.player_id) ?? 'Player').join(', ') })),
+      stroke: r.kind === 'stroke',
+      holes: teeHoles.get(r.tee_id) ?? [],
+      common: holesEveryoneFinished(cgList.filter((g) => g.round_id === r.id).flatMap((g) => g.group_players.filter((m) => !m.withdrawn).map((m) => m.player_id)), cgScores.get(r.id) ?? [], teeHoles.get(r.tee_id) ?? []),
+      holesCounted: stateOf.get(r.id)?.holes_counted ?? null,
+      suspended: !!stateOf.get(r.id)?.suspended_at,
+      members: cgList.filter((g) => g.round_id === r.id).flatMap((g) => g.group_players.map((m) => ({ id: m.player_id, name: cgName.get(m.player_id) ?? 'Player', scored: (cgScores.get(r.id) ?? []).some((x) => x.player_id === m.player_id) }))),
+    }));
+  })();
+  const entrantsP = (async (): Promise<Entrant[]> => {
+    const { data: entRegs } = await adm2.from('registrations').select('player_id, wd_points').eq('event_id', id).eq('status', 'registered');
+    const entList = (entRegs ?? []) as { player_id: string; wd_points: 'none' | 'last' | null }[];
+    const { data: entPeople } = entList.length ? await adm2.from('players').select('id, name').in('id', entList.map((e) => e.player_id)) : { data: [] };
+    const entName = new Map(((entPeople ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
+    return entList.map((e) => ({ id: e.player_id, name: entName.get(e.player_id) ?? 'Player', wd: e.wd_points ?? null })).sort((a, b) => a.name.localeCompare(b.name));
+  })();
   // A past team cup (0047): its matches as text, to edit.
-  let cup: { text: string; teams: [string, string] } | null = null;
-  if (event.format === 'ryder_cup' && event.source) {
+  const cupP = (async (): Promise<{ text: string; teams: [string, string] } | null> => {
+    if (event.format !== 'ryder_cup' || !event.source) return null;
     const adm3 = createAdminClient();
     const [{ data: cts }, { data: cms }] = await Promise.all([
       adm3.from('teams').select('name').eq('event_id', id).order('sort_order'),
@@ -342,19 +357,34 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     const { data: cpl } = pids.length ? await adm3.from('players').select('id, name').in('id', pids) : { data: [] };
     const cn = new Map(((cpl ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
     const names = ((cts ?? []) as { name: string }[]).map((t) => t.name);
-    cup = {
+    return {
       teams: [names[0] ?? 'Team 1', names[1] ?? 'Team 2'],
       text: cupMatchesText(((cms ?? []) as { label: string; segment: string; side_a: string[]; side_b: string[]; points_a: unknown; points_b: unknown; note: string | null }[]).map((m) => ({
         label: m.label, segment: m.segment, a: m.side_a.map((x) => cn.get(x) ?? '?'), b: m.side_b.map((x) => cn.get(x) ?? '?'), pointsA: Number(m.points_a), pointsB: Number(m.points_b), note: m.note,
       }))),
     };
-  }
-  const { data: tvRow } = await createAdminClient().from('tv_links').select('token').eq('event_id', id).maybeSingle();
-  const tvToken = (tvRow?.token as string | undefined) ?? null;
-  const origin = originFromHeaders(await headers(), 'http://localhost:3000');
+  })();
+  // TV link token (0033, service role only) and this site's address for the link.
   // Overrides are service-role only (0025); this page is commissioner-only.
-  const { data: overrides } = await createAdminClient().from('handicap_overrides').select('player_id, handicap_index, reason').eq('event_id', id);
-  const { data: waitRegs } = await supabase.from('registrations').select('player_id').eq('event_id', id).eq('status', 'waitlist').order('status_changed_at').order('id');
+  const pods = event.format === 'match_play' && event.bracket_type === 'pods';
+  const teamMatch = event.format === 'match_play' && !!event.team_match;
+  const [
+    unsigned, forceCards, matchReminders, playoffTied, flightPlayers, skinsPlayers, nassauPlayers,
+    { calSettings, calHighs, calLots, calField }, changeRounds, entrants, cup,
+    { data: tvRow }, hdrs, { data: overrides }, { data: waitRegs }, podRows, teamRows, dayRows,
+  ] = await Promise.all([
+    unsignedP, forceCardsP, matchRemindersP, playoffTiedP, flightPlayersP, skinsPlayersP, nassauPlayersP,
+    calP, changeRoundsP, entrantsP, cupP,
+    createAdminClient().from('tv_links').select('token').eq('event_id', id).maybeSingle(),
+    headers(),
+    createAdminClient().from('handicap_overrides').select('player_id, handicap_index, reason').eq('event_id', id),
+    supabase.from('registrations').select('player_id').eq('event_id', id).eq('status', 'waitlist').order('status_changed_at').order('id'),
+    pods ? supabase.from('pods').select('id').eq('event_id', id).then(({ data }) => data ?? []) : Promise.resolve([]),
+    teamMatch ? supabase.from('teams').select('id').eq('event_id', id).then(({ data }) => data ?? []) : Promise.resolve([]),
+    event.status === 'in_progress' ? dayGroups(formRounds) : Promise.resolve(null),
+  ]);
+  const tvToken = (tvRow?.token as string | undefined) ?? null;
+  const origin = originFromHeaders(hdrs, 'http://localhost:3000');
   const steps = eventSetupSteps({
     eventId: id,
     status: event.status as EventStatus,
@@ -368,12 +398,12 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
     })),
     registeredCount: regIds.size,
     bracketDrawn: ((bracket as { bracket_matches?: unknown[] } | null)?.bracket_matches?.length ?? 0) > 0,
-    teamMatch: event.format === 'match_play' && !!event.team_match,
-    pods: event.format === 'match_play' && event.bracket_type === 'pods',
-    podCount: event.format === 'match_play' && event.bracket_type === 'pods' ? ((await supabase.from('pods').select('id').eq('event_id', id)).data ?? []).length : 0,
-    teamCount: event.format === 'match_play' && event.team_match ? ((await supabase.from('teams').select('id').eq('event_id', id)).data ?? []).length : 0,
+    teamMatch,
+    pods,
+    podCount: podRows.length,
+    teamCount: teamRows.length,
   });
-  const counts = event.status === 'in_progress' ? eventDayCounts(await dayGroups(formRounds)) : null;
+  const counts = dayRows ? eventDayCounts(dayRows) : null;
   return (
     <div className="space-y-8">
       {event.source ? (

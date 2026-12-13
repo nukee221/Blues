@@ -87,6 +87,15 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   and a failed save brings the form back with the entries and the reason. Practice round flips at once and stays
   tappable (latest tap wins; a failed save flips back). In-round picks (wolf partner, shamble and scramble drives)
   were already instant. e2e instant-buttons covers Practice round and Start/Stop Stableford. No migration.
+- **Speed part 8 (2026-12-13, Stephen chose both: measure every page and trim the download):** every page timed as a
+  signed-in player with 40 ms added to each database call (a scratch proxy in front of local Supabase). Most pages
+  were 50–240 ms. Three asked the database one call after another and are now in parallel: the event page
+  (575 → 283 ms), the leaderboard (actions/leaderboard roundBoard in three steps, the event board's rounds at once,
+  and the page's "latest round with scores" in one read; 576 → 287 ms) and Admin › event (35 calls in a row;
+  1228 → 469 ms). Download: the leaderboard and Watch pages carried the Supabase browser code (~60 kB compressed)
+  for live updates; lib/liveScores now loads it after the board is on screen, and Watch (which polls) never loads
+  it: 183 → 120 kB first load. The round card (29 kB compressed) was left whole on purpose: split-out pieces would
+  not be on the phone if first needed with no signal. No migration.
 - **Round in play bar (2026-12-13, Stephen chose: bar above the tabs, opens on the hole I was on).** Leave the
   scorecard for another page and "⛳ Round in play · Hole N · Back to it →" sits just above the bottom tabs
   (components/RoundInPlayBar, in TabBar). Not on the round's own pages (/rounds/<id>…, /c/<code>) or on Home, Feed and

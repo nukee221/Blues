@@ -26,5 +26,5 @@ Where things stand:
   - Missouri course list, then South Carolina
   - Postmark email (waiting on me)
   - Club suggestions live (0094 run). Dec 13: wedge 9:00 / 10:30 swings, and the "Round in play · Back to it" bar above the tabs
-  - More speed (see HANDOFF "Speed"): (1) done Dec 13 (game Start/Save/Stop and Practice round save in the background); (2) done Dec 11 (tabs load in the background); (3) done Dec 11 (5 minutes); also Dec 12: home opens from a saved copy, fills in as it loads, smaller pictures
+  - More speed (see HANDOFF "Speed"): (1) done Dec 13 (game Start/Save/Stop and Practice round save in the background); (2) done Dec 11 (tabs load in the background); (3) done Dec 11 (5 minutes); also Dec 12: home opens from a saved copy, fills in as it loads, smaller pictures; Dec 13: event page, leaderboard and Admin › event 2–2.5x faster, leaderboard/Watch download 183 → 120 kB
   - Hole 10 on Stephen's Dec 12 round showed the green 634 yds from near the tee; he wasn't sure if that's right. Ask which course and check that hole's green spot

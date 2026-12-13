@@ -7,7 +7,7 @@ import { flightRows } from '@/lib/flights';
 import { isFollowed } from '@/lib/followStrip';
 import { useWatchFollows } from '@/lib/watchFollows';
 import { useEffect, useRef, useState } from 'react';
-import { createBrowserClient } from '@/lib/supabase/browser';
+import { watchScores } from '@/lib/liveScores';
 import { getEventLeaderboard, getWatchEvent, type EventLeaderboard } from '@/actions/leaderboard';
 import { formatPos, formatThru, formatToPar } from '@/lib/leaderboardFormat';
 import { throttle } from '@/lib/throttle';
@@ -48,17 +48,13 @@ export default function EventLive({ eventId, initial, watch = false, account = n
     }
     const throttled = throttle(() => void refresh(), THROTTLE_MS);
     // Signed-out spectators have no realtime access: the poll keeps their board fresh.
-    const supabase = watch ? null : createBrowserClient();
-    const channel = supabase
-      ?.channel(`event-board-${eventId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'scores' }, () => throttled.call())
-      .subscribe();
+    const unwatch = watch ? () => {} : watchScores(`event-board-${eventId}`, () => throttled.call());
     const poll = setInterval(() => throttled.call(), POLL_MS);
     return () => {
       alive = false;
       throttled.cancel();
       clearInterval(poll);
-      if (supabase && channel) void supabase.removeChannel(channel);
+      unwatch();
     };
   }, [eventId, watch]);
 

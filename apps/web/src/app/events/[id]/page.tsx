@@ -48,40 +48,43 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
     .maybeSingle();
   if (!event) notFound();
 
-  const { data: regs } = await supabase
-    .from('registrations')
-    .select('player_id, flight')
-    .eq('event_id', id)
-    .eq('status', 'registered');
-  const flightOf = new Map(((regs ?? []) as { player_id: string; flight: string | null }[]).filter((r) => r.flight).map((r) => [r.player_id, r.flight as string]));
-  const ids = (regs ?? []).map((r) => r.player_id);
-  const { data: players } = ids.length
-    ? await supabase.from('public_players').select('id, name, home_club, photo_version').in('id', ids)
-    : { data: [] as { id: string; name: string; home_club: string | null; photo_version: number | null }[] };
-  const isRegistered = ids.includes(player.id);
-  // Waitlist (0024): in the order players joined it.
-  const { data: waitRows } = await supabase
-    .from('registrations')
-    .select('player_id, status_changed_at')
-    .eq('event_id', id)
-    .eq('status', 'waitlist')
-    .order('status_changed_at')
-    .order('id');
-  const waitIds = (waitRows ?? []).map((r) => r.player_id as string);
-  const { data: waitPeople } = waitIds.length
-    ? await supabase.from('public_players').select('id, name').in('id', waitIds)
-    : { data: [] as { id: string; name: string }[] };
-  const waitName = new Map((waitPeople ?? []).map((p) => [p.id as string, p.name as string]));
-  const myWait = waitIds.indexOf(player.id) + 1;
-  const limit = (event.field_limit as number | null) ?? null;
-  const full = limit !== null && ids.length >= limit;
-  const field = [...(players ?? [])].sort((a, b) => a.name.localeCompare(b.name));
-
+  // Everything below needs only the event, so it is all asked for at once (speed, Dec 2026: it was ~13 trips in a row).
   const deadlineMs = event.registration_deadline ? new Date(event.registration_deadline).getTime() : null;
   const cancelled = !!event.cancelled_at;
   const open = !cancelled && event.status === 'published' && deadlineMs !== null && Date.now() < deadlineMs;
+  const gamesAllowed = skinsAllowed(event as { format: string | null; scoring: string | null });
+  type GameRound = { id: string; round_number: number; tee_id: string | null; holes_counted?: number[] | null; cancelled_at?: string | null };
+  const gameRounds = (event.rounds ?? []) as GameRound[];
+
+  const fieldP = (async () => {
+    const { data: regs } = await supabase
+      .from('registrations')
+      .select('player_id, flight')
+      .eq('event_id', id)
+      .eq('status', 'registered');
+    const ids = (regs ?? []).map((r) => r.player_id as string);
+    const { data: players } = ids.length
+      ? await supabase.from('public_players').select('id, name, home_club, photo_version').in('id', ids)
+      : { data: [] as { id: string; name: string; home_club: string | null; photo_version: number | null }[] };
+    return { regs: (regs ?? []) as { player_id: string; flight: string | null }[], ids, players: players ?? [] };
+  })();
+  // Waitlist (0024): in the order players joined it.
+  const waitP = (async () => {
+    const { data: waitRows } = await supabase
+      .from('registrations')
+      .select('player_id, status_changed_at')
+      .eq('event_id', id)
+      .eq('status', 'waitlist')
+      .order('status_changed_at')
+      .order('id');
+    const waitIds = (waitRows ?? []).map((r) => r.player_id as string);
+    const { data: waitPeople } = waitIds.length
+      ? await supabase.from('public_players').select('id, name').in('id', waitIds)
+      : { data: [] as { id: string; name: string }[] };
+    return { waitIds, waitName: new Map((waitPeople ?? []).map((p) => [p.id as string, p.name as string])) };
+  })();
   // Closest to the pin: each round's holes and the leader on each (service role: marks are server-only).
-  const ctpRounds = await Promise.all(
+  const ctpP = Promise.all(
     [...((event.rounds ?? []) as { id: string; round_number: number; ctp_holes: number[] | null }[])]
       .filter((r) => (r.ctp_holes ?? []).length > 0)
       .sort((a, b) => a.round_number - b.round_number)
@@ -89,101 +92,134 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   );
   // Skins (0049): who is in, my own opt-in, and each round's results so far (service role).
   // Read on its own so the page still works before 0049 is on the database (then: no skins).
-  const { data: skinsRow } = await supabase.from('events').select('skins_mode, skins_carry, skins_buy_in_cents').eq('id', id).maybeSingle();
-  const sk0 = (skinsRow ?? {}) as { skins_mode?: SkinsMode; skins_carry?: boolean; skins_buy_in_cents?: number };
-  const skinsMode = (sk0.skins_mode ?? 'off') as SkinsMode;
-  const skinsOn = skinsMode !== 'off' && skinsAllowed(event as { format: string | null; scoring: string | null });
-  let skinsIn: string[] = [];
-  let skinsRounds: RoundSkins[] = [];
-  if (skinsOn) {
-    const adm = createAdminClient();
-    const { data: sk } = await adm.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered').eq('in_skins', true);
-    skinsIn = ((sk ?? []) as { player_id: string }[]).map((r) => r.player_id);
-    try {
-      skinsRounds = await eventSkins(adm, { id, status: event.status as string, skins_mode: skinsMode, skins_carry: sk0.skins_carry !== false, skins_buy_in_cents: Number(sk0.skins_buy_in_cents ?? 0) },
-        (event.rounds ?? []) as { id: string; round_number: number; tee_id: string | null; holes_counted?: number[] | null; cancelled_at?: string | null }[]);
-    } catch {
-      skinsRounds = [];
+  const skinsP = (async () => {
+    const { data: skinsRow } = await supabase.from('events').select('skins_mode, skins_carry, skins_buy_in_cents').eq('id', id).maybeSingle();
+    const sk0 = (skinsRow ?? {}) as { skins_mode?: SkinsMode; skins_carry?: boolean; skins_buy_in_cents?: number };
+    const skinsMode = (sk0.skins_mode ?? 'off') as SkinsMode;
+    const skinsOn = skinsMode !== 'off' && gamesAllowed;
+    let skinsIn: string[] = [];
+    let skinsRounds: RoundSkins[] = [];
+    if (skinsOn) {
+      const adm = createAdminClient();
+      const [{ data: sk }, results] = await Promise.all([
+        adm.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered').eq('in_skins', true),
+        eventSkins(adm, { id, status: event.status as string, skins_mode: skinsMode, skins_carry: sk0.skins_carry !== false, skins_buy_in_cents: Number(sk0.skins_buy_in_cents ?? 0) }, gameRounds)
+          .catch(() => [] as RoundSkins[]),
+      ]);
+      skinsIn = ((sk ?? []) as { player_id: string }[]).map((r) => r.player_id);
+      skinsRounds = results;
     }
-  }
-  const skinsBuyIn = Number(sk0.skins_buy_in_cents ?? 0);
-  const skinsLabel = `${skinsMode === 'both' ? 'gross and net' : skinsMode}${skinsBuyIn > 0 ? `, ${dollars(skinsBuyIn)} a round${skinsMode === 'both' ? ' each' : ''}` : ''} · ${skinsIn.length} in`;
+    return { sk0, skinsMode, skinsOn, skinsIn, skinsRounds };
+  })();
   // Nassau (0052): read on its own so the page still works before 0052 is on the database (then: no Nassau).
-  const { data: nassauRow } = await supabase.from('events').select('nassau_mode, nassau_type, nassau_cents').eq('id', id).maybeSingle();
-  const na0 = (nassauRow ?? {}) as { nassau_mode?: SkinsMode; nassau_type?: NassauType; nassau_cents?: number };
-  const nassauMode = (na0.nassau_mode ?? 'off') as SkinsMode;
-  const nassauType = (na0.nassau_type ?? 'match') as NassauType;
-  const nassauCents = Number(na0.nassau_cents ?? 0);
-  const nassauOn = nassauMode !== 'off' && skinsAllowed(event as { format: string | null; scoring: string | null });
-  let nassauIn: string[] = [];
-  let nassau: NassauResult = { names: {}, rounds: [] };
-  if (nassauOn) {
-    const adm = createAdminClient();
-    const { data: na } = await adm.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered').eq('in_nassau', true);
-    nassauIn = ((na ?? []) as { player_id: string }[]).map((r) => r.player_id);
-    try {
-      nassau = await eventNassau(adm, { id, status: event.status as string, nassau_mode: nassauMode, nassau_type: nassauType, nassau_cents: nassauCents },
-        (event.rounds ?? []) as { id: string; round_number: number; tee_id: string | null; holes_counted?: number[] | null; cancelled_at?: string | null }[]);
-    } catch {
-      nassau = { names: {}, rounds: [] };
+  const nassauP = (async () => {
+    const { data: nassauRow } = await supabase.from('events').select('nassau_mode, nassau_type, nassau_cents').eq('id', id).maybeSingle();
+    const na0 = (nassauRow ?? {}) as { nassau_mode?: SkinsMode; nassau_type?: NassauType; nassau_cents?: number };
+    const nassauMode = (na0.nassau_mode ?? 'off') as SkinsMode;
+    const nassauType = (na0.nassau_type ?? 'match') as NassauType;
+    const nassauCents = Number(na0.nassau_cents ?? 0);
+    const nassauOn = nassauMode !== 'off' && gamesAllowed;
+    let nassauIn: string[] = [];
+    let nassau: NassauResult = { names: {}, rounds: [] };
+    if (nassauOn) {
+      const adm = createAdminClient();
+      const [{ data: na }, result] = await Promise.all([
+        adm.from('registrations').select('player_id').eq('event_id', id).eq('status', 'registered').eq('in_nassau', true),
+        eventNassau(adm, { id, status: event.status as string, nassau_mode: nassauMode, nassau_type: nassauType, nassau_cents: nassauCents }, gameRounds)
+          .catch(() => ({ names: {}, rounds: [] }) as NassauResult),
+      ]);
+      nassauIn = ((na ?? []) as { player_id: string }[]).map((r) => r.player_id);
+      nassau = result;
     }
-  }
-  const nassauLabel = `${nassauType === 'match' ? 'head-to-head in your group' : 'field pool'}, ${nassauMode === 'both' ? 'gross and net' : nassauMode}${nassauCents > 0 ? `, ${dollars(nassauCents)} ${nassauType === 'match' ? 'a bet' : 'a round'}` : ''} · ${nassauIn.length} in`;
+    return { nassauMode, nassauType, nassauCents, nassauOn, nassauIn, nassau };
+  })();
   // Calcutta (0053): settings read on their own (null before 0053 is on the database).
-  let calcutta: CalcuttaView | null = null;
-  let calSettings = skinsAllowed(event as { format: string | null; scoring: string | null }) ? await calcuttaSettings(supabase, id) : null;
-  // Silent bids (0054): close at the deadline; while open, each player's high bid (not the bidder) for the bid list.
-  let bidRows: BidRow[] = [];
-  if (calSettings) calSettings = await closeIfDue(createAdminClient(), id, calSettings).catch(() => calSettings);
-  const bidding = !!calSettings && biddingOpen(calSettings) && event.status !== 'final';
-  if (bidding) {
-    const adm = createAdminClient();
-    const [highs, names] = await Promise.all([highBids(adm, id).catch(() => new Map()), playerNames(adm, ids)]);
-    bidRows = ids
-      .map((pid) => {
-        const h = highs.get(pid) as { bidderId: string; amountCents: number; bids: number } | undefined;
-        return { playerId: pid, name: names[pid] ?? 'Player', highCents: h ? h.amountCents : null, mine: h?.bidderId === player.id, bids: h?.bids ?? 0 };
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }
-  if (calSettings && calSettings.mode !== 'off' && !bidding) {
-    try {
-      calcutta = await eventCalcutta(createAdminClient(), id, calSettings);
-    } catch {
-      calcutta = null;
+  const calP = (async () => {
+    let calcutta: CalcuttaView | null = null;
+    let calSettings = gamesAllowed ? await calcuttaSettings(supabase, id) : null;
+    // Silent bids (0054): close at the deadline; while open, each player's high bid (not the bidder) for the bid list.
+    let bidRows: BidRow[] = [];
+    if (calSettings) calSettings = await closeIfDue(createAdminClient(), id, calSettings).catch(() => calSettings);
+    const bidding = !!calSettings && biddingOpen(calSettings) && event.status !== 'final';
+    if (bidding) {
+      const adm = createAdminClient();
+      const { ids } = await fieldP;
+      const [highs, names] = await Promise.all([highBids(adm, id).catch(() => new Map()), playerNames(adm, ids)]);
+      bidRows = ids
+        .map((pid) => {
+          const h = highs.get(pid) as { bidderId: string; amountCents: number; bids: number } | undefined;
+          return { playerId: pid, name: names[pid] ?? 'Player', highCents: h ? h.amountCents : null, mine: h?.bidderId === player.id, bids: h?.bids ?? 0 };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name));
     }
-  }
-  // Member/guest (0056): best-ball events with teams of 2 and a match length set.
-  let mg: MgView | null = null;
-  if (event.format === 'stroke' && event.scoring === 'best_ball') {
-    const mgs = await mgSettings(supabase, id);
-    if (mgs?.holes) {
+    if (calSettings && calSettings.mode !== 'off' && !bidding) {
       try {
-        mg = await eventMemberGuest(createAdminClient(), { id, status: event.status as string, handicap_mode: event.handicap_mode as string | null }, mgs,
-          (event.rounds ?? []) as { id: string; round_number: number; tee_id: string | null; holes_counted?: number[] | null; cancelled_at?: string | null }[]);
-        if (mg.matches.length === 0 && !mg.winnerTeamId) mg = null;
+        calcutta = await eventCalcutta(createAdminClient(), id, calSettings);
       } catch {
-        mg = null;
+        calcutta = null;
       }
     }
-  }
+    return { calcutta, calSettings, bidRows, bidding };
+  })();
+  // Member/guest (0056): best-ball events with teams of 2 and a match length set.
+  const mgP = (async (): Promise<MgView | null> => {
+    if (event.format !== 'stroke' || event.scoring !== 'best_ball') return null;
+    const mgs = await mgSettings(supabase, id);
+    if (!mgs?.holes) return null;
+    try {
+      const mg = await eventMemberGuest(createAdminClient(), { id, status: event.status as string, handicap_mode: event.handicap_mode as string | null }, mgs, gameRounds);
+      return mg.matches.length === 0 && !mg.winnerTeamId ? null : mg;
+    } catch {
+      return null;
+    }
+  })();
   // Season Championship: who may sign themselves up (top 8 now), and the playoff winner once recorded.
   const champ = event.event_type === 'championship';
-  const qualified = champ && open && !isRegistered ? (await championshipQualifiers(createAdminClient(), event.season_id as string)).has(player.id) : true;
-  let playoffWinner: string | null = null;
-  if (champ && event.playoff_winner_id) {
-    const { data: w } = await supabase.from('public_players').select('name').eq('id', event.playoff_winner_id as string).maybeSingle();
-    playoffWinner = (w?.name as string | undefined) ?? null;
-  }
-  const canPick = open && isRegistered && event.partner_choice === true;
-  const { data: myPick } = canPick
-    ? await supabase.from('partner_requests').select('partner_id').eq('event_id', id).eq('player_id', player.id).maybeSingle()
-    : { data: null };
+  const qualifiersP = champ && open ? championshipQualifiers(createAdminClient(), event.season_id as string) : null;
+  const playoffP = champ && event.playoff_winner_id
+    ? supabase.from('public_players').select('name').eq('id', event.playoff_winner_id as string).maybeSingle().then(({ data: w }) => (w?.name as string | undefined) ?? null)
+    : null;
+  // My partner pick: only shown when I'm registered (checked once the field is in).
+  const myPickP = open && event.partner_choice === true
+    ? supabase.from('partner_requests').select('partner_id').eq('event_id', id).eq('player_id', player.id).maybeSingle().then(({ data }) => data)
+    : null;
   // Per-match rounds (one per bracket match) are shown on the bracket page, not here.
-  const matchRounds = event.format === 'match_play' ? await bracketRoundIds(supabase, id) : new Set<string>();
-  const rounds = [...event.rounds].filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
-  // Imported match play and team cups (6c) have no rounds: their day is events.played_on, their results shown below.
-  const pastResults = !!event.source && (event.format === 'match_play' || event.format === 'ryder_cup' || rounds.length === 0);
+  const roundsP = (async () => {
+    const matchRounds = event.format === 'match_play' ? await bracketRoundIds(supabase, id) : new Set<string>();
+    const rounds = [...event.rounds].filter((r) => !matchRounds.has(r.id)).sort((a, b) => a.round_number - b.round_number);
+    // Imported match play and team cups (6c) have no rounds: their day is events.played_on, their results shown below.
+    const pastResults = !!event.source && (event.format === 'match_play' || event.format === 'ryder_cup' || rounds.length === 0);
+    // Weather (Batch 6 step 5): forecast for the tee times, or what the round was played in.
+    const weather = pastResults ? [] : await eventWeather(createAdminClient(), id, rounds as { id: string; round_number: number; play_date: string | null; tee_id: string | null; cancelled_at?: string | null }[]).catch(() => []);
+    return { matchRounds, rounds, pastResults, weather };
+  })();
+
+  const [
+    { regs, ids, players },
+    { waitIds, waitName },
+    ctpRounds,
+    { sk0, skinsMode, skinsOn, skinsIn, skinsRounds },
+    { nassauMode, nassauType, nassauCents, nassauOn, nassauIn, nassau },
+    { calcutta, calSettings, bidRows, bidding },
+    mg,
+    qualifiers,
+    playoffWinner,
+    pick,
+    { matchRounds, rounds, pastResults, weather },
+  ] = await Promise.all([fieldP, waitP, ctpP, skinsP, nassauP, calP, mgP, qualifiersP, playoffP, myPickP, roundsP]);
+
+  const flightOf = new Map(regs.filter((r) => r.flight).map((r) => [r.player_id, r.flight as string]));
+  const isRegistered = ids.includes(player.id);
+  const myWait = waitIds.indexOf(player.id) + 1;
+  const limit = (event.field_limit as number | null) ?? null;
+  const full = limit !== null && ids.length >= limit;
+  const field = [...players].sort((a, b) => a.name.localeCompare(b.name));
+  const skinsBuyIn = Number(sk0.skins_buy_in_cents ?? 0);
+  const skinsLabel = `${skinsMode === 'both' ? 'gross and net' : skinsMode}${skinsBuyIn > 0 ? `, ${dollars(skinsBuyIn)} a round${skinsMode === 'both' ? ' each' : ''}` : ''} · ${skinsIn.length} in`;
+  const nassauLabel = `${nassauType === 'match' ? 'head-to-head in your group' : 'field pool'}, ${nassauMode === 'both' ? 'gross and net' : nassauMode}${nassauCents > 0 ? `, ${dollars(nassauCents)} ${nassauType === 'match' ? 'a bet' : 'a round'}` : ''} · ${nassauIn.length} in`;
+  const qualified = champ && open && !isRegistered ? (qualifiers ?? new Set<string>()).has(player.id) : true;
+  const canPick = open && isRegistered && event.partner_choice === true;
+  const myPick = canPick ? pick : null;
   const dates = [...rounds.map((r) => r.play_date), pastResults ? (event.played_on as string | null) : null].filter((d): d is string => !!d).sort();
   const courses = coursesInOrder(rounds);
   // Two- and three-day events can move courses: then list each round's day and course.
@@ -197,8 +233,6 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   }));
   // Changes (0042): notes on rounds that moved, were postponed or cancelled.
   const roundNotes = schedule.filter((r) => r.note);
-  // Weather (Batch 6 step 5): forecast for the tee times, or what the round was played in.
-  const weather = pastResults ? [] : await eventWeather(createAdminClient(), id, rounds as { id: string; round_number: number; play_date: string | null; tee_id: string | null; cancelled_at?: string | null }[]).catch(() => []);
   const multiRound = schedule.length > 1;
 
   const year = (event.seasons as unknown as { year: number } | null)?.year ?? null;

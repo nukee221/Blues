@@ -98,33 +98,36 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
     const id = uuid.parse(roundId);
     const notFound = new ActionError(ACT.notFound, 'Round not found');
 
-    const { data: round, error: rErr } = await supabase
-      .from('rounds')
-      .select('id, event_id, round_number, tee_id, holes_counted, suspended_at')
-      .eq('id', id)
-      .maybeSingle();
+    // Asked in three steps, each step's reads at once (speed, Dec 2026: it was ~10 trips in a row).
+    const followingP = viewerId ? followingOf(supabase, viewerId) : Promise.resolve([] as string[]);
+    const [{ data: round, error: rErr }, { data: groups, error: gErr }] = await Promise.all([
+      supabase.from('rounds').select('id, event_id, round_number, tee_id, holes_counted, suspended_at').eq('id', id).maybeSingle(),
+      supabase.from('groups').select('id, locked').eq('round_id', id),
+    ]);
     if (rErr) throw new Error(rErr.message);
     if (!round) throw notFound;
-    const { data: event, error: eErr } = await supabase
-      .from('events')
-      .select('id, name, format, status, handicap_mode, scoring, stableford_points, scores_per_hole')
-      .eq('id', round.event_id)
-      .maybeSingle();
-    if (eErr) throw new Error(eErr.message);
-    if (!event || event.status === 'draft') throw notFound;
-    const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
-
-    const { data: groups, error: gErr } = await supabase.from('groups').select('id, locked').eq('round_id', id);
     if (gErr) throw new Error(gErr.message);
     const groupIds = (groups ?? []).map((g) => g.id as string);
     const lockedGroups = new Set((groups ?? []).filter((g) => g.locked).map((g) => g.id as string));
+    const flightsP = flightsOf(supabase, round.event_id as string);
 
-    const [gpRes, scRes] = groupIds.length
-      ? await Promise.all([
-          supabase.from('group_players').select('group_id, player_id, playing_handicap, withdrawn').in('group_id', groupIds),
-          supabase.from('scores').select('group_id, player_id, hole, gross').in('group_id', groupIds),
-        ])
-      : [{ data: [], error: null }, { data: [], error: null }];
+    const [{ data: event, error: eErr }, [gpRes, scRes], tee] = await Promise.all([
+      supabase
+        .from('events')
+        .select('id, name, format, status, handicap_mode, scoring, stableford_points, scores_per_hole')
+        .eq('id', round.event_id)
+        .maybeSingle(),
+      groupIds.length
+        ? Promise.all([
+            supabase.from('group_players').select('group_id, player_id, playing_handicap, withdrawn').in('group_id', groupIds),
+            supabase.from('scores').select('group_id, player_id, hole, gross').in('group_id', groupIds),
+          ])
+        : Promise.resolve([{ data: [], error: null }, { data: [], error: null }] as const),
+      getTeeInfo(round.tee_id, supabase),
+    ]);
+    if (eErr) throw new Error(eErr.message);
+    if (!event || event.status === 'draft') throw notFound;
+    const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
     if (gpRes.error) throw new Error(gpRes.error.message);
     if (scRes.error) throw new Error(scRes.error.message);
     const members = (gpRes.data ?? []) as { group_id: string; player_id: string; playing_handicap: number | null; withdrawn?: boolean | null }[];
@@ -140,7 +143,6 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
     const nameOf = new Map((names ?? []).map((p) => [p.id as string, p.name as string]));
     const personOf = new Map((names ?? []).map((p) => [p.id as string, p as { home_club: string | null; photo_version: number | null }]));
 
-    const tee = await getTeeInfo(round.tee_id, supabase);
     const pars = [...tee.holes].sort((a, b) => a.number - b.number).map((h) => h.par);
     const { board: strokeBoard, withdrawn } = playInBoard(members, scores, tee, mode);
     const scoring: Scoring =
@@ -171,7 +173,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
         ...t, advancing: false, quota: null, quotaPoints: null,
       }));
       const parPoints = scoring === 'shamble' ? ((event.stableford_points as StablefordTable | null) ?? DEFAULT_STABLEFORD).par : null;
-      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: {}, holesCounted, suspended, pars };
+      return { rows, cutLine: null, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: await followingP, flights: {}, holesCounted, suspended, pars };
     }
     const pointsOf = new Map<string, number>();
     const quotaOf = new Map<string, { quota: number; points: number }>();
@@ -246,7 +248,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
       playedWith: mates(r.playerId),
     });
     const rows: BoardRow[] = [...board.map((r) => row(r, false)), ...withdrawn.map((r) => row(r, true))];
-    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: viewerId ? await followingOf(supabase, viewerId) : [], flights: await flightsOf(supabase, event.id as string), holesCounted, suspended, pars };
+    return { rows, cutLine, eventName: event.name as string, roundNumber: round.round_number as number, mode, scoring, parPoints, following: await followingP, flights: await flightsP, holesCounted, suspended, pars };
   });
 }
 
@@ -274,24 +276,35 @@ export async function getEventLeaderboard(eventId: string): Promise<ActionResult
 async function eventBoardWith(supabase: Db, eventId: string, viewerId: string | null): Promise<ActionResult<EventLeaderboard>> {
   return toResult(async () => {
     const id = uuid.parse(eventId);
-    const { data: event, error: eErr } = await supabase.from('events').select('id, name, status, handicap_mode').eq('id', id).maybeSingle();
+    // The event, its rounds and each round's board are read at once (speed, Dec 2026).
+    const [{ data: event, error: eErr }, { data: roundRows, error: rErr }, matchRounds, bestOnly] = await Promise.all([
+      supabase.from('events').select('id, name, status, handicap_mode').eq('id', id).maybeSingle(),
+      supabase.from('rounds').select('id, round_number, kind, cancelled_at').eq('event_id', id).eq('kind', 'stroke'),
+      bracketRoundIds(supabase, id),
+      bestRoundOnly(supabase, id),
+    ]);
     if (eErr) throw new Error(eErr.message);
     if (!event || event.status === 'draft') throw new ActionError(ACT.notFound, 'Event not found');
-    const { data: roundRows, error: rErr } = await supabase.from('rounds').select('id, round_number, kind, cancelled_at').eq('event_id', id).eq('kind', 'stroke');
     if (rErr) throw new Error(rErr.message);
-    const matchRounds = await bracketRoundIds(supabase, id);
     const rounds = (roundRows ?? []).filter((r) => !matchRounds.has(r.id) && !(r as { cancelled_at?: string | null }).cancelled_at).sort((a, b) => a.round_number - b.round_number);
+    const results = await Promise.all(rounds.map((r) => roundBoard(supabase, r.id, viewerId)));
     const boards: RoundRows[] = [];
     let scoring: Scoring = 'strokes';
-    for (const r of rounds) {
-      const res = await roundBoard(supabase, r.id, viewerId);
+    let following: string[] = [];
+    let flights: Record<string, string> = {};
+    for (const [i, res] of results.entries()) {
       if (!res.ok) throw new ActionError(res.code ?? ACT.notFound, res.error);
-      boards.push({ roundNumber: r.round_number, rows: res.data.rows, holes: holesToFinish(HOLES, res.data.holesCounted) });
+      boards.push({ roundNumber: rounds[i]!.round_number, rows: res.data.rows, holes: holesToFinish(HOLES, res.data.holesCounted) });
       scoring = res.data.scoring;
+      following = res.data.following;
+      flights = res.data.flights;
     }
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
-    const bestOnly = await bestRoundOnly(supabase, id);
-    return { eventName: event.name as string, mode, bestOnly, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring, bestOnly), following: viewerId ? await followingOf(supabase, viewerId) : [], flights: scoring === 'best_ball' || scoring === 'shamble' ? {} : await flightsOf(supabase, id) };
+    const teamGame = scoring === 'best_ball' || scoring === 'shamble';
+    if (!rounds.length) {
+      [following, flights] = await Promise.all([viewerId ? followingOf(supabase, viewerId) : Promise.resolve([]), teamGame ? Promise.resolve({}) : flightsOf(supabase, id)]);
+    }
+    return { eventName: event.name as string, mode, bestOnly, roundNumbers: rounds.map((r) => r.round_number), scoring, rows: eventBoard(boards, mode, scoring === 'best_ball' ? 'strokes' : scoring === 'shamble' ? 'stableford' : scoring, bestOnly), following, flights: teamGame ? {} : flights };
   });
 }
 

@@ -21,11 +21,13 @@ export default async function LeaderboardPage({
   const { round } = await searchParams;
   // User-scoped client: RLS makes drafts invisible (-> 404).
   const supabase = await createServerClient();
-  const { data: event } = await supabase.from('events').select('id, name').eq('id', id).maybeSingle();
-  if (!event) notFound();
-  const { data: roundRows } = await supabase.from('rounds').select('id, round_number, cancelled_at').eq('event_id', id);
   // Match-play bracket matches have their own rounds; they show on the bracket, not as stroke boards.
-  const matchRounds = await bracketRoundIds(supabase, id);
+  const [{ data: event }, { data: roundRows }, matchRounds] = await Promise.all([
+    supabase.from('events').select('id, name').eq('id', id).maybeSingle(),
+    supabase.from('rounds').select('id, round_number, cancelled_at').eq('event_id', id),
+    bracketRoundIds(supabase, id),
+  ]);
+  if (!event) notFound();
   const rounds = [...(roundRows ?? [])].filter((r) => !matchRounds.has(r.id) && !r.cancelled_at).sort((a, b) => a.round_number - b.round_number);
   if (rounds.length === 0) notFound();
 
@@ -34,18 +36,14 @@ export default async function LeaderboardPage({
   const showTotal = multi && (round === undefined || round === 'total');
   let chosen = rounds.find((r) => String(r.round_number) === round);
   if (!chosen) {
-    // Default: the latest round that has scores, else round 1.
-    for (const r of [...rounds].reverse()) {
-      const { data: groups } = await supabase.from('groups').select('id').eq('round_id', r.id);
-      const ids = (groups ?? []).map((g) => g.id);
-      if (!ids.length) continue;
-      const { data: hit } = await supabase.from('scores').select('id').in('group_id', ids).limit(1);
-      if (hit && hit.length) {
-        chosen = r;
-        break;
-      }
-    }
-    chosen ??= rounds[0]!;
+    // Default: the latest round that has scores, else round 1 (one read: each group with at most one of its scores).
+    const { data: groups } = await supabase
+      .from('groups')
+      .select('round_id, scores(id)')
+      .in('round_id', rounds.map((r) => r.id))
+      .limit(1, { referencedTable: 'scores' });
+    const scored = new Set(((groups ?? []) as { round_id: string; scores: { id: string }[] | null }[]).filter((g) => (g.scores ?? []).length > 0).map((g) => g.round_id));
+    chosen = [...rounds].reverse().find((r) => scored.has(r.id)) ?? rounds[0]!;
   }
 
   const result = showTotal ? null : await getRoundLeaderboard(chosen.id);
