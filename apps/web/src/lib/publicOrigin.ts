@@ -33,3 +33,32 @@ export function originFromHeaders(headers: Pick<Headers, 'get'>, fallbackUrl: st
   const proto = first(headers.get('x-forwarded-proto')) ?? url.protocol.replace(':', '');
   return `${proto}://${host}`;
 }
+
+/**
+ * Other addresses that serve this same app (Dec 13, 2026): the bare domain and www, which Vercel
+ * redirects to the bare domain. `blues-web.vercel.app` is the old Vercel address.
+ */
+const ALSO_SERVED_ON = ['golfformatclub.com', 'www.golfformatclub.com', 'blues-web.vercel.app'];
+
+/**
+ * Like the configured origin, but keeps the browser on the address it used when that address is
+ * `APP_URL`'s host or one of `ALSO_SERVED_ON`. Any other host header (which a client can forge) is
+ * ignored and `APP_URL` is used, as before. Without `APP_URL` this behaves like `originFromHeaders`.
+ */
+export function browserOrigin(headers: Pick<Headers, 'get'>, fallbackUrl: string, env: PublicEnv = currentEnv()): string {
+  const configured = configuredOrigin(env);
+  if (!configured) return originFromHeaders(headers, fallbackUrl, env);
+  const first = (v: string | null) => v?.split(',')[0]?.trim().toLowerCase() || null;
+  const host = first(headers.get('x-forwarded-host')) ?? first(headers.get('host'));
+  if (!host) return configured;
+  const hostname = host.replace(/:\d+$/, '');
+  const allowed = hostname === new URL(configured).hostname || ALSO_SERVED_ON.includes(hostname);
+  if (!allowed) return configured;
+  const proto = new URL(configured).protocol.replace(':', '');
+  return `${proto}://${host}`;
+}
+
+/** `browserOrigin` for a route handler or the middleware. */
+export function browserOriginOf(request: Request, env: PublicEnv = currentEnv()): string {
+  return browserOrigin(request.headers, request.url, env);
+}

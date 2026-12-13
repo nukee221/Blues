@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isPublicPath } from '@/lib/publicPaths';
-import { publicOrigin } from '@/lib/publicOrigin';
+import { browserOriginOf as publicOrigin } from '@/lib/publicOrigin';
 
 export async function middleware(request: NextRequest) {
   // Tell the root layout which path this is (it cannot see the URL); always overwritten, so a client cannot set it.
