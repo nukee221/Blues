@@ -89,6 +89,18 @@ test('find friends: search anyone with an account by name on Me, then follow (St
     await find.getByLabel('Search players by name').fill('zzqq');
     await find.getByRole('button', { name: 'Search' }).click();
     await expect(find).toContainText('No one on the app by that name yet.');
+    // Also on my own Following page (Stephen, 2026-12-13); a search keeps the Following tab.
+    const { data: meRow } = await admin.from('players').select('id').eq('email', 'player06@example.test').single();
+    await page.goto(`/players/${meRow!.id}/follows?tab=following`);
+    const find2 = page.getByRole('region', { name: 'Find friends' });
+    await find2.getByLabel('Search players by name').fill('evan');
+    await find2.getByRole('button', { name: 'Search' }).click();
+    await expect(find2.getByRole('list', { name: 'Players found' })).toContainText('Evan Brooks');
+    await expect(page).toHaveURL(/tab=following/);
+    await expect(page.getByRole('list', { name: 'Following' })).toContainText('Evan Brooks');
+    // Not on someone else's page.
+    await page.goto(`/players/${evan!.id}/follows?tab=following`);
+    await expect(page.getByRole('region', { name: 'Find friends' })).toHaveCount(0);
   } finally {
     const { data: me } = await admin.from('players').select('id').eq('email', 'player06@example.test').single();
     await admin.from('follows').delete().eq('follower_id', me!.id).eq('followee_id', evan!.id);

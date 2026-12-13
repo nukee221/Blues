@@ -5,14 +5,16 @@ import { requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { Avatar } from '@/components/Avatar';
 import FollowButton from '@/components/FollowButton';
+import FindFriends from '@/components/FindFriends';
 
 export const dynamic = 'force-dynamic';
 
 /** Who a player follows, and who follows them. */
-export default async function FollowsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function FollowsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; find?: string }> }) {
   const { player: me } = await requireUser();
   const { id } = await params;
-  const tab = (await searchParams).tab === 'following' ? 'following' : 'followers';
+  const sp = await searchParams;
+  const tab = sp.tab === 'following' ? 'following' : 'followers';
   if (!z.string().uuid().safeParse(id).success) notFound();
   const admin = createAdminClient();
   const { data: who } = await admin.from('players').select('id, name').eq('id', id).maybeSingle();
@@ -50,6 +52,7 @@ export default async function FollowsPage({ params, searchParams }: { params: Pr
           ))}
         </ul>
       )}
+      {id === me.id && <FindFriends meId={me.id} find={sp.find ?? ''} action={`/players/${id}/follows`} keep={{ tab }} iFollow={iFollow} />}
     </div>
   );
 }
