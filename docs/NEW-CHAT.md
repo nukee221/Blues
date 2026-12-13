@@ -24,7 +24,7 @@ Where things stand:
 - For later:
   - GPS steps 3–4 done Dec 13 (waiting on Builder to run 0093). Tracing (Dec 13): Huntsville CC done; Goose Pond – Plantation holes 1–4ish done, rest still to trace (map now opens on the course and loads each hole's sharp photo ahead)
   - Course library: listed parts only (AL, GA, Panama), about 30 calls a day; GolfCourseAPI terms forbid bulk loading. A new state's list only when Stephen adds one for a trip (Missouri, South Carolina on hold)
-  - Postmark email (waiting on me)
+  - Postmark: dropped Dec 13 (Resend works). If emails stop arriving on busy days, check the Resend free limit (100 a day)
   - Club suggestions live (0094 run). Dec 13: wedge 9:00 / 10:30 swings, and the "Round in play · Back to it" bar above the tabs
   - More speed (see HANDOFF "Speed"): (1) done Dec 13 (game Start/Save/Stop and Practice round save in the background); (2) done Dec 11 (tabs load in the background); (3) done Dec 11 (5 minutes); also Dec 12: home opens from a saved copy, fills in as it loads, smaller pictures; Dec 13: event page, leaderboard and Admin › event 2–2.5x faster, leaderboard/Watch download 183 → 120 kB
   - Hole 10 on Stephen's Dec 12 round showed the green 634 yds from near the tee; he wasn't sure if that's right. Ask which course and check that hole's green spot
