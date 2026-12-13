@@ -34,7 +34,7 @@ test('round in play bar: leave the card, the bar shows the hole, tap it to go ba
     // Not on the round's own page.
     await expect(p.getByTestId('round-in-play-bar')).toHaveCount(0);
 
-    await p.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Me' }).click();
+    await p.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Me', exact: true }).click();
     await expect(p).toHaveURL(/\/me$/);
     const bar = p.getByTestId('round-in-play-bar');
     await expect(bar).toContainText('Round in play · Hole 3');
