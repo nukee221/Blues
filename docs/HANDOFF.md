@@ -87,6 +87,19 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   and a failed save brings the form back with the entries and the reason. Practice round flips at once and stays
   tappable (latest tap wins; a failed save flips back). In-round picks (wolf partner, shamble and scramble drives)
   were already instant. e2e instant-buttons covers Practice round and Start/Stop Stableford. No migration.
+- **Course map: right start spot and quicker sharp photo (2026-12-13, Stephen after tracing HCC and Plantation 1–4:
+  "took forever waiting for sharping", and the map opened at his home).** Plantation had no saved spot, so "Use my
+  location" saved his home as the course's lat/lon (used by weather and "near me"). Now (lib/courseCentre): the map
+  opens on the middle of the placed tees and greens (outline corners if none), ignoring a saved spot over ~2 miles
+  (3,500 yds) from them; with nothing saved it offers "Start next to <course with the same first two words>" (opens
+  the map only, saves nothing); the button is now "Use my location (only on the course)". lib/courseGeo
+  recentreCourse runs on every tee/green save and before a traced outline is checked: no spot, or one ~2 miles from
+  its holes, moves to the middle of its tees and greens (audit row "moved to the middle of its tees and greens").
+  **Plantation's spot fixes itself on Stephen's next saved tee, green or outline there; no Builder step.** Photos:
+  picking a hole loads that hole's two USGS pictures (the scorecard's own holePictures: whole hole + green close-up,
+  green up in ~1 s locally) on their own map panes under the outlines, and starts loading the next and last holes'
+  pictures; the per-view photo now covers the view plus 30% and isn't asked again while the view stays inside it or
+  inside the hole's pictures. e2e course-map "start next to a same-name course…", unit test/courseCentre. No migration.
 - **Speed part 8 (2026-12-13, Stephen chose both: measure every page and trim the download):** every page timed as a
   signed-in player with 40 ms added to each database call (a scratch proxy in front of local Supabase). Most pages
   were 50–240 ms. Three asked the database one call after another and are now in parallel: the event page

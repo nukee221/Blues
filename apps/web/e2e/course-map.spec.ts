@@ -59,3 +59,41 @@ test('course map: Goose Pond Lake loaded with elevations; a new course placed by
   const { data: audit } = await admin.from('audit_log').select('id').eq('entity', 'course_point').eq('entity_id', course!.id);
   expect(audit?.length).toBe(2);
 });
+
+// Stephen, Dec 2026: Plantation's map opened at his home ("Use my location" saved it). A course with no spot starts
+// next to a course of the same name, and a saved spot miles from its holes moves back onto them on the next save.
+test('course map: start next to a same-name course; a spot far from the holes moves back', async ({ browser }) => {
+  const c = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
+  const { data: course } = await admin.from('courses').insert({ name: 'Goose Pond – Map Start Test' }).select('id').single();
+  const id = course!.id as string;
+  try {
+    await c.goto(`/admin/courses/${id}/map`);
+    await expect(c.getByRole('heading', { name: 'Find the course' })).toBeVisible();
+    await c.getByRole('button', { name: /^Start next to Goose Pond/ }).click();
+    const map = c.getByLabel('Course map');
+    await expect(c.getByText('Tap the map to place hole 1’s tee')).toBeVisible();
+    // Opening the map there saves nothing; the first tee does.
+    expect((await admin.from('courses').select('lat').eq('id', id).single()).data!.lat).toBeNull();
+    await map.click({ position: { x: 60, y: 260 } });
+    await expect(c.getByRole('status')).toContainText('Hole 1 tee saved');
+    await map.click({ position: { x: 250, y: 60 } });
+    await expect(c.getByRole('status')).toContainText('Hole 1 green saved');
+    const spot = async () => (await admin.from('courses').select('lat, lon').eq('id', id).single()).data!;
+    const placed = await spot();
+    expect(placed.lat).not.toBeNull();
+
+    // "Use my location" at home, 30 miles away: the map still opens on the holes, and the next save moves it back.
+    await admin.from('courses').update({ lat: 34.7304, lon: -86.5861 }).eq('id', id);
+    await c.reload();
+    await expect(c.getByText('Tap the map to place hole 2’s tee')).toBeVisible();
+    await expect(map.locator('.leaflet-marker-icon')).toHaveCount(2); // hole 1's tee and green are in view
+    await map.click({ position: { x: 120, y: 200 } });
+    await expect(c.getByRole('status')).toContainText('Hole 2 tee saved');
+    await expect.poll(async () => Math.abs(Number((await spot()).lat) - Number(placed.lat))).toBeLessThan(0.01);
+    const { data: moved } = await admin.from('audit_log').select('after').eq('entity', 'course').eq('entity_id', id);
+    expect(JSON.stringify(moved)).toContain('middle of its tees and greens');
+  } finally {
+    await admin.from('course_points').delete().eq('course_id', id);
+    await admin.from('courses').delete().eq('id', id);
+  }
+});

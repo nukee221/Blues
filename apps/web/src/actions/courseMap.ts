@@ -6,6 +6,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { usgsElevationFt, usgsElevationsFt } from '@/lib/elevation';
 import { coursesChanged } from '@/lib/remember';
+import { recentreCourse } from '@/lib/courseGeo';
 
 const point = z.object({
   courseId: z.string().uuid(),
@@ -30,13 +31,8 @@ export async function setCoursePoint(input: z.input<typeof point>): Promise<Acti
     const row = { course_id: p.courseId, hole: p.hole, kind: p.kind, lat: p.lat, lon: p.lon, elev_ft: elevFt, osm_way: null, confidence: null, note: null, updated_at: new Date().toISOString() };
     const { error } = await admin.from('course_points').upsert(row, { onConflict: 'course_id,hole,kind' });
     if (error) throw new Error(error.message);
-    if (!before) {
-      const { data: c } = await admin.from('courses').select('lat').eq('id', p.courseId).single();
-      if (c?.lat == null) {
-        await admin.from('courses').update({ lat: p.lat, lon: p.lon }).eq('id', p.courseId);
-        coursesChanged();
-      }
-    }
+    // A course with no spot, or one far from its holes, moves onto them.
+    if (await recentreCourse(admin, p.courseId, player.id)) coursesChanged();
     await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_point', entity_id: p.courseId, before: before ?? null, after: { hole: p.hole, kind: p.kind, lat: p.lat, lon: p.lon, elev_ft: elevFt } });
     return { hole: p.hole, kind: p.kind, lat: p.lat, lon: p.lon, elevFt };
   });

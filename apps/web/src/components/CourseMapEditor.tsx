@@ -6,7 +6,7 @@ import type * as Leaflet from 'leaflet';
 import { fillElevations, setCourseCenter, setCoursePoint } from '@/actions/courseMap';
 import { deleteTracedFeature, importCourseFeatures, saveOsmHolePoints, saveTracedFeature, setFeatureHole, type HolePreview } from '@/actions/holeMap';
 import { playsLike, yardsBetween } from '@/lib/geo';
-import { naipUrl } from '@/lib/holeMap';
+import { holePictures, naipUrl } from '@/lib/holeMap';
 
 export type PointKind = 'tee' | 'green' | 'front' | 'back';
 export type MapFeature = { id?: number; kind: 'green' | 'bunker' | 'water'; ring: [number, number][]; hole?: number | null; source?: 'osm' | 'admin' };
@@ -23,8 +23,11 @@ const ft = (n: number | null) => (n === null ? '— ft' : `${n.toFixed(1)} ft`);
 const signed = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(n).toFixed(1)} ft`;
 
 /** Admin › Courses › Course map: tap each hole's tee and green on satellite imagery; elevation is looked up on save. */
-export default function CourseMapEditor({ courseId, center, pars, initial, features = [] }: { courseId: string; center: { lat: number; lon: number } | null; pars: Record<number, number>; initial: MapPoint[]; features?: MapFeature[] }) {
+export default function CourseMapEditor({ courseId, center: savedCenter, nearby = null, pars, initial, features = [] }: { courseId: string; center: { lat: number; lon: number } | null; /** A course of the same name to start next to. */ nearby?: { name: string; lat: number; lon: number } | null; pars: Record<number, number>; initial: MapPoint[]; features?: MapFeature[] }) {
   const router = useRouter();
+  // "Start next to" only opens the map there; the course's own spot is set by its first tee or green (recentreCourse).
+  const [lookAt, setLookAt] = useState<{ lat: number; lon: number } | null>(null);
+  const center = savedCenter ?? lookAt;
   const [points, setPoints] = useState(() => new Map(initial.map((p) => [key(p.hole, p.kind), p])));
   const [hole, setHole] = useState(() => (Array.from({ length: 18 }, (_, i) => i + 1).find((h) => !initial.some((p) => p.hole === h && p.kind === 'green')) ?? 1));
   const [kind, setKind] = useState<PointKind>(() => (initial.some((p) => p.hole === hole && p.kind === 'tee') ? 'green' : 'tee'));
@@ -38,6 +41,10 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
   const tap = useRef<(lat: number, lon: number) => void>(() => {});
   const [ready, setReady] = useState(false);
   const [sharpening, setSharpening] = useState(false);
+  /** The chosen hole's own sharp photos (whole hole, close-up of the green) and the boxes they cover once loaded. */
+  const pinLayer = useRef<Leaflet.LayerGroup | null>(null);
+  const pinned = useRef<Leaflet.LatLngBounds[]>([]);
+  const resharpen = useRef<() => void>(() => {});
   const [preview, setPreview] = useState<{ holes: HolePreview[]; twice: number[] } | null>(null);
   // GPS plan steps 3–4: trace an outline by tapping round its edge, or pick an outline and say which hole it belongs to.
   const [mode, setMode] = useState<Mode>('place');
@@ -75,30 +82,44 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
       const m = Lf.map(box.current, { zoomControl: true, attributionControl: false }).setView([center.lat, center.lon], 16);
       // The USGS tile cache is sharp only to zoom 16 (about 2.4 m a pixel); zoomed in it is a blur.
       Lf.tileLayer(IMAGERY, { maxZoom: 20, maxNativeZoom: 16 }).addTo(m);
-      // One NAIP photo of the whole view (each USGS request takes seconds, so not tile by tile), swapped in when it
-      // arrives; the blurry tiles show meanwhile. Zoomed out, the tile cache is sharp enough.
+      // Photo layers above the tiles (200) and under the outlines (400): view photo, whole-hole photo, green close-up.
+      for (const [pane, z] of [['viewPhoto', 340], ['holePhoto', 350], ['greenPhoto', 360]] as const) m.createPane(pane).style.zIndex = String(z);
+      // One NAIP photo of the view plus a margin (each USGS request takes seconds, so not tile by tile), swapped in when
+      // it arrives; the blurry tiles show meanwhile. Zoomed out, the tile cache is sharp enough. No new photo while the
+      // view stays inside the last one at the same zoom or less, or inside the chosen hole's own photos (below).
       let photo: Leaflet.ImageOverlay | null = null;
+      let photoBox: { b: Leaflet.LatLngBounds; z: number } | null = null;
       let asked = 0;
       const sharpen = () => {
-        if (m.getZoom() < 16) { asked++; photo?.remove(); photo = null; setSharpening(false); return; }
-        const b = m.getBounds();
+        if (m.getZoom() < 16) { asked++; photo?.remove(); photo = null; photoBox = null; setSharpening(false); return; }
+        const view = m.getBounds();
+        if (pinned.current.some((b) => b.contains(view)) || (photoBox && photoBox.b.contains(view) && m.getZoom() <= photoBox.z)) {
+          asked++;
+          setSharpening(false);
+          return;
+        }
+        const b = view.pad(0.3);
         const sz = m.getSize();
-        const k = Math.min(2, 2048 / Math.max(sz.x, sz.y));
-        const url = naipUrl({ lat: b.getSouth(), lon: b.getWest() }, { lat: b.getNorth(), lon: b.getEast() }, Math.round(sz.x * k), Math.round(sz.y * k));
+        const w = sz.x * 1.6, h = sz.y * 1.6;
+        const k = Math.min(2, 2048 / Math.max(w, h));
+        const url = naipUrl({ lat: b.getSouth(), lon: b.getWest() }, { lat: b.getNorth(), lon: b.getEast() }, Math.round(w * k), Math.round(h * k));
         const mine = ++asked;
+        const z = m.getZoom();
         const img = new Image();
         setSharpening(true);
         img.onerror = () => { if (mine === asked) setSharpening(false); };
         img.onload = () => {
           if (mine !== asked || !map.current) return;
           setSharpening(false);
-          const next = Lf.imageOverlay(url, b, { interactive: false }).addTo(m);
-          next.bringToBack(); // under the tee and green markers
+          const next = Lf.imageOverlay(url, b, { interactive: false, pane: 'viewPhoto' }).addTo(m);
           photo?.remove();
           photo = next;
+          photoBox = { b, z };
         };
         img.src = url;
       };
+      resharpen.current = sharpen;
+      pinLayer.current = Lf.layerGroup().addTo(m);
       m.on('moveend', sharpen);
       sharpen();
       layer.current = Lf.layerGroup().addTo(m);
@@ -166,6 +187,41 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
     }
   }, [points, hole, ready, features, mode, selected, verts]);
 
+  // The chosen hole's sharp photos: the same pictures the scorecard's hole map uses (lib/holeMap holePictures), so
+  // they may already be loaded, and the next and last holes' start loading now so moving on doesn't wait
+  // (Stephen, Dec 2026: tracing "took forever waiting for sharpening").
+  const holeSpots = (h: number) => {
+    const t = points.get(key(h, 'tee'));
+    const g = points.get(key(h, 'green'));
+    if (!g) return [];
+    const pics = holePictures(t ?? g, g);
+    return t ? [pics.hole, pics.green] : [pics.green];
+  };
+  const pinKey = [hole - 1, hole, hole + 1].map((h) => holeSpots(h).map((p) => p.url).join()).join('|');
+  useEffect(() => {
+    const Lf = L.current;
+    const g = pinLayer.current;
+    if (!ready || !Lf || !g) return;
+    g.clearLayers();
+    pinned.current = [];
+    let live = true;
+    for (const [i, pic] of holeSpots(hole).entries()) {
+      const pane = holeSpots(hole).length === 2 && i === 0 ? 'holePhoto' : 'greenPhoto';
+      const img = new Image();
+      img.onload = () => {
+        if (!live) return;
+        const b = Lf.latLngBounds([pic.sw.lat, pic.sw.lon], [pic.ne.lat, pic.ne.lon]);
+        Lf.imageOverlay(pic.url, b, { interactive: false, pane }).addTo(g);
+        pinned.current.push(b);
+        resharpen.current();
+      };
+      img.src = pic.url;
+    }
+    for (const h of [hole + 1, hole - 1]) for (const pic of holeSpots(h)) new Image().src = pic.url;
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pinKey covers the tee and green spots of these holes
+  }, [ready, hole, pinKey]);
+
   // Zoom to the chosen hole once it has a tee or green; otherwise show the whole course.
   useEffect(() => {
     const m = map.current;
@@ -190,9 +246,12 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
     return (
       <section className="space-y-3 rounded border p-3">
         <h2 className="text-lg font-semibold">Find the course</h2>
-        <p className="text-sm text-gray-600">Stand on the course and use your location, or paste its latitude and longitude (from Google Maps: press and hold the spot).</p>
-        <button type="button" disabled={pending} className="min-h-[44px] w-full rounded bg-green-700 px-3 font-semibold text-white" onClick={() =>
-          navigator.geolocation?.getCurrentPosition((p) => centerOn(p.coords.latitude, p.coords.longitude), () => setMsg('Couldn’t get your location'))}>Use my location</button>
+        <p className="text-sm text-gray-600">{nearby ? `Start next to ${nearby.name} and move the map to this course, or` : 'If you’re standing on the course, use your location. Or'} paste its latitude and longitude (from Google Maps: press and hold the spot).</p>
+        {nearby && (
+          <button type="button" disabled={pending} className="min-h-[44px] w-full rounded bg-green-700 px-3 font-semibold text-white" onClick={() => setLookAt({ lat: nearby.lat, lon: nearby.lon })}>Start next to {nearby.name}</button>
+        )}
+        <button type="button" disabled={pending} className={`min-h-[44px] w-full rounded px-3 font-semibold ${nearby ? 'border' : 'bg-green-700 text-white'}`} onClick={() =>
+          navigator.geolocation?.getCurrentPosition((p) => centerOn(p.coords.latitude, p.coords.longitude), () => setMsg('Couldn’t get your location'))}>Use my location (only on the course)</button>
         <div className="flex gap-2">
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="34.5865, -86.0785" aria-label="Latitude, longitude" className="min-h-[44px] min-w-0 flex-1 rounded border px-2" />
           <button type="button" disabled={pending} className="min-h-[44px] rounded border px-3 font-semibold" onClick={() => {

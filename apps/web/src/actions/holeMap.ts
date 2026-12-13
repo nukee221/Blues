@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import { osmHolePoints, overpassQuery, parseHoleLines, parseOverpass, type OsmHole } from '@/lib/holeMap';
 import { yardsBetween } from '@/lib/geo';
 import { usgsElevationsFt } from '@/lib/elevation';
+import { recentreCourse } from '@/lib/courseGeo';
+import { coursesChanged } from '@/lib/remember';
 
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
@@ -113,6 +115,8 @@ export async function saveTracedFeature(courseId: string, kind: 'green' | 'bunke
     }).parse({ courseId, kind, ring, hole });
     if (p.kind === 'green' && p.hole === null) throw new ActionError(ACT.invalid, 'Pick the hole first');
     const admin = createAdminClient();
+    // A course spot far from its own holes (say "Use my location" at home) moves onto them first.
+    if (await recentreCourse(admin, p.courseId, player.id)) coursesChanged();
     const { data: c } = await admin.from('courses').select('lat, lon').eq('id', p.courseId).maybeSingle();
     if (c?.lat == null || c?.lon == null) throw new ActionError(ACT.invalid, 'Place the course on the map first');
     const centre = { lat: Number(c.lat), lon: Number(c.lon) };
