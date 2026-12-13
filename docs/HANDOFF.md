@@ -87,11 +87,15 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   and a failed save brings the form back with the entries and the reason. Practice round flips at once and stays
   tappable (latest tap wins; a failed save flips back). In-round picks (wolf partner, shamble and scramble drives)
   were already instant. e2e instant-buttons covers Practice round and Start/Stop Stableford. No migration.
-- **Course library faster (2026-12-13, Stephen chose "both"):** LIBRARY_CALLS_A_DAY 20 → 30 of GolfCourseAPI's 35 free
-  calls a day: about 15 courses a day instead of 10 (North Alabama, 24 courses from Dec 14, done in about 2 days).
-  Players keep 5 calls for their own lookups. Also: GolfCourseAPI's terms forbid bulk crawling (loops over search),
-  so Stephen is emailing them to ask whether loading the state lists is allowed (Pro $9.99/month = 10,000 calls a
-  day) before anything is paid for or sped up further. No migration.
+- **Course library: 30 calls a day, listed parts only (2026-12-13, Stephen).** LIBRARY_CALLS_A_DAY 20 → 30: about
+  15 courses a day instead of 10 (North Alabama, 24 courses from Dec 14, done in about 2 days). The parts keep their
+  weekly dates. **Do not speed this up or load whole states:** GolfCourseAPI's terms (section 3) forbid automated
+  loops that compile a substantial share of their courses, and that gets a key banned, on the free or a paid plan
+  alike. A "state a day" change (600 calls a day) was built and then dropped before it was pushed. The library stays
+  limited to the parts already listed (Alabama, Georgia, Panama, plus any state Stephen adds later for a trip) at a
+  modest daily number (about 30 calls). Courses outside those lists come in only when a player searches for one
+  (Add for everyone / course lookups). Whole states only with written permission from GolfCourseAPI support first.
+  No migration.
 - **Course map: right start spot and quicker sharp photo (2026-12-13, Stephen after tracing HCC and Plantation 1–4:
   "took forever waiting for sharping", and the map opened at his home).** Plantation had no saved spot, so "Use my
   location" saved his home as the course's lat/lon (used by weather and "near me"). Now (lib/courseCentre): the map

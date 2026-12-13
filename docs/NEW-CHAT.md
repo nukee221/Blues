@@ -23,7 +23,7 @@ Where things stand:
 - You offered a "ready for the whole world" launch check covering data safety, lots of users at once, and monthly costs. Ask me before starting it.
 - For later:
   - GPS steps 3–4 done Dec 13 (waiting on Builder to run 0093). Tracing (Dec 13): Huntsville CC done; Goose Pond – Plantation holes 1–4ish done, rest still to trace (map now opens on the course and loads each hole's sharp photo ahead)
-  - Missouri course list, then South Carolina
+  - Course library: listed parts only (AL, GA, Panama), about 30 calls a day; GolfCourseAPI terms forbid bulk loading. A new state's list only when Stephen adds one for a trip (Missouri, South Carolina on hold)
   - Postmark email (waiting on me)
   - Club suggestions live (0094 run). Dec 13: wedge 9:00 / 10:30 swings, and the "Round in play · Back to it" bar above the tabs
   - More speed (see HANDOFF "Speed"): (1) done Dec 13 (game Start/Save/Stop and Practice round save in the background); (2) done Dec 11 (tabs load in the background); (3) done Dec 11 (5 minutes); also Dec 12: home opens from a saved copy, fills in as it loads, smaller pictures; Dec 13: event page, leaderboard and Admin › event 2–2.5x faster, leaderboard/Watch download 183 → 120 kB
