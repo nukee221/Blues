@@ -33,14 +33,19 @@ export async function fetchOsm(area: string): Promise<OsmCourse[]> {
  * reached, a part waits two days for it, then starts from the hand-made list alone.
  */
 /**
- * Started parts follow later list changes (Stephen, 2026-12-13): names on the part's drop list leave the library, and a
+ * Started parts follow later list changes (Stephen, 2026-12-13): names on the part's drop list leave the library (a course
+ * the library itself added is marked closed), and a
  * course added to the list (a new name) is queued. Costs no lookups; the queued ones are checked like any other.
  */
-async function fixStartedParts(admin: Admin, libs: StateLibrary[], rows: { state: string; part: number; name: string }[]) {
+async function fixStartedParts(admin: Admin, libs: StateLibrary[], rows: { state: string; part: number; name: string; status: string; course_id: string | null }[]) {
   for (const lib of libs) for (const p of lib.parts) {
     const mine = rows.filter((r) => r.state === p.state && r.part === p.part);
     if (!mine.length) continue;
-    const gone = mine.filter((r) => dropped(p, r.name)).map((r) => r.name);
+    const goneRows = mine.filter((r) => dropped(p, r.name));
+    const gone = goneRows.map((r) => r.name);
+    // One the library added itself (a range, a closed course, a duplicate) is marked closed: off Start a round, rounds kept, can be reopened.
+    const madeHere = goneRows.filter((r) => r.status === 'added' && r.course_id).map((r) => r.course_id!);
+    if (madeHere.length) await admin.from('courses').update({ closed_at: new Date().toISOString() }).in('id', madeHere).is('closed_at', null);
     if (gone.length) {
       const { error } = await admin.from('course_library').delete().eq('state', p.state).eq('part', p.part).in('name', gone);
       if (error) console.warn('[course library] could not drop', error.message);
@@ -57,9 +62,9 @@ async function fixStartedParts(admin: Admin, libs: StateLibrary[], rows: { state
 }
 
 async function seedDueParts(admin: Admin, libs: StateLibrary[], today: string): Promise<number> {
-  const { data: rows, error } = await admin.from('course_library').select('state, part, status, name');
+  const { data: rows, error } = await admin.from('course_library').select('state, part, status, name, course_id');
   if (error) return 0;
-  const list = (rows ?? []) as { state: string; part: number; status: string; name: string }[];
+  const list = (rows ?? []) as { state: string; part: number; status: string; name: string; course_id: string | null }[];
   const seeded = new Set(list.map((r) => `${r.state}:${r.part}`));
   await fixStartedParts(admin, libs, list);
   const todo = partsToStart(libs, today, seeded, !list.some((r) => r.status === 'queued'));

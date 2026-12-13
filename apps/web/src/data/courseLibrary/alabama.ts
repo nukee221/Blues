@@ -27,8 +27,6 @@ export const ALABAMA: StateLibrary = {
         { name: 'Sunset Landing Golf Course', city: 'Huntsville', access: 'public' },
         { name: 'The Links at Redstone – Links', city: 'Redstone Arsenal', access: 'military' },
         { name: 'The Links at Redstone – Warrior', city: 'Redstone Arsenal', access: 'military' },
-        { name: 'Jetport Golf Course', city: 'Huntsville', access: 'public' },
-        { name: 'Robert Trent Jones Golf Trail Hampton Cove', city: 'Owens Cross Roads', access: 'public' },
         { name: 'Cherokee Ridge Country Club', city: 'Union Grove', access: 'public' },
         { name: 'Canebrake Club', city: 'Athens', access: 'private' },
         { name: 'Southern Gayles Golf Club', city: 'Athens', access: 'public' },
@@ -37,10 +35,9 @@ export const ALABAMA: StateLibrary = {
         { name: 'Goose Pond Colony – Lake', city: 'Scottsboro', access: 'public' },
         { name: 'Goose Pond Colony – Plantation', city: 'Scottsboro', access: 'public' },
         { name: 'Scottsboro Country Club', city: 'Scottsboro', access: 'private' },
-        { name: 'Lake Guntersville State Park Golf Course', city: 'Guntersville', access: 'public' },
+        { name: 'Eagles Nest Golf Course', city: 'Guntersville', access: 'public' },
         { name: 'Twin Lakes Golf Course', city: 'Arab', access: 'public' },
         { name: 'Terrapin Hills Country Club', city: 'Fort Payne', access: 'private' },
-        { name: 'Madison Golf Center', city: 'Madison', access: 'public' },
         { name: 'Colonial Golf Club', city: 'Meridianville', access: 'public' },
         { name: 'Cedar Ridge Golf Course', city: 'Decatur', access: 'public' },
         { name: 'Joe Wheeler State Park Golf Course', city: 'Rogersville', access: 'public' },
@@ -52,6 +49,10 @@ export const ALABAMA: StateLibrary = {
         'Arab Country Club', 'Athens Golf and Country Club', 'Becky Peirce Municipal Golf Course', 'Decatur Country Club', 'Fox Run Golf Course',
         'Guntersville Golf Club', 'Albertville Golf and Country Club', 'Fort Payne Country Club', 'Terrapin Hills Golf Course',
         'Burningtree Country Club', 'Goosepond Plantation Golf Course',
+        // Second batch: Jetport is Sunset Landing; the state park course is Eagles Nest; Lakeside, Valleyside and Hillside are
+        // Valley Hill CC's three nines; the Golf Trail's Hampton Cove is its three courses; driving ranges; Valley View closed.
+        'Jetport Golf Course', 'Lake Guntersville State Park Golf Course', 'Lakeside Golf Course', 'Valleyside Golf Course', 'Hillside Golf Course',
+        'Robert Trent Jones Golf Trail Hampton Cove', 'Madison Golf Center', 'Repar Golf DP', 'The Golf Club', 'Valley View Golf Course',
       ],
     },
     {

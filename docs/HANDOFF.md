@@ -1496,3 +1496,8 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
 - Each run, parts already started follow list changes: dropped names are deleted from `course_library`, and new list names are queued.
   This costs no lookups. No migration and nothing for Builder to run. The two new names (Big Spring Lake, Terrapin Hills CC) take 4 lookups.
 - Still on Stephen's list: "Hillside Golf Course" (map only; he couldn't find it). Left in place; it was not found anyway.
+- Second batch (same day): dropped Jetport (it is Sunset Landing), Lake Guntersville State Park GC (renamed on the list to Eagles Nest Golf Course),
+  Lakeside / Valleyside / Hillside (Valley Hill CC's three nines; Valley Hill stays), Robert Trent Jones Golf Trail Hampton Cove (its three courses stay),
+  Madison Golf Center and Repar Golf DP (driving ranges), The Golf Club, Valley View Golf Course (closed).
+- A dropped row the library had itself added to the app ("Added") also gets its course marked closed: off Start a round, past rounds kept,
+  reopen from Admin › Course library › Closed courses. "Already here" courses are never touched.
