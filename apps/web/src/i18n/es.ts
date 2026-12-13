@@ -648,7 +648,7 @@ export const ES: Record<string, string> = {
   ' · tour round': ' · ronda del tour',
   ' · your pick': ' · tu elección',
   ' · your turn': ' · tu turno',
-  '(people you may know), your clubs, or anyone’s page.': '(personas que quizás conozcas), tus clubes, o la página de cualquiera.',
+  '(Find friends), your clubs, or anyone’s page.': '(Buscar amigos), tus clubes, o la página de cualquiera.',
   '1 skin won': '1 skin ganado',
   '; for Huntsville where the course has no map location': '; de Huntsville cuando el campo no tiene ubicación en el mapa',
   'Add a comment': 'Agrega un comentario',

@@ -73,7 +73,7 @@ export async function finalizeEvent(eventId: string): Promise<ActionResult<Final
     if (!recompute && stored.length) {
       const { data: people } = await admin.from('players').select('id, name').in('id', stored.map((r) => r.player_id));
       const nameOf = new Map(((people ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
-      await postAuto(admin, `${ev.name} is final: ${podium(stored.map((r) => ({ name: nameOf.get(r.player_id) ?? 'Player', points: Number(r.points) })))}. FedExCup points are on the standings.`, id);
+      await postAuto(admin, `${ev.name} is final: ${podium(stored.map((r) => ({ name: nameOf.get(r.player_id) ?? 'Player', points: Number(r.points) })))}. Season points are on the standings.`, id);
     }
     return { awards: stored.map((r) => ({ playerId: r.player_id, points: r.points, override: r.override })) };
   });

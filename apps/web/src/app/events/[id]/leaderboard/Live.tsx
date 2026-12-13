@@ -141,8 +141,9 @@ export default function Live({ roundId, initial, watch = false, account = null }
                         <span className={`block ${r.members ? 'leading-tight' : 'truncate'}`}>
                           {r.members ? <TeamName name={r.name} /> : r.name}
                           {isFollowed(r, followSet) && <span aria-label={t("Following")} className="ml-1 text-gold-400">★</span>}
-                          {r.advancing && <span className="ml-2 rounded bg-gold-400 px-1.5 py-0.5 font-label text-xs font-bold uppercase tracking-wider text-navy-950">{t("Advancing")}</span>}
                         </span>
+                        {/* Under the name, so it isn't cut off with a long name (walk-through, 2026-12-13). */}
+                        {r.advancing && <span className="mt-0.5 inline-block rounded bg-gold-400 px-1.5 py-0.5 font-label text-[11px] font-bold uppercase leading-none tracking-wider text-navy-950">{t("Advancing")}</span>}
                         {r.handicaps !== undefined ? (
                           <span className="block truncate text-xs font-normal text-silver-400">Hcp {r.handicaps}</span>
                         ) : quota && r.quota !== null ? (

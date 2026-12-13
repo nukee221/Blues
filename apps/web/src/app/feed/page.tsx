@@ -30,7 +30,7 @@ export default async function FeedPage() {
       </div>
       {people.length === 1 && (
         <p className="card-dark p-4 text-silver-300">
-          {t("You’re not following anyone yet. Find people on")} <Link href="/me" className="font-semibold text-gold-400 underline">{t("Me")}</Link> {t("(people you may know), your clubs, or anyone’s page.")}
+          {t("You’re not following anyone yet. Find people on")} <Link href="/me#find-friends" className="font-semibold text-gold-400 underline">{t("Me")}</Link> {t("(Find friends), your clubs, or anyone’s page.")}
         </p>
       )}
       {items.length === 0 ? (

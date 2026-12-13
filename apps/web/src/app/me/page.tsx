@@ -77,7 +77,7 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         <Link href="/rounds" className="btn-red min-h-[56px]">{t("My rounds")}</Link>
         <Link href="/stats" className="btn-red min-h-[56px]">{t("My stats")}</Link>
         <Link href="/me/bag" className="btn-red min-h-[56px]">{t("My bag")}</Link>
-        <Link href="/me/pay" className="btn-red min-h-[56px]">Venmo / Cash App</Link>
+        <Link href="/me/pay" className="btn-red min-h-[56px] text-center leading-tight">Venmo / Cash App</Link>
         <Link href="/trophies" className="btn-red min-h-[56px]">{t("Trophy room")}</Link>
         <Link href="/clubs" className="btn-red min-h-[56px]">{t('My clubs')}{invites ? ` (${invites})` : ''}</Link>
       </section>

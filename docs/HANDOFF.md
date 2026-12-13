@@ -1568,3 +1568,13 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
   "Was …", waiting like the old one. No migration. The data files don't need editing for these.
   A course already found (linked, added, incomplete) takes one new name: the app course is renamed and the library row
   keeps the old name with "Now called …" (Stephen, 2026-12-13: Cullman Golf Course).
+
+## Phone walk-through (Stephen, 2026-12-13)
+Every player screen checked on a phone, in the apple and retro styles: no page errors, nothing wider than the screen. Fixed:
+- Leaderboard "Advancing" label sits under the name now. It was cut off with long names.
+- Me: "Venmo / Cash App" button fits on two lines.
+- Results chat post says "Season points are on the standings." (was FedExCup).
+- Empty Feed points to Find friends on Me.
+Noted, not changed:
+- Match-play event rounds don't count in stats, handicap or trophy rooms (stroke events only, by design). Ask Stephen if he wants that changed.
+- A React #418 hydration warning showed once on /events in the opener e2e. Not reproduced in 15+ reruns.
