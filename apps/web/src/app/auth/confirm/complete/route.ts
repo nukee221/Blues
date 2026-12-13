@@ -4,7 +4,7 @@ import { createRouteClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { linkPlayerByEmail } from '@/lib/auth';
 import { linkSpectatorByEmail } from '@/lib/spectators';
-import { publicOrigin } from '@/lib/publicOrigin';
+import { browserOriginOf as publicOrigin } from '@/lib/publicOrigin';
 import { afterLinkSignIn } from '@/lib/passwordReset';
 import { isEmailOtpType } from '../otpType';
 

@@ -3,7 +3,7 @@ import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { linkPlayerByEmail } from '@/lib/auth';
 import { linkSpectatorByEmail } from '@/lib/spectators';
-import { publicOrigin } from '@/lib/publicOrigin';
+import { browserOriginOf as publicOrigin } from '@/lib/publicOrigin';
 import { afterLinkSignIn } from '@/lib/passwordReset';
 
 export async function GET(request: Request) {

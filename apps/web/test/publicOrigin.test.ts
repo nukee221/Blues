@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { configuredOrigin, originFromHeaders, publicOrigin } from '@/lib/publicOrigin';
+import { browserOrigin, browserOriginOf, configuredOrigin, originFromHeaders, publicOrigin } from '@/lib/publicOrigin';
 
 const req = (headers: Record<string, string>) => new Request('http://localhost:3000/x', { headers });
 
@@ -26,5 +26,26 @@ describe('publicOrigin', () => {
     expect(() => publicOrigin(req({ host: 'evil.example' }), { NODE_ENV: 'production' })).toThrow('APP_URL');
     expect(configuredOrigin({ NODE_ENV: 'development' })).toBeNull();
     expect(publicOrigin(req({ host: '127.0.0.1:3000' }), { NODE_ENV: 'development' })).toBe('http://127.0.0.1:3000');
+  });
+});
+
+describe('browserOrigin (golfformatclub.com also serves the app)', () => {
+  const env = { APP_URL: 'https://huntsville.golfformatclub.com', NODE_ENV: 'production' };
+  it('stays on the bare domain or www', () => {
+    expect(browserOriginOf(req({ host: 'golfformatclub.com', 'x-forwarded-proto': 'https' }), env)).toBe('https://golfformatclub.com');
+    expect(browserOrigin(new Headers({ 'x-forwarded-host': 'www.golfformatclub.com' }), 'http://localhost:3000', env)).toBe('https://www.golfformatclub.com');
+    expect(browserOriginOf(req({ host: 'blues-web.vercel.app' }), env)).toBe('https://blues-web.vercel.app');
+  });
+  it('stays on APP_URL when that is the address used', () => {
+    expect(browserOriginOf(req({ host: 'huntsville.golfformatclub.com' }), env)).toBe('https://huntsville.golfformatclub.com');
+  });
+  it('ignores any other or missing host and uses APP_URL', () => {
+    expect(browserOriginOf(req({ host: 'evil.example', 'x-forwarded-host': 'evil.example' }), env)).toBe('https://huntsville.golfformatclub.com');
+    expect(browserOriginOf(req({ host: 'golfformatclub.com.evil.example' }), env)).toBe('https://huntsville.golfformatclub.com');
+    expect(browserOriginOf(new Request('http://localhost:3000/x'), env)).toBe('https://huntsville.golfformatclub.com');
+  });
+  it('without APP_URL behaves like the header-based origin', () => {
+    expect(browserOriginOf(req({ host: '127.0.0.1:3000' }), { NODE_ENV: 'development' })).toBe('http://127.0.0.1:3000');
+    expect(() => browserOriginOf(req({ host: 'golfformatclub.com' }), { NODE_ENV: 'production' })).toThrow('APP_URL');
   });
 });
