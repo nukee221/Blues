@@ -38,6 +38,14 @@ test('course library: both lists checked, added straight into the app, closed co
   await expect(row('Woodland Hills Golf Course')).toContainText('Waiting for your OK');
   await p.getByRole('button', { name: 'Remove: Woodland Hills Golf Course' }).click();
   await expect(row('Woodland Hills Golf Course')).toContainText('Removed');
+  // A new name, or one club that is really two courses (Stephen, 2026-12-13: The Shoals – Fighting Joe and Schoolmaster).
+  await p.getByRole('button', { name: 'New name: Canebrake Club' }).click();
+  await p.getByLabel('New name for Canebrake Club').fill('Canebrake – North\nCanebrake – South');
+  await p.getByRole('button', { name: 'Save new name' }).click();
+  await expect(rows.filter({ hasText: /^Canebrake Club/ })).toContainText('Removed');
+  await expect(rows.filter({ hasText: /^Canebrake Club/ })).toContainText('New name: Canebrake – North · Canebrake – South');
+  await expect(rows.filter({ hasText: /^Canebrake – North/ })).toContainText('Waiting for your OK');
+  await expect(rows.filter({ hasText: /^Canebrake – South/ })).toContainText('Was Canebrake Club');
   if (shots) await p.screenshot({ path: `${shots}/course-library-review.png`, fullPage: true });
   await p.getByRole('button', { name: 'List looks right: start Alabama 1' }).click();
   await expect(row('Cherokee Ridge Country Club')).toContainText(/^(?!.*your OK).*Waiting/);

@@ -1,7 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { keepCourseOpen, runLibraryNow, sameAsLibraryCourse, setCourseClosed, setLibraryRowRemoved, startLibraryPart } from '@/actions/courseLibrary';
+import { keepCourseOpen, renameLibraryRow, runLibraryNow, sameAsLibraryCourse, setCourseClosed, setLibraryRowRemoved, startLibraryPart } from '@/actions/courseLibrary';
 
 /** Admin › Course library: run it now instead of waiting for the scheduler. */
 export function RunLibraryButton() {
@@ -97,6 +97,34 @@ export function KeepOpenButton({ id, name, state, part }: { id: string; name: st
         onClick={() => start(async () => { const r = await keepCourseOpen(id, state, part); if (!r.ok) return setMsg(r.error); router.refresh(); })}>
         {pending ? 'Saving…' : 'Keep, it’s open (its own course)'}
       </button>
+      {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
+    </div>
+  );
+}
+
+/** A waiting course has a new name, or is really several courses: one name per line. */
+export function RenameRowButton({ id, name }: { id: string; name: string }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  if (!open) return (
+    <button type="button" aria-label={`New name: ${name}`} className="min-h-[44px] shrink-0 rounded border px-3 text-sm font-semibold" onClick={() => setOpen(true)}>New name</button>
+  );
+  return (
+    <div className="mt-2 w-full space-y-1">
+      <label className="block text-sm">New name for {name}. Several courses at one club? One per line.
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={700} className="mt-1 block w-full rounded border px-2 py-1"
+          placeholder={'The Shoals – Fighting Joe\nThe Shoals – Schoolmaster'} aria-label={`New name for ${name}`} />
+      </label>
+      <div className="flex gap-2">
+        <button type="button" disabled={pending || !text.trim()} className="min-h-[44px] flex-1 rounded border px-3 text-sm font-semibold disabled:opacity-50"
+          onClick={() => start(async () => { const r = await renameLibraryRow(id, text); if (!r.ok) return setMsg(r.error); setOpen(false); setText(''); router.refresh(); })}>
+          {pending ? 'Saving…' : 'Save new name'}
+        </button>
+        <button type="button" className="min-h-[44px] rounded border px-3 text-sm" onClick={() => { setOpen(false); setMsg(null); }}>Cancel</button>
+      </div>
       {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
     </div>
   );

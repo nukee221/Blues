@@ -98,6 +98,40 @@ export async function startLibraryPart(state: string, part: number): Promise<Act
 }
 
 /** Commissioner: take a course not yet looked up off the list (closed, a range, a duplicate), or put it back. */
+/**
+ * Commissioner: a library course has a new name, or is really several courses (Stephen, 2026-12-13: Robert Trent Jones
+ * at the Shoals is The Shoals – Fighting Joe and The Shoals – Schoolmaster). The old name is kept as removed (so the
+ * list doesn't bring it back) with a note; each new name joins the part in the old one's place, waiting like it was.
+ * Only for courses not found yet (waiting, held, or not in the course database).
+ */
+export async function renameLibraryRow(id: string, newNames: string): Promise<ActionResult<{ added: number }>> {
+  await requireCommissioner();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    const names = [...new Set(newNames.split(/\n|;/).map((n) => n.replace(/\s+/g, ' ').trim()).filter(Boolean))];
+    if (!names.length) throw new ActionError(ACT.lookupUnavailable, 'Type the new name');
+    if (names.length > 6 || names.some((n) => n.length > 100)) throw new ActionError(ACT.lookupUnavailable, 'Up to 6 names, each up to 100 letters');
+    const { data: row } = await admin.from('course_library').select('state, part, name, status, city, lat, lon, access').eq('id', z.string().uuid().parse(id)).maybeSingle();
+    if (!row) throw new ActionError(ACT.lookupUnavailable, 'That course is no longer in the library');
+    if (!['held', 'queued', 'no_match'].includes(row.status as string)) throw new ActionError(ACT.lookupUnavailable, 'Only courses not found yet can be renamed');
+    const { data: same } = await admin.from('course_library').select('name').eq('state', row.state).eq('part', row.part);
+    const have = new Set(((same ?? []) as { name: string }[]).map((r) => r.name.toLowerCase()));
+    const fresh = names.filter((n) => !have.has(n.toLowerCase()));
+    const status = row.status === 'held' ? 'held' : 'queued';
+    if (fresh.length) {
+      const { error } = await admin.from('course_library').insert(fresh.map((name) => ({
+        state: row.state, part: row.part, name, city: row.city, lat: row.lat, lon: row.lon, source: 'list', access: row.access, status,
+        note: `Was ${row.name}`,
+      })));
+      if (error) throw new ActionError(ACT.lookupUnavailable, `Could not save: ${error.message}`);
+    }
+    const { error } = await admin.from('course_library').update({ status: 'removed', note: `New name: ${names.join(' · ')}` }).eq('id', id);
+    if (error) throw new ActionError(ACT.lookupUnavailable, 'Renaming needs migration 0095 first');
+    revalidatePath('/admin/courses/library');
+    return { added: fresh.length };
+  });
+}
+
 export async function setLibraryRowRemoved(id: string, removed: boolean): Promise<ActionResult<null>> {
   await requireCommissioner();
   return toResult(async () => {

@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { libraryOverview } from '@/lib/courseLibraryServer';
 import { LIBRARY_CALLS_A_DAY, REVIEW_DAYS_AHEAD, STATUS_TEXT, type LibraryStatus } from '@/lib/courseLibrary';
 import { formatShortDate } from '@/lib/time';
-import { CloseCourseButton, KeepOpenButton, RemoveRowButton, SameCourseControl, RunLibraryButton, StartPartButton } from '@/components/CourseLibraryControls';
+import { CloseCourseButton, KeepOpenButton, RemoveRowButton, RenameRowButton, SameCourseControl, RunLibraryButton, StartPartButton } from '@/components/CourseLibraryControls';
 
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +59,7 @@ export default async function CourseLibraryPage({ searchParams }: { searchParams
                         </div>
                         {(r.status === 'held' || r.status === 'queued' || r.status === 'removed') && <RemoveRowButton id={r.id} name={r.name} removed={r.status === 'removed'} />}
                       </div>
+                      {(r.status === 'held' || r.status === 'queued' || r.status === 'no_match') && <div className="mt-1 flex justify-end"><RenameRowButton id={r.id} name={r.name} /></div>}
                     </li>
                   ))}
                 </ul>

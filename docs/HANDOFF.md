@@ -1561,3 +1561,8 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
   a course for you only on a close name match (LIKELY_SAME, e.g. Hiddencreek / Hidden Creek, Eagle's Nest / Eagles Nest);
   otherwise it starts on "Choose". New **Keep, it's open** button (keepCourseOpen) adds the course to its library part as
   linked ("Kept open by the commissioner"), so it leaves the list. No migration, no lookups.
+- Library **New name** (Stephen, 2026-12-13: "if the course has a different name now nothing I can do"; Robert Trent
+  Jones at the Shoals is The Shoals – Fighting Joe and The Shoals – Schoolmaster). On a course not found yet (waiting,
+  waiting for OK, or not in the course database): type the new name, or several, one per line (renameLibraryRow). The
+  old row becomes Removed with "New name: …" (so the list file doesn't bring it back); each new name joins the part with
+  "Was …", waiting like the old one. No migration. The data files don't need editing for these.
