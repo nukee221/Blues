@@ -18,10 +18,19 @@ Both:
 - A "Free" switch on a player or a club in admin. They never see a bill and keep everything paid.
 - The Huntsville Golf Tour and its players would start with it on.
 
-## Still to decide
-- **How people pay.** Stripe on the website is about 3% a payment, with a self-serve cancel page. The store apps can send US users to the website to pay. Or use Apple and Google in-app purchase, where they take 15% to 30% and handle cancelling.
-- **What players pay for.** Candidates: My stats beyond the handicap, hole maps and GPS, My bag and club yardages, goals, round export and the trophy room.
-- **Prices**, for a club per season or year and for a player per month or year.
-- **What happens when someone stops paying.** Suggestion: nothing is deleted. Paid screens show "Subscribe to see this" and come back when they pay again.
-- **Free trial** length, if any.
-- **Business setup.** Vercel Pro ($20/mo) is needed once the club charges, because the free Hobby plan is non-commercial. Supabase Pro ($25/mo) adds backups.
+## Stephen's answers (2026-12-13)
+1. **How people pay:** both. Website (Stripe) and in-app purchase in the Apple and Google apps.
+2. **What players pay for:** setting up games, stats, club recommendations and the like. **Free:** GPS and hole maps, goals and exports.
+3. **Prices:** not decided yet.
+4. **When someone stops paying:** nothing is deleted; paid screens show "Subscribe to see this". Cancelling must be easy: one clear Cancel button on Me, no hoops, no "are you sure" chain.
+5. **Free trial:** 1 or 2 weeks.
+
+## Privacy rules for payments
+- No card or bank details ever touch the app. Stripe, Apple and Google hold them.
+- The app keeps only what it needs: plan, paid until, and Free switch on or off.
+- Nothing is saved or sent to a payment service until the person taps Subscribe. Just looking at plans stores nothing.
+- When someone cancels or deletes their account, their payment record link is removed from the app too (Stripe keeps its own tax records, as the law requires).
+- The privacy page gets a Payments section before paid plans go live.
+
+## Business setup
+- Vercel Pro ($20/mo) is needed once the club charges, because the free Hobby plan is non-commercial. Supabase Pro ($25/mo) adds backups.
