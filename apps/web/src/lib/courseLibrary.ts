@@ -21,8 +21,11 @@ export type StateLibrary = { state: string; name: string; country?: string; osmA
 export type OsmCourse = { osmId: string; name: string; lat: number; lon: number; access: Access };
 export type LibraryEntry = { state: string; part: number; name: string; city: string | null; lat: number | null; lon: number | null; source: 'osm' | 'list' | 'both'; access: Access; listClosed: boolean };
 
-/** The library's daily share of the GolfCourseAPI free plan (about 35 calls a day; players keep the rest). */
-export const LIBRARY_CALLS_A_DAY = 20;
+/**
+ * The library's daily share of the GolfCourseAPI free plan (35 calls a day; players keep the rest). Stephen (2026-12-13)
+ * raised it from 20 to 30 to speed up the state lists: about 15 courses a day (2 calls each), 5 calls left for players.
+ */
+export const LIBRARY_CALLS_A_DAY = 30;
 /** Courses looked up each time the scheduler runs (every 15 minutes), so a day's share is spread out. */
 export const LIBRARY_COURSES_A_RUN = 2;
 

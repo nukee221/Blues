@@ -87,6 +87,11 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   and a failed save brings the form back with the entries and the reason. Practice round flips at once and stays
   tappable (latest tap wins; a failed save flips back). In-round picks (wolf partner, shamble and scramble drives)
   were already instant. e2e instant-buttons covers Practice round and Start/Stop Stableford. No migration.
+- **Course library faster (2026-12-13, Stephen chose "both"):** LIBRARY_CALLS_A_DAY 20 → 30 of GolfCourseAPI's 35 free
+  calls a day: about 15 courses a day instead of 10 (North Alabama, 24 courses from Dec 14, done in about 2 days).
+  Players keep 5 calls for their own lookups. Also: GolfCourseAPI's terms forbid bulk crawling (loops over search),
+  so Stephen is emailing them to ask whether loading the state lists is allowed (Pro $9.99/month = 10,000 calls a
+  day) before anything is paid for or sped up further. No migration.
 - **Course map: right start spot and quicker sharp photo (2026-12-13, Stephen after tracing HCC and Plantation 1–4:
   "took forever waiting for sharping", and the map opened at his home).** Plantation had no saved spot, so "Use my
   location" saved his home as the course's lat/lon (used by weather and "near me"). Now (lib/courseCentre): the map
@@ -273,7 +278,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Course library done (migration **0081_course_library.sql**, applied on live): lib/courseLibrary.ts (pure: parts,
   weeks, parseOsm, partFor nearest centre, partEntries checks the lists), src/data/courseLibrary (Alabama hand list,
   7 parts), lib/courseLibraryServer.ts (runCourseLibrary: seeds due parts from Overpass + list, then looks up 2 queued
-  courses a run within 20 GolfCourseAPI calls a day; links hand-added courses by name and distance; closed: true never
+  courses a run within 30 GolfCourseAPI calls a day (20 until 2026-12-13; Stephen raised it to speed up the lists); links hand-added courses by name and distance; closed: true never
   added), cron/reminders runs it (COURSE_LIBRARY_OFF=1 turns it off; e2e sets it plus OSM_FAKE=1),
   /admin/courses/library (Run now, Still open?, Closed/Reopen), finder hides courses.closed_at. saveLookupCourse is
   shared with "Add for everyone". e2e course-library.spec.ts. Overpass can't be reached from the dev sandbox; on Vercel it can.
