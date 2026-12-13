@@ -138,7 +138,7 @@ export function LoginForm() {
   );
 }
 
-/** Or type the 6-digit code from the same email (for the phone apps, where the link would open the web browser). */
+/** Or type the code from the same email (for the phone apps, where the link would open the web browser). */
 function CodeForm({ email }: { email: string }) {
   const t = useT();
   const [code, setCode] = useState('');
@@ -162,14 +162,14 @@ function CodeForm({ email }: { email: string }) {
   }
   return (
     <form onSubmit={onSubmit} className="space-y-3">
-      <label className="eyebrow block text-silver-300" htmlFor="code">{t('Or type the 6-digit code from the email')}</label>
+      <label className="eyebrow block text-silver-300" htmlFor="code">{t('Or type the code from the email')}</label>
       <input
         id="code"
         required
         inputMode="numeric"
         autoComplete="one-time-code"
-        pattern="[0-9 ]{6,7}"
-        maxLength={7}
+        pattern="[0-9 ]{6,10}"
+        maxLength={10}
         value={code}
         onChange={(e) => setCode(e.target.value)}
         className="min-h-[52px] w-full rounded-lg border-2 border-white/20 bg-navy-800/80 px-3 text-center font-mono text-2xl tracking-[0.3em] text-white focus:border-gold-400 focus:outline-none"

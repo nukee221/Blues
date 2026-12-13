@@ -21,7 +21,7 @@ test('privacy page opens without signing in, and is linked from sign-in and Me',
   if (shots) await q.screenshot({ path: `${shots}/privacy.png`, fullPage: true });
 });
 
-test('sign in by typing the 6-digit code from the email', async ({ browser }) => {
+test('sign in by typing the code from the email', async ({ browser }) => {
   const me = await freshPlayer('code1', 'Cody Code');
   const q = await (await anonymousPhone(browser, baseURL)).newPage();
   await q.context().setExtraHTTPHeaders({ 'x-forwarded-for': '203.0.113.81' });
@@ -32,10 +32,10 @@ test('sign in by typing the 6-digit code from the email', async ({ browser }) =>
   await expect(q.getByRole('status')).toBeVisible();
   const code = await signInCodeFor(me.email, since);
   const wrong = code === '000000' ? '111111' : '000000';
-  await q.getByLabel('Or type the 6-digit code from the email').fill(wrong);
+  await q.getByLabel('Or type the code from the email').fill(wrong);
   await q.getByRole('button', { name: 'Sign in with the code' }).click();
   await expect(q.getByText('That code didn’t work. Check it, or get a new one.')).toBeVisible();
-  await q.getByLabel('Or type the 6-digit code from the email').fill(code);
+  await q.getByLabel('Or type the code from the email').fill(code);
   if (shots) await q.screenshot({ path: `${shots}/sign-in-code.png` });
   await q.getByRole('button', { name: 'Sign in with the code' }).click();
   await expect(q).not.toHaveURL(/\/login/);
@@ -82,4 +82,13 @@ test('a commissioner can’t delete their account', async ({ browser }) => {
   await p.goto('/me/delete');
   await expect(p.getByRole('status')).toContainText('Make someone else commissioner first');
   await expect(p.getByRole('button', { name: 'Delete my account for good' })).toHaveCount(0);
+});
+
+test('home-screen name and icon are open without signing in', async ({ request }) => {
+  const r = await request.get(`${baseURL}/manifest.webmanifest`);
+  expect(r.status()).toBe(200);
+  const m = await r.json();
+  expect(m).toMatchObject({ name: 'Golf Format Club', short_name: 'Golf Format', display: 'standalone', start_url: '/' });
+  for (const i of m.icons as { src: string }[]) expect((await request.get(`${baseURL}${i.src}`)).status()).toBe(200);
+  expect((await request.get(`${baseURL}/brand/apple-touch-icon.png`)).status()).toBe(200);
 });

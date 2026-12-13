@@ -24,7 +24,9 @@ import '@fontsource/oswald/700.css';
 
 export const metadata: Metadata = {
   title: APP_NAME,
-  icons: { icon: '/brand/flag-icon.png', apple: '/brand/flag-icon.png' },
+  icons: { icon: '/brand/flag-icon.png', apple: '/brand/apple-touch-icon.png' },
+  // Added to the home screen it opens full screen like an app (iPhone reads these; the manifest covers Android).
+  appleWebApp: { capable: true, title: 'Golf Format', statusBarStyle: 'default' },
 };
 /** The phone's top bar follows the app style (cookie; the signed-in choice is mirrored there when saved). */
 export async function generateViewport(): Promise<Viewport> {

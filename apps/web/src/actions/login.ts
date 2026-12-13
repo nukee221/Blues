@@ -181,14 +181,14 @@ export async function signInWithPassword(email: string, password: string): Promi
 const WRONG_CODE = 'That code didn’t work. Check it, or get a new one.';
 
 /**
- * Type the 6-digit code from the sign-in email instead of tapping its link (Stephen, 2026-12-13, for the phone apps:
+ * Type the code from the sign-in email (6 digits locally, 8 on live: Builder, 2026-12-13) instead of tapping its link (Stephen, 2026-12-13, for the phone apps:
  * an emailed link opens the web browser, not the app). Same checks as the link: roster or spectator email only.
  * Limited like password tries, so a code can't be guessed.
  */
 export async function signInWithCode(email: string, code: string): Promise<ActionResult<{ to: string }>> {
   return toResult(async () => {
     const address = emailSchema.parse(email);
-    const token = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email').parse(code.replace(/\s+/g, ''));
+    const token = z.string().trim().regex(/^\d{6,8}$/, 'Enter the code from the email').parse(code.replace(/\s+/g, ''));
     const h = await headers();
     if (!allowPasswordTry([clientIp(h), address])) throw new ActionError(ACT.invalid, 'Too many tries. Wait 10 minutes, or get a new code.');
     const supabase = await createServerClient();
