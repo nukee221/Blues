@@ -14,6 +14,8 @@ import { SideMenu } from '@/components/SideMenu';
 import { BackButton } from '@/components/BackButton';
 import NavProgress from '@/components/NavProgress';
 import { Suspense } from 'react';
+import { LangProvider } from '@/components/LangProvider';
+import { getLang } from '@/lib/i18nServer';
 import '@fontsource-variable/inter';
 import '@fontsource/anton/400.css';
 import '@fontsource/oswald/500.css';
@@ -37,11 +39,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // signed-in tab bar (or anything else about the account). Middleware sets x-hgt-path on every request.
   const path = (await headers()).get('x-hgt-path') ?? '';
   const onScorecard = path.startsWith('/c/');
+  const lang = await getLang();
   // The TV leaderboard draws the whole screen itself: no header, no tabs, no account.
   if (path.startsWith('/tv/')) {
     return (
-      <html lang="en">
-        <body className="bg-navy-950">{children}</body>
+      <html lang={lang}>
+        <body className="bg-navy-950"><LangProvider lang={lang}>{children}</LangProvider></body>
       </html>
     );
   }
@@ -54,8 +57,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const topName = (current?.player ? club : tourPage ? await tourName(admin) : null) ?? APP_NAME;
   const [before, golf, after] = splitGolf(topName);
   return (
-    <html lang="en" data-theme={style}>
+    <html lang={lang} data-theme={style}>
       <body className="edge-slashes">
+        <LangProvider lang={lang}>
         <Suspense fallback={null}><NavProgress /></Suspense>
         <header className="app-header relative z-10 border-b-2 border-gold-400/70 bg-navy-950/90 backdrop-blur">
           <div className="mx-auto flex max-w-xl items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
@@ -81,6 +85,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </main>
         {current?.player && <RememberClub name={club} />}
         {current?.player && <TabBar onTour={current.player.on_tour !== false} />}
+        </LangProvider>
       </body>
     </html>
   );

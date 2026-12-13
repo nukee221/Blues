@@ -6,11 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Avatar } from '@/components/Avatar';
 import { Icon, type IconName } from '@/components/Icons';
+import { useT } from '@/components/LangProvider';
 
 type Me = { id: string; name: string; photoVersion: number | null; handicap: number | null; isCommissioner: boolean; onTour: boolean };
 
 /** The side menu (top right): your profile, then your stats and trophies, clubs and friends, and Admin for commissioners. */
 export function SideMenu({ me }: { me: Me }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -66,10 +68,10 @@ export function SideMenu({ me }: { me: Me }) {
               <Avatar playerId={me.id} name={me.name} photoVersion={me.photoVersion} size={56} />
               <span className="min-w-0">
                 <span className="block truncate text-xl font-bold text-white">{me.name}</span>
-                <span className="block text-sm text-gold-400">My profile{me.handicap != null ? ` · ${me.handicap.toFixed(1)}` : ''}</span>
+                <span className="block text-sm text-gold-400">{t('My profile')}{me.handicap != null ? ` · ${me.handicap.toFixed(1)}` : ''}</span>
               </span>
             </Link>
-            <button ref={closeRef} type="button" aria-label="Close menu" onClick={() => setOpen(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-silver-300 hover:text-white">
+            <button ref={closeRef} type="button" aria-label={t('Close menu')} onClick={() => setOpen(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-silver-300 hover:text-white">
               <Icon name="close" />
             </button>
           </div>
@@ -82,7 +84,7 @@ export function SideMenu({ me }: { me: Me }) {
                     <li key={l.href}>
                       <Link href={l.href} aria-current={here ? 'page' : undefined} className={`flex min-h-[48px] items-center gap-4 rounded-xl px-3 text-[17px] ${here ? 'bg-gold-400/15 text-gold-400' : 'text-white hover:bg-white/5'}`}>
                         <Icon name={l.icon} className="h-6 w-6 text-silver-300" />
-                        {l.label}
+                        {t(l.label)}
                       </Link>
                     </li>
                   );

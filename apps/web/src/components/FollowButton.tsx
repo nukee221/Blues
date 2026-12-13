@@ -2,10 +2,12 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { followPlayer, unfollowPlayer } from '@/actions/follows';
+import { useT } from '@/components/LangProvider';
 
 /** Follow / Following (tap again to unfollow). `dark`: the poster-style screens. */
 export default function FollowButton({ playerId, following, name, dark = false }: { playerId: string; following: boolean; name: string; dark?: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [on, setOn] = useState(following);
   const [pending, start] = useTransition();
   const cls = dark
@@ -20,7 +22,7 @@ export default function FollowButton({ playerId, following, name, dark = false }
       type="button"
       disabled={pending}
       aria-pressed={on}
-      aria-label={on ? `Unfollow ${name}` : `Follow ${name}`}
+      aria-label={on ? t('Unfollow {name}', { name }) : t('Follow {name}', { name })}
       onClick={() =>
         {
           // Changes at once (Stephen, Dec 2026); back if it couldn't be saved.
@@ -35,7 +37,7 @@ export default function FollowButton({ playerId, following, name, dark = false }
       }
       className={`inline-flex min-h-[44px] min-w-[96px] items-center justify-center rounded-lg px-3 font-label text-sm font-semibold uppercase tracking-wider ${cls}`}
     >
-      {on ? 'Following' : 'Follow'}
+      {t(on ? 'Following' : 'Follow')}
     </button>
   );
 }

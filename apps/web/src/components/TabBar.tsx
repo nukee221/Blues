@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from '@/components/Icons';
 import { tabsFor } from '@/lib/nav';
 import { RoundInPlayBar } from '@/components/RoundInPlayBar';
+import { useT } from '@/components/LangProvider';
 
 /**
  * Bottom tabs: a floating rounded bar, the current tab in a soft bubble, and a round Play button beside it that starts
@@ -16,6 +17,7 @@ import { RoundInPlayBar } from '@/components/RoundInPlayBar';
  */
 export function TabBar({ onTour = true }: { onTour?: boolean }) {
   const pathname = usePathname();
+  const t = useT();
   // The chat dot: anything new from someone else since the player last opened the chat (checked every minute).
   const [chatNew, setChatNew] = useState(false);
   useEffect(() => {
@@ -69,12 +71,12 @@ export function TabBar({ onTour = true }: { onTour?: boolean }) {
       <div className="mx-auto flex max-w-xl items-center gap-2 px-3">
         <nav aria-label="Primary" className="app-tabbar pointer-events-auto flex-1 rounded-full border border-white/15 bg-navy-900/85 p-1 shadow-[0_8px_24px_rgba(0,0,0,0.35)] backdrop-blur-md">
           <ul className="grid" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
-            {tabs.map((t) => {
-              const active = pathname === t.href || pathname.startsWith(`${t.href}/`);
+            {tabs.map((tab) => {
+              const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
               return (
-                <li key={t.href}>
+                <li key={tab.href}>
                   <Link
-                    href={t.href}
+                    href={tab.href}
                     prefetch
                     aria-current={active ? 'page' : undefined}
                     className={`tab flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-full font-label text-[10px] font-semibold uppercase tracking-wide ${
@@ -82,10 +84,10 @@ export function TabBar({ onTour = true }: { onTour?: boolean }) {
                     }`}
                   >
                     <span className="relative">
-                      <Icon name={t.icon} />
-                      {t.href === '/chat' && chatNew && <span data-testid="chat-dot" aria-label="New messages" className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brandred-500 ring-2 ring-navy-900" />}
+                      <Icon name={tab.icon} />
+                      {tab.href === '/chat' && chatNew && <span data-testid="chat-dot" aria-label={t('New messages')} className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-brandred-500 ring-2 ring-navy-900" />}
                     </span>
-                    {t.label}
+                    {t(tab.label)}
                   </Link>
                 </li>
               );
@@ -95,12 +97,12 @@ export function TabBar({ onTour = true }: { onTour?: boolean }) {
         <Link
           href="/rounds/new"
           prefetch
-          aria-label="Play"
+          aria-label={t('Play')}
           aria-current={playing ? 'page' : undefined}
           className="play-button pointer-events-auto flex h-[62px] w-[62px] shrink-0 flex-col items-center justify-center rounded-full border-2 border-white/25 bg-gold-400 font-label text-[11px] font-bold uppercase tracking-wide text-navy-950 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ring-4 ring-navy-950/60"
         >
           <Icon name="play" className="h-6 w-6" />
-          Play
+          {t('Play')}
         </Link>
       </div>
     </div>

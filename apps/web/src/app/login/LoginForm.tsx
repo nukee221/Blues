@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useT } from '@/components/LangProvider';
 import { requestPasswordReset, requestSignInLink, requestSignUpLink, signInWithPassword } from '@/actions/login';
 
 export const LINK_SENT = 'If that email is on the roster, a link is on its way.';
@@ -8,6 +9,7 @@ export const SIGNUP_SENT = 'Check your email: your sign-in link is on its way.';
 export const RESET_SENT = 'If that email is on the roster, a link is on its way. Tap it on this phone and you’ll be asked to choose a new password.';
 
 export function LoginForm() {
+  const t = useT();
   const [mode, setMode] = useState<'in' | 'up' | 'pw' | 'reset'>('in');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -25,7 +27,7 @@ export function LoginForm() {
           window.location.assign(r.data.to);
           return;
         }
-        setMessage(r.error);
+        setMessage(t(r.error));
         setStatus('error');
         return;
       }
@@ -34,30 +36,30 @@ export function LoginForm() {
         setStatus('sent');
         return;
       }
-      setMessage(result.code === 'invalid' ? result.error : 'Could not send the link. Try again.');
+      setMessage(result.code === 'invalid' ? t(result.error) : t('Could not send the link. Try again.'));
     } catch (e) {
       // A deploy since this page loaded: its old server action is gone. A refresh fixes it.
       const stale = e instanceof Error && e.message.includes('Failed to find Server Action');
-      setMessage(stale ? 'The site was updated. Please refresh and try again.' : mode === 'pw' ? 'Could not sign in. Try again.' : 'Could not send the link. Try again.');
+      setMessage(t(stale ? 'The site was updated. Please refresh and try again.' : mode === 'pw' ? 'Could not sign in. Try again.' : 'Could not send the link. Try again.'));
     }
     setStatus('error');
   }
 
   if (status === 'sent') {
-    return <p role="status" className="card-dark p-4 text-lg">{mode === 'up' ? SIGNUP_SENT : mode === 'reset' ? RESET_SENT : LINK_SENT}</p>;
+    return <p role="status" className="card-dark p-4 text-lg">{t(mode === 'up' ? SIGNUP_SENT : mode === 'reset' ? RESET_SENT : LINK_SENT)}</p>;
   }
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       {mode === 'reset' && (
         <>
-          <h2 className="display text-3xl text-white">Forgot your password?</h2>
-          <p className="text-silver-300">Enter your email. We’ll send a link that signs you in and lets you choose a new password.</p>
+          <h2 className="display text-3xl text-white">{t('Forgot your password?')}</h2>
+          <p className="text-silver-300">{t('Enter your email. We’ll send a link that signs you in and lets you choose a new password.')}</p>
         </>
       )}
       {mode === 'up' && (
         <>
-          <p className="text-silver-300">Track your rounds, stats and League handicap. Clubs can find you and add you to their roster.</p>
-          <label className="eyebrow block text-silver-300" htmlFor="name">Your name</label>
+          <p className="text-silver-300">{t('Track your rounds, stats and League handicap. Clubs can find you and add you to their roster.')}</p>
+          <label className="eyebrow block text-silver-300" htmlFor="name">{t('Your name')}</label>
           <input
             id="name"
             required
@@ -69,7 +71,7 @@ export function LoginForm() {
           />
         </>
       )}
-      <label className="eyebrow block text-silver-300" htmlFor="email">Email</label>
+      <label className="eyebrow block text-silver-300" htmlFor="email">{t('Email')}</label>
       <input
         id="email"
         type="email"
@@ -81,7 +83,7 @@ export function LoginForm() {
       />
       {mode === 'pw' && (
         <>
-          <label className="eyebrow block text-silver-300" htmlFor="password">Password</label>
+          <label className="eyebrow block text-silver-300" htmlFor="password">{t('Password')}</label>
           <input
             id="password"
             type="password"
@@ -99,7 +101,7 @@ export function LoginForm() {
         disabled={status === 'sending'}
         className="btn-red w-full disabled:opacity-60"
       >
-        {status === 'sending' ? (mode === 'pw' ? 'Signing in...' : 'Sending...') : mode === 'up' ? 'Create my account' : mode === 'pw' ? 'Sign in' : mode === 'reset' ? 'Email me a reset link' : 'Email me a sign-in link'}
+        {t(status === 'sending' ? (mode === 'pw' ? 'Signing in...' : 'Sending...') : mode === 'up' ? 'Create my account' : mode === 'pw' ? 'Sign in' : mode === 'reset' ? 'Email me a reset link' : 'Email me a sign-in link')}
       </button>
       {(mode === 'pw' || mode === 'in') && (
         <button
@@ -107,7 +109,7 @@ export function LoginForm() {
           onClick={() => { setMode('reset'); setStatus('idle'); }}
           className="min-h-[48px] w-full font-semibold text-white underline"
         >
-          Forgot password?
+          {t('Forgot password?')}
         </button>
       )}
       {mode !== 'up' && (
@@ -116,7 +118,7 @@ export function LoginForm() {
           onClick={() => { setMode(mode === 'in' ? 'pw' : 'in'); setStatus('idle'); }}
           className="min-h-[48px] w-full font-semibold text-white underline"
         >
-          {mode === 'in' ? 'Sign in with a password' : 'Email me a sign-in link instead'}
+          {t(mode === 'in' ? 'Sign in with a password' : 'Email me a sign-in link instead')}
         </button>
       )}
       <button
@@ -124,7 +126,7 @@ export function LoginForm() {
         onClick={() => { setMode(mode === 'up' ? 'in' : 'up'); setStatus('idle'); }}
         className="min-h-[48px] w-full font-semibold text-gold-400 underline"
       >
-        {mode !== 'up' ? 'New here? Create an account' : 'Already have an account? Sign in'}
+        {t(mode !== 'up' ? 'New here? Create an account' : 'Already have an account? Sign in')}
       </button>
       {status === 'error' && <p role="alert" className="font-semibold text-brandred-500">{message}</p>}
     </form>

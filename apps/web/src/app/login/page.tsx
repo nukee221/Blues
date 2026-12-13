@@ -4,6 +4,7 @@ import ForgetSavedPages from './ForgetSavedPages';
 import { APP_NAME, CLUB_COOKIE } from '@/lib/brand';
 import { tourName } from '@/lib/brandServer';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { getT } from '@/lib/i18nServer';
 
 const ERRORS: Record<string, string> = {
   'not-on-roster': 'No account for that email yet. Tap “New here? Create an account”.',
@@ -12,6 +13,7 @@ const ERRORS: Record<string, string> = {
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
+  const t = await getT();
   // The tour or club this phone last signed in with, shown along with Golf Format Club.
   const raw = (await cookies()).get(CLUB_COOKIE)?.value;
   const club = raw ? decodeURIComponent(raw).slice(0, 60) : null;
@@ -29,20 +31,20 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="text-center">
         <p className="eyebrow text-gold-400" data-testid="login-brand">{APP_NAME}</p>
         {club && <p className="eyebrow mt-1 text-white" data-testid="login-club">{club}</p>}
-        {onTour && <p className="eyebrow mt-1 text-silver-300">Official 2027 season</p>}
+        {onTour && <p className="eyebrow mt-1 text-silver-300">{t('Official 2027 season')}</p>}
         <h1 className="display mt-2 text-5xl text-white">
-          Sign <span className="text-gold-grad">in</span>
+          {t('Sign')} <span className="text-gold-grad">{t('in')}</span>
         </h1>
       </div>
       {error && (
         <p role="alert" className="rounded-lg border-2 border-brandred-500 bg-brandred-700/30 p-3 font-semibold text-white">
-          {ERRORS[error] ?? 'Something went wrong.'}
+          {t(ERRORS[error] ?? 'Something went wrong.')}
         </p>
       )}
       <LoginForm />
       <p className="text-center text-silver-300">
-        Scoring a round?{' '}
-        <a href="/c" className="font-semibold text-gold-400 underline">Enter your group code</a> — no sign-in needed.
+        {t('Scoring a round?')}{' '}
+        <a href="/c" className="font-semibold text-gold-400 underline">{t('Enter your group code')}</a> {t('— no sign-in needed.')}
       </p>
     </div>
   );

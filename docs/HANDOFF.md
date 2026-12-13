@@ -1527,3 +1527,13 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
 ## Find friends on Me (Stephen, 2026-12-13)
 - Me › Find friends: search by name (2+ letters, GET ?find=) across everyone with an account (players.user_id set), up to 20,
   yourself left out. Shows only name, photo and home club, with Follow. Roster players who never signed in aren't found.
+
+## Spanish (Stephen, 2026-12-13, for the Panama group) — step 1 of 3
+- English or Spanish for the screens players use; admin stays English. Plan: step 1 sign-in, tabs, side menu, Me;
+  step 2 Start a round, scorecard, hole map; step 3 leaderboards, Feed, Chat, Events, Standings.
+- How: lib/i18n.ts `translate(lang, englishText, vars)`; the English text is the key into src/i18n/es.ts (missing → English).
+  Server pages `const t = await getT()` (lib/i18nServer); client components `const t = useT()` (components/LangProvider,
+  set in the root layout). Language: cookie `gfc-lang` from Me › Language / Idioma (LangPicker, actions/lang), else the
+  phone's Accept-Language (Spanish first → Spanish), else English. `<html lang>` follows it.
+- test/i18n.test.ts fails if a line inside t(…) has no Spanish, or its {parts} differ. Playwright runs in en-US, so e2e stays English.
+- The Spanish was written by Claude; a native speaker should look it over.
