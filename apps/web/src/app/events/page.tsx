@@ -4,11 +4,13 @@ import { pickCurrentSeason } from '@/lib/standings';
 import { buildEventRows, ribbonText } from '@/lib/eventCards';
 import { EventRowCard } from '@/components/EventRowCard';
 import SeasonSelect from '@/components/SeasonSelect';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
 /** A season's events in the poster layout (this season unless ?season= names another): coming up, then played. */
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
+  const t = await getT();
   await requireTourPlayer();
   const { season: wanted } = await searchParams;
   // User-scoped client: RLS hides draft events.
@@ -28,10 +30,10 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     <div className="space-y-6">
       <div className="text-center">
         <p className="eyebrow text-gold-400">
-          Official <span className="text-white">{season?.year ?? ''} season</span>
+          {t("Official")} <span className="text-white">{season?.year ?? ''} season</span>
         </p>
         <h1 className="display mt-3 text-5xl">
-          The <span className="text-gold-grad">{season?.year ?? ''}</span> Events
+          {t("The")} <span className="text-gold-grad">{season?.year ?? ''}</span> {t("Events")}
         </h1>
         {!past && (
           <div className="mt-4">
@@ -43,10 +45,10 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       </div>
       {season && <SeasonSelect seasons={list} current={season.id} path="/events" />}
 
-      {upcoming.length === 0 && completed.length === 0 && <p className="text-center text-silver-300">No events yet.</p>}
+      {upcoming.length === 0 && completed.length === 0 && <p className="text-center text-silver-300">{t("No events yet.")}</p>}
 
       {upcoming.length > 0 && (
-        <ul className="-mx-2 space-y-3" aria-label="Upcoming events">
+        <ul className="-mx-2 space-y-3" aria-label={t("Upcoming events")}>
           {upcoming.map((r) => (
             <li key={r.id}>
               <EventRowCard row={r} />
@@ -57,14 +59,14 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
 
       {upcoming.some((r) => !r.date) && (
         <p className="eyebrow text-center text-gold-400">
-          Dates &amp; courses <span className="text-white">announced soon</span>
+          {t("Dates & courses")} <span className="text-white">{t("announced soon")}</span>
         </p>
       )}
 
       {completed.length > 0 && (
         <section aria-labelledby="played" className="space-y-3">
           <h2 id="played" className="eyebrow border-t-2 border-gold-400/70 pt-4 text-center text-silver-300">
-            {past ? `Played in ${season!.year}` : 'Played this season'}
+            {past ? t('Played in {year}', { year: season!.year }) : t("Played this season")}
           </h2>
           <ul className="-mx-2 space-y-3">
             {completed.map((r) => (

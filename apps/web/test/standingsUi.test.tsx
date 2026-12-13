@@ -18,6 +18,7 @@ vi.mock('@/actions/bracket', () => ({
   setRoundDeadline: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: h.refresh }) }));
+vi.mock('@/lib/i18nServer', async () => { const { translate } = await import('@/lib/i18n'); return { getT: async () => (s: string, v?: Record<string, string | number>) => translate('en', s, v), getLang: async () => 'en' }; });
 
 import StandingsTable from '@/components/StandingsTable';
 import EventStatusButtons from '@/components/EventStatusButtons';
@@ -54,8 +55,8 @@ describe('StandingsTable', () => {
     ...[4, 5, 6, 7, 8, 9, 10].map((i) => entry(i, 100 - i, i)),
   ];
 
-  it('Pos with T on ties, handicap index beside the name, points to 2 decimals; names link to the breakdown', () => {
-    render(<StandingsTable rows={rows} me="nobody" />);
+  it('Pos with T on ties, handicap index beside the name, points to 2 decimals; names link to the breakdown', async () => {
+    render(await StandingsTable({ rows: rows, me: "nobody" }));
     const body = screen.getAllByRole('row');
     const nameAndIndex = (row: HTMLElement) => {
       const cell = within(row).getAllByRole('cell')[1]!;
@@ -73,8 +74,8 @@ describe('StandingsTable', () => {
     expect(link.className).toMatch(/min-h-\[44px\]/);
   });
 
-  it('a labelled "Season Championship cut" line directly under 8th', () => {
-    render(<StandingsTable rows={rows} me="nobody" />);
+  it('a labelled "Season Championship cut" line directly under 8th', async () => {
+    render(await StandingsTable({ rows: rows, me: "nobody" }));
     const all = screen.getAllByRole('row');
     const cut = screen.getByTestId('championship-cut');
     expect(cut.textContent).toBe('Season Championship cut');
@@ -83,8 +84,8 @@ describe('StandingsTable', () => {
     expect(within(all[at + 1]!).getByRole('link').getAttribute('aria-label')).toBe('Player 9');
   });
 
-  it("highlights the viewer's own row", () => {
-    render(<StandingsTable rows={rows} me="p5" />);
+  it("highlights the viewer's own row", async () => {
+    render(await StandingsTable({ rows: rows, me: "p5" }));
     const mine = screen.getByRole('link', { name: /Player 5/ }).closest('tr')!;
     expect(mine.getAttribute('aria-current')).toBe('true');
     expect(mine.className).toMatch(/bg-navy-600/);
@@ -92,8 +93,8 @@ describe('StandingsTable', () => {
     expect(screen.getByRole('link', { name: 'Player 4' }).closest('tr')!.getAttribute('aria-current')).toBeNull();
   });
 
-  it('photo (or initials) and home club beside the name', () => {
-    render(<StandingsTable rows={rows} me="nobody" />);
+  it('photo (or initials) and home club beside the name', async () => {
+    render(await StandingsTable({ rows: rows, me: "nobody" }));
     const one = screen.getByRole('link', { name: 'Player 1' });
     expect(one.querySelector('img')!.getAttribute('src')).toBe('/photo/p1?v=3');
     expect(one.textContent).toContain('Cherokee Ridge');
@@ -102,13 +103,13 @@ describe('StandingsTable', () => {
     expect(two.textContent).toContain('P2');
   });
 
-  it('a column per event in season order, with a dash where a player did not score', () => {
+  it('a column per event in season order, with a dash where a player did not score', async () => {
     const ev = (n: number, points: number) => ({ eventId: `e${n}`, eventName: `Event ${n}`, eventNumber: n, points });
     const two = [
       { ...entry(1, 600, 1), byEvent: [ev(1, 100), ev(3, 500)] },
       { ...entry(2, 300, 2), byEvent: [ev(2, 300)] },
     ];
-    render(<StandingsTable rows={two} me="nobody" />);
+    render(await StandingsTable({ rows: two, me: "nobody" }));
     const head = screen.getAllByRole('columnheader').map((c) => c.textContent);
     expect(head).toEqual(['Pos', 'Player', 'Total', 'Event 1', 'Event 2', 'Event 3']);
     const body = screen.getAllByRole('row');
@@ -116,8 +117,8 @@ describe('StandingsTable', () => {
     expect(within(body[2]!).getAllByRole('cell').slice(2).map((c) => c.textContent)).toEqual(['300.00', '–', '300.00', '–']);
   });
 
-  it('scrolls sideways with position and name kept in view', () => {
-    render(<StandingsTable rows={rows} me="nobody" />);
+  it('scrolls sideways with position and name kept in view', async () => {
+    render(await StandingsTable({ rows: rows, me: "nobody" }));
     expect(screen.getByRole("table").parentElement!.className).toMatch(/overflow-x-auto/);
     const first = screen.getAllByRole('row')[1]!;
     const [pos, name] = within(first).getAllByRole('cell');
@@ -125,8 +126,8 @@ describe('StandingsTable', () => {
     expect(name!.className).toMatch(/sticky/);
   });
 
-  it('empty season', () => {
-    render(<StandingsTable rows={[]} me="p1" />);
+  it('empty season', async () => {
+    render(await StandingsTable({ rows: [], me: "p1" }));
     expect(screen.getByText(/No points awarded yet/)).toBeTruthy();
   });
 });

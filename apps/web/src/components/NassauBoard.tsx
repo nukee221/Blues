@@ -1,24 +1,29 @@
 import type { NassauBet } from '@hgt/scoring';
 import { dollars } from '@/lib/skins';
 import type { NassauResult, NassauType } from '@/lib/nassau';
+import { getT } from '@/lib/i18nServer';
+import type { T } from '@/lib/i18n';
 
 const SEG = { front: 'Front 9', back: 'Back 9', overall: 'Overall' } as const;
 const signed = (c: number) => (c > 0 ? `+${dollars(c)}` : c < 0 ? `−${dollars(-c)}` : 'Even');
 
-function betLabel(b: NassauBet): string {
-  if (b.press === 0) return SEG[b.segment];
-  return `${b.segment === 'overall' ? 'Overall' : b.segment === 'front' ? 'Front' : 'Back'} press${b.press > 1 ? ` ${b.press}` : ''} (from ${b.from})`;
+function betLabel(b: NassauBet, t: T): string {
+  if (b.press === 0) return t(SEG[b.segment]);
+  const seg = b.segment === 'overall' ? 'Overall' : b.segment === 'front' ? 'Front' : 'Back';
+  if (b.press > 1) return seg === 'Overall' ? t('Overall press {n} (from {from})', { n: b.press, from: b.from }) : seg === 'Front' ? t('Front press {n} (from {from})', { n: b.press, from: b.from }) : t('Back press {n} (from {from})', { n: b.press, from: b.from });
+  return seg === 'Overall' ? t('Overall press (from {from})', { from: b.from }) : seg === 'Front' ? t('Front press (from {from})', { from: b.from }) : t('Back press (from {from})', { from: b.from });
 }
 
-function betState(b: NassauBet, a: string, bName: string): string {
-  const lead = b.up > 0 ? `${a} ${b.up} up` : b.up < 0 ? `${bName} ${-b.up} up` : 'All square';
-  if (b.result === null) return `${lead} · ${b.left} to play`;
-  if (b.result === 0) return 'Halved';
-  return `${b.result > 0 ? a : bName} won ${Math.abs(b.up)} up`;
+function betState(b: NassauBet, a: string, bName: string, t: T): string {
+  const lead = b.up > 0 ? t('{name} {n} up', { name: a, n: b.up }) : b.up < 0 ? t('{name} {n} up', { name: bName, n: -b.up }) : t('All square');
+  if (b.result === null) return t('{lead} · {n} to play', { lead, n: b.left });
+  if (b.result === 0) return t('Halved');
+  return t('{name} won {n} up', { name: b.result > 0 ? a : bName, n: Math.abs(b.up) });
 }
 
 /** Event page: each round's Nassau — money per player, then each match bet by bet (or the pool's winners). */
-export default function NassauBoard({ result, type, cents, players }: { result: NassauResult; type: NassauType; cents: number; players: number }) {
+export default async function NassauBoard({ result, type, cents, players }: { result: NassauResult; type: NassauType; cents: number; players: number }) {
+  const t = await getT();
   const { names, rounds } = result;
   const nm = (id: string) => names[id] ?? 'Player';
   const money = cents > 0;
@@ -40,9 +45,9 @@ export default function NassauBoard({ result, type, cents, players }: { result: 
                 <ul className="divide-y divide-white/10">
                   {g.pool.segments.map((s) => (
                     <li key={s.segment} className="flex min-h-[48px] items-center justify-between gap-3 py-2">
-                      <span className="font-semibold">{SEG[s.segment]}</span>
+                      <span className="font-semibold">{t(SEG[s.segment])}</span>
                       <span className="text-right">
-                        {s.waiting ? <span className="text-silver-400">Waiting on scores</span> : s.winners.length === 0 ? <span className="text-silver-400">Not played</span> : (
+                        {s.waiting ? <span className="text-silver-400">{t("Waiting on scores")}</span> : s.winners.length === 0 ? <span className="text-silver-400">{t("Not played")}</span> : (
                           <>
                             <span className="font-semibold">{s.winners.map(nm).join(', ')}</span> <span className="text-silver-300">· {s.low}</span>
                             {money && <span className="text-gold-grad display ml-2 text-xl tracking-normal">{dollars(s.each)}{s.winners.length > 1 ? ' each' : ''}</span>}
@@ -64,7 +69,7 @@ export default function NassauBoard({ result, type, cents, players }: { result: 
           return (
             <div key={key} className="mt-3 space-y-2">
               {title && <p className="eyebrow text-xs text-gold-400">{title}</p>}
-              <p className="text-sm text-silver-300">{r.final ? 'Settled' : 'Decided bets so far'} · presses start at 2 down</p>
+              <p className="text-sm text-silver-300">{r.final ? 'Settled' : t("Decided bets so far")} · presses start at 2 down</p>
               <ul className="divide-y divide-white/10">
                 {[...totals.entries()].sort((x, y) => y[1] - x[1] || nm(x[0]).localeCompare(nm(y[0]))).map(([id, v]) => (
                   <li key={id} className="flex min-h-[48px] items-center justify-between gap-3 py-2">
@@ -82,8 +87,8 @@ export default function NassauBoard({ result, type, cents, players }: { result: 
                   <ul className="divide-y divide-white/10 pb-2">
                     {m.bets.map((b) => (
                       <li key={`${b.segment}-${b.press}`} className="flex min-h-[40px] items-center justify-between gap-3 py-1 text-sm">
-                        <span className={b.press ? 'pl-3 text-silver-300' : 'font-semibold'}>{betLabel(b)}</span>
-                        <span className={`text-right ${b.result === null ? 'text-silver-300' : ''}`}>{betState(b, nm(m.a), nm(m.b))}</span>
+                        <span className={b.press ? 'pl-3 text-silver-300' : 'font-semibold'}>{betLabel(b, t)}</span>
+                        <span className={`text-right ${b.result === null ? 'text-silver-300' : ''}`}>{betState(b, nm(m.a), nm(m.b), t)}</span>
                       </li>
                     ))}
                   </ul>

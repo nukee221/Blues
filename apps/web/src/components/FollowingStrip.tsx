@@ -1,8 +1,10 @@
 /** "Following" at the top of a leaderboard: the viewer's followed players (or their teams), compact. */
+import { useT } from '@/components/LangProvider';
 export default function FollowingStrip({ items }: { items: { key: string; pos: string; name: string; score: string; thru: string }[] }) {
+  const t = useT();
   if (items.length === 0) return null;
   return (
-    <section aria-label="Following" className="rounded-lg border-l-4 border-gold-400 bg-navy-800 px-3 py-2">
+    <section aria-label={t("Following")} className="rounded-lg border-l-4 border-gold-400 bg-navy-800 px-3 py-2">
       <h2 className="eyebrow text-xs text-gold-400">★ Following</h2>
       <ul className="mt-1 divide-y divide-white/10">
         {items.map((i) => (

@@ -28,6 +28,7 @@ import ScoreBox from '@/components/ScoreBox';
 import { MoneyProvider, SettleUp } from '@/components/SettleUp';
 import HoleStatsPanel from '@/components/HoleStatsPanel';
 import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
+import { useT } from '@/components/LangProvider';
 
 type Grid = Record<string, (number | null)[]>;
 // touch-manipulation: on iPhone a quick second tap would otherwise be taken as a double-tap zoom and lost (Dave, Dec 10).
@@ -103,6 +104,7 @@ function mergeStats(view: CasualRoundView, q: ScoreQueue | null, drafts: Record<
 
 /** The everyday-round scorecard: one hole at a time, GPS, +/− per player, saved on the phone first. */
 export default function CasualCard({ view: fromPage, me, groups = [], reactions = [] }: { view: CasualRoundView; me: string; groups?: OtherGroup[]; reactions?: Reaction[] }) {
+  const tr = useT();
   const router = useRouter();
   // The page's copy, then the 30-second check's newer ones.
   const [view, setView] = useState(fromPage);
@@ -212,9 +214,9 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
   return (
     <div className="space-y-4">
       <div>
-        <p className="eyebrow text-gold-400">Everyday round · {formatRoundDate(view.playDate)}</p>
+        <p className="eyebrow text-gold-400">{tr('Everyday round')} · {formatRoundDate(view.playDate)}</p>
         <h1 className="display text-3xl">{view.courseName}</h1>
-        <p className="text-silver-300">{view.teeName} tees · {n} holes{view.finished ? ' · finished' : ''}</p>
+        <p className="text-silver-300">{tr('{tee} tees · {n} holes', { tee: view.teeName, n })}{view.finished ? tr(' · finished') : ''}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" aria-pressed={practice} onClick={() => {
             // Flips at once and saves in the background; only the latest tap counts, and a failed save flips back.
@@ -224,15 +226,15 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
             setMsg(null);
             void setPractice(view.id, next).then((r) => {
               if (mine !== practiceSeq.current) return;
-              if (!r.ok) { setPracticeOn(!next); setMsg(r.error); } else router.refresh();
-            }, () => { if (mine === practiceSeq.current) { setPracticeOn(!next); setMsg('Couldn’t save: check your signal and try again.'); } });
+              if (!r.ok) { setPracticeOn(!next); setMsg(tr(r.error)); } else router.refresh();
+            }, () => { if (mine === practiceSeq.current) { setPracticeOn(!next); setMsg(tr("Couldn’t save: check your signal and try again.")); } });
           }} className={`min-h-[44px] rounded-lg border-2 px-3 text-sm font-semibold ${practice ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>
-            {practice ? 'Practice round ✓' : 'Practice round'}
+            {practice ? tr("Practice round ✓") : tr("Practice round")}
           </button>
-          {!view.finished && <Link href={`/rounds/${view.id}/card`} className="flex min-h-[44px] items-center rounded-lg border-2 border-white/30 px-3 text-sm font-semibold">Whole card</Link>}
+          {!view.finished && <Link href={`/rounds/${view.id}/card`} className="flex min-h-[44px] items-center rounded-lg border-2 border-white/30 px-3 text-sm font-semibold">{tr("Whole card")}</Link>}
           {!view.finished && (
             <button type="button" aria-expanded={editing} onClick={() => setEditing(!editing)} className={`min-h-[44px] rounded-lg border-2 px-3 text-sm font-semibold ${editing ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>
-              {editing ? 'Done editing' : 'Edit group'}
+              {editing ? tr("Done editing") : tr("Edit group")}
             </button>
           )}
         </div>
@@ -241,8 +243,8 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
             <RoundGroupEditor view={view} me={me} scored={Object.fromEntries(view.players.map((p) => [p.id, (grid[p.id] ?? []).filter((g) => g != null).length]))} />
           </div>
         )}
-        {practice && <p className="mt-1 text-sm text-silver-300" data-testid="practice-note">Practice: counts for your stats only, not your handicap, trophies or the feed.</p>}
-        {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">Played in <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
+        {practice && <p className="mt-1 text-sm text-silver-300" data-testid="practice-note">{tr("Practice: counts for your stats only, not your handicap, trophies or the feed.")}</p>}
+        {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">{tr("Played in")} <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
         {unsent > 0 && (slow || qs?.error) && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
       </div>
 
@@ -251,10 +253,10 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
           done={view.holes.filter((_, i) => view.players.every((p) => grid[p.id]?.[i] != null)).map((h) => h.number)} />
       )}
 
-      <section aria-label={`Hole ${hole.number}`} className="space-y-3">
+      <section aria-label={tr('Hole {n}', { n: hole.number })} className="space-y-3">
         <div className="flex items-baseline justify-between rounded-xl border-b-4 border-gold-400 bg-navy-950 px-4 py-3 text-white">
-          <h2 className="display text-5xl">Hole <span className="text-gold-grad">{hole.number}</span></h2>
-          <p className="font-label text-xl font-semibold uppercase tracking-wider text-silver-300">Par {hole.par} · SI {hole.strokeIndex}</p>
+          <h2 className="display text-5xl">{tr("Hole")} <span className="text-gold-grad">{hole.number}</span></h2>
+          <p className="font-label text-xl font-semibold uppercase tracking-wider text-silver-300">{tr('Par {par} · SI {si}', { par: hole.par, si: hole.strokeIndex })}</p>
         </div>
         {!view.finished && <HoleGps hole={hole.number} par={hole.par} geo={view.gps[hole.number]} />}
         {!view.finished && <WeatherNowLine w={view.weather} />}
@@ -268,14 +270,14 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
                 <div className="min-w-0">
                   <p className="truncate text-xl font-bold">{p.name}{p.playerId === me ? ' (you)' : ''}{p.teeName ? <span className="ml-2 align-middle text-sm font-semibold text-gold-400" data-testid="player-tee">{p.teeName} tees</span> : null}</p>
                   <p className="text-sm font-semibold text-silver-300">
-                    {p.courseHandicap !== null ? `HCP ${p.courseHandicap}${st ? ` · ${st > 0 ? '+' : ''}${st} here` : ''} · ` : ''}
-                    {t.thru ? `${t.gross} (${toParText(t.toPar)})${p.courseHandicap !== null ? ` · net ${toParText(t.netToPar)}` : ''} thru ${t.thru}` : 'No scores yet'}
+                    {p.courseHandicap !== null ? `${tr('HCP')} ${p.courseHandicap}${st ? ` · ${tr('{n} here', { n: `${st > 0 ? '+' : ''}${st}` })}` : ''} · ` : ''}
+                    {t.thru ? `${t.gross} (${toParText(t.toPar)})${p.courseHandicap !== null ? ` · ${tr('net')} ${toParText(t.netToPar)}` : ''} ${tr('thru')} ${t.thru}` : tr("No scores yet")}
                   </p>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <button type="button" disabled={view.finished} onClick={() => bump(p.id, -1)} aria-label={`${p.name} minus one`} className={`${btn} border-2 border-white/50 text-white disabled:opacity-30`}>−</button>
+                  <button type="button" disabled={view.finished} onClick={() => bump(p.id, -1)} aria-label={tr('{name} minus one', { name: p.name })} className={`${btn} border-2 border-white/50 text-white disabled:opacity-30`}>−</button>
                   <ScoreBox value={g} label={`${p.name} score`} disabled={view.finished} onCommit={(v) => setScore(p.id, v)} />
-                  <button type="button" disabled={view.finished} onClick={() => bump(p.id, 1)} aria-label={`${p.name} plus one`} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
+                  <button type="button" disabled={view.finished} onClick={() => bump(p.id, 1)} aria-label={tr('{name} plus one', { name: p.name })} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
                 </div>
                 {p.id === view.myRow && penaltyText(stats[idx]) && (
                   <p data-testid="hole-penalty" className="rounded-lg border-2 border-brandred-500 bg-brandred-600/20 px-3 py-1 text-center font-semibold text-red-200">⚠ {penaltyText(stats[idx])}</p>
@@ -287,17 +289,17 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         </ul>
       </section>
 
-      <nav aria-label="Holes" className="space-y-3">
+      <nav aria-label={tr("Holes")} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" onClick={() => setIdx((idx - 1 + n) % n)} className={`${btn} border-2 border-white/50 font-label text-xl uppercase tracking-wider text-white`}>← Prev</button>
-          <button type="button" onClick={() => setIdx((idx + 1) % n)} className={`${btn} bg-gold-400 font-label text-xl uppercase tracking-wider text-navy-950`}>Next →</button>
+          <button type="button" onClick={() => setIdx((idx - 1 + n) % n)} className={`${btn} border-2 border-white/50 font-label text-xl uppercase tracking-wider text-white`}>{tr("← Prev")}</button>
+          <button type="button" onClick={() => setIdx((idx + 1) % n)} className={`${btn} bg-gold-400 font-label text-xl uppercase tracking-wider text-navy-950`}>{tr("Next →")}</button>
         </div>
         <div className="grid grid-cols-6 gap-2">
           {view.holes.map((h, i) => {
             const done = view.players.every((p) => grid[p.id]?.[i] != null);
             const pen = penaltyText(stats[i]);
             return (
-              <button key={h.number} type="button" onClick={() => setIdx(i)} aria-current={i === idx ? 'true' : undefined} aria-label={`Hole ${h.number}${done ? ', scored' : ''}${pen ? `, ${pen}` : ''}`}
+              <button key={h.number} type="button" onClick={() => setIdx(i)} aria-current={i === idx ? 'true' : undefined} aria-label={`${tr('Hole {n}', { n: h.number })}${done ? `, ${tr('scored')}` : ''}${pen ? `, ${pen}` : ''}`}
                 className={`relative min-h-[48px] rounded text-lg font-bold ${i === idx ? 'bg-gold-400 text-navy-950' : done ? 'border-2 border-gold-400/70 bg-navy-600 text-white' : 'border-2 border-white/20 text-silver-300'}`}>
                 {h.number}
                 {pen && <span aria-hidden className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-brandred-500 ring-2 ring-navy-900" />}
@@ -308,15 +310,15 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
       </nav>
 
       {/* Out (front 9), In (back 9), Total and Net, in a small table (Stephen, Dec 2026). A 9-hole round shows Total and Net only. */}
-      <section aria-label="Totals" className="row-card p-3">
+      <section aria-label={tr("Totals")} className="row-card p-3">
         <table className="w-full table-fixed text-right tabular-nums">
           <thead>
             <tr className="font-label text-xs uppercase tracking-wider text-silver-300">
-              <th scope="col" className="w-[38%] pb-1 text-left font-semibold"><span className="sr-only">Player</span></th>
-              {bothNines && <th scope="col" className="pb-1 font-semibold">Out</th>}
-              {bothNines && <th scope="col" className="pb-1 font-semibold">In</th>}
-              <th scope="col" className="pb-1 font-semibold">Total</th>
-              {anyNet && <th scope="col" className="pb-1 font-semibold">Net</th>}
+              <th scope="col" className="w-[38%] pb-1 text-left font-semibold"><span className="sr-only">{tr("Player")}</span></th>
+              {bothNines && <th scope="col" className="pb-1 font-semibold">{tr("Out")}</th>}
+              {bothNines && <th scope="col" className="pb-1 font-semibold">{tr("In")}</th>}
+              <th scope="col" className="pb-1 font-semibold">{tr("Total")}</th>
+              {anyNet && <th scope="col" className="pb-1 font-semibold">{tr("Net")}</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-white/10">
@@ -341,7 +343,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
       </section>
 
       {view.gamesReady && (
-        <section aria-label="Games" className="space-y-3">
+        <section aria-label={tr("Games")} className="space-y-3">
           <MoneyProvider>
           <StablefordGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.stableford} finished={view.finished} />
           <SkinsGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.skins} finished={view.finished} />
@@ -360,27 +362,27 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
       {view.finished ? (
         <button type="button" disabled={pending} className="min-h-[48px] w-full rounded-lg border-2 border-white/30 font-semibold" onClick={() => start(async () => {
           const r = await finishRound(view.id, false);
-          if (!r.ok) return setMsg(r.error);
+          if (!r.ok) return setMsg(tr(r.error));
           router.refresh();
-        })}>Reopen to fix a score</button>
+        })}>{tr("Reopen to fix a score")}</button>
       ) : (
         <button type="button" disabled={pending || !allIn || unsent > 0} className="btn-gold min-h-[56px] w-full disabled:opacity-50" onClick={() => start(async () => {
           const r = await finishRound(view.id, true);
-          if (!r.ok) return setMsg(r.error);
+          if (!r.ok) return setMsg(tr(r.error));
           router.refresh();
-        })}>{allIn ? 'Finish round' : 'Finish round (every hole needs a score)'}</button>
+        })}>{allIn ? tr("Finish round") : tr("Finish round (every hole needs a score)")}</button>
       )}
       {view.createdBy === me && (
         <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
-          if (!window.confirm('Delete this round and its scores?')) return;
+          if (!window.confirm(tr("Delete this round and its scores?"))) return;
           start(async () => {
             const r = await deleteRound(view.id);
-            if (!r.ok) return setMsg(r.error);
+            if (!r.ok) return setMsg(tr(r.error));
             queue.current?.clear();
             try { window.localStorage.removeItem(holeKey(view.id)); window.localStorage.removeItem(draftKey(view.id)); } catch { /* none */ }
             router.push('/rounds');
           });
-        }}>Delete round</button>
+        }}>{tr("Delete round")}</button>
       )}
       {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}
     </div>

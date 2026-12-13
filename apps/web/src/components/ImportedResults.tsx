@@ -1,6 +1,7 @@
 import { createServerClient } from '@/lib/supabase/server';
 import { formatDayDate } from '@/lib/time';
 import { formatPodPoints, podName } from '@/lib/pods';
+import { getT } from '@/lib/i18nServer';
 
 type Db = Awaited<ReturnType<typeof createServerClient>>;
 type Match = { id: string; round_number: number; stage: string; pod: number | null; player_a: string; player_b: string; winner: string | null; halved: boolean; forfeit: boolean; played_on: string | null; course: string | null };
@@ -11,6 +12,7 @@ type Match = { id: string; round_number: number; stage: string; pod: number | nu
  * match, round by round (pods, then the playoffs).
  */
 export default async function ImportedResults({ supabase, eventId, format }: { supabase: Db; eventId: string; format: 'match_play' | 'ryder_cup' | 'stroke' }) {
+  const tr = await getT();
   const [{ data: aw }, { data: teams }, { data: tm }, { data: ms }] = await Promise.all([
     supabase.from('points_awards').select('player_id, points').eq('event_id', eventId),
     supabase.from('teams').select('id, name, score, sort_order').eq('event_id', eventId).order('sort_order'),
@@ -36,12 +38,12 @@ export default async function ImportedResults({ supabase, eventId, format }: { s
       for (const p of (more ?? []) as { id: string; name: string }[]) name.set(p.id, p.name);
     }
     const labels = [...new Set(cup.map((m) => m.label))];
-    const SEG: Record<string, string> = { best_ball: 'Best ball', alt_shot: 'Alt shot', singles: 'Singles', other: 'Match' };
+    const SEG: Record<string, string> = { best_ball: tr("Best ball"), alt_shot: tr("Alt shot"), singles: 'Singles', other: 'Match' };
     const half = (n: number) => formatPodPoints(Number(n));
-    const [ta, tb] = [ts[0]?.name ?? 'Team 1', ts[1]?.name ?? 'Team 2'];
+    const [ta, tb] = [ts[0]?.name ?? tr("Team 1"), ts[1]?.name ?? tr("Team 2")];
     return (
       <section aria-labelledby="results" className="space-y-3">
-        <h2 id="results" className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">Result</h2>
+        <h2 id="results" className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">{tr("Result")}</h2>
         {ts.every((t) => t.score != null) && (
           <p className="display text-3xl text-white">{ts.map((t) => `${t.name} ${formatPodPoints(Number(t.score))}`).join(' – ')}</p>
         )}
@@ -55,7 +57,7 @@ export default async function ImportedResults({ supabase, eventId, format }: { s
           );
         })}
         {labels.length > 0 && (
-          <div aria-label="Cup matches" className="space-y-3">
+          <div aria-label={tr("Cup matches")} className="space-y-3">
             {labels.map((l) => {
               const ms = cup.filter((m) => m.label === l);
               const sa = ms.reduce((s, m) => s + Number(m.points_a), 0), sb = ms.reduce((s, m) => s + Number(m.points_b), 0);
@@ -83,8 +85,8 @@ export default async function ImportedResults({ supabase, eventId, format }: { s
   const rounds = [...new Set(matches.map((m) => m.round_number))];
   return (
     <section aria-labelledby="results" className="space-y-4">
-      <h2 id="results" className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">Results</h2>
-      <ol aria-label="Final places" className="divide-y divide-white/10">
+      <h2 id="results" className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">{tr("Results")}</h2>
+      <ol aria-label={tr("Final places")} className="divide-y divide-white/10">
         {places.map((a) => {
           const pos = 1 + places.filter((o) => o.points > a.points).length;
           const tied = places.filter((o) => o.points === a.points).length > 1;
@@ -96,13 +98,13 @@ export default async function ImportedResults({ supabase, eventId, format }: { s
           );
         })}
       </ol>
-      {rounds.length > 0 && <div aria-label="Matches" className="space-y-3">
+      {rounds.length > 0 && <div aria-label={tr("Matches")} className="space-y-3">
         {rounds.map((rn) => {
           const inRound = matches.filter((m) => m.round_number === rn);
           const playoff = inRound.some((m) => m.stage === 'playoff');
           return (
             <div key={rn} className="row-card p-3">
-              <p className="eyebrow text-[10px] text-gold-400">Round {rn}{playoff ? ' · Playoffs' : ''}</p>
+              <p className="eyebrow text-[10px] text-gold-400">Round {rn}{playoff ? tr(" · Playoffs") : ''}</p>
               <ul className="mt-1 space-y-1 text-sm text-white">
                 {inRound.map((m) => {
                   const [w, l] = m.winner === m.player_b ? [m.player_b, m.player_a] : [m.player_a, m.player_b];

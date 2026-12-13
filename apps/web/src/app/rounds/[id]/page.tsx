@@ -7,10 +7,12 @@ import CasualCard from '@/components/CasualCard';
 import ExportPanel from '@/components/ExportPanel';
 import { otherGroups, reactionsFor } from '@/lib/otherGroupsServer';
 import RegisterServiceWorker from '@/app/c/RegisterServiceWorker';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
 export default async function RoundPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const { player } = await requireUser();
   const { id } = await params;
   const admin = createAdminClient();
@@ -22,9 +24,9 @@ export default async function RoundPage({ params }: { params: Promise<{ id: stri
     <div className="space-y-2" data-hgt-round="">
       {/* Opens with no signal after one visit (Terry's dinosaur, Dec 2026). */}
       {!view.finished && <RegisterServiceWorker scope="/rounds/" />}
-      <Link href="/rounds" className="inline-flex min-h-[44px] items-center text-silver-300">← My rounds</Link>
+      <Link href="/rounds" className="inline-flex min-h-[44px] items-center text-silver-300">{t("← My rounds")}</Link>
       <CasualCard view={view} me={player.id} groups={groups} reactions={reactions.get(r.id) ?? []} />
-      <ExportPanel href={`/rounds/${r.id}/export`} title="Export this round" group={view.players.length > 1} />
+      <ExportPanel href={`/rounds/${r.id}/export`} title={t("Export this round")} group={view.players.length > 1} />
     </div>
   );
 }

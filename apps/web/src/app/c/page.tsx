@@ -2,8 +2,10 @@
 import { useState } from 'react';
 import { CODE_LENGTH, normalizeCode } from '@/lib/codes';
 import RegisterServiceWorker from './RegisterServiceWorker';
+import { useT } from '@/components/LangProvider';
 
 export default function EnterCodePage() {
+  const t = useT();
   const [value, setValue] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -11,7 +13,7 @@ export default function EnterCodePage() {
     e.preventDefault();
     const code = normalizeCode(value);
     if (!code) {
-      setError(`Group codes are ${CODE_LENGTH} letters and numbers, like K7MPQ3`);
+      setError(t('Group codes are {n} letters and numbers, like K7MPQ3', { n: CODE_LENGTH }));
       return;
     }
     // A full navigation, not router.push: an RSC fetch is never cached by the service worker, a document load is.
@@ -21,10 +23,10 @@ export default function EnterCodePage() {
   return (
     <form onSubmit={submit} className="space-y-4">
       <RegisterServiceWorker />
-      <h1 className="display text-5xl">Enter <span className="text-gold-grad">group code</span></h1>
-      <p className="text-lg text-silver-300">The code is in your tee sheet email. No login needed.</p>
+      <h1 className="display text-5xl">{t("Enter")} <span className="text-gold-grad">{t("group code")}</span></h1>
+      <p className="text-lg text-silver-300">{t("The code is in your tee sheet email. No login needed.")}</p>
       <label className="block">
-        <span className="sr-only">Group code</span>
+        <span className="sr-only">{t("Group code")}</span>
         <input
           value={value}
           onChange={(e) => {
@@ -49,7 +51,7 @@ export default function EnterCodePage() {
         </p>
       )}
       <button type="submit" className="btn-red min-h-[56px] w-full text-xl">
-        Open scorecard
+        {t("Open scorecard")}
       </button>
     </form>
   );

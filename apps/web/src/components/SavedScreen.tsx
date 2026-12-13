@@ -1,4 +1,5 @@
 'use client';
+import { useT } from '@/components/LangProvider';
 import { useEffect, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import RegisterServiceWorker from '@/app/c/RegisterServiceWorker';
@@ -13,6 +14,7 @@ let refreshed = false;
  * "Updating…" until the fresh copy is in, or "No signal" if there's none. `renderedAt` is when the server made the page.
  */
 export default function SavedScreen({ renderedAt }: { renderedAt: number }) {
+  const t = useT();
   const router = useRouter();
   const [, start] = useTransition();
   const [note, setNote] = useState<'updating' | 'offline' | null>(null);
@@ -50,7 +52,7 @@ export default function SavedScreen({ renderedAt }: { renderedAt: number }) {
       <RegisterServiceWorker scope="/" />
       {note && (
         <p role="status" data-testid="saved-screen" className="mx-auto w-fit rounded-full border border-white/20 bg-navy-900/80 px-3 py-1 text-center text-xs font-semibold text-silver-300">
-          {note === 'updating' ? 'Updating…' : 'No signal · showing your last saved screen'}
+          {note === 'updating' ? t("Updating…") : t("No signal · showing your last saved screen")}
         </p>
       )}
     </>

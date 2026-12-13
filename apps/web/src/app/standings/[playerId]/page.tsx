@@ -7,6 +7,7 @@ import { formatPos } from '@/lib/leaderboardFormat';
 import { formatPoints, pickCurrentSeason } from '@/lib/standings';
 import { getFollowInfo } from '@/actions/follows';
 import FollowButton from '@/components/FollowButton';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,7 @@ export default async function PlayerStandingsPage({
   params: Promise<{ playerId: string }>;
   searchParams: Promise<{ season?: string }>;
 }) {
+  const t = await getT();
   const { player: me } = await requireTourPlayer();
   const { playerId } = await params;
   const { season: wanted } = await searchParams;
@@ -38,11 +40,11 @@ export default async function PlayerStandingsPage({
   return (
     <div className="space-y-4">
       <Link href={back} className="inline-flex min-h-[44px] items-center text-green-800">
-        ← Standings
+        {t("← Standings")}
       </Link>
       <h1 className="text-2xl font-bold">
         {person.name as string}
-        {playerId === me.id && <span className="ml-2 rounded bg-yellow-500 px-1.5 align-middle text-sm font-bold text-black">You</span>}
+        {playerId === me.id && <span className="ml-2 rounded bg-yellow-500 px-1.5 align-middle text-sm font-bold text-black">{t("You")}</span>}
       </h1>
       {follow.ok && (
         <div className="flex items-center justify-between gap-3">
@@ -59,26 +61,26 @@ export default async function PlayerStandingsPage({
         <>
           <dl className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded border p-2">
-              <dt className="text-xs uppercase text-gray-600">Pos</dt>
+              <dt className="text-xs uppercase text-gray-600">{t("Pos")}</dt>
               <dd className="text-xl font-bold">{formatPos(row.position, row.tied)}</dd>
             </div>
             <div className="rounded border p-2">
-              <dt className="text-xs uppercase text-gray-600">Points</dt>
+              <dt className="text-xs uppercase text-gray-600">{t("Points")}</dt>
               <dd className="text-xl font-bold tabular-nums">{formatPoints(row.total)}</dd>
             </div>
             <div className="rounded border p-2">
-              <dt className="text-xs uppercase text-gray-600">Events</dt>
+              <dt className="text-xs uppercase text-gray-600">{t("Events")}</dt>
               <dd className="text-xl font-bold">{row.eventsPlayed}</dd>
             </div>
           </dl>
           <p className={`font-semibold ${row.qualified ? 'text-green-800' : 'text-gray-700'}`}>
-            {row.qualified ? 'Inside the Season Championship cut' : 'Outside the Season Championship cut'}
+            {row.qualified ? t("Inside the Season Championship cut") : t("Outside the Season Championship cut")}
           </p>
           <table className="w-full border-collapse text-base">
             <thead>
               <tr className="border-b-2 border-gray-900 text-left text-sm uppercase">
-                <th className="px-2 py-2">Event</th>
-                <th className="px-2 py-2 text-right">Points</th>
+                <th className="px-2 py-2">{t("Event")}</th>
+                <th className="px-2 py-2 text-right">{t("Points")}</th>
               </tr>
             </thead>
             <tbody>
@@ -95,7 +97,7 @@ export default async function PlayerStandingsPage({
             </tbody>
             <tfoot>
               <tr className="border-t-2 border-gray-900">
-                <td className="px-2 py-3 font-semibold">Total</td>
+                <td className="px-2 py-3 font-semibold">{t("Total")}</td>
                 <td className="px-2 py-3 text-right text-lg font-bold tabular-nums">{formatPoints(row.total)}</td>
               </tr>
             </tfoot>

@@ -5,6 +5,7 @@ import { formatPos } from '@/lib/leaderboardFormat';
 import { formatPoints } from '@/lib/standings';
 import { formatHandicap } from '@/lib/handicapFormat';
 import { Avatar } from '@/components/Avatar';
+import { getT } from '@/lib/i18nServer';
 
 /** The season's events that awarded points, in season order (each player's byEvent carries the number). */
 function eventColumns(rows: StandingsEntry[]) {
@@ -23,23 +24,24 @@ const PLAYER = 'sticky left-12 z-[1] w-52 min-w-52 max-w-52 bg-inherit px-2 shad
  * under the last qualifier (8th, or everyone tied at 8th). The viewer's own row is highlighted;
  * each name opens the player's per-event breakdown.
  */
-export default function StandingsTable({ rows, me, seasonId, watch = false }: { rows: StandingsEntry[]; me: string | null; seasonId?: string; /** Spectators: no player pages, no photos. */ watch?: boolean }) {
-  if (rows.length === 0) return <p className="text-silver-300">No points awarded yet this season.</p>;
+export default async function StandingsTable({ rows, me, seasonId, watch = false }: { rows: StandingsEntry[]; me: string | null; seasonId?: string; /** Spectators: no player pages, no photos. */ watch?: boolean }) {
+  const t = await getT();
+  if (rows.length === 0) return <p className="text-silver-300">{t("No points awarded yet this season.")}</p>;
   const lastQualified = rows.reduce((at, r, i) => (r.qualified ? i : at), -1);
   const q = seasonId ? `?season=${seasonId}` : '';
   const events = eventColumns(rows);
   return (
     <div>
     <p className="pb-2 text-sm text-silver-400">
-      Under each name: handicap index and home club.{events.length > 0 && <strong className="font-semibold text-gold-400"> Swipe the table sideways for each event →</strong>}
+      Under each name: handicap index and home club.{events.length > 0 && <strong className="font-semibold text-gold-400"> {t("Swipe the table sideways for each event →")}</strong>}
     </p>
     <div className="-mx-5 overflow-x-auto border-y border-white/10">
       <table className="w-max min-w-full border-collapse text-base">
         <thead>
           <tr className="eyebrow border-b-2 border-gold-400/70 bg-navy-950 text-left text-silver-300">
-            <th className={`${POS} py-2`}>Pos</th>
-            <th className={`${PLAYER} py-2`}>Player</th>
-            <th className="px-2 py-2 text-right">Total</th>
+            <th className={`${POS} py-2`}>{t("Pos")}</th>
+            <th className={`${PLAYER} py-2`}>{t("Player")}</th>
+            <th className="px-2 py-2 text-right">{t("Total")}</th>
             {events.map((e) => (
               <th key={e.eventId} title={e.eventName} className="max-w-28 px-2 py-2 text-right align-bottom font-sans text-xs normal-case leading-tight tracking-normal">
                 {e.eventName}
@@ -67,9 +69,9 @@ export default function StandingsTable({ rows, me, seasonId, watch = false }: { 
                       <span className="min-w-0">
                         <span data-name className="block truncate font-semibold text-white underline-offset-2 group-hover:underline">{r.name}</span>
                         <span className="flex items-center gap-1.5 text-xs font-normal tabular-nums text-silver-400">
-                          <span data-index title="Handicap index">{formatHandicap(r.handicapIndex)}</span>
+                          <span data-index title={t("Handicap index")}>{formatHandicap(r.handicapIndex)}</span>
                           {r.homeClub && <span className="truncate">· {r.homeClub}</span>}
-                          {mine && <span className="shrink-0 rounded bg-gold-400 px-1.5 font-bold text-navy-950">You</span>}
+                          {mine && <span className="shrink-0 rounded bg-gold-400 px-1.5 font-bold text-navy-950">{t("You")}</span>}
                         </span>
                       </span>
                       </div>
@@ -83,9 +85,9 @@ export default function StandingsTable({ rows, me, seasonId, watch = false }: { 
                       <span className="min-w-0">
                         <span data-name className="block truncate font-semibold text-white underline-offset-2 group-hover:underline">{r.name}</span>
                         <span className="flex items-center gap-1.5 text-xs font-normal tabular-nums text-silver-400">
-                          <span data-index title="Handicap index">{formatHandicap(r.handicapIndex)}</span>
+                          <span data-index title={t("Handicap index")}>{formatHandicap(r.handicapIndex)}</span>
                           {r.homeClub && <span className="truncate">· {r.homeClub}</span>}
-                          {mine && <span className="shrink-0 rounded bg-gold-400 px-1.5 font-bold text-navy-950">You</span>}
+                          {mine && <span className="shrink-0 rounded bg-gold-400 px-1.5 font-bold text-navy-950">{t("You")}</span>}
                         </span>
                       </span>
                     </Link>
@@ -104,7 +106,7 @@ export default function StandingsTable({ rows, me, seasonId, watch = false }: { 
                 {i === lastQualified && (
                   <tr data-testid="championship-cut">
                     <td colSpan={3 + events.length} className="border-y-2 border-brandred-500 bg-brandred-600 py-1.5">
-                      <span className="eyebrow sticky left-0 px-3 text-white">Season Championship cut</span>
+                      <span className="eyebrow sticky left-0 px-3 text-white">{t("Season Championship cut")}</span>
                     </td>
                   </tr>
                 )}

@@ -1528,7 +1528,7 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
 - Me › Find friends: search by name (2+ letters, GET ?find=) across everyone with an account (players.user_id set), up to 20,
   yourself left out. Shows only name, photo and home club, with Follow. Roster players who never signed in aren't found.
 
-## Spanish (Stephen, 2026-12-13, for the Panama group) — step 1 of 3
+## Spanish (Stephen, 2026-12-13, for the Panama group) — all 3 steps done
 - English or Spanish for the screens players use; admin stays English. Plan: step 1 sign-in, tabs, side menu, Me;
   step 2 Start a round, scorecard, hole map; step 3 leaderboards, Feed, Chat, Events, Standings.
 - How: lib/i18n.ts `translate(lang, englishText, vars)`; the English text is the key into src/i18n/es.ts (missing → English).
@@ -1537,3 +1537,10 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
   phone's Accept-Language (Spanish first → Spanish), else English. `<html lang>` follows it.
 - test/i18n.test.ts fails if a line inside t(…) has no Spanish, or its {parts} differ. Playwright runs in en-US, so e2e stays English.
 - The Spanish was written by Claude; a native speaker should look it over.
+- Steps 2 and 3: StartRoundForm, CourseFinder, CasualCard, c/[code] (Scorecard, Sign, TakeOver), HoleMap, the game panels,
+  leaderboards (Live, EventLive), events pages (not admin), Feed, Chat, Standings and the boards they use. Shared server
+  components that translate (StandingsTable, NassauBoard, SkinsBoard, CalcuttaBoard, MemberGuestBoard, EventRowCard,
+  RoundsInPlay, WeatherBox) are now async and call getT(); unit tests render them with `await Comp(props)` and mock
+  lib/i18nServer. Files where a loop variable is called `t` use `tr` for the translator.
+- Text passed to t() as a variable (t(TITLE[k]), t(net ? 'Net' : 'Gross'), server error messages) is not seen by the
+  i18n test: add its Spanish by hand. Some long sentences built from pieces stay English for now (they fall back safely).

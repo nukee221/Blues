@@ -4,11 +4,13 @@ import { requireTourPlayer } from '@/lib/auth';
 import { getPodsView } from '@/actions/pods';
 import { formatPodPoints } from '@/lib/pods';
 import PodStartCard from '@/components/PodStartCard';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
 /** Players' view of the pods: standings (win 1, halve ½) and every round-robin match. */
 export default async function PodsPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   await requireTourPlayer();
   const { id } = await params;
   const result = await getPodsView(id);
@@ -22,16 +24,16 @@ export default async function PodsPage({ params }: { params: Promise<{ id: strin
           ← {v.eventName}
         </Link>
         <h1 className="display text-5xl">
-          The <span className="text-gold-grad">pods</span>
+          {t("The")} <span className="text-gold-grad">{t("pods")}</span>
         </h1>
         <p className="mt-2 text-sm text-silver-300">
           Win 1 · halve ½{v.advance ? ` · top ${v.advance} go to the knockout` : ''}. Two tied players are split by their head-to-head match; other ties are decided by the commissioners.
         </p>
       </div>
-      {v.pods.length === 0 && <p className="card-dark p-4 text-silver-300">The pods are not drawn yet.</p>}
+      {v.pods.length === 0 && <p className="card-dark p-4 text-silver-300">{t("The pods are not drawn yet.")}</p>}
       {v.knockoutDrawn && (
         <Link href={`/events/${id}/bracket`} className="btn-red w-full">
-          Knockout bracket
+          {t("Knockout bracket")}
         </Link>
       )}
       {v.pods.map((p) => (
@@ -41,10 +43,10 @@ export default async function PodsPage({ params }: { params: Promise<{ id: strin
             <table className="w-full border-collapse text-base">
               <thead>
                 <tr className="bg-navy-950 text-left font-label text-xs font-semibold uppercase tracking-wider text-silver-300">
-                  <th className="px-2 py-2">Pos</th>
-                  <th className="px-2 py-2">Player</th>
+                  <th className="px-2 py-2">{t("Pos")}</th>
+                  <th className="px-2 py-2">{t("Player")}</th>
                   <th className="px-1.5 py-2 text-right">W-H-L</th>
-                  <th className="px-2 py-2 text-right">Pts</th>
+                  <th className="px-2 py-2 text-right">{t("Pts")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -74,13 +76,13 @@ export default async function PodsPage({ params }: { params: Promise<{ id: strin
                       {line(m.a)} <span className="text-silver-400">v</span> {line(m.b)}
                     </span>
                     <span data-testid="pod-match-status" className={`shrink-0 font-label text-sm font-semibold uppercase tracking-wider ${m.live ? 'text-white' : 'text-gold-400'}`}>
-                      {m.halved ? `Halved${m.score ? ` ${m.score}` : ''}` : m.winner ? (m.score ?? 'Won') : m.live ?? (m.hasCard ? 'Card started' : 'To play')}
+                      {m.halved ? `Halved${m.score ? ` ${m.score}` : ''}` : m.winner ? (m.score ?? 'Won') : m.live ?? (m.hasCard ? t("Card started") : t("To play"))}
                     </span>
                   </div>
                   {m.code && !m.winner && !m.halved && (
                     <p className="text-sm text-silver-300">
-                      Card code <strong className="tracking-widest text-white">{m.code}</strong> ·{' '}
-                      <a className="inline-flex min-h-[44px] items-center font-semibold text-gold-400 underline" href={`/c/${m.code}`}>Open scorecard</a>
+                      {t("Card code")} <strong className="tracking-widest text-white">{m.code}</strong> ·{' '}
+                      <a className="inline-flex min-h-[44px] items-center font-semibold text-gold-400 underline" href={`/c/${m.code}`}>{t("Open scorecard")}</a>
                     </p>
                   )}
                   {mine && !m.hasCard && !m.winner && !m.halved && !v.knockoutDrawn && v.eventStatus === 'in_progress' && (

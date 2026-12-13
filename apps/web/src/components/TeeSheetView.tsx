@@ -7,6 +7,7 @@ import { bracketRoundIds } from '@/lib/bracketRounds';
 import { formatHandicap } from '@/lib/handicapFormat';
 import { formatDayDate, formatTeeTime } from '@/lib/time';
 import { orderGroups } from '@/lib/teeSheetView';
+import { getT } from '@/lib/i18nServer';
 
 type Tee = { name: string; courses: { name: string } | null } | null;
 
@@ -18,6 +19,7 @@ type Db = Awaited<ReturnType<typeof createServerClient>>;
  * spectators' Watch page (drafts refused here; never reads codes; no photos).
  */
 export default async function TeeSheetView({ supabase, id, meId, backHref, photos = true }: { supabase: Db; id: string; meId: string | null; backHref: string; photos?: boolean }) {
+  const t = await getT();
   const { data: event } = await supabase
     .from('events')
     .select('id, name, status, format, handicap_mode, club_limit, rounds(id, round_number, play_date, tees(name, courses(name)))')
@@ -48,16 +50,16 @@ export default async function TeeSheetView({ supabase, id, meId, backHref, photo
           ← {event.name}
         </Link>
         <h1 className="display text-5xl">
-          Tee <span className="text-gold-grad">sheet</span>
+          {t("Tee")} <span className="text-gold-grad">{t("sheet")}</span>
         </h1>
         <p className="mt-2 text-sm text-silver-300">
-          {gross ? 'Gross event: no strokes.' : 'The number by each name is the playing handicap, locked in when the tee sheet went out.'}
+          {gross ? t("Gross event: no strokes.") : t("The number by each name is the playing handicap, locked in when the tee sheet went out.")}
         </p>
       </div>
 
       <ClubRuleNote limit={event.club_limit} />
 
-      {(groups ?? []).length === 0 && <p className="card-dark p-4 text-silver-300">The tee sheet is not out yet.</p>}
+      {(groups ?? []).length === 0 && <p className="card-dark p-4 text-silver-300">{t("The tee sheet is not out yet.")}</p>}
 
       {rounds.map((r) => {
         const inRound = orderGroups((groups ?? []).filter((g) => g.round_id === r.id));
@@ -67,7 +69,7 @@ export default async function TeeSheetView({ supabase, id, meId, backHref, photo
           <section key={r.id} aria-labelledby={`round-${r.round_number}`} className="space-y-3">
             <h2 id={`round-${r.round_number}`} className="border-b-2 border-gold-400/70 pb-2">
               <span className="eyebrow block text-gold-400">Round {r.round_number}</span>
-              <span className="display block text-2xl">{r.play_date ? formatDayDate(r.play_date) : 'Date TBA'}</span>
+              <span className="display block text-2xl">{r.play_date ? formatDayDate(r.play_date) : t("Date TBA")}</span>
               {tee && (
                 <span className="block text-sm text-silver-300">
                   {tee.courses?.name}
@@ -98,9 +100,9 @@ export default async function TeeSheetView({ supabase, id, meId, backHref, photo
                               <span className="block truncate font-semibold">{name}</span>
                               {p?.home_club && <span className="block truncate text-xs text-silver-400">{p.home_club}</span>}
                             </span>
-                            {m.player_id === meId && <span className="rounded bg-gold-400 px-1.5 text-xs font-bold text-navy-950">You</span>}
+                            {m.player_id === meId && <span className="rounded bg-gold-400 px-1.5 text-xs font-bold text-navy-950">{t("You")}</span>}
                             {!gross && (
-                              <span className="display w-10 text-right text-xl text-gold-400" title="Playing handicap">
+                              <span className="display w-10 text-right text-xl text-gold-400" title={t("Playing handicap")}>
                                 {formatHandicap(m.playing_handicap)}
                               </span>
                             )}

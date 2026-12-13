@@ -5,10 +5,12 @@ import { courseForecast, startRound } from '@/actions/rounds';
 import CourseFinder, { type Which } from '@/components/CourseFinder';
 import { recommendTee } from '@/lib/courseFinder';
 import type { FinderCourseRow } from '@/lib/courseFinderServer';
+import { useT } from '@/components/LangProvider';
 
 const field = 'min-h-[48px] w-full rounded-lg border-2 border-white/25 bg-navy-900 px-3 text-lg text-white';
 
 export default function StartRoundForm({ courses, people, today, handicap }: { courses: FinderCourseRow[]; people: { id: string; name: string }[]; today: string; handicap: number | null }) {
+  const t = useT();
   const router = useRouter();
   const [courseId, setCourseId] = useState('');
   const course = courses.find((c) => c.id === courseId);
@@ -41,46 +43,46 @@ export default function StartRoundForm({ courses, people, today, handicap }: { c
       <CourseFinder courses={courses} handicap={handicap} courseId={courseId} teeId={tee?.id ?? ''} which={which}
         onChange={(v) => { setCourseId(v.courseId); setTeeId(v.teeId); setWhich(v.which); }} />
       <label className="block space-y-1">
-        <span className="eyebrow text-silver-300">Date</span>
+        <span className="eyebrow text-silver-300">{t("Date")}</span>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
       </label>
       {forecast && (
         <p className="rounded-lg border border-white/15 bg-navy-900/60 p-3 text-sm text-silver-300" data-testid="round-forecast">
-          <span className="eyebrow block text-[10px] text-gold-400">Forecast{date === today ? ', next few hours' : ', 8 am – 1 pm'}</span>
+          <span className="eyebrow block text-[10px] text-gold-400">{t('Forecast')}{date === today ? t(", next few hours") : ', 8 am – 1 pm'}</span>
           <span className="block font-semibold text-white">{forecast.text}</span>
           <span className="block text-xs">National Weather Service{forecast.exact ? '' : ' · Huntsville (this course has no map location)'}</span>
         </p>
       )}
-      <section className="space-y-2" aria-label="Players">
-        <p className="eyebrow text-silver-300">Playing with (up to 4)</p>
+      <section className="space-y-2" aria-label={t("Players")}>
+        <p className="eyebrow text-silver-300">{t("Playing with (up to 4)")}</p>
         <ul className="space-y-1">
           {[...ids.map((id) => ({ key: id, name: nameOf(id), drop: () => setIds(ids.filter((x) => x !== id)) })),
             ...guests.map((g, i) => ({ key: `g${i}`, name: `${g} (guest)`, drop: () => setGuests(guests.filter((_, k) => k !== i)) }))].map((x) => (
             <li key={x.key} className="flex min-h-[48px] items-center justify-between rounded-lg bg-navy-800 px-3">
               <span className="font-semibold">{x.name}</span>
-              <button type="button" onClick={x.drop} aria-label={`Remove ${x.name}`} className="min-h-[44px] px-2 text-silver-300">Remove</button>
+              <button type="button" onClick={x.drop} aria-label={t('Remove {name}', { name: x.name })} className="min-h-[44px] px-2 text-silver-300">{t("Remove")}</button>
             </li>
           ))}
         </ul>
         {!full && (
           <>
             {people.length > 0 && <div className="flex gap-2">
-              <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Tour player" className={`${field} min-w-0 flex-1`}>
+              <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label={t("Tour player")} className={`${field} min-w-0 flex-1`}>
                 <option value="">Tour player…</option>
                 {people.filter((p) => !ids.includes(p.id)).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
-              <button type="button" disabled={!pick} onClick={() => { setIds([...ids, pick]); setPick(''); }} className="min-h-[48px] rounded-lg border-2 border-white/25 px-4 font-semibold disabled:opacity-40">Add</button>
+              <button type="button" disabled={!pick} onClick={() => { setIds([...ids, pick]); setPick(''); }} className="min-h-[48px] rounded-lg border-2 border-white/25 px-4 font-semibold disabled:opacity-40">{t("Add")}</button>
             </div>}
             <div className="flex gap-2">
-              <input value={guest} onChange={(e) => setGuest(e.target.value)} placeholder={people.length ? 'Guest’s name' : 'Friend’s name'} aria-label="Guest’s name" maxLength={60} className={`${field} min-w-0 flex-1`} />
-              <button type="button" disabled={!guest.trim()} onClick={() => { setGuests([...guests, guest.trim()]); setGuest(''); }} className="min-h-[48px] rounded-lg border-2 border-white/25 px-4 font-semibold disabled:opacity-40">Add</button>
+              <input value={guest} onChange={(e) => setGuest(e.target.value)} placeholder={people.length ? t("Guest’s name") : t("Friend’s name")} aria-label={t("Guest’s name")} maxLength={60} className={`${field} min-w-0 flex-1`} />
+              <button type="button" disabled={!guest.trim()} onClick={() => { setGuests([...guests, guest.trim()]); setGuest(''); }} className="min-h-[48px] rounded-lg border-2 border-white/25 px-4 font-semibold disabled:opacity-40">{t("Add")}</button>
             </div>
           </>
         )}
       </section>
       <fieldset className="min-w-0 space-y-2">
-        <legend className="eyebrow text-silver-300">Practice round</legend>
-        <p className="text-sm text-silver-300">{practice ? 'Counts for your stats only: not your handicap, trophies or the feed.' : 'Counts like any round.'}</p>
+        <legend className="eyebrow text-silver-300">{t("Practice round")}</legend>
+        <p className="text-sm text-silver-300">{practice ? t("Counts for your stats only: not your handicap, trophies or the feed.") : t("Counts like any round.")}</p>
         <div className="grid grid-cols-2 gap-2">
           {([[false, 'Counts'], [true, 'Practice']] as const).map(([v, label]) => (
             <button key={label} type="button" aria-pressed={practice === v} onClick={() => setPractice(v)}
@@ -89,10 +91,10 @@ export default function StartRoundForm({ courses, people, today, handicap }: { c
         </div>
       </fieldset>
       <fieldset className="min-w-0 space-y-2">
-        <legend className="eyebrow text-silver-300">Entering scores</legend>
-        <p className="text-sm text-silver-300">{whole || past ? 'The whole card on one page: type every hole at once (good for a round already played).' : 'One hole at a time as you play.'}</p>
+        <legend className="eyebrow text-silver-300">{t("Entering scores")}</legend>
+        <p className="text-sm text-silver-300">{whole || past ? t("The whole card on one page: type every hole at once (good for a round already played).") : t("One hole at a time as you play.")}</p>
         <div className="grid grid-cols-2 gap-2">
-          {([[false, 'Hole by hole'], [true, 'Whole card']] as const).map(([v, label]) => (
+          {([[false, t("Hole by hole")], [true, t("Whole card")]] as const).map(([v, label]) => (
             <button key={label} type="button" aria-pressed={(whole || past) === v} disabled={past && !v} onClick={() => setWhole(v)}
               className={`min-h-[48px] rounded-lg border-2 font-semibold disabled:opacity-40 ${(whole || past) === v ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>{label}</button>
           ))}
@@ -103,7 +105,7 @@ export default function StartRoundForm({ courses, people, today, handicap }: { c
         const r = await startRound({ teeId: tee!.id, playDate: date, holes: nine ? 9 : 18, startHole: which === 'back' ? 10 : 1, playerIds: ids, guests, practice });
         if (!r.ok) return setErr(r.error);
         router.push(whole || past ? `/rounds/${r.data.id}/card` : `/rounds/${r.data.id}`);
-      })}>{whole || past ? 'Enter scores' : 'Tee off'}</button>
+      })}>{whole || past ? t("Enter scores") : t("Tee off")}</button>
       {err && <p role="alert" className="font-semibold text-red-400">{err}</p>}
     </div>
   );

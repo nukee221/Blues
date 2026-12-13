@@ -5,10 +5,12 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { TOUR_TZ } from '@/lib/time';
 import { finderCourses, locateCourses } from '@/lib/courseFinderServer';
 import StartRoundForm from '@/components/StartRoundForm';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
 export default async function NewRoundPage() {
+  const t = await getT();
   const { player } = await requireUser();
   const admin = createAdminClient();
   const [courses, { data: people }] = await Promise.all([
@@ -21,8 +23,8 @@ export default async function NewRoundPage() {
   const hi = (player as { handicap_index?: number | string | null }).handicap_index;
   return (
     <div className="space-y-4">
-      <Link href="/rounds" className="inline-flex min-h-[44px] items-center text-silver-300">← My rounds</Link>
-      <h1 className="display text-4xl">Start a round</h1>
+      <Link href="/rounds" className="inline-flex min-h-[44px] items-center text-silver-300">{t("← My rounds")}</Link>
+      <h1 className="display text-4xl">{t("Start a round")}</h1>
       <StartRoundForm courses={courses} people={(people ?? []) as { id: string; name: string }[]} today={today} handicap={hi === null || hi === undefined ? null : Number(hi)} />
     </div>
   );

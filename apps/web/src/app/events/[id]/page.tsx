@@ -31,12 +31,14 @@ import ImportedResults from '@/components/ImportedResults';
 import { maxScoreLabel, maxScoreOf } from '@/lib/maxScore';
 import { eventWeather } from '@/lib/eventWeather';
 import { WeatherBox } from '@/components/WeatherBox';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
 type Tee = { name: string; courses: { name: string } | null };
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   const { player } = await requireTourPlayer();
   const { id } = await params;
   // User-scoped client: RLS makes drafts invisible (-> 404).
@@ -225,8 +227,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   // Two- and three-day events can move courses: then list each round's day and course.
   const schedule = rounds.map((r) => ({
     key: r.id,
-    label: `Round ${r.round_number}`,
-    day: r.play_date ? formatDayDate(r.play_date) : 'Date to be announced',
+    label: t('Round {n}', { n: r.round_number }),
+    day: r.play_date ? formatDayDate(r.play_date) : t("Date to be announced"),
     course: (r.tees as unknown as Tee | null)?.courses?.name ?? 'TBA',
     cancelled: !!r.cancelled_at,
     note: (r.change_note as string | null) ?? null,
@@ -247,9 +249,9 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           ['Date', uniqueDates.length ? uniqueDates.map(formatDayDate).join(' & ') : 'TBA'],
           ...(pastResults && !courses[0] ? [] : ([['Course', courses[0] ?? 'TBA']] as [string, string][])),
         ] as [string, string][])),
-    ['Format', event.format === 'match_play' ? 'Match play' : event.format === 'ryder_cup' ? 'Ryder Cup' : rounds.length === 0 ? 'Stroke play' : `${rounds.length * 18} holes, stroke`],
-    ...(maxScoreOf(event.max_score_kind as string | null, event.max_score_value as number | null) ? ([['Max score', maxScoreLabel(maxScoreOf(event.max_score_kind as string | null, event.max_score_value as number | null))!.replace(/^Max /, '').replace(/^./, (c) => c.toUpperCase())]] as [string, string][]) : []),
-    ...(pastResults ? [] : ([['Register by', event.registration_deadline ? formatCentral(event.registration_deadline) : 'No deadline']] as [string, string][])),
+    ['Format', event.format === 'match_play' ? t("Match play") : event.format === 'ryder_cup' ? t("Ryder Cup") : rounds.length === 0 ? t("Stroke play") : `${rounds.length * 18} holes, stroke`],
+    ...(maxScoreOf(event.max_score_kind as string | null, event.max_score_value as number | null) ? ([[t("Max score"), maxScoreLabel(maxScoreOf(event.max_score_kind as string | null, event.max_score_value as number | null))!.replace(/^Max /, '').replace(/^./, (c) => c.toUpperCase())]] as [string, string][]) : []),
+    ...(pastResults ? [] : ([[t("Register by"), event.registration_deadline ? formatCentral(event.registration_deadline) : t("No deadline")]] as [string, string][])),
   ];
 
   return (
@@ -261,7 +263,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         </div>
         <div className="poster-only w-1.5 shrink-0 bg-brandred-600 shadow-[2px_0_0_0_theme(colors.silver.300)]" />
         <div className="flex min-w-0 flex-1 flex-col justify-center bg-navy-800 px-4 py-4">
-          <p className="eyebrow text-[10px] text-silver-300">Huntsville Golf Tour</p>
+          <p className="eyebrow text-[10px] text-silver-300">{t("Huntsville Golf Tour")}</p>
           {year && !event.name.includes(String(year)) && (
             <p className="display mt-1 text-4xl">
               <span className="text-gold-grad">{year}</span>
@@ -279,7 +281,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       <dl className="card-dark grid grid-cols-2 gap-x-4 gap-y-4 p-4">
         {multiRound && (
           <div className="col-span-2">
-            <dt className="eyebrow text-[10px] text-silver-400">Schedule</dt>
+            <dt className="eyebrow text-[10px] text-silver-400">{t("Schedule")}</dt>
             <dd>
               <ol className="mt-1 divide-y divide-white/10">
                 {schedule.map((r) => (
@@ -287,7 +289,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                     <span className="eyebrow w-16 shrink-0 text-[10px] tracking-[0.15em] text-gold-400">{r.label}</span>
                     <span className="min-w-0">
                       <span className={`display block text-xl ${r.cancelled ? 'text-silver-400 line-through' : 'text-white'}`}>{r.day}</span>
-                      <span className="block text-sm text-silver-300">{r.course}{r.cancelled && <span className="ml-2 rounded bg-brandred-600 px-1.5 text-xs font-bold text-white">Cancelled</span>}</span>
+                      <span className="block text-sm text-silver-300">{r.course}{r.cancelled && <span className="ml-2 rounded bg-brandred-600 px-1.5 text-xs font-bold text-white">{t("Cancelled")}</span>}</span>
                     </span>
                   </li>
                 ))}
@@ -303,7 +305,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         ))}
         {defending && (
           <div className="col-span-2 border-t border-white/10 pt-3">
-            <dt className="eyebrow text-[10px] text-silver-400">Defending champion</dt>
+            <dt className="eyebrow text-[10px] text-silver-400">{t("Defending champion")}</dt>
             <dd className="display mt-1 text-xl text-gold-400">{defending.champion}</dd>
             {defending.note && <dd className="text-sm text-silver-300">{defending.note}</dd>}
           </div>
@@ -316,13 +318,13 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
         <p role="alert" className="rounded-lg border-2 border-brandred-500 bg-brandred-700/30 p-3 font-semibold text-white">This event is cancelled{event.cancel_reason ? `: ${event.cancel_reason}` : ''}.</p>
       )}
       {event.notice && (
-        <section aria-label="Notice" className="rounded-lg border-l-4 border-gold-400 bg-navy-800 p-3">
-          <p className="eyebrow text-xs text-gold-400">Notice</p>
+        <section aria-label={t("Notice")} className="rounded-lg border-l-4 border-gold-400 bg-navy-800 p-3">
+          <p className="eyebrow text-xs text-gold-400">{t("Notice")}</p>
           <p className="mt-1 whitespace-pre-line text-white">{event.notice}</p>
         </section>
       )}
       {roundNotes.length > 0 && (
-        <ul aria-label="Changes" className="space-y-1 text-sm">
+        <ul aria-label={t("Changes")} className="space-y-1 text-sm">
           {roundNotes.map((r) => <li key={r.key} className="text-silver-300"><span className="font-semibold text-gold-400">{r.label}:</span> {r.note}</li>)}
         </ul>
       )}
@@ -341,17 +343,17 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
       <div className={`space-y-3 ${pastResults ? 'hidden' : ''}`}>
         {open && champ && !isRegistered && myWait === 0 && !qualified ? (
-          <p className="text-center text-sm font-semibold text-silver-300">You’re not in the top 8 in season points yet. Ask a commissioner if you should be added.</p>
+          <p className="text-center text-sm font-semibold text-silver-300">{t("You’re not in the top 8 in season points yet. Ask a commissioner if you should be added.")}</p>
         ) : open ? (
           <>
             {myWait > 0 && <p className="text-center font-semibold text-gold-400">You’re #{myWait} on the waitlist</p>}
-            {!isRegistered && myWait === 0 && full && <p className="text-center text-sm text-silver-300">The field is full: sign up to join the waitlist.</p>}
+            {!isRegistered && myWait === 0 && full && <p className="text-center text-sm text-silver-300">{t("The field is full: sign up to join the waitlist.")}</p>}
             <RegisterButton eventId={event.id} state={isRegistered ? 'registered' : myWait > 0 ? 'waitlist' : 'none'} full={full} />
             {skinsOn && isRegistered && <SkinsOptIn eventId={event.id} inSkins={skinsIn.includes(player.id)} label={skinsLabel} />}
             {nassauOn && isRegistered && <SkinsOptIn game="nassau" eventId={event.id} inSkins={nassauIn.includes(player.id)} label={nassauLabel} />}
           </>
         ) : (
-          <p className="eyebrow text-center text-silver-400">Registration is closed</p>
+          <p className="eyebrow text-center text-silver-400">{t("Registration is closed")}</p>
         )}
         {canPick && (
           <PartnerPicker
@@ -364,38 +366,38 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           {/* Pods and team match play have no stroke rounds: their standings are the Pods page and the bracket. */}
           {!(event.format === 'match_play' && (event.bracket_type === 'pods' || event.team_match)) && event.format !== 'ryder_cup' && (
             <Link href={`/events/${event.id}/leaderboard`} className="btn-red">
-              Leaderboard
+              {t("Leaderboard")}
             </Link>
           )}
           <Link href={`/events/${event.id}/tee-sheet`} className="btn-red">
-            Tee sheet
+            {t("Tee sheet")}
           </Link>
           {event.status === 'in_progress' && (
             <Link href={`/events/${event.id}/pace`} className="btn-red col-span-2">
-              Pace of play
+              {t("Pace of play")}
             </Link>
           )}
           {event.format === 'ryder_cup' && (
             <>
               <Link href={`/events/${event.id}/ryder`} className="btn-red col-span-2">
-                Ryder Cup board
+                {t("Ryder Cup board")}
               </Link>
               <Link href={`/events/${event.id}/draft`} className="btn-red">
-                Draft room
+                {t("Draft room")}
               </Link>
               <Link href={`/events/${event.id}/lineups`} className="btn-red">
-                Lineups
+                {t("Lineups")}
               </Link>
             </>
           )}
           {event.format === 'match_play' && event.bracket_type === 'pods' && (
             <Link href={`/events/${event.id}/pods`} className="btn-red col-span-2">
-              Pods
+              {t("Pods")}
             </Link>
           )}
           {event.format === 'match_play' && (
             <Link href={`/events/${event.id}/bracket`} className="btn-red col-span-2">
-              Bracket
+              {t("Bracket")}
             </Link>
           )}
         </div>
@@ -411,7 +413,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                 {r.holes.map((h) => (
                   <li key={h.hole} className="flex min-h-[48px] items-center justify-between gap-3 py-2">
                     <span className="font-semibold">Hole {h.hole}</span>
-                    <span className="text-right">{h.leader ? <><span className="font-semibold">{h.leader.name}</span> <span className="text-silver-300">· {formatDistance(h.leader.inches)}</span></> : <span className="text-silver-400">Nobody on the green yet</span>}</span>
+                    <span className="text-right">{h.leader ? <><span className="font-semibold">{h.leader.name}</span> <span className="text-silver-300">· {formatDistance(h.leader.inches)}</span></> : <span className="text-silver-400">{t("Nobody on the green yet")}</span>}</span>
                   </li>
                 ))}
               </ul>
@@ -429,11 +431,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
       <section aria-labelledby="field" className={pastResults ? 'hidden' : undefined}>
         <h2 id="field" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">
-          <span>Registered</span>
+          <span>{t("Registered")}</span>
           <span className="display text-2xl tracking-normal text-white">{field.length}{limit !== null && <span className="text-silver-400"> / {limit}</span>}</span>
         </h2>
         {field.length === 0 ? (
-          <p className="mt-3 text-sm text-silver-300">Nobody yet.</p>
+          <p className="mt-3 text-sm text-silver-300">{t("Nobody yet.")}</p>
         ) : (
           <ul className="divide-y divide-white/10">
             {field.map((p) => (
@@ -444,7 +446,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
                   {p.home_club && <span className="block truncate text-xs text-silver-400">{p.home_club}</span>}
                 </span>
                 {flightOf.has(p.id) && <span aria-label={`Flight ${flightOf.get(p.id)}`} className={`ml-auto rounded border border-gold-400/70 px-1.5 text-xs font-bold text-gold-400`}>{flightOf.get(p.id)}</span>}
-                {p.id === player.id && <span className={`${flightOf.has(p.id) ? '' : 'ml-auto '}rounded bg-gold-400 px-1.5 text-xs font-bold text-navy-950`}>You</span>}
+                {p.id === player.id && <span className={`${flightOf.has(p.id) ? '' : 'ml-auto '}rounded bg-gold-400 px-1.5 text-xs font-bold text-navy-950`}>{t("You")}</span>}
               </li>
             ))}
           </ul>
@@ -454,7 +456,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
       {waitIds.length > 0 && (
         <section aria-labelledby="waitlist">
           <h2 id="waitlist" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">
-            <span>Waitlist</span>
+            <span>{t("Waitlist")}</span>
             <span className="display text-2xl tracking-normal text-white">{waitIds.length}</span>
           </h2>
           <ol className="divide-y divide-white/10">
@@ -462,7 +464,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
               <li key={pid} className="flex min-h-[48px] items-center gap-3 py-2">
                 <span className="display w-8 text-xl text-gold-400">{i + 1}</span>
                 <span className="font-semibold">{waitName.get(pid) ?? 'Player'}</span>
-                {pid === player.id && <span className="ml-auto rounded bg-gold-400 px-1.5 text-xs font-bold text-navy-950">You</span>}
+                {pid === player.id && <span className="ml-auto rounded bg-gold-400 px-1.5 text-xs font-bold text-navy-950">{t("You")}</span>}
               </li>
             ))}
           </ol>

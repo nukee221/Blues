@@ -6,6 +6,7 @@ import { getEventLeaderboard, getRoundLeaderboard } from '@/actions/leaderboard'
 import EventLive from './EventLive';
 import Live from './Live';
 import { bracketRoundIds } from '@/lib/bracketRounds';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,6 +17,7 @@ export default async function LeaderboardPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ round?: string }>;
 }) {
+  const t = await getT();
   await requireTourPlayer();
   const { id } = await params;
   const { round } = await searchParams;
@@ -57,15 +59,15 @@ export default async function LeaderboardPage({
     <div className="space-y-4">
       <div>
         <Link href={`/events/${id}`} className="inline-flex min-h-[44px] items-center text-sm text-silver-300 underline-offset-2 hover:underline">
-          ← Back to event
+          {t("← Back to event")}
         </Link>
-        <p className="eyebrow text-gold-400">{showTotal ? 'Event leaderboard' : `Round ${chosen.round_number} leaderboard`}</p>
+        <p className="eyebrow text-gold-400">{showTotal ? t("Event leaderboard") : t('Round {n} leaderboard', { n: chosen.round_number })}</p>
         <h1 className="display mt-2 text-4xl">{event.name}</h1>
       </div>
       {multi && (
-        <nav aria-label="Rounds" className="flex flex-wrap gap-2">
+        <nav aria-label={t("Rounds")} className="flex flex-wrap gap-2">
           <Link href={`/events/${id}/leaderboard?round=total`} aria-current={showTotal ? 'page' : undefined} className={tab(showTotal)}>
-            Total
+            {t("Total")}
           </Link>
           {rounds.map((r) => (
             <Link

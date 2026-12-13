@@ -6,17 +6,19 @@ import { SG, type SignRole } from '@/lib/signingCodes';
 import { formatCentral } from '@/lib/time';
 import SignaturePad, { SignatureInk } from '@/components/SignaturePad';
 import { validInk } from '@/lib/signatureInk';
+import { useT } from '@/components/LangProvider';
 
 const ROLE_LABEL: Record<SignRole, string> = { scorer: 'Scorer', attest: 'Attest' };
 
 /** "Card signed" with both names, shown on a locked card. */
 export function SignedBanner({ view }: { view: GroupView }) {
+  const t = useT();
   const sigs = view.signatures ?? [];
   const who = (role: SignRole) => sigs.find((s) => s.role === role);
   const last = sigs.map((s) => s.signedAt).sort().at(-1);
   return (
-    <section aria-label="Card signed" className="card-dark space-y-1 border-2 border-gold-400 p-3">
-      <h2 className="display text-2xl text-gold-grad">{sigs.length < 2 ? 'Locked by commissioner' : 'Card signed'}</h2>
+    <section aria-label={t("Card signed")} className="card-dark space-y-1 border-2 border-gold-400 p-3">
+      <h2 className="display text-2xl text-gold-grad">{sigs.length < 2 ? t("Locked by commissioner") : t("Card signed")}</h2>
       {(['scorer', 'attest'] as const).map((role) => {
         const s = who(role);
         if (!s && sigs.length < 2) return null;
@@ -28,7 +30,7 @@ export function SignedBanner({ view }: { view: GroupView }) {
         );
       })}
       {last && <p className="text-sm font-semibold text-silver-300">{formatCentral(last)}</p>}
-      <p className="text-base">Scores can no longer change. The commissioner can reopen the card.</p>
+      <p className="text-base">{t("Scores can no longer change. The commissioner can reopen the card.")}</p>
     </section>
   );
 }
@@ -49,6 +51,7 @@ export default function Sign({
   pending: number;
   onSigned: () => void | Promise<void>;
 }) {
+  const t = useT();
   const [who, setWho] = useState<{ id: string; role: SignRole } | null>(null);
   const [pin, setPin] = useState('');
   const [ink, setInk] = useState('');
@@ -87,17 +90,17 @@ export default function Sign({
         return;
       }
       setPin('');
-      if (r.code === SG.wrongPin) setError('Wrong PIN. Try again.');
-      else if (r.code === SG.pinLocked) setError('Too many wrong PINs. Try again later, or ask the commissioner to sign for you.');
+      if (r.code === SG.wrongPin) setError(t("Wrong PIN. Try again."));
+      else if (r.code === SG.pinLocked) setError(t("Too many wrong PINs. Try again later, or ask the commissioner to sign for you."));
       else if (r.code === SG.noPin) {
-        setError(`${nameOf(who.id)} has no PIN yet. Set your PIN in the app (Me → PIN), or ask the commissioner to sign for you.`);
+        setError(t('{name} has no PIN yet. Set your PIN in the app (Me → PIN), or ask the commissioner to sign for you.', { name: nameOf(who.id) }));
       } else {
-        setError(r.error);
+        setError(t(r.error));
         setWho(null);
         await onSigned(); // locked, already signed, scores changed: re-read the card
       }
     } catch {
-      setError('No signal. Try again when you have a connection.');
+      setError(t("No signal. Try again when you have a connection."));
     } finally {
       setBusy(false);
     }
@@ -105,14 +108,14 @@ export default function Sign({
 
   const big = 'min-h-[56px] w-full rounded text-lg font-bold';
   return (
-    <section aria-label="Sign card" className="card-dark space-y-3 border-2 border-gold-400 p-3">
-      <h2 className="display text-2xl">Sign card</h2>
+    <section aria-label={t("Sign card")} className="card-dark space-y-3 border-2 border-gold-400 p-3">
+      <h2 className="display text-2xl">{t("Sign card")}</h2>
       <ul className="space-y-1 text-lg font-semibold">
         {(['scorer', 'attest'] as const).map((role) => {
           const s = signedBy(role);
           return (
             <li key={role}>
-              {ROLE_LABEL[role]}: {s ? `${s.name} ✓ signed` : 'not signed yet'}
+              {ROLE_LABEL[role]}: {s ? `${s.name} ✓ signed` : t("not signed yet")}
             </li>
           );
         })}
@@ -123,7 +126,7 @@ export default function Sign({
       ) : !who ? (
         choices.length > 0 && (
           <div className="space-y-2">
-            <p className="text-lg font-semibold">Who is signing?</p>
+            <p className="text-lg font-semibold">{t("Who is signing?")}</p>
             {choices.map((c) => (
               <button
                 key={`${c.role}-${c.id}`}
@@ -153,18 +156,18 @@ export default function Sign({
               autoComplete="off"
               value={pin}
               onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              aria-label={`PIN for ${nameOf(who.id)}`}
+              aria-label={t('PIN for {name}', { name: nameOf(who.id) })}
               className="mt-1 block min-h-[56px] w-full rounded-lg border-2 border-white/30 bg-navy-900 text-white focus:border-gold-400 focus:outline-none px-3 text-center text-3xl tracking-[0.5em]"
             />
           </label>
-          <SignaturePad key={who.id + who.role} label={`Signature of ${nameOf(who.id)}`} onChange={setInk} />
-          {pin.length === 4 && !validInk(ink) && <p className="text-base text-silver-300">Now sign in the white box.</p>}
+          <SignaturePad key={who.id + who.role} label={t('Signature of {name}', { name: nameOf(who.id) })} onChange={setInk} />
+          {pin.length === 4 && !validInk(ink) && <p className="text-base text-silver-300">{t("Now sign in the white box.")}</p>}
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => setWho(null)} className={`${big} rounded-lg border-2 border-white/40 bg-transparent text-white`}>
-              Back
+              {t("Back")}
             </button>
             <button type="submit" disabled={busy || pin.length !== 4 || !validInk(ink)} className={`${big} bg-gold-400 text-navy-950 disabled:opacity-50`}>
-              Sign
+              {t("Sign")}
             </button>
           </div>
         </form>

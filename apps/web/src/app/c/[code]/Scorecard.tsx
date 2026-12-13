@@ -18,6 +18,7 @@ import { formatHandicap } from '@/lib/handicapFormat';
 import Sign, { SignedBanner } from './Sign';
 import TakeOver from './TakeOver';
 import { fillScores, isNewer, loadCachedView, loadGroupView, pickNewer, saveCachedView, updateCachedCell } from '@/lib/viewCache';
+import { useT } from '@/components/LangProvider';
 
 const FLUSH_MS = 15_000;
 const POLL_READONLY_MS = 10_000;
@@ -72,6 +73,7 @@ function firstOpenHole(view: GroupView, grid: Grid): number {
 }
 
 export default function Scorecard({ code, initial }: { code: string; initial: GroupView }) {
+  const tr = useT();
   const [view, setView] = useState(initial);
   const [grid, setGrid] = useState<Grid>(() => copyGrid(initial.scores));
   const [idx, setIdx] = useState(() => firstOpenHole(initial, initial.scores));
@@ -243,7 +245,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
         if (r.code === SC.otherDevice || r.code === SC.locked) await refresh();
       }
     } catch {
-      setClaimError('No signal. Try again when you have a connection.');
+      setClaimError(tr("No signal. Try again when you have a connection."));
     } finally {
       setClaiming(false);
     }
@@ -258,7 +260,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   if (gone) {
     return (
       <p role="alert" className="text-xl font-semibold text-brandred-500">
-        This group no longer exists. Ask the commissioner for the current code.
+        {tr("This group no longer exists. Ask the commissioner for the current code.")}
       </p>
     );
   }
@@ -295,11 +297,11 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   const scorerName = view.hasScorerDevice && !view.locked ? assignedName : undefined;
 
   let status: string;
-  if (view.locked) status = 'Card is signed';
-  else if (!view.isScorerDevice && queueState.pending > 0) status = `Not sent (${queueState.pending})${scorerName ? ` · scoring moved to ${scorerName}` : ''}`;
-  else if (!view.isScorerDevice) status = offline ? 'Offline · view only' : 'View only · updates every 10 s';
-  else if (queueState.pending > 0 && queueState.errorCode) status = `Not saved: ${queueState.error} (${queueState.pending})`;
-  else if (queueState.pending > 0) status = `Waiting for signal (${queueState.pending})`;
+  if (view.locked) status = tr("Card is signed");
+  else if (!view.isScorerDevice && queueState.pending > 0) status = tr('Not sent ({n})', { n: queueState.pending }) + (scorerName ? ` · ${tr('scoring moved to {name}', { name: scorerName })}` : '');
+  else if (!view.isScorerDevice) status = offline ? tr("Offline · view only") : tr("View only · updates every 10 s");
+  else if (queueState.pending > 0 && queueState.errorCode) status = `${tr('Not saved:')} ${tr(queueState.error ?? '')} (${queueState.pending})`;
+  else if (queueState.pending > 0) status = tr('Waiting for signal ({n})', { n: queueState.pending });
   else status = 'Saved';
   const statusOk = status === 'Saved';
 
@@ -311,7 +313,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       <header className="space-y-2">
         <div>
           <p className="eyebrow text-gold-400">
-            Round {view.roundNumber} · {view.ryder ? 'Ryder Cup 6-6-6' : view.kind === 'match' ? 'Match play' : quota ? 'Quota' : sf ? 'Stableford' : 'Stroke play'}
+            Round {view.roundNumber} · {view.ryder ? tr("Ryder Cup 6-6-6") : view.kind === 'match' ? tr("Match play") : quota ? 'Quota' : sf ? 'Stableford' : tr("Stroke play")}
             {quota ? '' : net ? ' · net' : ' · gross'}
           </p>
           <h1 className="display mt-1 text-3xl">{view.eventName}</h1>
@@ -330,12 +332,11 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       </header>
 
       {offline && view.isScorerDevice && !view.locked && (
-        <p className="rounded-lg border-2 border-gold-400 bg-navy-800 p-2 text-base font-semibold">No signal: scores are kept on this phone and sent when it reconnects.</p>
+        <p className="rounded-lg border-2 border-gold-400 bg-navy-800 p-2 text-base font-semibold">{tr("No signal: scores are kept on this phone and sent when it reconnects.")}</p>
       )}
       {queueState.dropped > 0 && (
         <p role="alert" className="rounded-lg border-2 border-brandred-500 bg-brandred-700/30 p-2 text-base font-semibold text-white">
-          {queueState.dropped === 1 ? '1 score was' : `${queueState.dropped} scores were`} refused by the server and not saved. Check
-          the card.
+          {queueState.dropped === 1 ? tr('1 score was refused by the server and not saved. Check the card.') : tr('{n} scores were refused by the server and not saved. Check the card.', { n: queueState.dropped })}
         </p>
       )}
 
@@ -345,24 +346,24 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       )}
 
       {!view.isScorerDevice && !view.locked && (
-        <section aria-label="Scorer" className="card-dark space-y-2 border-2 border-gold-400/70 p-3">
+        <section aria-label={tr("Scorer")} className="card-dark space-y-2 border-2 border-gold-400/70 p-3">
           {view.hasScorerDevice ? (
             <p className="text-lg font-semibold">
-              {assignedName ? `${assignedName} is` : 'Another phone is'} keeping score. This card updates automatically.
+              {assignedName ? tr('{name} is keeping score. This card updates automatically.', { name: assignedName }) : tr('Another phone is keeping score. This card updates automatically.')}
             </p>
           ) : (
             <>
               <p className="text-lg font-semibold">
-                {assignedName ? `${assignedName} keeps score for this group.` : 'Who is keeping score on this phone?'}
+                {assignedName ? tr('{name} keeps score for this group.', { name: assignedName }) : tr("Who is keeping score on this phone?")}
               </p>
               {!assignedName && (
                 <select
                   value={claimFor}
                   onChange={(e) => setClaimFor(e.target.value)}
-                  aria-label="Scorer"
+                  aria-label={tr("Scorer")}
                   className="min-h-[56px] w-full rounded-lg border-2 border-white/30 bg-navy-900 text-white focus:border-gold-400 focus:outline-none px-3 text-lg"
                 >
-                  <option value="">Choose a player</option>
+                  <option value="">{tr("Choose a player")}</option>
                   {view.players.filter((p) => !p.withdrawn).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
@@ -376,7 +377,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                 disabled={!claimFor || claiming}
                 className="btn-red w-full min-h-[56px] disabled:opacity-50"
               >
-                {assignedName ? `I'm ${assignedName}: keep score on this phone` : 'Keep score on this phone'}
+                {assignedName ? tr("I'm {name}: keep score on this phone", { name: assignedName }) : tr("Keep score on this phone")}
               </button>
             </>
           )}
@@ -390,13 +391,14 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       )}
 
       {unsent.length > 0 && (
-        <section aria-label="Not sent" role="alert" className="space-y-2 rounded-xl border-4 border-brandred-500 bg-navy-800 p-3">
+        <section aria-label={tr("Not sent")} role="alert" className="space-y-2 rounded-xl border-4 border-brandred-500 bg-navy-800 p-3">
           <h2 className="display text-2xl text-brandred-500">
-            Not sent ({unsent.length}){scorerName ? ` — scoring moved to ${scorerName}` : ''}
+            {tr('Not sent ({n})', { n: unsent.length })}{scorerName ? ` — ${tr('scoring moved to {name}', { name: scorerName })}` : ''}
           </h2>
           <p className="text-base font-semibold">
-            These scores were entered on this phone but never reached the card. Check them against the card and re-enter any that are
-            missing on {scorerName ? `${scorerName}'s` : 'the scorer'} phone.
+            {scorerName
+              ? tr('These scores were entered on this phone but never reached the card. Check them against the card and re-enter any that are missing on {name}’s phone.', { name: scorerName })
+              : tr('These scores were entered on this phone but never reached the card. Check them against the card and re-enter any that are missing on the scorer phone.')}
           </p>
           <ul className="space-y-1 text-lg font-semibold">
             {unsent.map((e) => (
@@ -415,13 +417,13 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
         </section>
       )}
 
-      <section aria-label={`Hole ${hole.number}`} className="space-y-3">
+      <section aria-label={tr('Hole {n}', { n: hole.number })} className="space-y-3">
         <div className="flex items-baseline justify-between rounded-xl border-b-4 border-gold-400 bg-navy-950 px-4 py-3 text-white">
           <h2 className="display text-5xl">
-            Hole <span className="text-gold-grad">{hole.number}</span>
+            {tr("Hole")} <span className="text-gold-grad">{hole.number}</span>
           </h2>
           <p className="font-label text-xl font-semibold uppercase tracking-wider text-silver-300">
-            Par {hole.par} · SI {hole.strokeIndex}{view.maxScore ? ` · ${maxScoreLabel(view.maxScore)}` : ''}
+            {tr('Par')} {hole.par} · {tr('SI')} {hole.strokeIndex}{view.maxScore ? ` · ${maxScoreLabel(view.maxScore)}` : ''}
           </p>
         </div>
         {hole.number > 18 && <p className="text-base font-semibold">Extra hole: played as hole {((hole.number - 1) % 18) + 1}.</p>}
@@ -439,7 +441,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                   <div className="min-w-0">
                     <p className="truncate text-xl font-bold">
                       {p.name}
-                      {p.withdrawn && <span className="ml-2 rounded bg-silver-400 px-1.5 text-base text-navy-950">WD</span>}
+                      {p.withdrawn && <span className="ml-2 rounded bg-silver-400 px-1.5 text-base text-navy-950">{tr("WD")}</span>}
                     </p>
                     {view.ryder && (
                       <p className={`eyebrow text-xs ${view.ryder.red.includes(p.id) ? 'text-red-400' : 'text-sky-300'}`}>{view.ryder.red.includes(p.id) ? 'Red' : 'Blue'}</p>
@@ -450,16 +452,16 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       <p className="eyebrow text-xs text-gold-400">{view.sides.find((sd) => sd.playerIds.includes(p.id))?.name}</p>
                     )}
                     <p className="text-sm font-semibold text-silver-300">
-                      {net || quota ? `HCP ${formatHandicap(p.playingHandicap)}${strokes && !quota ? ` · ${strokes > 0 ? '+' : ''}${strokes} here` : ''} · ` : ''}
+                      {net || quota ? `${tr('HCP')} ${formatHandicap(p.playingHandicap)}${strokes && !quota ? ` · ${tr('{n} here', { n: `${strokes > 0 ? '+' : ''}${strokes}` })}` : ''} · ` : ''}
                       {t.n
                         ? (quota
-                            ? `${t.pts} of ${36 - p.playingHandicap} pts`
+                            ? tr('{pts} of {quota} pts', { pts: t.pts, quota: 36 - p.playingHandicap })
                             : sf
-                              ? `${t.pts} pts · ${t.gross}`
-                              : `${t.gross}${net ? ` (net ${t.net})` : ''}`) + ` thru ${t.n}`
+                              ? `${t.pts} ${tr('pts')} · ${t.gross}`
+                              : `${t.gross}${net ? ` (${tr('net')} ${t.net})` : ''}`) + ` ${tr('thru')} ${t.n}`
                         : quota
-                          ? `Quota ${36 - p.playingHandicap} pts`
-                          : 'No scores yet'}
+                          ? tr('Quota {n} pts', { n: 36 - p.playingHandicap })
+                          : tr("No scores yet")}
                     </p>
                   </div>
                   <div className={`flex items-center gap-3 ${canEdit ? 'justify-between' : 'justify-end'}`}>
@@ -467,7 +469,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       <button
                         type="button"
                         onClick={() => bump(p.id, -1)}
-                        aria-label={`${p.name} minus one`}
+                        aria-label={tr('{name} minus one', { name: p.name })}
                         className={`${btn} border-2 border-white/50 bg-transparent text-white`}
                       >
                         −
@@ -489,14 +491,14 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                         net && n != null && <span className="text-sm font-bold text-gold-400">net {n}</span>
                       )}
                       {view.maxScore && gross != null && gross >= (maxOnHole(view.maxScore, hole.par, hole.strokeIndex, p.playingHandicap, view.holes.length) ?? 99) && (
-                        <span className="block text-xs font-bold uppercase tracking-wider text-silver-300">Max</span>
+                        <span className="block text-xs font-bold uppercase tracking-wider text-silver-300">{tr("Max")}</span>
                       )}
                     </div>
                     {canEdit && (
                       <button
                         type="button"
                         onClick={() => bump(p.id, 1)}
-                        aria-label={`${p.name} plus one`}
+                        aria-label={tr('{name} plus one', { name: p.name })}
                         className={`${btn} bg-gold-400 text-navy-950`}
                       >
                         +
@@ -530,22 +532,22 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
         )}
         {extraOffer && (
           <button type="button" onClick={addExtraHole} className="btn-red w-full min-h-[56px] text-xl">
-            Extra hole {extraOffer}
+            {tr('Extra hole {n}', { n: extraOffer })}
           </button>
         )}
       </section>
 
-      <nav aria-label="Holes" className="space-y-3">
+      <nav aria-label={tr("Holes")} className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={() => go(-1)} className={`${btn} border-2 border-white/50 bg-transparent font-label text-xl uppercase tracking-wider text-white`}>
-            ← Prev
+            {tr("← Prev")}
           </button>
           <button type="button" onClick={() => go(1)} className={`${btn} bg-gold-400 font-label text-xl uppercase tracking-wider text-navy-950`}>
-            Next →
+            {tr("Next →")}
           </button>
         </div>
         <details className="rounded-xl border-2 border-white/20 bg-navy-800/80">
-          <summary className="eyebrow flex min-h-[48px] cursor-pointer items-center px-3 text-silver-300">Go to hole</summary>
+          <summary className="eyebrow flex min-h-[48px] cursor-pointer items-center px-3 text-silver-300">{tr("Go to hole")}</summary>
           <div className="grid grid-cols-6 gap-2 p-2">
             {slots.map((i) => {
               const h = holeAt(view.holes, i);
@@ -558,7 +560,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                   type="button"
                   onClick={() => setIdx(i)}
                   aria-current={current ? 'true' : undefined}
-                  aria-label={`Hole ${h.number}${done ? ', scored' : ''}`}
+                  aria-label={`${tr('Hole {n}', { n: h.number })}${done ? `, ${tr('scored')}` : ''}`}
                   className={`min-h-[48px] rounded text-lg font-bold ${
                     current ? 'bg-gold-400 text-navy-950' : done ? 'border-2 border-gold-400/70 bg-navy-600 text-white' : 'border-2 border-white/20 text-silver-300'
                   }`}

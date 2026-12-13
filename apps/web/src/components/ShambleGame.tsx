@@ -10,6 +10,8 @@ import { STABLEFORD_ROWS, type StablefordPoints } from '@/lib/games/stableford';
 import { driveCounts, shortOnDrives } from '@/lib/games/scramble';
 import { money, payments } from '@/lib/games/settle';
 import { Choice, DollarField, StrokesFields, initialStrokes, numField, parseStrokes, toCents, type GamePlayer, GameSaving, useGameSave } from '@/components/GameParts';
+import { useT } from '@/components/LangProvider';
+import type { T } from '@/lib/i18n';
 
 type Game = { settings: ShambleSettings; stakeCents: number } | null;
 
@@ -17,24 +19,25 @@ type Game = { settings: ShambleSettings; stakeCents: number } | null;
 export function ShambleGame({ roundId, holes, players, scores, game, finished, holeIdx }: {
   roundId: string; holes: HoleInfo[]; players: GamePlayer[]; scores: Record<string, (number | null)[]>; game: Game; finished: boolean; holeIdx: number;
 }) {
+  const tr = useT();
   const [editing, setEditing] = useState(false);
   if (players.length < 2) return null;
   if (!game && !editing) {
-    return finished ? null : <button type="button" className="btn-red min-h-[56px] w-full" onClick={() => setEditing(true)}>Play shamble</button>;
+    return finished ? null : <button type="button" className="btn-red min-h-[56px] w-full" onClick={() => setEditing(true)}>{tr("Play shamble")}</button>;
   }
   if (!game || editing) return <Setup roundId={roundId} players={players} game={game} onDone={() => setEditing(false)} />;
   return <Board roundId={roundId} holes={holes} players={players} scores={scores} game={game} finished={finished} holeIdx={holeIdx} onEdit={() => setEditing(true)} />;
 }
 
-const teamName = (t: Team, s: ShambleSettings) => (s.mode === 'one' ? 'Your team' : t === 'A' ? 'Team 1' : 'Team 2');
+const teamName = (t: Team, s: ShambleSettings, tr: T) => (s.mode === 'one' ? tr("Your team") : t === 'A' ? tr("Team 1") : tr("Team 2"));
 const toPar = (n: number) => (n === 0 ? 'E' : n > 0 ? `+${n}` : String(n));
 
-function rulesText(s: ShambleSettings) {
+function rulesText(s: ShambleSettings, tr: T) {
   const standard = STABLEFORD_ROWS.every((r) => s.points[r.key] === SHAMBLE_POINTS[r.key]);
   return [
-    s.mode === 'one' ? 'One team v the course' : 'Two teams',
-    s.scoring === 'stableford' ? `Stableford${standard ? '' : ' (your points)'}` : s.scoring === 'stroke' ? 'total strokes' : 'match play',
-    s.balls === 1 ? 'best score counts' : 'best 2 count',
+    s.mode === 'one' ? tr("One team v the course") : tr("Two teams"),
+    s.scoring === 'stableford' ? `Stableford${standard ? '' : ' (your points)'}` : s.scoring === 'stroke' ? tr("total strokes") : tr("match play"),
+    s.balls === 1 ? tr("best score counts") : 'best 2 count',
     s.counts === 'net' ? `net at ${s.percent}%` : 'gross',
   ].join(' · ');
 }
@@ -42,6 +45,7 @@ function rulesText(s: ShambleSettings) {
 function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdit }: {
   roundId: string; holes: HoleInfo[]; players: GamePlayer[]; scores: Record<string, (number | null)[]>; game: NonNullable<Game>; finished: boolean; holeIdx: number; onEdit: () => void;
 }) {
+  const tr = useT();
   const router = useRouter();
   const [used, setUsed] = useState(game.settings.driveUsed ?? {});
   useEffect(() => setUsed(game.settings.driveUsed ?? {}), [game.settings.driveUsed]);
@@ -60,7 +64,7 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
     setUsed(next);
     setMsg(null);
     void setShambleDrive(roundId, t, hole.number, who).then((res) => {
-      if (!res.ok) { setUsed(before); setMsg(res.error); } else router.refresh();
+      if (!res.ok) { setUsed(before); setMsg(tr(res.error)); } else router.refresh();
     });
   };
   const margin = shambleMargin(s, r);
@@ -68,9 +72,9 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
   const [la, lb] = r.lines;
   let state = '';
   if (s.mode === 'two') {
-    if (margin === null) state = 'Not started';
-    else if (margin === 0) state = s.scoring === 'match' ? 'All square' : 'Tied';
-    else state = s.scoring === 'match' ? `${teamName(margin > 0 ? 'A' : 'B', s)} is ${Math.abs(margin)} up` : `${teamName(margin > 0 ? 'A' : 'B', s)} leads by ${Math.abs(margin)} ${unit}`;
+    if (margin === null) state = tr("Not started");
+    else if (margin === 0) state = s.scoring === 'match' ? tr("All square") : 'Tied';
+    else state = s.scoring === 'match' ? tr('{team} is {n} up', { team: teamName(margin > 0 ? 'A' : 'B', s, tr), n: Math.abs(margin) }) : `${tr('{team} leads by {n}', { team: teamName(margin > 0 ? 'A' : 'B', s, tr), n: Math.abs(margin) })} ${tr(unit)}`;
   }
   const balances = (() => {
     if (!margin || game.stakeCents === 0 || !lb) return null;
@@ -79,28 +83,28 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
   })();
   const pays = balances ? payments(balances) : [];
   useGameMoney('shamble', 'Shamble', balances);
-  const score = (l: ShambleTeamLine) => (l.thru === 0 ? '—' : s.scoring === 'stableford' ? `${l.total} pts` : `${l.total} (${toPar(l.total - l.par)})`);
+  const score = (l: ShambleTeamLine) => (l.thru === 0 ? '—' : s.scoring === 'stableford' ? `${l.total} ${tr('pts')}` : `${l.total} (${toPar(l.total - l.par)})`);
   return (
     <section aria-labelledby="shamble" className="row-card space-y-3 p-3" data-testid="shamble">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 id="shamble" className="eyebrow text-gold-400">Shamble</h2>
-        <button type="button" onClick={onEdit} className="min-h-[44px] text-sm text-silver-300 underline">Change</button>
+        <h2 id="shamble" className="eyebrow text-gold-400">{tr("Shamble")}</h2>
+        <button type="button" onClick={onEdit} className="min-h-[44px] text-sm text-silver-300 underline">{tr("Change")}</button>
       </div>
       <p className="text-sm text-silver-300">
-        {rulesText(s)}
-        {s.mode === 'two' ? (game.stakeCents > 0 ? ` · ${money(game.stakeCents)} ${s.money === 'point' ? `a ${unit === 'points' ? 'point' : unit === 'strokes' ? 'stroke' : 'hole'}` : 'a player'}` : ' · points only') : ''}
+        {rulesText(s, tr)}
+        {s.mode === 'two' ? (game.stakeCents > 0 ? ` · ${money(game.stakeCents)} ${s.money === 'point' ? `a ${unit === 'points' ? 'point' : unit === 'strokes' ? 'stroke' : 'hole'}` : 'a player'}` : tr(" · points only")) : ''}
       </p>
-      {s.fourClub && <p className="rounded-lg border border-gold-400/50 px-2 py-1 text-sm font-semibold text-gold-400">4-club rule: each player carries 4 clubs (honor rule).</p>}
+      {s.fourClub && <p className="rounded-lg border border-gold-400/50 px-2 py-1 text-sm font-semibold text-gold-400">{tr("4-club rule: each player carries 4 clubs (honor rule).")}</p>}
 
       {!finished && s.drives !== 'off' && (
         <div className="space-y-2" aria-label={`Shamble drives hole ${hole.number}`}>
           <h3 className="font-label text-lg font-semibold uppercase tracking-wider">Hole {hole.number}: drive used</h3>
           {r.lines.map((l) => (
             <label key={l.team} className="flex items-center justify-between gap-2">
-              <span className="font-semibold">{teamName(l.team, s)}</span>
-              <select value={used[`${l.team}:${hole.number}`] ?? ''} onChange={(e) => pickDrive(l.team, e.target.value || null)} aria-label={`${teamName(l.team, s)} drive used`}
+              <span className="font-semibold">{teamName(l.team, s, tr)}</span>
+              <select value={used[`${l.team}:${hole.number}`] ?? ''} onChange={(e) => pickDrive(l.team, e.target.value || null)} aria-label={`${teamName(l.team, s, tr)} drive used`}
                 className="min-h-[44px] rounded-lg border-2 border-white/20 bg-navy-800 px-2 text-white">
-                <option value="">Pick a player</option>
+                <option value="">{tr("Pick a player")}</option>
                 {l.ids.map((id) => <option key={id} value={id}>{nameOf.get(id)}</option>)}
               </select>
             </label>
@@ -108,11 +112,11 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
         </div>
       )}
 
-      <ul className="divide-y divide-white/10" aria-label="Shamble teams">
+      <ul className="divide-y divide-white/10" aria-label={tr("Shamble teams")}>
         {r.lines.map((l) => (
           <li key={l.team} className="flex min-h-[52px] items-center justify-between gap-2">
             <span className="min-w-0">
-              <span className="block text-xs uppercase tracking-wider text-silver-400">{teamName(l.team, s)}{l.thru > 0 && l.thru < holes.length ? ` · thru ${l.thru}` : ''}</span>
+              <span className="block text-xs uppercase tracking-wider text-silver-400">{teamName(l.team, s, tr)}{l.thru > 0 && l.thru < holes.length ? ` · thru ${l.thru}` : ''}</span>
               <span className="block truncate font-semibold">{names(l.ids)}</span>
             </span>
             <span className="shrink-0 text-xl font-bold">{score(l)}</span>
@@ -122,10 +126,10 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
       {s.mode === 'two' && <p className="text-lg font-bold" data-testid="shamble-state">{state}</p>}
 
       {s.drives !== 'off' && r.lines.some((l) => l.thru > 0) && (
-        <div className="space-y-1 border-t border-white/10 pt-2" aria-label="Drives used">
-          <h3 className="eyebrow text-silver-300">Drives used{s.drives === 'min' ? ` (need ${s.minDrives} each)` : ''}</h3>
+        <div className="space-y-1 border-t border-white/10 pt-2" aria-label={tr("Drives used")}>
+          <h3 className="eyebrow text-silver-300">{tr('Drives used')}{s.drives === 'min' ? ` (${tr('need {n} each', { n: s.minDrives })})` : ''}</h3>
           {r.lines.map((l) => {
-            const team = { name: teamName(l.team, s), members: l.ids.map((id) => ({ key: id, name: nameOf.get(id) ?? '', hcp: 0 })) };
+            const team = { name: teamName(l.team, s, tr), members: l.ids.map((id) => ({ key: id, name: nameOf.get(id) ?? '', hcp: 0 })) };
             const ds = shambleDrives(holes, s, l);
             const c = driveCounts(team, ds);
             const short = s.drives === 'min' ? shortOnDrives(team, ds, s.minDrives) : [];
@@ -140,10 +144,10 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
       )}
 
       {s.mode === 'two' && margin !== null && (
-        <div className="space-y-1 border-t border-white/10 pt-2" aria-label="Settle up">
+        <div className="space-y-1 border-t border-white/10 pt-2" aria-label={tr("Settle up")}>
           <h3 className="eyebrow text-silver-300">Settle up{finished ? '' : ' (so far)'}</h3>
           {pays.length === 0 ? (
-            <p className="font-semibold">{margin === 0 ? 'All square' : `${teamName(margin > 0 ? 'A' : 'B', s)} wins`}</p>
+            <p className="font-semibold">{margin === 0 ? tr("All square") : tr('{team} wins', { team: teamName(margin > 0 ? 'A' : 'B', s, tr) })}</p>
           ) : (
             <ul className="space-y-1">{pays.map((x) => <li key={`${x.from}-${x.to}`} className="font-semibold">{nameOf.get(x.from)} pays {nameOf.get(x.to)} {money(x.cents)}</li>)}</ul>
           )}
@@ -155,6 +159,7 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
 }
 
 function Setup({ roundId, players, game, onDone }: { roundId: string; players: GamePlayer[]; game: Game; onDone: () => void }) {
+  const tr = useT();
   const g = game?.settings;
   const canTwo = players.length >= 4;
   const [mode, setMode] = useState<ShambleSettings['mode']>(g?.mode ?? (canTwo ? 'two' : 'one'));
@@ -185,16 +190,16 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
   if (busy) return <GameSaving text={busy} />;
   return (
     <section aria-labelledby="shamble-setup" className="row-card space-y-4 p-3">
-      <h2 id="shamble-setup" className="eyebrow text-gold-400">Shamble</h2>
-      <p className="text-sm text-silver-300">Everyone tees off, the team picks the best drive, then each player plays their own ball in.</p>
+      <h2 id="shamble-setup" className="eyebrow text-gold-400">{tr("Shamble")}</h2>
+      <p className="text-sm text-silver-300">{tr("Everyone tees off, the team picks the best drive, then each player plays their own ball in.")}</p>
       {canTwo && (
         <Choice legend="Teams" value={mode} onChange={setMode}
-          help={two ? 'Two teams play each other.' : 'Everyone on one team, playing the course.'}
-          options={[{ value: 'two', label: 'Two teams' }, { value: 'one', label: 'One team' }]} />
+          help={two ? tr("Two teams play each other.") : tr("Everyone on one team, playing the course.")}
+          options={[{ value: 'two', label: tr("Two teams") }, { value: 'one', label: tr("One team") }]} />
       )}
       {two && (
         <fieldset className="min-w-0 space-y-2">
-          <legend className="eyebrow text-silver-300">Who’s on which team</legend>
+          <legend className="eyebrow text-silver-300">{tr("Who’s on which team")}</legend>
           <ul className="divide-y divide-white/10">
             {players.map((p) => (
               <li key={p.id} className="flex min-h-[56px] items-center justify-between gap-2">
@@ -203,22 +208,22 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
                   {(['A', 'B'] as const).map((t) => (
                     <button key={t} type="button" aria-pressed={teams[p.id] === t} onClick={() => { setTeams({ ...teams, [p.id]: t }); setMsg(null); }}
                       className={`min-h-[44px] rounded-lg border-2 px-3 text-sm font-semibold ${teams[p.id] === t ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>
-                      {t === 'A' ? 'Team 1' : 'Team 2'}
+                      {t === 'A' ? tr("Team 1") : tr("Team 2")}
                     </button>
                   ))}
                 </span>
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => { setTeams(randomTeams(players.map((p) => p.id))); setMsg(null); }} className="min-h-[44px] w-full rounded-lg border-2 border-white/30 font-semibold">Pick random teams</button>
+          <button type="button" onClick={() => { setTeams(randomTeams(players.map((p) => p.id))); setMsg(null); }} className="min-h-[44px] w-full rounded-lg border-2 border-white/30 font-semibold">{tr("Pick random teams")}</button>
         </fieldset>
       )}
       <Choice legend="Scoring" value={sc} onChange={setScoring}
-        help={sc === 'stableford' ? 'Points for each counting score; most points wins.' : sc === 'stroke' ? 'Add up the counting scores; lowest wins.' : 'Win holes with the counting scores.'}
-        options={[{ value: 'stableford', label: 'Stableford' }, { value: 'stroke', label: 'Total strokes' }, ...(two ? [{ value: 'match' as const, label: 'Match play' }] : [])]} />
+        help={sc === 'stableford' ? tr("Points for each counting score; most points wins.") : sc === 'stroke' ? tr("Add up the counting scores; lowest wins.") : tr("Win holes with the counting scores.")}
+        options={[{ value: 'stableford', label: 'Stableford' }, { value: 'stroke', label: tr("Total strokes") }, ...(two ? [{ value: 'match' as const, label: tr("Match play") }] : [])]} />
       {sc === 'stableford' && (
         <fieldset className="min-w-0 space-y-2">
-          <legend className="eyebrow text-silver-300">Points</legend>
+          <legend className="eyebrow text-silver-300">{tr("Points")}</legend>
           <ul className="divide-y divide-white/10">
             {STABLEFORD_ROWS.map((row) => (
               <li key={row.key} className="flex min-h-[52px] items-center justify-between gap-3">
@@ -228,51 +233,51 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
               </li>
             ))}
           </ul>
-          <button type="button" onClick={() => setPoints(SHAMBLE_POINTS)} className="min-h-[44px] text-sm text-gold-400 underline">Use the tour’s points</button>
+          <button type="button" onClick={() => setPoints(SHAMBLE_POINTS)} className="min-h-[44px] text-sm text-gold-400 underline">{tr("Use the tour’s points")}</button>
         </fieldset>
       )}
-      <Choice legend="Scores that count" value={balls} onChange={setBalls}
-        help={balls === 1 ? 'Each hole: the team’s best score.' : 'Each hole: the team’s two best scores.'}
-        options={[{ value: 1, label: 'Best 1' }, { value: 2, label: 'Best 2' }]} />
+      <Choice legend={tr("Scores that count")} value={balls} onChange={setBalls}
+        help={balls === 1 ? tr("Each hole: the team’s best score.") : tr("Each hole: the team’s two best scores.")}
+        options={[{ value: 1, label: tr("Best 1") }, { value: 2, label: tr("Best 2") }]} />
       <Choice legend="Handicap" value={counts} onChange={setCounts} options={[{ value: 'net', label: 'Net' }, { value: 'gross', label: 'Gross' }]} />
       {counts === 'net' && (
         <>
           <div className="flex items-center justify-between gap-3">
-            <label htmlFor="sh-pct" className="font-semibold">Share of handicap (%)</label>
+            <label htmlFor="sh-pct" className="font-semibold">{tr("Share of handicap (%)")}</label>
             <input id="sh-pct" type="number" inputMode="numeric" min={0} max={100} value={percent} onChange={(e) => setPercent(e.target.value)} className={numField} />
           </div>
           <StrokesFields prefix="sh" players={players} strokes={strokes} onChange={setStrokes} />
         </>
       )}
       <Choice legend="Drives" value={drives} onChange={setDrives}
-        help={drives === 'off' ? 'Drives aren’t tracked.' : drives === 'track' ? 'Pick whose drive was used on each hole.' : 'Pick whose drive was used; it warns if someone can’t reach the minimum.'}
-        options={[{ value: 'off', label: 'Don’t track' }, { value: 'track', label: 'Track drives' }, { value: 'min', label: 'Minimum each' }]} />
+        help={drives === 'off' ? tr("Drives aren’t tracked.") : drives === 'track' ? tr("Pick whose drive was used on each hole.") : tr("Pick whose drive was used; it warns if someone can’t reach the minimum.")}
+        options={[{ value: 'off', label: tr("Don’t track") }, { value: 'track', label: tr("Track drives") }, { value: 'min', label: tr("Minimum each") }]} />
       {drives === 'min' && (
         <div className="flex items-center justify-between gap-3">
-          <label htmlFor="sh-min" className="font-semibold">Drives each player needs</label>
+          <label htmlFor="sh-min" className="font-semibold">{tr("Drives each player needs")}</label>
           <input id="sh-min" type="number" inputMode="numeric" min={1} max={9} value={minDrives} onChange={(e) => setMinDrives(e.target.value)} className={numField} />
         </div>
       )}
-      <Choice legend="4-club rule" value={fourClub} onChange={setFourClub}
-        help={fourClub ? 'Each player carries 4 clubs. Shown on the board as an honor rule.' : 'Any clubs.'}
-        options={[{ value: false, label: 'Any clubs' }, { value: true, label: '4 clubs' }]} />
+      <Choice legend={tr("4-club rule")} value={fourClub} onChange={setFourClub}
+        help={fourClub ? tr("Each player carries 4 clubs. Shown on the board as an honor rule.") : tr("Any clubs.")}
+        options={[{ value: false, label: tr("Any clubs") }, { value: true, label: '4 clubs' }]} />
       {two && (
         <>
           <Choice legend="Money" value={moneyBy} onChange={setMoneyBy}
-            help={moneyBy === 'player' ? 'Each player on the losing team pays this, split among the winners.' : `Each player on the losing team pays this for every ${unit} they lose by, split among the winners.`}
+            help={moneyBy === 'player' ? tr("Each player on the losing team pays this, split among the winners.") : `Each player on the losing team pays this for every ${unit} they lose by, split among the winners.`}
             options={[{ value: 'player', label: 'A player' }, { value: 'point', label: `A ${unit}` }]} />
-          <DollarField id="shamble-stake" label="Dollars" help="Leave at 0 for points only." value={stake} onChange={setStake} />
+          <DollarField id="shamble-stake" label={tr("Dollars")} help={tr("Leave at 0 for points only.")} value={stake} onChange={setStake} />
         </>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
-        <button type="button" onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start shamble'}</button>
+        <button type="button" onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">{tr("Cancel")}</button>
+        <button type="button" onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : tr("Start shamble")}</button>
       </div>
       {game && (
         <button type="button" className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
-          if (!window.confirm('Stop playing shamble in this round?')) return;
+          if (!window.confirm(tr("Stop playing shamble in this round?"))) return;
           run('stop', () => removeGame(roundId, 'shamble'));
-        }}>Stop playing shamble</button>
+        }}>{tr("Stop playing shamble")}</button>
       )}
       {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}
     </section>

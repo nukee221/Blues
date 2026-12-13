@@ -3,10 +3,12 @@ import { notFound } from 'next/navigation';
 import { requireTourPlayer } from '@/lib/auth';
 import { getDraftView } from '@/actions/ryderDraft';
 import DraftRoom from './DraftRoom';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
 export default async function DraftPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   await requireTourPlayer();
   const { id } = await params;
   const result = await getDraftView(id);
@@ -18,7 +20,7 @@ export default async function DraftPage({ params }: { params: Promise<{ id: stri
           ← {result.data.eventName}
         </Link>
         <h1 className="display text-5xl">
-          Draft <span className="text-gold-grad">room</span>
+          {t("Draft")} <span className="text-gold-grad">{t("room")}</span>
         </h1>
       </div>
       <DraftRoom initial={result.data} />

@@ -6,6 +6,7 @@ import { bearing, centroid, frame, greenDepth, hazardYards, holePictures, ringYa
 import { myHoleNotes, saveHoleNote } from '@/actions/holeMap';
 import { EASE, SPRING, lerp, reduceMotion, runSpring, runTween } from '@/lib/motion';
 import { suggestClub, suggestionText, type ClubYards } from '@/lib/bag';
+import { useT } from '@/components/LangProvider';
 
 const YD = 0.9144;
 type Pt = [number, number];
@@ -41,6 +42,7 @@ export function greenYards(from: LatLon, geo: HoleGeo): { front: number | null; 
  * the photo fades in; the blue dot glides. Numbers never move. Reduce motion: none of it.
  */
 export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs = null }: { hole: number; geo: HoleGeo; me: LatLon | null; onClose: () => void; onGps: (() => void) | null; origin?: () => DOMRect | null; clubs?: ClubYards | null }) {
+  const t = useT();
   const tee = geo.tee!;
   const green = geo.green!;
   const [view, setView] = useState<'hole' | 'green'>('hole');
@@ -265,18 +267,18 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
   const font = 13 * s;
 
   return createPortal(
-    <div ref={root} role="dialog" aria-modal="true" aria-label={`Hole ${hole} map`} className="fixed inset-0 z-50 flex flex-col bg-navy-950 text-white" data-testid="hole-map">
+    <div ref={root} role="dialog" aria-modal="true" aria-label={t('Hole {n} map', { n: hole })} className="fixed inset-0 z-50 flex flex-col bg-navy-950 text-white" data-testid="hole-map">
       <div className="flex touch-none items-center gap-2 px-3 py-2" onPointerDown={barDown} onPointerMove={barMove} onPointerUp={barUp} onPointerCancel={barUp} data-testid="hole-map-bar">
         <span aria-hidden="true" className="absolute left-1/2 top-1 h-1 w-9 -translate-x-1/2 rounded-full bg-white/30" />
         <h2 className="display text-2xl">Hole {hole}</h2>
-        <div role="group" aria-label="Map view" className="ml-auto flex gap-1">
+        <div role="group" aria-label={t("Map view")} className="ml-auto flex gap-1">
           {(['hole', 'green'] as const).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => pick(v)} className={`press min-h-[44px] rounded-lg px-3 text-sm font-bold ${view === v ? 'bg-gold-400 text-navy-950' : 'border-2 border-white/25'}`}>
               {v === 'hole' ? 'Hole' : 'Green'}
             </button>
           ))}
         </div>
-        <button type="button" onClick={close} aria-label="Close the map" className="press min-h-[44px] min-w-[44px] rounded-lg border-2 border-white/25 text-xl">✕</button>
+        <button type="button" onClick={close} aria-label={t("Close the map")} className="press min-h-[44px] min-w-[44px] rounded-lg border-2 border-white/25 text-xl">✕</button>
       </div>
 
       <div ref={box} className="relative min-h-0 flex-1 touch-none bg-[#1f3a22]">
@@ -323,12 +325,12 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
             );
           })()}
         </svg>
-        {!imgOk ? <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-sm text-silver-300">Sharp picture didn’t load. Distances still work.</p>
+        {!imgOk ? <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-sm text-silver-300">{t("Sharp picture didn’t load. Distances still work.")}</p>
           : loaded !== img && <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-xs text-white/80 [text-shadow:0_1px_2px_#000]" data-testid="sharp-loading">Sharper picture loading…</p>}
       </div>
 
       <div className="space-y-2 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2">
-        <div className="grid grid-cols-3 gap-2 text-center" aria-label="Yards to the green" data-testid="fmb">
+        <div className="grid grid-cols-3 gap-2 text-center" aria-label={t("Yards to the green")} data-testid="fmb">
           {([['Front', gy3.front], ['Middle', gy3.middle], ['Back', gy3.back]] as const).map(([k, v]) => (
             <div key={k} className="rounded-lg bg-navy-800 py-1">
               <p className="text-[11px] uppercase tracking-wider text-silver-300">{k}</p>
@@ -337,11 +339,11 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
           ))}
         </div>
         <p className="text-sm text-silver-300" aria-live="polite" data-testid="map-reading">
-          {onHole ? 'From you' : 'From the tee'}
-          {target ? <> · to target <strong className="text-white">{toTarget}</strong>{clubTo && <span data-testid="map-club-to"> ({clubTo})</span>} · then <strong className="text-white">{targetToGreen}</strong> to the middle{clubThen && <span data-testid="map-club-then"> ({clubThen})</span>}</> : ' · tap the map to measure'}
-          {!onHole && onGps && <> · <button type="button" onClick={onGps} className="press min-h-[44px] font-semibold text-gold-400 underline">Use my GPS</button></>}
+          {onHole ? t("From you") : t("From the tee")}
+          {target ? <> · to target <strong className="text-white">{toTarget}</strong>{clubTo && <span data-testid="map-club-to"> ({clubTo})</span>} · then <strong className="text-white">{targetToGreen}</strong> to the middle{clubThen && <span data-testid="map-club-then"> ({clubThen})</span>}</> : t(" · tap the map to measure")}
+          {!onHole && onGps && <> · <button type="button" onClick={onGps} className="press min-h-[44px] font-semibold text-gold-400 underline">{t("Use my GPS")}</button></>}
         </p>
-        {hazards.length > 0 && <p className="text-xs text-silver-400">Bunker and water numbers: yards to reach / to carry.</p>}
+        {hazards.length > 0 && <p className="text-xs text-silver-400">{t("Bunker and water numbers: yards to reach / to carry.")}</p>}
         {geo.courseId && <HoleNote courseId={geo.courseId} hole={hole} />}
         <p className="text-[10px] leading-tight text-silver-400">{USGS_CREDIT} Outlines © OpenStreetMap contributors.</p>
       </div>
@@ -351,6 +353,7 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
 }
 
 function HoleNote({ courseId, hole }: { courseId: string; hole: number }) {
+  const t = useT();
   const [notes, setNotes] = useState<Record<number, string> | null | undefined>(undefined);
   const [text, setText] = useState('');
   const [saved, setSaved] = useState<string | null>(null);
@@ -368,12 +371,12 @@ function HoleNote({ courseId, hole }: { courseId: string; hole: number }) {
   };
   return (
     <details className="rounded-lg bg-navy-800 px-3">
-      <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-semibold text-gold-400">My note for hole {hole}{notes?.[hole] ? ' ✓' : ''} <span className="font-normal text-silver-400">· only you see it</span></summary>
-      <textarea aria-label={`My note for hole ${hole}`} value={text} maxLength={500} rows={2} disabled={notes === undefined} onChange={(e) => { setText(e.target.value); setSaved(null); }} onBlur={() => void save()}
-        placeholder="e.g. Aim at the left bunker. Green runs back to front."
+      <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-semibold text-gold-400">{t('My note for hole {n}', { n: hole })}{notes?.[hole] ? ' ✓' : ''} <span className="font-normal text-silver-400">{t("· only you see it")}</span></summary>
+      <textarea aria-label={t('My note for hole {n}', { n: hole })} value={text} maxLength={500} rows={2} disabled={notes === undefined} onChange={(e) => { setText(e.target.value); setSaved(null); }} onBlur={() => void save()}
+        placeholder={t("e.g. Aim at the left bunker. Green runs back to front.")}
         className="w-full rounded-lg border-2 border-white/20 bg-navy-950 p-2 text-base text-white placeholder:text-silver-400 focus:border-gold-400 focus:outline-none" />
       <div className="flex items-center gap-3 pb-2">
-        <button type="button" onClick={() => void save()} className="press min-h-[44px] rounded-lg bg-gold-400 px-4 text-sm font-bold text-navy-950">Save note</button>
+        <button type="button" onClick={() => void save()} className="press min-h-[44px] rounded-lg bg-gold-400 px-4 text-sm font-bold text-navy-950">{t("Save note")}</button>
         {saved && <span className="text-sm text-silver-300" role="status">{saved}</span>}
       </div>
     </details>

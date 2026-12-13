@@ -6,24 +6,27 @@ import { SC } from '@/lib/scorecardCodes';
 import RegisterServiceWorker from '../RegisterServiceWorker';
 import Scorecard from './Scorecard';
 import { TourOtherGroups } from '@/components/OtherGroups';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
-function Problem({ message }: { message: string }) {
+async function Problem({ message }: { message: string }) {
+  const t = await getT();
   return (
     <div className="space-y-4">
-      <h1 className="display text-5xl">Scorecard</h1>
+      <h1 className="display text-5xl">{t("Scorecard")}</h1>
       <p role="alert" className="text-xl font-semibold text-brandred-500">
         {message}
       </p>
       <Link href="/c" className="btn-gold min-h-[56px] px-6">
-        Try another code
+        {t("Try another code")}
       </Link>
     </div>
   );
 }
 
 export default async function ScorecardPage({ params }: { params: Promise<{ code: string }> }) {
+  const t = await getT();
   const { code: raw } = await params;
   let decoded = raw;
   try {
@@ -32,14 +35,14 @@ export default async function ScorecardPage({ params }: { params: Promise<{ code
     // leave as-is; normalizeCode rejects it
   }
   const code = normalizeCode(decoded);
-  if (!code) return <Problem message="That is not a valid code." />;
+  if (!code) return <Problem message={t("That is not a valid code.")} />;
   if (code !== raw) redirect(`/c/${code}`);
 
   const result = await openGroup(code);
   if (!result.ok) {
     return (
       <Problem
-        message={result.code === SC.notFound ? 'No group has that code. Check your tee sheet email.' : result.error}
+        message={result.code === SC.notFound ? t("No group has that code. Check your tee sheet email.") : result.error}
       />
     );
   }

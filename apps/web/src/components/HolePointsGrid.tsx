@@ -1,3 +1,4 @@
+import { useT } from '@/components/LangProvider';
 import { nines, pointsTone, type PointsTone } from '@/lib/holePoints';
 
 const TONE: Record<PointsTone, string> = {
@@ -10,6 +11,7 @@ const TONE: Record<PointsTone, string> = {
 
 /** A player's (or team's) points on each hole: 1–9 + OUT, 10–18 + IN, coloured against par points. */
 export default function HolePointsGrid({ holePoints, parPoints, label }: { holePoints: (number | null)[]; parPoints: number; label: string }) {
+  const t = useT();
   const { out, in: inn } = nines(holePoints);
   const nine = (start: number, total: number | null, name: string) => (
     <div className="grid grid-cols-10 gap-0.5">
@@ -32,7 +34,7 @@ export default function HolePointsGrid({ holePoints, parPoints, label }: { holeP
     <div className="space-y-1 px-2 py-2" aria-label={`${label}: points by hole`}>
       {nine(1, out, 'OUT')}
       {nine(10, inn, 'IN')}
-      <p className="text-[11px] text-silver-400">Green better than par · orange bogey · red no points</p>
+      <p className="text-[11px] text-silver-400">{t("Green better than par · orange bogey · red no points")}</p>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { keepFix, weakSignal, type Fix } from '@/lib/gpsFix';
 import { holePictures } from '@/lib/holeMap';
 import { suggestClub, suggestionText, teeSuggestion, type ClubYards } from '@/lib/bag';
 import { yardsBetween } from '@/lib/geo';
+import { useT } from '@/components/LangProvider';
 
 /** My club yards for the suggestions (0094), fetched once a minute at most; null when signed out or unavailable. */
 let yardsCache: { at: number; p: Promise<ClubYards | null> } | null = null;
@@ -24,6 +25,7 @@ const write = (on: boolean) => { try { window.localStorage.setItem(KEY, on ? 'on
 
 /** Scorecard: yards from the phone to the middle of this hole's green, and "plays like" with the height change. */
 export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: HoleGeo | undefined; par?: number | null }) {
+  const tr = useT();
   const [on, setOn] = useState(false);
   const [pos, setPos] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
   useEffect(() => {
     if (!on) return;
     if (!navigator.geolocation) {
-      setErr('This phone can’t share its location.');
+      setErr(tr("This phone can’t share its location."));
       return;
     }
     onAt.current = Date.now();
@@ -69,7 +71,7 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
         last.current = fix;
         setPos({ lat: fix.lat, lon: fix.lon, acc: fix.acc });
       },
-      (e) => setErr(e.code === 1 ? 'Location is blocked for this site. Allow it in your phone’s settings, then try again.' : 'Finding you…'),
+      (e) => setErr(e.code === 1 ? tr("Location is blocked for this site. Allow it in your phone’s settings, then try again.") : tr("Finding you…")),
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 },
     );
     const t = window.setInterval(() => setNow(Date.now()), 5000);
@@ -106,7 +108,7 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
   const teeClub = cy && holeYards ? teeSuggestion(holeYards, par, cy) : null;
   const onTee = !!(pos && geo.tee && yardsBetween(pos, geo.tee) <= ON_TEE);
   const club = cy && r && !far ? (onTee ? teeClub : suggestClub(r.playsLike ?? r.toGreen, cy)) : null;
-  const guessNote = cy?.guessed ? <> · <a href="/me/bag" className="underline">a guess: set my yards</a></> : null;
+  const guessNote = cy?.guessed ? <> · <a href="/me/bag" className="underline">{tr("a guess: set my yards")}</a></> : null;
   const weak = on && !err && now > 0 && weakSignal(last.current, onAt.current, now);
   const tile = (label: string, n: number | null, id: string, big = false) => (
     <div className={`flex-1 rounded-lg border-2 px-2 py-1 text-center ${big ? 'border-gold-400 bg-gold-400/10' : 'border-white/25'}`} aria-label={`${label} ${n ?? 'not known'} yards`}>
@@ -116,15 +118,15 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
   );
   const mapButton = geo.tee ? (
     <button type="button" onClick={() => setMap(true)} className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border-2 border-gold-400/60 font-label text-lg font-semibold uppercase tracking-wider text-gold-400">
-      🗺 Hole map
+      🗺 {tr('Hole map')}
     </button>
   ) : null;
 
   return (
-    <section ref={box} aria-label="GPS" className="rounded-xl border border-white/15 bg-navy-800 px-4 py-3 text-white">
+    <section ref={box} aria-label={tr("GPS")} className="rounded-xl border border-white/15 bg-navy-800 px-4 py-3 text-white">
       {!on ? (
         <button type="button" onClick={() => toggle(true)} className="flex min-h-[48px] w-full items-center justify-center gap-2 font-label text-lg font-semibold uppercase tracking-wider text-gold-400">
-          📍 GPS distance to the green
+          📍 {tr('GPS distance to the green')}
         </button>
       ) : (
         <div className="flex items-center gap-3">
@@ -139,13 +141,13 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
                       {tile('Middle', r.toGreen, 'gps-yards', true)}
                       {tile('Back', fb.back, 'gps-back')}
                     </>
-                  ) : tile('Middle of the green', r.toGreen, 'gps-yards', true)}
+                  ) : tile(tr("Middle of the green"), r.toGreen, 'gps-yards', true)}
                 </div>
                 <p className="mt-1 text-silver-300">
                   {r.playsLike !== null && r.playsLike !== r.toGreen ? <>Plays like <strong className="text-white">{r.playsLike}</strong> · </> : null}
                   ±{Math.max(1, Math.round((pos?.acc ?? 0) / 0.9144))} yds
                 </p>
-                {club && <p className="mt-1 font-semibold text-white" data-testid="gps-club">{onTee ? 'Off the tee' : 'Club'}: {suggestionText(club)}<span className="font-normal text-silver-300">{guessNote}</span></p>}
+                {club && <p className="mt-1 font-semibold text-white" data-testid="gps-club">{onTee ? tr("Off the tee") : 'Club'}: {suggestionText(club)}<span className="font-normal text-silver-300">{guessNote}</span></p>}
               </>
             ) : r && far ? (
               <>
@@ -153,11 +155,11 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
                 {teeClub && <p className="mt-1 font-semibold text-white" data-testid="gps-club">Off the tee: {suggestionText(teeClub)}<span className="font-normal text-silver-300">{guessNote}</span></p>}
               </>
             ) : (
-              <p className="text-silver-300">{err ?? 'Finding you…'}</p>
+              <p className="text-silver-300">{err ?? tr("Finding you…")}</p>
             )}
-            {weak && <p className="mt-1 font-semibold text-amber-200" role="status" data-testid="gps-weak">GPS signal weak: numbers may be out of date</p>}
+            {weak && <p className="mt-1 font-semibold text-amber-200" role="status" data-testid="gps-weak">{tr("GPS signal weak: numbers may be out of date")}</p>}
           </div>
-          <button type="button" onClick={() => toggle(false)} className="min-h-[44px] shrink-0 rounded-lg border border-white/25 px-3 text-sm font-semibold">GPS off</button>
+          <button type="button" onClick={() => toggle(false)} className="min-h-[44px] shrink-0 rounded-lg border border-white/25 px-3 text-sm font-semibold">{tr("GPS off")}</button>
         </div>
       )}
       {mapButton && <div className="mt-2">{mapButton}</div>}

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Avatar } from '@/components/Avatar';
 import { addComment, deleteComment, toggleLike } from '@/actions/feed';
 import type { FeedItem } from '@/lib/feedServer';
+import { useT } from '@/components/LangProvider';
 
 const toPar = (n: number) => (n === 0 ? 'E' : n > 0 ? `+${n}` : String(n));
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -13,6 +14,7 @@ const day = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('en-US',
 
 /** One round in the feed: who, where, score and highlights, weather; likes and comments. */
 export default function FeedCard({ item, viewerId, canModerate }: { item: FeedItem; viewerId: string; canModerate: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [liked, setLiked] = useState(item.iLiked);
   const [likes, setLikes] = useState(item.likes);
@@ -33,7 +35,7 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
         <div className="min-w-0 flex-1">
           <Link href={`/players/${item.playerId}`} className="block truncate font-semibold text-white">{item.name}</Link>
           <span className="block truncate text-sm text-silver-300">{item.label}</span>
-          <span className="block text-xs text-silver-400">{day(item.date)}{item.kind === 'tour' ? ' · tour round' : ''}</span>
+          <span className="block text-xs text-silver-400">{day(item.date)}{item.kind === 'tour' ? t(" · tour round") : ''}</span>
         </div>
         <div className="shrink-0 text-right">
           <span className="display block text-3xl leading-none">{h.gross}</span>
@@ -41,9 +43,9 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
         </div>
       </header>
       {h.best && <p className="font-semibold text-gold-400" data-testid="feed-best">{h.best}</p>}
-      {item.trophies.map((t) => (
-        <p key={t.title + t.detail} className="flex items-center gap-2 rounded-lg border border-gold-400/60 bg-gold-400/10 px-2 py-1 text-sm font-semibold text-gold-400" data-testid="feed-trophy">
-          <TrophyIcon className="h-4 w-4 shrink-0" />{t.title}: {t.detail}
+      {item.trophies.map((tro) => (
+        <p key={tro.title + tro.detail} className="flex items-center gap-2 rounded-lg border border-gold-400/60 bg-gold-400/10 px-2 py-1 text-sm font-semibold text-gold-400" data-testid="feed-trophy">
+          <TrophyIcon className="h-4 w-4 shrink-0" />{tro.title}: {tro.detail}
         </p>
       ))}
       <p className="text-sm text-silver-300">{counts}</p>
@@ -65,18 +67,18 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
             setLiked(!was); setLikes((n) => n + (was ? -1 : 1));
             start(async () => {
               const r = await toggleLike(item.key).catch(() => null);
-              if (!r?.ok) { setLiked(was); setLikes((n) => n + (was ? 1 : -1)); setErr(r && !r.ok ? r.error : 'Not saved: check your connection'); return; }
+              if (!r?.ok) { setLiked(was); setLikes((n) => n + (was ? 1 : -1)); setErr(r && !r.ok ? r.error : t("Not saved: check your connection")); return; }
               if (r.data.liked === was) { setLiked(was); setLikes((n) => n + (was ? 1 : -1)); } // someone else's tap got there first
             });
           }}
           className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 font-semibold ${liked ? 'text-brandred-500' : 'text-silver-300'}`}
         >
-          <span aria-hidden>{liked ? '♥' : '♡'}</span> {likes > 0 ? likes : ''}<span className="sr-only"> likes</span>
+          <span aria-hidden>{liked ? '♥' : '♡'}</span> {likes > 0 ? likes : ''}<span className="sr-only"> {t("likes")}</span>
         </button>
         <span className="text-sm text-silver-300">{item.comments.length ? plural(item.comments.length, 'comment') : ''}</span>
       </div>
       {comments.length + sending.length > 0 && (
-        <ul className="space-y-2" aria-label="Comments">
+        <ul className="space-y-2" aria-label={t("Comments")}>
           {comments.map((c) => (
             <li key={c.id} className="flex items-start gap-2 text-sm">
               <p className="min-w-0 flex-1"><Link href={`/players/${c.playerId}`} className="font-semibold text-white">{c.name}</Link> <span className="text-silver-200">{c.body}</span></p>
@@ -88,7 +90,7 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
                       const r = await deleteComment(c.id).catch(() => null);
                       if (r?.ok) return router.refresh();
                       setGone((g) => { const n = new Set(g); n.delete(c.id); return n; });
-                      setErr(r && !r.ok ? r.error : 'Not deleted: check your connection');
+                      setErr(r && !r.ok ? r.error : t("Not deleted: check your connection"));
                     });
                   }}>✕</button>
               )}
@@ -96,7 +98,7 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
           ))}
           {sending.map((body, i) => (
             <li key={`sending-${i}`} className="flex items-start gap-2 text-sm" data-testid="comment-sending">
-              <p className="min-w-0 flex-1"><span className="font-semibold text-white">You</span> <span className="text-silver-200">{body}</span> <span className="text-silver-400">· sending…</span></p>
+              <p className="min-w-0 flex-1"><span className="font-semibold text-white">{t("You")}</span> <span className="text-silver-200">{body}</span> <span className="text-silver-400">· sending…</span></p>
             </li>
           ))}
         </ul>
@@ -113,14 +115,14 @@ export default function FeedCard({ item, viewerId, canModerate }: { item: FeedIt
           setErr('');
           start(async () => {
             const r = await addComment(item.key, body).catch(() => null);
-            if (!r?.ok) { setSending((s) => s.filter((x) => x !== body)); setText(body); return setErr(r && !r.ok ? r.error : 'Not posted: check your connection'); }
+            if (!r?.ok) { setSending((s) => s.filter((x) => x !== body)); setText(body); return setErr(r && !r.ok ? r.error : t("Not posted: check your connection")); }
             router.refresh();
           });
         }}
       >
-        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="Add a comment" aria-label={`Comment on ${item.name}’s round`}
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder={t("Add a comment")} aria-label={t('Comment on {name}’s round', { name: item.name })}
           className="min-h-[44px] min-w-0 flex-1 rounded-lg border-2 border-white/20 bg-navy-800/80 px-3 text-white placeholder:text-silver-400 focus:border-gold-400 focus:outline-none" />
-        <button type="submit" disabled={pending || !text.trim()} className="min-h-[44px] rounded-lg border-2 border-white/25 px-3 font-semibold disabled:opacity-40">Post</button>
+        <button type="submit" disabled={pending || !text.trim()} className="min-h-[44px] rounded-lg border-2 border-white/25 px-3 font-semibold disabled:opacity-40">{t("Post")}</button>
       </form>
       {err && <p role="alert" className="text-sm font-semibold text-brandred-500">{err}</p>}
     </article>

@@ -1,10 +1,12 @@
+import { getT } from '@/lib/i18nServer';
 import { MG_FORMAT_LABEL, type MgView } from '@/lib/memberGuest';
 
 const pts = (n: number) => (Number.isInteger(n) ? String(n) : `${Math.floor(n) || ''}½`);
 const SEG = ['Front', 'Back'];
 
 /** Event page: the shoot-out winner, each flight's table, then every match by round. */
-export default function MemberGuestBoard({ view }: { view: MgView }) {
+export default async function MemberGuestBoard({ view }: { view: MgView }) {
+  const tr = await getT();
   const team = new Map(view.teams.map((t) => [t.id, t]));
   const nm = (id: string) => team.get(id)?.name ?? 'Team';
   const winner = view.winnerTeamId ? team.get(view.winnerTeamId) : null;
@@ -18,7 +20,7 @@ export default function MemberGuestBoard({ view }: { view: MgView }) {
       </h2>
       {winner && (
         <div className="mt-3 rounded-xl border-2 border-gold-400/70 bg-navy-800 p-3 text-center">
-          <p className="eyebrow text-xs text-gold-400">Shoot-out winner</p>
+          <p className="eyebrow text-xs text-gold-400">{tr("Shoot-out winner")}</p>
           <p className="display text-2xl">{winner.name}</p>
           <p className="text-sm text-silver-300">{winner.members.join(' & ')}</p>
         </div>
@@ -29,10 +31,10 @@ export default function MemberGuestBoard({ view }: { view: MgView }) {
           <table className="mt-1 w-full text-sm">
             <thead>
               <tr className="text-left text-silver-400">
-                <th className="py-1 font-semibold">Team</th>
+                <th className="py-1 font-semibold">{tr("Team")}</th>
                 <th className="w-12 text-center font-semibold">W-H-L</th>
                 <th className="w-10 text-right font-semibold">+/−</th>
-                <th className="w-10 text-right font-semibold">Pts</th>
+                <th className="w-10 text-right font-semibold">{tr("Pts")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-white/10">
@@ -58,7 +60,7 @@ export default function MemberGuestBoard({ view }: { view: MgView }) {
             {view.matches.filter((m) => m.round === rn).map((m) => {
               const lead = m.up > 0 ? nm(m.a) : m.up < 0 ? nm(m.b) : null;
               const state = m.result === null
-                ? (m.started ? `${lead ? `${lead} ${Math.abs(m.up)} up` : 'All square'} · ${m.left} to play` : 'Not started')
+                ? (m.started ? `${lead ? `${lead} ${Math.abs(m.up)} up` : tr("All square")} · ${m.left} to play` : tr("Not started"))
                 : m.result === 0 ? 'Halved' : `${lead} won ${Math.abs(m.up)} up`;
               return (
                 <li key={m.id} className="py-2 text-sm">

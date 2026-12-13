@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { getLineupView, makeRyderGroups, submitLineup, undoLineup, type LineupView } from '@/actions/ryderLineups';
 import { formatHandicap } from '@/lib/handicapFormat';
+import { useT } from '@/components/LangProvider';
 
 const POLL_MS = 5000;
 const LABEL = { red: 'Red', blue: 'Blue' } as const;
@@ -11,6 +12,7 @@ const field = 'mt-1 block min-h-[44px] w-full rounded-lg border-2 border-white/2
 
 /** Tee time by tee time: the first-pick team sends a pair, the other team answers with its pair and the singles. */
 export default function LineupRoom({ initial }: { initial: LineupView }) {
+  const t = useT();
   const [v, setV] = useState(initial);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -23,8 +25,8 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
     if (r.ok) setV(r.data);
   }
   useEffect(() => {
-    const t = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void refresh(), POLL_MS);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.eventId]);
 
@@ -34,7 +36,7 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
     start(async () => {
       try {
         const r = await fn();
-        if (!r.ok) setError(r.error ?? 'Something went wrong');
+        if (!r.ok) setError(r.error ?? t("Something went wrong"));
         else {
           setNotice(label);
           setA('');
@@ -42,7 +44,7 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
         }
         await refresh();
       } catch {
-        setError('Could not reach the server. Try again.');
+        setError(t("Could not reach the server. Try again."));
       }
     });
   }
@@ -51,7 +53,7 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
   /** "Alex Turner (8.4)": name with handicap index. */
   const withIdx = (id: string | null) => (id ? `${name(id)} (${formatHandicap(v.index[id])})` : '—');
   if (!v.draftDone || !v.state) {
-    return <p className="card-dark p-4 text-silver-300">Lineups open once the draft is complete.</p>;
+    return <p className="card-dark p-4 text-silver-300">{t("Lineups open once the draft is complete.")}</p>;
   }
   const s = v.state;
   const team = s.turn === 'first' ? v.first : s.turn === 'second' ? v.second : null;
@@ -76,7 +78,7 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
             </div>
             <div>
               <p className={`font-label font-semibold uppercase ${TEXT[v.second]}`}>{LABEL[v.second]}</p>
-              <p className="font-semibold text-white">{x.secondA ? withIdx(x.secondA) : 'To answer'}</p>
+              <p className="font-semibold text-white">{x.secondA ? withIdx(x.secondA) : t("To answer")}</p>
               <p className="font-semibold text-white">{x.secondB ? withIdx(x.secondB) : ''}</p>
             </div>
           </div>
@@ -90,19 +92,19 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
 
       {s.done ? (
         <div className="space-y-2">
-          <p role="status" className="ribbon text-center">Every tee time is set</p>
+          <p role="status" className="ribbon text-center">{t("Every tee time is set")}</p>
           {v.isCommissioner && !v.grouped && (
             <button type="button" disabled={pending} onClick={() => act('Groups made: set tee times on the round page', () => makeRyderGroups(v.eventId))} className="btn-gold w-full disabled:opacity-50">
-              Make the groups
+              {t("Make the groups")}
             </button>
           )}
-          {v.grouped && <p className="text-center text-sm text-silver-300">Groups are made. The commissioner sets tee times and sends the tee sheet.</p>}
+          {v.grouped && <p className="text-center text-sm text-silver-300">{t("Groups are made. The commissioner sets tee times and sends the tee sheet.")}</p>}
         </div>
       ) : (
         <div className="space-y-3">
           <p role="status" className={`rounded-lg px-3 py-3 text-center font-label text-lg font-semibold uppercase tracking-wider text-white ${BG[team!]}`}>
-            Tee time {s.slot}: {LABEL[team!]} {s.turn === 'first' ? 'sends a pair' : 'answers'}
-            {v.me === v.captains[team!] ? ' · your turn' : ''}
+            Tee time {s.slot}: {LABEL[team!]} {s.turn === 'first' ? t("sends a pair") : 'answers'}
+            {v.me === v.captains[team!] ? t(" · your turn") : ''}
           </p>
           {mine && (
             <form
@@ -113,31 +115,31 @@ export default function LineupRoom({ initial }: { initial: LineupView }) {
               }}
             >
               <label className="eyebrow block text-silver-300">
-                {s.turn === 'first' ? 'Player 1' : `Plays ${withIdx(current?.firstA ?? null)} in the singles`}
-                <select aria-label={s.turn === 'first' ? 'Player 1' : 'Singles v first player'} className={field} value={a} onChange={(e) => setA(e.target.value)}>
+                {s.turn === 'first' ? t("Player 1") : `Plays ${withIdx(current?.firstA ?? null)} in the singles`}
+                <select aria-label={s.turn === 'first' ? t("Player 1") : t("Singles v first player")} className={field} value={a} onChange={(e) => setA(e.target.value)}>
                   <option value="">Choose…</option>
                   {left.filter((p) => p !== b).map((p) => <option key={p} value={p}>{withIdx(p)}</option>)}
                 </select>
               </label>
               <label className="eyebrow block text-silver-300">
-                {s.turn === 'first' ? 'Player 2' : `Plays ${withIdx(current?.firstB ?? null)} in the singles`}
-                <select aria-label={s.turn === 'first' ? 'Player 2' : 'Singles v second player'} className={field} value={b} onChange={(e) => setB(e.target.value)}>
+                {s.turn === 'first' ? t("Player 2") : `Plays ${withIdx(current?.firstB ?? null)} in the singles`}
+                <select aria-label={s.turn === 'first' ? t("Player 2") : t("Singles v second player")} className={field} value={b} onChange={(e) => setB(e.target.value)}>
                   <option value="">Choose…</option>
                   {left.filter((p) => p !== a).map((p) => <option key={p} value={p}>{withIdx(p)}</option>)}
                 </select>
               </label>
               <button type="submit" disabled={pending || !a || !b} className="btn-red w-full disabled:opacity-50">
-                {s.turn === 'first' ? 'Send this pair' : 'Send the answer'}
+                {s.turn === 'first' ? t("Send this pair") : t("Send the answer")}
               </button>
-              <p className="text-xs text-silver-400">The other team sees it once you send it.</p>
+              <p className="text-xs text-silver-400">{t("The other team sees it once you send it.")}</p>
             </form>
           )}
         </div>
       )}
 
       {v.isCommissioner && !v.grouped && v.slots.some((x) => x.firstA) && (
-        <button type="button" disabled={pending} onClick={() => { if (window.confirm('Undo the last lineup step?')) act('Undone', () => undoLineup(v.eventId)); }} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 border-white/25 font-label font-semibold uppercase tracking-wider text-silver-300">
-          Undo last step
+        <button type="button" disabled={pending} onClick={() => { if (window.confirm(t("Undo the last lineup step?"))) act('Undone', () => undoLineup(v.eventId)); }} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 border-white/25 font-label font-semibold uppercase tracking-wider text-silver-300">
+          {t("Undo last step")}
         </button>
       )}
       {error && <p role="alert" className="font-semibold text-brandred-500">{error}</p>}

@@ -14,11 +14,13 @@ import { holesLabel } from '@/lib/roundHoles';
 import { getRoundLeaderboard, getWatchRound, type RoundLeaderboard } from '@/actions/leaderboard';
 import { formatPos, formatThru, formatToPar } from '@/lib/leaderboardFormat';
 import { throttle } from '@/lib/throttle';
+import { useT } from '@/components/LangProvider';
 
 const THROTTLE_MS = 2000; // at most one re-query per 2 s
 const POLL_MS = 20_000; // fallback when realtime is unavailable
 
 export default function Live({ roundId, initial, watch = false, account = null }: { roundId: string; initial: RoundLeaderboard; /** Public Watch page: no sign-in, polls, stars kept on the phone. */ watch?: boolean; /** Signed-in spectator's saved follows (stars saved to the account). */ account?: string[] | null }) {
+  const t = useT();
   const [board, setBoard] = useState(initial);
   const [flight, setFlight] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -81,28 +83,28 @@ export default function Live({ roundId, initial, watch = false, account = null }
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {quota ? 'Quota (points vs 36 − handicap)' : `${net ? 'Net' : 'Gross'} ${shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play'}`} · updates live{stale ? ' · connection lost, retrying' : ''}{tapHint ? ` · tap a name for ${sf ? 'points by hole' : 'their scorecard'}` : ''}
+        {quota ? t("Quota (points vs 36 − handicap)") : `${t(net ? 'Net' : 'Gross')} ${t(shamble ? 'shamble (teams, most points)' : teams ? 'best ball (teams)' : sf ? 'Stableford (most points)' : 'stroke play')}`} · {t('updates live')}{stale ? t(" · connection lost, retrying") : ''}{tapHint ? (sf ? t(' · tap a name for points by hole') : t(' · tap a name for their scorecard')) : ''}
       </p>
-      {board.suspended && <p role="status" className="mb-2 rounded border-l-4 border-gold-400 bg-navy-800 p-2 font-semibold text-gold-400">Play is suspended. Scores resume where each group stopped.</p>}
+      {board.suspended && <p role="status" className="mb-2 rounded border-l-4 border-gold-400 bg-navy-800 p-2 font-semibold text-gold-400">{t("Play is suspended. Scores resume where each group stopped.")}</p>}
       {board.holesCounted && <p className="mb-2 rounded border-l-4 border-gold-400 bg-navy-800 p-2 text-sm text-white">Shortened round: {holesLabel(board.holesCounted)} count.</p>}
       <FlightTabs flights={board.flights} value={flight} onChange={setFlight} />
       <div className="mb-3">
         <FollowingStrip items={followed.map((r) => ({ key: r.playerId, pos: r.thru === 0 ? '-' : formatPos(r.position, r.tied), name: r.name, score: scoreText(r), thru: formatThru(r.thru) }))} />
       </div>
       {rows.length === 0 ? (
-        <p className="text-silver-300">{teams ? 'No teams in this round yet.' : 'No players in this round yet.'}</p>
+        <p className="text-silver-300">{teams ? t("No teams in this round yet.") : t("No players in this round yet.")}</p>
       ) : (
         <div className="-mx-5 border-y border-white/10">
         <table className="w-full border-collapse text-base">
           <thead>
             <tr className="border-b-2 border-gold-400/70 bg-navy-950 text-left font-label text-xs font-semibold uppercase tracking-wider text-silver-300">
-              <th className="px-2 py-2">Pos</th>
+              <th className="px-2 py-2">{t("Pos")}</th>
               <th className="px-2 py-2">{teams ? 'Team' : 'Player'}</th>
-              <th className="px-1.5 py-2 text-right">Thru</th>
-              <th className="whitespace-nowrap px-1.5 py-2 text-right">{quota ? '+/−' : sf ? 'Pts' : teams ? 'To par' : net ? 'Net' : 'To par'}</th>
+              <th className="px-1.5 py-2 text-right">{t("Thru")}</th>
+              <th className="whitespace-nowrap px-1.5 py-2 text-right">{quota ? '+/−' : sf ? 'Pts' : teams ? t("To par") : net ? 'Net' : t("To par")}</th>
               {!shamble && <th className="px-1.5 py-2 text-right">{teams ? 'Score' : 'Gross'}</th>}
-              <th className="w-6 px-1 py-2 text-center"><span className="sr-only">Signed</span></th>
-                {watch && <th className="w-11 px-1 py-2 text-center"><span className="sr-only">Follow</span></th>}
+              <th className="w-6 px-1 py-2 text-center"><span className="sr-only">{t("Signed")}</span></th>
+                {watch && <th className="w-11 px-1 py-2 text-center"><span className="sr-only">{t("Follow")}</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -137,8 +139,8 @@ export default function Live({ roundId, initial, watch = false, account = null }
                       <span className="min-w-0">
                         <span className={`block ${r.members ? 'leading-tight' : 'truncate'}`}>
                           {r.members ? <TeamName name={r.name} /> : r.name}
-                          {isFollowed(r, followSet) && <span aria-label="Following" className="ml-1 text-gold-400">★</span>}
-                          {r.advancing && <span className="ml-2 rounded bg-gold-400 px-1.5 py-0.5 font-label text-xs font-bold uppercase tracking-wider text-navy-950">Advancing</span>}
+                          {isFollowed(r, followSet) && <span aria-label={t("Following")} className="ml-1 text-gold-400">★</span>}
+                          {r.advancing && <span className="ml-2 rounded bg-gold-400 px-1.5 py-0.5 font-label text-xs font-bold uppercase tracking-wider text-navy-950">{t("Advancing")}</span>}
                         </span>
                         {r.handicaps !== undefined ? (
                           <span className="block truncate text-xs font-normal text-silver-400">Hcp {r.handicaps}</span>
@@ -153,7 +155,7 @@ export default function Live({ roundId, initial, watch = false, account = null }
                   <td className="px-1.5 py-3 text-right tabular-nums text-silver-300">{formatThru(r.thru)}</td>
                   <td className={`px-1.5 py-3 text-right text-lg font-bold tabular-nums ${r.thru > 0 && !sf && r.toPar < 0 ? 'text-gold-400' : 'text-white'}`}>{r.thru === 0 ? '-' : quota ? signed(r.points ?? 0) : sf ? r.points : formatToPar(r.toPar)}</td>
                   {!shamble && <td className="px-1.5 py-3 text-right tabular-nums text-silver-300">{r.thru === 0 ? '-' : r.gross}</td>}
-                  <td className="w-6 px-1 py-3 text-center font-bold text-gold-400" aria-label={r.signed ? 'Card signed' : undefined}>{r.signed ? '✓' : ''}</td>
+                  <td className="w-6 px-1 py-3 text-center font-bold text-gold-400" aria-label={r.signed ? t("Card signed") : undefined}>{r.signed ? '✓' : ''}</td>
                   {watch && (
                     <td className="w-11 px-1 py-1 text-center">
                       {!r.members && (
@@ -187,6 +189,7 @@ export default function Live({ roundId, initial, watch = false, account = null }
 
 /** Renders the cut-line row (above the child row's table row) when `showLine`. */
 function RowWithCut({ showLine, n, projected, children }: { showLine: boolean; n: number | null; projected: boolean; children: React.ReactNode }) {
+  const t = useT();
   return (
     <>
       {showLine && (

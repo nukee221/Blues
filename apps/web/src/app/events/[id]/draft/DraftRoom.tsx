@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { getDraftView, makePick, startDraft, undoLastPick, type DraftView } from '@/actions/ryderDraft';
 import { formatHandicap } from '@/lib/handicapFormat';
+import { useT } from '@/components/LangProvider';
 
 const POLL_MS = 5000;
 const TEAM = {
@@ -11,6 +12,7 @@ const TEAM = {
 
 /** The live draft board: both teams, who is on the clock, and the players left (Pick for the captain on the clock). */
 export default function DraftRoom({ initial }: { initial: DraftView }) {
+  const t = useT();
   const [v, setV] = useState(initial);
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -20,8 +22,8 @@ export default function DraftRoom({ initial }: { initial: DraftView }) {
     if (r.ok) setV(r.data);
   }
   useEffect(() => {
-    const t = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(t);
+    const timer = setInterval(() => void refresh(), POLL_MS);
+    return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.eventId]);
 
@@ -30,10 +32,10 @@ export default function DraftRoom({ initial }: { initial: DraftView }) {
     start(async () => {
       try {
         const r = await fn();
-        if (!r.ok) setError(r.error ?? 'Something went wrong');
+        if (!r.ok) setError(r.error ?? t("Something went wrong"));
         await refresh();
       } catch {
-        setError('Could not reach the server. Try again.');
+        setError(t("Could not reach the server. Try again."));
       }
     });
   }
@@ -69,19 +71,19 @@ export default function DraftRoom({ initial }: { initial: DraftView }) {
           </p>
           {v.isCommissioner && (
             <button type="button" disabled={pending} onClick={() => act(() => startDraft(v.eventId))} className="btn-gold w-full disabled:opacity-50">
-              Start draft
+              {t("Start draft")}
             </button>
           )}
         </div>
       ) : v.done ? (
         <div className="space-y-2">
-          <p role="status" className="ribbon text-center">Draft complete</p>
-          <a href={`/events/${v.eventId}/lineups`} className="btn-gold w-full">Go to the lineups</a>
+          <p role="status" className="ribbon text-center">{t("Draft complete")}</p>
+          <a href={`/events/${v.eventId}/lineups`} className="btn-gold w-full">{t("Go to the lineups")}</a>
         </div>
       ) : (
         <p role="status" className={`rounded-lg px-3 py-3 text-center font-label text-lg font-semibold uppercase tracking-wider text-white ${TEAM[v.onClock!].bg}`}>
           Pick {v.nextPick}: {TEAM[v.onClock!].label} ({name(onClockCaptain ?? '')}) is on the clock
-          {v.me === onClockCaptain ? ' · your pick' : ''}
+          {v.me === onClockCaptain ? t(" · your pick") : ''}
         </p>
       )}
 
@@ -91,7 +93,7 @@ export default function DraftRoom({ initial }: { initial: DraftView }) {
       </div>
 
       {v.started && !v.done && (
-        <section aria-label="Available players" className="space-y-2">
+        <section aria-label={t("Available players")} className="space-y-2">
           <h2 className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">Available ({v.available.length})</h2>
           <ul className="divide-y divide-white/10">
             {[...v.available]
@@ -104,7 +106,7 @@ export default function DraftRoom({ initial }: { initial: DraftView }) {
                   </span>
                   {canPick && (
                     <button type="button" disabled={pending} onClick={() => act(() => makePick(v.eventId, id))} className="btn-red min-w-[88px] disabled:opacity-50">
-                      Pick
+                      {t("Pick")}
                     </button>
                   )}
                 </li>
@@ -114,12 +116,12 @@ export default function DraftRoom({ initial }: { initial: DraftView }) {
       )}
 
       {v.isCommissioner && v.started && Object.keys(v.pickNoOf).length > 0 && (
-        <button type="button" disabled={pending} onClick={() => { if (window.confirm('Undo the last pick?')) act(() => undoLastPick(v.eventId)); }} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 border-white/25 font-label font-semibold uppercase tracking-wider text-silver-300">
-          Undo last pick
+        <button type="button" disabled={pending} onClick={() => { if (window.confirm(t("Undo the last pick?"))) act(() => undoLastPick(v.eventId)); }} className="inline-flex min-h-[44px] w-full items-center justify-center rounded-lg border-2 border-white/25 font-label font-semibold uppercase tracking-wider text-silver-300">
+          {t("Undo last pick")}
         </button>
       )}
       {error && <p role="alert" className="font-semibold text-brandred-500">{error}</p>}
-      <p className="text-xs text-silver-400">Updates every 5 seconds.</p>
+      <p className="text-xs text-silver-400">{t("Updates every 5 seconds.")}</p>
     </div>
   );
 }

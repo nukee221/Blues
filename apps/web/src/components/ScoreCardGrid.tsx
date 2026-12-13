@@ -2,6 +2,7 @@
  * A player's gross scores on each hole, 1–9 + OUT and 10–18 + IN, coloured against par, with the par row under each
  * nine; and who they played with. Shown when a leaderboard row is tapped (past and live rounds alike).
  */
+import { useT } from '@/components/LangProvider';
 const tone = (g: number | null, par: number | undefined) => {
   if (g == null || par == null) return 'bg-navy-950 text-silver-400';
   const d = g - par;
@@ -10,6 +11,7 @@ const tone = (g: number | null, par: number | undefined) => {
 const sum = (xs: (number | null)[]) => (xs.some((x) => x != null) ? xs.reduce<number>((a, x) => a + (x ?? 0), 0) : null);
 
 export default function ScoreCardGrid({ gross, pars, label }: { gross: (number | null)[]; pars: number[]; label: string }) {
+  const t = useT();
   const nine = (start: number, name: string) => {
     const idx = Array.from({ length: 9 }, (_, i) => start + i);
     return (
@@ -36,7 +38,7 @@ export default function ScoreCardGrid({ gross, pars, label }: { gross: (number |
     <div className="space-y-1" aria-label={`${label}: scorecard`}>
       {nine(1, 'OUT')}
       {nine(10, 'IN')}
-      <p className="text-[11px] text-silver-400">Gross score, par underneath · green under par · orange bogey · red double or worse</p>
+      <p className="text-[11px] text-silver-400">{t("Gross score, par underneath · green under par · orange bogey · red double or worse")}</p>
     </div>
   );
 }

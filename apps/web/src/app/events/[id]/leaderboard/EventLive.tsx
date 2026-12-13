@@ -11,6 +11,7 @@ import { watchScores } from '@/lib/liveScores';
 import { getEventLeaderboard, getWatchEvent, type EventLeaderboard } from '@/actions/leaderboard';
 import { formatPos, formatThru, formatToPar } from '@/lib/leaderboardFormat';
 import { throttle } from '@/lib/throttle';
+import { useT } from '@/components/LangProvider';
 
 const THROTTLE_MS = 2000;
 
@@ -23,6 +24,7 @@ const POLL_MS = 20_000;
 
 /** The whole-event board (Total tab) of a multi-round event, live like the round board. */
 export default function EventLive({ eventId, initial, watch = false, account = null }: { eventId: string; initial: EventLeaderboard; /** Public Watch page: no sign-in, polls, stars kept on the phone. */ watch?: boolean; /** Signed-in spectator's saved follows (stars saved to the account). */ account?: string[] | null }) {
+  const t = useT();
   const [board, setBoard] = useState(initial);
   const [flight, setFlight] = useState<string | null>(null);
   const [stale, setStale] = useState(false);
@@ -74,28 +76,28 @@ export default function EventLive({ eventId, initial, watch = false, account = n
   return (
     <div>
       <p className="mb-2 text-sm text-silver-300">
-        {quota ? 'Quota' : `${mode === 'net' ? 'Net' : 'Gross'} ${shamble ? 'shamble' : teams ? 'best ball (teams)' : sf ? 'Stableford' : 'stroke play'}`} · {roundNumbers.length} rounds{board.bestOnly ? ' · only the best round counts' : ''} · updates live{stale ? ' · connection lost, retrying' : ''}
+        {quota ? t('Quota') : `${t(mode === 'net' ? 'Net' : 'Gross')} ${t(shamble ? 'shamble' : teams ? 'best ball (teams)' : sf ? 'Stableford' : 'stroke play')}`} · {t('{n} rounds', { n: roundNumbers.length })}{board.bestOnly ? t(" · only the best round counts") : ''} · {t('updates live')}{stale ? t(' · connection lost, retrying') : ''}
       </p>
       <FlightTabs flights={board.flights} value={flight} onChange={setFlight} />
       <div className="mb-3">
         <FollowingStrip items={followed.map((r) => ({ key: r.playerId, pos: r.position === 0 ? '-' : formatPos(r.position, r.tied), name: r.name, score: r.started ? (sf ? show(r.points) : formatToPar(r.toPar)) : '-', thru: r.started ? formatThru(r.thru) : '-' }))} />
       </div>
       {rows.length === 0 ? (
-        <p className="text-silver-300">{teams ? 'No teams yet.' : 'No players yet.'}</p>
+        <p className="text-silver-300">{teams ? t("No teams yet.") : t("No players yet.")}</p>
       ) : (
         <div className="-mx-5 border-y border-white/10">
           <table className="w-full border-collapse text-base">
             <thead>
               <tr className="border-b-2 border-gold-400/70 bg-navy-950 text-left font-label text-xs font-semibold uppercase tracking-wider text-silver-300">
-                <th className="px-2 py-2">Pos</th>
+                <th className="px-2 py-2">{t("Pos")}</th>
                 <th className="px-2 py-2">{teams ? 'Team' : 'Player'}</th>
-                <th className={th}>Thru</th>
-                <th className={`${th} whitespace-nowrap`}>{quota ? '+/−' : sf ? 'Pts' : 'To par'}</th>
+                <th className={th}>{t("Thru")}</th>
+                <th className={`${th} whitespace-nowrap`}>{quota ? '+/−' : sf ? 'Pts' : t("To par")}</th>
                 {roundNumbers.map((n) => (
                   <th key={n} className={th}>R{n}</th>
                 ))}
                 <th className={th}>{board.bestOnly ? 'Best' : 'Tot'}</th>
-                {watch && <th className="w-11 px-1 py-2 text-center"><span className="sr-only">Follow</span></th>}
+                {watch && <th className="w-11 px-1 py-2 text-center"><span className="sr-only">{t("Follow")}</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -110,7 +112,7 @@ export default function EventLive({ eventId, initial, watch = false, account = n
                     <span className="flex min-w-0 items-center gap-2">
                       {r.members ? <TeamAvatars members={r.members} /> : <Avatar playerId={r.playerId} name={r.name} photoVersion={r.photoVersion} size={32} />}
                       <span className="min-w-0">
-                        <span className={`block ${r.members ? 'break-words leading-tight' : 'truncate'}`} title={r.name}>{r.members ? <TeamName name={r.name} /> : shortName(r.name)}{isFollowed(r, followSet) && <span aria-label="Following" className="ml-1 text-gold-400">★</span>}</span>
+                        <span className={`block ${r.members ? 'break-words leading-tight' : 'truncate'}`} title={r.name}>{r.members ? <TeamName name={r.name} /> : shortName(r.name)}{isFollowed(r, followSet) && <span aria-label={t("Following")} className="ml-1 text-gold-400">★</span>}</span>
                         {r.handicaps !== undefined ? (
                           <span className="block truncate text-xs font-normal text-silver-400">Hcp {r.handicaps}</span>
                         ) : (
@@ -145,7 +147,7 @@ export default function EventLive({ eventId, initial, watch = false, account = n
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-silver-400">Round columns show {quota ? 'each round’s result against quota' : sf ? `${shamble ? 'team ' : ''}points`   : `${mode === 'net' ? 'net' : 'gross'} ${teams ? 'team ' : ''}strokes`} once a round is finished; {board.bestOnly ? 'Best is the round that counts (in gold).' : 'Tot once every round is.'}</p>
+      <p className="mt-2 text-xs text-silver-400">Round columns show {quota ? "each round’s result against quota" : sf ? `${shamble ? 'team ' : ''}points`   : `${mode === 'net' ? 'net' : 'gross'} ${teams ? 'team ' : ''}strokes`} once a round is finished; {board.bestOnly ? "Best is the round that counts (in gold)." : "Tot once every round is."}</p>
     </div>
   );
 }

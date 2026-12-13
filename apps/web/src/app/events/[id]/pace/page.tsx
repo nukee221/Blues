@@ -8,6 +8,8 @@ import { centralInputToIso, TOUR_TZ } from '@/lib/time';
 import { hm, pacePosition, type PaceResult, type PaceStatus } from '@/lib/pace';
 import LiveRefresh from '@/components/LiveRefresh';
 import PaceTarget from '@/components/PaceTarget';
+import { getT } from '@/lib/i18nServer';
+import type { T } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,15 +28,16 @@ const short = (t: string | null) => {
   return `${h % 12 === 0 ? 12 : h % 12}:${m[2]}`;
 };
 
-function statusText(r: PaceResult): string {
-  if (r.status === 'waiting') return 'Not started';
-  if (r.status === 'done') return `Finished${r.elapsed !== null ? ` in ${hm(r.elapsed)}` : ''}`;
-  const where = r.onHole ? `On ${r.onHole} · thru ${r.thru}` : `Thru ${r.thru}`;
-  return `${where} · ${r.behind < 5 ? 'on pace' : `${r.behind} min behind`}`;
+function statusText(r: PaceResult, t: T): string {
+  if (r.status === 'waiting') return t('Not started');
+  if (r.status === 'done') return r.elapsed !== null ? t('Finished in {time}', { time: hm(r.elapsed) }) : t('Finished');
+  const where = r.onHole ? t('On {hole} · thru {n}', { hole: r.onHole, n: r.thru }) : t('Thru {n}', { n: r.thru });
+  return `${where} · ${r.behind < 5 ? t('on pace') : t('{n} min behind', { n: r.behind })}`;
 }
 
 /** Live pace of play: each group on a course strip, coloured by how far behind its target it is. */
 export default async function PacePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ round?: string }> }) {
+  const t = await getT();
   const { player } = await requireTourPlayer();
   const { id } = await params;
   const { round: roundParam } = await searchParams;
@@ -50,7 +53,7 @@ export default async function PacePage({ params, searchParams }: { params: Promi
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: TOUR_TZ }).format(new Date());
   const round = rounds.find((r) => String(r.round_number) === roundParam) ?? rounds.find((r) => r.play_date === today) ?? [...rounds].reverse().find((r) => !r.play_date || r.play_date <= today) ?? rounds[0];
   const back = <Link href={`/events/${id}`} className="inline-flex min-h-[44px] items-center text-silver-300">← {event.name}</Link>;
-  if (!round) return <div className="space-y-4">{back}<p>No rounds yet.</p></div>;
+  if (!round) return <div className="space-y-4">{back}<p>{t("No rounds yet.")}</p></div>;
 
   const admin = createAdminClient();
   const [tee, { data: groups }] = await Promise.all([
@@ -84,8 +87,8 @@ export default async function PacePage({ params, searchParams }: { params: Promi
     const start = Math.max(0, holes.indexOf(g.start_hole));
     const order = holes.map((_, k) => holes[(start + k) % holes.length]!);
     const date = g.play_date ?? round.play_date;
-    const t = g.tee_time?.match(/^(\d{2}):(\d{2})/);
-    const iso = date && t ? centralInputToIso(`${date}T${t[1]}:${t[2]}`) : '';
+    const tm = g.tee_time?.match(/^(\d{2}):(\d{2})/);
+    const iso = date && tm ? centralInputToIso(`${date}T${tm[1]}:${tm[2]}`) : '';
     const pace = pacePosition({ teeMs: iso ? Date.parse(iso) : null, order, paceMinutes, doneAt, now });
     const names = active.map((pid) => (nameOf.get(pid) ?? 'Player').split(' ').slice(-1)[0]).join(', ');
     return { id: g.id, label: short(g.tee_time) ?? `Group ${i + 1}`, startHole: g.start_hole, names, mine: active.includes(player.id), pace };
@@ -114,7 +117,7 @@ export default async function PacePage({ params, searchParams }: { params: Promi
       <p className="text-sm">
         <span className="font-semibold text-green-400">{counts(['on_pace'])} on pace</span> · <span className="font-semibold text-amber-300">{counts(['behind'])} behind</span> · <span className="font-semibold text-red-400">{counts(['slow'])} slow</span> · {counts(['done'])} finished · {counts(['waiting'])} not started
       </p>
-      <section aria-label="Course map" className="grid grid-cols-6 gap-1.5">
+      <section aria-label={t("Course map")} className="grid grid-cols-6 gap-1.5">
         {tee.holes.map((h) => (
           <div key={h.number} className="min-h-[72px] rounded-lg border border-white/15 bg-navy-800 p-1" aria-label={`Hole ${h.number}`}>
             <p className="flex items-baseline justify-between text-xs text-silver-400"><span className="display text-base text-white">{h.number}</span><span>P{h.par}</span></p>
@@ -126,19 +129,19 @@ export default async function PacePage({ params, searchParams }: { params: Promi
           </div>
         ))}
       </section>
-      <section aria-label="Groups">
+      <section aria-label={t("Groups")}>
         <ul className="divide-y divide-white/10">
           {rows.map((r) => (
             <li key={r.id} className="flex min-h-[56px] items-center gap-3 py-2">
               <span className={`w-14 shrink-0 rounded px-1 py-1 text-center text-sm font-bold ${COLOR[r.pace.status]}`}>{r.label}</span>
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{r.names}{r.startHole !== 1 ? ` · starts ${r.startHole}` : ''}</span>
-                <span className="block text-sm text-silver-300">{statusText(r.pace)}</span>
+                <span className="block text-sm text-silver-300">{statusText(r.pace, t)}</span>
               </span>
             </li>
           ))}
         </ul>
-        {rows.length === 0 && <p className="text-silver-300">No groups for this round yet.</p>}
+        {rows.length === 0 && <p className="text-silver-300">{t("No groups for this round yet.")}</p>}
       </section>
     </div>
   );

@@ -3,10 +3,12 @@ import { notFound } from 'next/navigation';
 import { requireTourPlayer } from '@/lib/auth';
 import { getRyderBoardView } from '@/actions/ryderBoard';
 import RyderBoardLive from './RyderBoardLive';
+import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
 
 export default async function RyderBoardPage({ params }: { params: Promise<{ id: string }> }) {
+  const t = await getT();
   await requireTourPlayer();
   const { id } = await params;
   const result = await getRyderBoardView(id);
@@ -18,7 +20,7 @@ export default async function RyderBoardPage({ params }: { params: Promise<{ id:
           ← {result.data.eventName}
         </Link>
         <h1 className="display text-5xl">
-          Ryder <span className="text-gold-grad">Cup</span>
+          {t("Ryder")} <span className="text-gold-grad">{t("Cup")}</span>
         </h1>
       </div>
       <RyderBoardLive initial={result.data} />

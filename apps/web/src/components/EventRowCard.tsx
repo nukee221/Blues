@@ -2,9 +2,11 @@ import Link from 'next/link';
 import type { EventRow } from '@/lib/eventCards';
 import { formatShortDate } from '@/lib/time';
 import { LogoTile } from '@/components/LogoTile';
+import { getT } from '@/lib/i18nServer';
 
 /** One event as a row from the season poster: gold number, logo, name, details, DATE on the right. */
-export function EventRowCard({ row, compact = false }: { row: EventRow; compact?: boolean }) {
+export async function EventRowCard({ row, compact = false }: { row: EventRow; compact?: boolean }) {
+  const t = await getT();
   return (
     <Link href={`/events/${row.id}`} className="row-card flex min-h-[88px] items-stretch overflow-hidden">
       {!compact && (
@@ -26,7 +28,7 @@ export function EventRowCard({ row, compact = false }: { row: EventRow; compact?
         ))}
         {row.defending && (
           <span className="mt-0.5 block text-xs leading-snug text-silver-400">
-            Defending: <span className="font-semibold text-gold-400">{row.defending.champion}</span>
+            {t("Defending:")} <span className="font-semibold text-gold-400">{row.defending.champion}</span>
           </span>
         )}
       </span>
