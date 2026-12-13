@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { adminClient } from './support/env';
 import { phoneAs } from './support/auth';
+import { freshPlayer, removePlayer } from './support/players';
 
 const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
@@ -63,4 +64,34 @@ test('league handicap from a tour round and everyday rounds; GHIN players keep t
   const fresh = await (await phoneAs(browser, baseURL, 'player12@example.test')).newPage();
   await fresh.goto('/me');
   await expect(fresh.getByTestId('league-handicap')).toHaveText('League handicap after 3 more rounds');
+});
+
+test('match play counts with a full card (Stephen, 2026-12-13); a match that ended early or a team format does not', async ({ browser }) => {
+  const me = await freshPlayer('mpl', 'Mack Matchplay');
+  const { data: tee } = await admin.from('tees').select('id, holes(number, par)').eq('name', 'Blue').eq('rating', 71.8).limit(1).single();
+  const holes = (tee!.holes as { number: number; par: number }[]).sort((a, b) => a.number - b.number);
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const made: string[] = [];
+  const match = async (name: string, played: number, teamMatch: string | null) => {
+    const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name, event_type: 'regular', format: 'match_play', team_match: teamMatch, status: 'in_progress', handicap_mode: 'net' }).select('id').single();
+    made.push(ev!.id);
+    const { data: rd } = await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2026-11-02', kind: 'match' }).select('id').single();
+    const { data: g } = await admin.from('groups').insert({ round_id: rd!.id }).select('id').single();
+    await admin.from('group_players').insert({ group_id: g!.id, player_id: me.id });
+    expect((await admin.from('scores').insert(holes.slice(0, played).map((h) => ({ group_id: g!.id, player_id: me.id, hole: h.number, gross: h.par + 1 })))).error).toBeNull();
+    await admin.from('groups').update({ locked: true }).eq('id', g!.id);
+  };
+  await match('Fall Match Play', 18, null); // counts
+  await match('Club Match 4&3', 15, null); // ended early: doesn't count, even with a full front nine
+  await match('Alt Shot Cup', 18, 'alt_shot'); // team format: never counts
+
+  const p = await (await phoneAs(browser, baseURL, me.email)).newPage();
+  await p.goto('/rounds');
+  const card = p.getByTestId('league-handicap-card');
+  await p.getByText('Scores used').click().catch(() => null);
+  await expect(card).toContainText('Fall Match Play');
+  await expect(card).not.toContainText('Alt Shot Cup');
+  await expect(card).not.toContainText('Club Match 4&3');
+  for (const id of made) await admin.from('events').delete().eq('id', id);
+  await removePlayer(me);
 });

@@ -20,8 +20,8 @@ export function finishedHoles(tee: HoleInfo[], gross: Map<number, number>): Hole
 }
 
 /**
- * Every finished round of one player that counts: tour stroke rounds (signed or locked cards, own ball; not
- * scramble/alternate shot or shamble) and finished everyday rounds. Service-role client.
+ * Every finished round of one player that counts: tour stroke rounds and own-ball match-play rounds with a full card
+ * (signed or locked cards; not scramble/alternate shot or shamble; Ryder Cup out) and finished everyday rounds. Service-role client.
  */
 export async function handicapRounds(admin: Admin, playerId: string, opts: { practice?: boolean } = {}): Promise<HcpRound[]> {
   const tees = new Map<string, Promise<TeeInfo | null>>();
@@ -48,17 +48,21 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
   // Tour rounds.
   const { data: gp } = await admin.from('group_players').select('group_id, withdrawn').eq('player_id', playerId);
   const groupIds = ((gp ?? []) as { group_id: string; withdrawn: boolean | null }[]).filter((g) => !g.withdrawn).map((g) => g.group_id);
-  type G = { id: string; created_at: string; play_date: string | null; signed_at: string | null; locked: boolean; rounds: { play_date: string | null; tee_id: string; kind: string; events: { name: string; format: string; scoring: string | null; status: string; mg_format: string | null; mg_match_holes: unknown } | null } | null };
+  type G = { id: string; created_at: string; play_date: string | null; signed_at: string | null; locked: boolean; rounds: { play_date: string | null; tee_id: string; kind: string; events: { name: string; format: string; scoring: string | null; status: string; mg_format: string | null; mg_match_holes: unknown; team_match: string | null } | null } | null };
   // The groups and my scores in them at the same time; scores for groups that don't count are dropped below.
   const [groups, scoreRows] = await Promise.all([
-    Promise.all(chunks(groupIds).map((ids) => admin.from('groups').select('id, created_at, play_date, signed_at, locked, rounds(play_date, tee_id, kind, events(name, format, scoring, status, mg_format, mg_match_holes))').in('id', ids)
+    Promise.all(chunks(groupIds).map((ids) => admin.from('groups').select('id, created_at, play_date, signed_at, locked, rounds(play_date, tee_id, kind, events(name, format, scoring, status, mg_format, mg_match_holes, team_match))').in('id', ids)
       .then(({ data }) => (data ?? []) as unknown as G[]))).then((x) => x.flat()),
     Promise.all(chunks(groupIds).map((ids) => admin.from('scores').select('group_id, hole, gross').eq('player_id', playerId).in('group_id', ids).lte('hole', 18)
       .then(({ data }) => (data ?? []) as { group_id: string; hole: number; gross: number | null }[]))).then((x) => x.flat()),
   ]);
   const counting = groups.filter((g) => {
     const r = g.rounds, e = r?.events;
-    if (!r || !e || e.status === 'draft' || e.format !== 'stroke' || r.kind !== 'stroke') return false;
+    if (!r || !e || e.status === 'draft') return false;
+    // Match play counts too (Stephen, 2026-12-13: "full cards only"): own ball only (singles or best ball, not scramble or
+    // alternate shot), and only with every hole scored (below), so a match that ended 4&3 doesn't count.
+    const matchOwnBall = e.format === 'match_play' && (!e.team_match || e.team_match === 'best_ball');
+    if (!(matchOwnBall || (e.format === 'stroke' && r.kind === 'stroke'))) return false;
     if (e.scoring === 'shamble' || (e.mg_match_holes && e.mg_format !== 'four_ball')) return false;
     return !!g.signed_at || g.locked || e.status === 'final';
   });
@@ -77,6 +81,8 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
     if (!tee || !gross) continue;
     const played = finishedHoles(tee.holes, gross);
     if (!played) continue;
+    // A match that ended early (4&3) doesn't count, even with a full front nine: match play needs every hole.
+    if (g.rounds!.events!.format === 'match_play' && played.length !== tee.holes.length) continue;
     out.push({
       key: `tour:${g.id}`, date, order: Date.parse(g.created_at), label: g.rounds!.events!.name, holes: played,
       gross: played.map((h) => gross.get(h.number)!), tee: await hcpTee(g.rounds!.tee_id, tee),
