@@ -18,8 +18,8 @@ test('course library: both lists checked, added straight into the app, closed co
   await p.getByRole('link', { name: 'Course library (state by state)' }).click();
   await expect(p.getByRole('heading', { name: 'Course library' })).toBeVisible();
   await expect(p.getByTestId('library-part')).toHaveCount(15); // Alabama 7, Panama 1, Georgia 7
-  await expect(p.getByTestId('library-part').filter({ hasText: 'Panama 1: All of Panama' })).toContainText('starts Jan 4');
-  await expect(p.getByTestId('library-part').filter({ hasText: 'Georgia 1: Savannah and the coast' })).toContainText('starts Dec 21');
+  await expect(p.getByTestId('library-part').filter({ hasText: 'Panama 1: All of Panama' })).toContainText(/checked|starts Dec 13/);
+  await expect(p.getByTestId('library-part').filter({ hasText: 'Georgia 1: Savannah and the coast' })).toContainText('starts Jan 4');
 
   // First run: this week's part goes in the queue (both lists), then the courses on both lists are looked up first.
   await p.getByRole('button', { name: 'Run now' }).click();
@@ -38,7 +38,8 @@ test('course library: both lists checked, added straight into the app, closed co
   // Finish the part (no more lookups needed here) except the map-only course, then run again: it's added.
   await admin.from('course_library').update({ status: 'no_match' }).eq('status', 'queued').neq('name', 'Hidden Creek Golf Course');
   await p.getByRole('button', { name: 'Run now' }).click();
-  await expect(p.getByRole('status')).toContainText('checked 1, added 1');
+  await expect(p.getByRole('status')).toContainText(/checked [12], added 1/); // a Panama list course may be looked up too (Panama starts Dec 13)
+  await p.goto('/admin/courses/library?part=AL:1'); // Panama (started Dec 13) is the latest part, so open Alabama 1
   await expect(row('Hidden Creek Golf Course')).toContainText('Added');
   const { data: hc } = await admin.from('courses').select('id, gcapi_id, added_by, tees(id)').eq('name', 'Hidden Creek Golf Course').single();
   expect(hc!.gcapi_id).toBe('hc000001');

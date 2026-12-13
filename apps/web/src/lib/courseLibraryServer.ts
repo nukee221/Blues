@@ -16,7 +16,8 @@ const OVERPASS = 'https://overpass-api.de/api/interpreter';
 
 /** Every golf course OpenStreetMap has in a state. OSM_FAKE=1 (e2e): a saved answer in test/fixtures. */
 export async function fetchOsm(area: string): Promise<OsmCourse[]> {
-  if (process.env.OSM_FAKE === '1') return parseOsm(JSON.parse(readFileSync(join(process.cwd(), 'test', 'fixtures', 'osm-golf.json'), 'utf8')));
+  // The saved answer is Alabama's; other areas get none (Panama started early on 2026-12-13 and must not reuse it).
+  if (process.env.OSM_FAKE === '1') return area === 'US-AL' ? parseOsm(JSON.parse(readFileSync(join(process.cwd(), 'test', 'fixtures', 'osm-golf.json'), 'utf8'))) : [];
   const res = await fetch(OVERPASS, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'GolfFormatClub course library' },

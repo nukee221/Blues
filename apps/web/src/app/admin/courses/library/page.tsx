@@ -25,7 +25,7 @@ export default async function CourseLibraryPage({ searchParams }: { searchParams
       <p className="text-sm text-gray-600">
         One part of a state each week. Each course name comes from OpenStreetMap and our own list, checked against each other, then
         is looked up in the course database and added straight into the app with its tees. Up to {LIBRARY_CALLS_A_DAY} lookups a
-        day (the rest of the free plan is for players), about 10 courses a day, run by the scheduler every 15 minutes.
+        day (2 a course, so about {Math.floor(LIBRARY_CALLS_A_DAY / 2)} courses a day; kept modest under the course database’s terms), run by the scheduler every 15 minutes.
       </p>
       {!lib.ready ? <p className="rounded bg-yellow-100 p-3">Waiting for migration 0081.</p> : <RunLibraryButton />}
       <ul className="space-y-2" aria-label="Parts">

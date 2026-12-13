@@ -10,7 +10,7 @@ export const PANAMA: StateLibrary = {
   name: 'Panama',
   country: 'Panama',
   osmArea: 'PA',
-  startsOn: '2027-01-04',
+  startsOn: '2026-12-13',
   parts: [
     {
       state: 'PA', part: 1, name: 'All of Panama',

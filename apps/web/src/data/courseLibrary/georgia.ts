@@ -12,7 +12,7 @@ export const GEORGIA: StateLibrary = {
   startsOn: '2026-12-21',
   parts: [
     {
-      state: 'GA', part: 1, name: 'Savannah and the coast', startsOn: '2026-12-21',
+      state: 'GA', part: 1, name: 'Savannah and the coast', startsOn: '2027-01-04',
       centers: [{ lat: 32.08, lon: -81.09 }, { lat: 31.15, lon: -81.39 }, { lat: 32.45, lon: -81.78 }, { lat: 30.80, lon: -81.69 }, { lat: 31.85, lon: -81.6 }],
       list: [
         { name: 'Sea Island – Seaside', city: 'St. Simons Island', access: 'resort' },
