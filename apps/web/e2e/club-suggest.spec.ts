@@ -31,10 +31,16 @@ test('club suggestions: my yards in My bag, then a club on the tee, in the fairw
     await expect(p.getByLabel('7 iron')).toHaveAttribute('placeholder', '145');
     await p.getByLabel('Driver').fill('250');
     await p.getByLabel('7 iron').fill('150');
+    // Wedges: a full swing, a 10:30 and a 9:00; the swing hints follow the full yards.
+    const sw = p.getByTestId('wedge-SW');
+    await expect(sw.getByLabel('Sand wedge 9:00 swing')).toHaveAttribute('placeholder', '43');
+    await sw.getByLabel('Sand wedge full swing').fill('90');
+    await expect(sw.getByLabel('Sand wedge 9:00 swing')).toHaveAttribute('placeholder', '45');
+    await sw.getByLabel('Sand wedge 10:30 swing').fill('70');
     await p.getByRole('button', { name: 'Save my bag' }).click();
     await expect(p.getByRole('status')).toHaveText('Bag saved');
     if (shots) { await p.addStyleTag({ content: flow }); await p.screenshot({ path: `${shots}/club-yards.png`, fullPage: true }); }
-    await expect.poll(async () => (await admin.from('players').select('club_yards').eq('id', me.id).single()).data?.club_yards).toEqual({ D: 250, '7i': 150 });
+    await expect.poll(async () => (await admin.from('players').select('club_yards').eq('id', me.id).single()).data?.club_yards).toEqual({ D: 250, '7i': 150, SW: 90, 'SW:1030': 70 });
 
     // On hole 1's tee (a 358-yard par 4): the driver.
     const { data: r } = await admin.from('casual_rounds').insert({ created_by: me.id, tee_id: tee!.id, play_date: centralToday(), holes: 18, start_hole: 1 }).select('id').single();
@@ -51,7 +57,7 @@ test('club suggestions: my yards in My bag, then a club on the tee, in the fairw
     await expect(gps.getByTestId('gps-yards')).not.toHaveText('358', { timeout: 10_000 });
     const yards = Number(await gps.getByTestId('gps-yards').textContent());
     const plays = (await gps.textContent())!.match(/Plays like (\d+)/);
-    const cy = clubYards(DEFAULT_BAG, { D: 250, '7i': 150 }, null);
+    const cy = clubYards(DEFAULT_BAG, { D: 250, '7i': 150, SW: 90, 'SW:1030': 70 }, null);
     const want = suggestionText(suggestClub(plays ? Number(plays[1]) : yards, cy));
     await expect(gps.getByTestId('gps-club')).toHaveText(`Club: ${want} · a guess: set my yards`);
     if (shots) { await p.addStyleTag({ content: flow }); await gps.screenshot({ path: `${shots}/club-gps.png` }); }

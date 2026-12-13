@@ -49,35 +49,52 @@ export const NO_YARDS: readonly string[] = ['Ch', 'Pu'];
 /** Longer hitters go further: about +10% for single figures, −15% from 29 up. */
 const hcpFactor = (index: number | null) => (index === null ? 1 : index <= 5 ? 1.1 : index <= 12 ? 1.05 : index <= 20 ? 1 : index <= 28 ? 0.92 : 0.85);
 
-export type ClubYards = { yards: Partial<Record<Club, number>>; guessed: boolean };
+/**
+ * Wedge swings (Stephen, Dec 2026): pitching, gap, sand and lob wedges also have a 10:30 and a 9:00 swing, saved as
+ * "SW:1030" and "SW:9" next to the full swing. Until typed, guessed as about 70% and 50% of the full swing.
+ */
+export const WEDGES: readonly Club[] = ['PW', 'GW', 'SW', 'LW'];
+export const SWINGS = [{ key: '1030', label: '10:30', k: 0.7 }, { key: '9', label: '9:00', k: 0.5 }] as const;
+export type Swing = (typeof SWINGS)[number]['key'];
+export const swingKey = (club: Club, swing: Swing) => `${club}:${swing}`;
+export const swingGuess = (full: number, swing: Swing) => Math.round(full * SWINGS.find((x) => x.key === swing)!.k);
 
-/** A saved set of yards, cleaned: clubs in the bag only, whole yards 10–400. */
-export function cleanYards(saved: unknown, bag: Club[]): Partial<Record<Club, number>> {
-  const out: Partial<Record<Club, number>> = {};
+/** Yards by key: a club ("7i") or a wedge swing ("SW:1030"). */
+export type ClubYards = { yards: Record<string, number>; guessed: boolean };
+
+/** A saved set of yards, cleaned: clubs in the bag (and their wedge swings) only, whole yards 10–400. */
+export function cleanYards(saved: unknown, bag: Club[]): Record<string, number> {
+  const out: Record<string, number> = {};
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return out;
-  for (const k of bag) {
-    if (NO_YARDS.includes(k)) continue;
+  const keys = bag.filter((k) => !NO_YARDS.includes(k)).flatMap((k) => [k, ...(WEDGES.includes(k) ? SWINGS.map((w) => swingKey(k, w.key)) : [])]);
+  for (const k of keys) {
     const v = Math.round(Number((saved as Record<string, unknown>)[k]));
     if (Number.isFinite(v) && v >= 10 && v <= 400) out[k] = v;
   }
   return out;
 }
 
-/** My yards for each club in my bag: what I typed, the rest guessed from my handicap (guessed = any guess at all). */
+/** My yards for each club in my bag and each wedge swing: what I typed, the rest guessed (guessed = any guess at all). */
 export function clubYards(bag: Club[], saved: unknown, index: number | null): ClubYards {
   const mine = cleanYards(saved, bag);
   const f = hcpFactor(index);
-  const yards: Partial<Record<Club, number>> = {};
+  const yards: Record<string, number> = {};
   let guessed = false;
   for (const k of bag) {
     if (NO_YARDS.includes(k)) continue;
     if (mine[k] !== undefined) yards[k] = mine[k];
     else if (TYPICAL[k] !== undefined) { yards[k] = Math.round(TYPICAL[k]! * f / 5) * 5; guessed = true; }
+    if (!WEDGES.includes(k) || yards[k] === undefined) continue;
+    for (const w of SWINGS) {
+      const sk = swingKey(k, w.key);
+      if (mine[sk] !== undefined) yards[sk] = mine[sk];
+      else { yards[sk] = swingGuess(yards[k], w.key); guessed = true; }
+    }
   }
   return { yards, guessed };
 }
 
-export type Suggestion = { clubs: { club: Club; yards: number }[]; note: 'one' | 'between' | 'longer' | 'shorter' } | null;
+export type Suggestion = { clubs: { club: Club; swing: Swing | null; yards: number }[]; note: 'one' | 'between' | 'longer' | 'shorter' } | null;
 
 /**
  * The club for a distance. Within 3 yards of a club: that club. Between two: both, shorter first ("7 iron (150) or
@@ -85,10 +102,10 @@ export type Suggestion = { clubs: { club: Club; yards: number }[]; note: 'one' |
  * Off the tee the driver is allowed; from the fairway it isn't.
  */
 export function suggestClub(target: number, cy: ClubYards, teeShot = false): Suggestion {
-  const list = (Object.entries(cy.yards) as [Club, number][])
-    .filter(([k]) => teeShot || (k !== 'D' && k !== 'MD'))
-    .map(([club, yards]) => ({ club, yards }))
-    .sort((a, b) => a.yards - b.yards);
+  const list = Object.entries(cy.yards)
+    .map(([k, yards]) => { const [club, swing] = k.split(':') as [Club, Swing | undefined]; return { club, swing: swing ?? null, yards }; })
+    .filter((c) => isClub(c.club) && (teeShot || (c.club !== 'D' && c.club !== 'MD')))
+    .sort((a, b) => a.yards - b.yards || (a.swing ? 1 : 0) - (b.swing ? 1 : 0));
   if (!list.length || !(target > 0)) return null;
   const near = list.find((c) => Math.abs(c.yards - target) <= 3);
   if (near) return { clubs: [near], note: 'one' };
@@ -113,6 +130,6 @@ export function teeSuggestion(holeYards: number, par: number | null, cy: ClubYar
 /** "7 iron (150)", "7 iron (150) or 6 iron (160)", "3 wood (210): longest club". */
 export function suggestionText(s: Suggestion): string {
   if (!s) return '';
-  const t = s.clubs.map((c) => `${clubLabel(c.club)} (${c.yards})`).join(' or ');
+  const t = s.clubs.map((c) => `${clubLabel(c.club)}${c.swing ? ` ${SWINGS.find((w) => w.key === c.swing)!.label}` : ''} (${c.yards})`).join(' or ');
   return s.note === 'longer' ? `${t}: your longest` : s.note === 'shorter' ? `${t} or less` : t;
 }

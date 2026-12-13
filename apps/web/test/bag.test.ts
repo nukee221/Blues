@@ -66,8 +66,16 @@ describe('club suggestions (0094)', () => {
     expect(suggestionText(suggestClub(155, mine))).toBe('7 iron (150) or 6 iron (160)');
     expect(suggestionText(suggestClub(230, mine))).toBe('3 wood (215): your longest'); // no driver from the fairway
     expect(suggestionText(suggestClub(230, mine, true))).toBe('3 wood (215) or Driver (240)');
-    expect(suggestionText(suggestClub(40, mine))).toBe('Sand wedge (90) or less');
+    expect(suggestionText(suggestClub(40, mine))).toBe('Sand wedge 9:00 (45) or less');
     expect(suggestClub(0, mine)).toBeNull();
+  });
+  it('wedge swings: 10:30 and 9:00 for PW, GW, SW and LW, typed or guessed (70% and 50%)', () => {
+    const w = clubYards(['PW', 'SW', '7i'], { PW: 120, SW: 90, 'SW:1030': 70, '7i:9': 80 }, 14);
+    expect(w.yards).toEqual({ PW: 120, 'PW:1030': 84, 'PW:9': 60, SW: 90, 'SW:1030': 70, 'SW:9': 45, '7i': 145 });
+    expect(cleanYards({ 'SW:9': 50, 'D:9': 100, 'LW:1030': 40 }, ['D', 'SW'])).toEqual({ 'SW:9': 50 });
+    expect(suggestionText(suggestClub(71, w))).toBe('Sand wedge 10:30 (70)');
+    expect(suggestionText(suggestClub(77, w))).toBe('Sand wedge 10:30 (70) or Pitching wedge 10:30 (84)');
+    expect(suggestionText(suggestClub(55, w))).toBe('Sand wedge 9:00 (45) or Pitching wedge 9:00 (60)');
   });
   it('off the tee: the club for a par 3, the longest on a long hole, a lay-up on a short par 4', () => {
     expect(suggestionText(teeSuggestion(150, 3, mine))).toBe('7 iron (150)');
