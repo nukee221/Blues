@@ -1,7 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { runLibraryNow, sameAsLibraryCourse, setCourseClosed, setLibraryRowRemoved, startLibraryPart } from '@/actions/courseLibrary';
+import { keepCourseOpen, runLibraryNow, sameAsLibraryCourse, setCourseClosed, setLibraryRowRemoved, startLibraryPart } from '@/actions/courseLibrary';
 
 /** Admin › Course library: run it now instead of waiting for the scheduler. */
 export function RunLibraryButton() {
@@ -62,10 +62,10 @@ export function RemoveRowButton({ id, name, removed }: { id: string; name: strin
   );
 }
 
-/** Still open? This course is one of the part's library names: make them one. */
-export function SameCourseControl({ id, name, options }: { id: string; name: string; options: { id: string; name: string }[] }) {
+/** Still open? This course is one of the part's library names: make them one. Only a close name match is picked for you. */
+export function SameCourseControl({ id, name, options }: { id: string; name: string; options: { id: string; name: string; likely: boolean }[] }) {
   const router = useRouter();
-  const [pick, setPick] = useState(options[0]?.id ?? '');
+  const [pick, setPick] = useState(options[0]?.likely ? options[0].id : '');
   const [msg, setMsg] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (!options.length) return null;
@@ -73,12 +73,29 @@ export function SameCourseControl({ id, name, options }: { id: string; name: str
     <div className="space-y-1">
       <label className="block text-sm">Same course as
         <select value={pick} onChange={(e) => setPick(e.target.value)} className="mt-1 block min-h-[44px] w-full rounded border px-2" aria-label={`Same course as (for ${name})`}>
+          <option value="">Choose (only if it is the same course)</option>
           {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
       </label>
       <button type="button" disabled={pending || !pick} aria-label={`Merge: ${name}`} className="min-h-[44px] w-full rounded border px-3 text-sm font-semibold disabled:opacity-50"
         onClick={() => start(async () => { const r = await sameAsLibraryCourse(id, pick); if (!r.ok) return setMsg(r.error); router.refresh(); })}>
         {pending ? 'Merging…' : `Merge (keeps the name ${name})`}
+      </button>
+      {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
+    </div>
+  );
+}
+
+/** Still open? It's its own course and still open: take it off the list. */
+export function KeepOpenButton({ id, name, state, part }: { id: string; name: string; state: string; part: number }) {
+  const router = useRouter();
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  return (
+    <div className="space-y-1">
+      <button type="button" disabled={pending} aria-label={`Keep, it's open: ${name}`} className="min-h-[44px] w-full rounded border px-3 text-sm font-semibold disabled:opacity-50"
+        onClick={() => start(async () => { const r = await keepCourseOpen(id, state, part); if (!r.ok) return setMsg(r.error); router.refresh(); })}>
+        {pending ? 'Saving…' : 'Keep, it’s open (its own course)'}
       </button>
       {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
     </div>

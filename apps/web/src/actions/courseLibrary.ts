@@ -50,6 +50,27 @@ export async function sameAsLibraryCourse(courseId: string, rowId: string): Prom
   });
 }
 
+/**
+ * Commissioner: Still open? → "Keep, it's open" (Stephen, 2026-12-13: Gunter's Landing is its own course, not Sunset
+ * Landing). Records the course in its library part as linked, so it leaves the list. Costs no lookups.
+ */
+export async function keepCourseOpen(courseId: string, state: string, part: number): Promise<ActionResult<null>> {
+  await requireCommissioner();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    const { data: here } = await admin.from('courses').select('id, name, city').eq('id', z.string().uuid().parse(courseId)).maybeSingle();
+    if (!here) throw new ActionError(ACT.lookupUnavailable, 'That course is no longer there');
+    const row = { state: z.string().min(2).max(40).parse(state), part: z.number().int().min(1).max(12).parse(part), name: here.name as string, city: (here.city as string | null) ?? null, source: 'list', status: 'linked', course_id: here.id, note: 'Kept open by the commissioner' };
+    const { data: same } = await admin.from('course_library').select('id').eq('state', row.state).eq('part', row.part).ilike('name', row.name).maybeSingle();
+    const { error } = same
+      ? await admin.from('course_library').update({ status: 'linked', course_id: here.id, note: row.note }).eq('id', same.id)
+      : await admin.from('course_library').insert(row);
+    if (error) throw new ActionError(ACT.lookupUnavailable, `Could not save: ${error.message}`);
+    revalidatePath('/admin/courses/library');
+    return null;
+  });
+}
+
 export async function setCourseClosed(courseId: string, closed: boolean): Promise<ActionResult<null>> {
   await requireCommissioner();
   return toResult(async () => {

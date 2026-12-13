@@ -1557,3 +1557,7 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
   launch: Supabase Pro ($25/mo, daily backups, no pausing). Vercel Pro ($20/mo) if the club is run as a business.
   Player photos are stored in the database (up to 200 KB each), so about 1,000 photos would use 200 MB.
   **Builder, please report:** the live database size (Supabase › Database › usage) and this month's Vercel usage.
+- Still open? (Stephen, 2026-12-13): Gunter's Landing was offered as "Sunset Landing". Now the "Same course as" box picks
+  a course for you only on a close name match (LIKELY_SAME, e.g. Hiddencreek / Hidden Creek, Eagle's Nest / Eagles Nest);
+  otherwise it starts on "Choose". New **Keep, it's open** button (keepCourseOpen) adds the course to its library part as
+  linked ("Kept open by the commissioner"), so it leaves the list. No migration, no lookups.

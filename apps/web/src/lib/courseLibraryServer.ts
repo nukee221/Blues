@@ -174,8 +174,11 @@ export async function runCourseLibrary(admin: Admin, today: string, maxCourses =
 
 export type LibraryPartView = { state: string; stateName: string; part: number; name: string; startsOn: string; started: boolean; counts: Record<string, number>; total: number };
 export type LibraryRowView = { id: string; name: string; city: string | null; source: string; access: string; status: string; note: string | null; course_id: string | null };
+/** Names this alike are offered first as the same course; less alike (Gunter's Landing v Sunset Landing) must be picked by hand. */
+export const LIKELY_SAME = 1.5;
+
 /** A course in the app neither list found; options: that part's looked-up library names, the likeliest first. */
-export type UnconfirmedCourse = { id: string; name: string; city: string | null; options: { id: string; name: string }[] };
+export type UnconfirmedCourse = { id: string; name: string; city: string | null; state: string; part: number; options: { id: string; name: string; likely: boolean }[] };
 
 /** The admin page: each part with its counts, and the rows of one part. */
 export async function libraryOverview(admin: Admin): Promise<{ ready: boolean; parts: LibraryPartView[]; rows: (LibraryRowView & { state: string; part: number })[]; closed: { id: string; name: string }[]; unconfirmed: UnconfirmedCourse[] }> {
@@ -205,8 +208,8 @@ export async function libraryOverview(admin: Admin): Promise<{ ready: boolean; p
       if (view.started && !view.counts.queued && !view.counts.held) {
         const mine = rows.filter((r) => r.state === lib.state && r.part === p.part && r.status !== 'removed' && r.status !== 'closed');
         const score = (n: string) => nameMatch(c.name, n, '') + nameMatch(n, c.name, '') + (n.replace(/\s+/g, '').toLowerCase() === c.name.replace(/\s+/g, '').toLowerCase() ? 2 : 0);
-        const options = mine.map((r) => ({ id: r.id, name: r.name, s: score(r.name) })).sort((a, b) => b.s - a.s || a.name.localeCompare(b.name)).map(({ id, name }) => ({ id, name }));
-        unconfirmed.push({ id: c.id, name: c.name, city: c.city, options });
+        const options = mine.map((r) => ({ id: r.id, name: r.name, s: score(r.name) })).sort((a, b) => b.s - a.s || a.name.localeCompare(b.name)).map(({ id, name, s }) => ({ id, name, likely: s >= LIKELY_SAME }));
+        unconfirmed.push({ id: c.id, name: c.name, city: c.city, state: lib.state, part: p.part, options });
       }
       break;
     }

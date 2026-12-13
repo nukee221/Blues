@@ -121,6 +121,18 @@ test('course library: both lists checked, added straight into the app, closed co
   expect(merged).toEqual({ name: 'Hiddencreek Golf Course', gcapi_id: 'hc000001' });
   const { data: movedTee } = await admin.from('tees').select('course_id').eq('id', twinTee!.id).single();
   expect(movedTee!.course_id).toBe(hc!.id);
+  // Its own course (Stephen, 2026-12-13: Gunter's Landing is not Sunset Landing): a half match isn't picked for you, and
+  // "Keep, it's open" takes it off the list.
+  const { data: own } = await admin.from('courses').insert({ name: 'Twin Ponds Golf Course', lat: 34.62, lon: -86.56 }).select('id').single();
+  await p.reload();
+  const card3 = p.getByTestId('still-open').filter({ hasText: /^Twin Ponds Golf Course/ });
+  await expect(card3.getByLabel('Same course as (for Twin Ponds Golf Course)')).toHaveValue('');
+  await expect(card3.getByRole('button', { name: 'Merge: Twin Ponds Golf Course' })).toBeDisabled();
+  await card3.getByRole('button', { name: "Keep, it's open: Twin Ponds Golf Course" }).click();
+  await expect(p.getByTestId('still-open').filter({ hasText: /^Twin Ponds Golf Course/ })).toHaveCount(0);
+  const { data: kept } = await admin.from('course_library').select('status, course_id').eq('name', 'Twin Ponds Golf Course').single();
+  expect(kept).toEqual({ status: 'linked', course_id: own!.id });
+  await admin.from('courses').delete().eq('id', own!.id);
   // No copy in the library: the name is just linked.
   const { data: solo } = await admin.from('courses').insert({ name: 'Twinlakes Golf Course', lat: 34.6, lon: -86.55 }).select('id').single();
   await p.reload();
