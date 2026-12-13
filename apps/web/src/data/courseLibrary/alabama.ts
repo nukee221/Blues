@@ -39,7 +39,6 @@ export const ALABAMA: StateLibrary = {
         { name: 'Twin Lakes Golf Course', city: 'Arab', access: 'public' },
         { name: 'Terrapin Hills Country Club', city: 'Fort Payne', access: 'private' },
         { name: 'Colonial Golf Club', city: 'Meridianville', access: 'public' },
-        { name: 'Cedar Ridge Golf Course', city: 'Decatur', access: 'public' },
         { name: 'Joe Wheeler State Park Golf Course', city: 'Rogersville', access: 'public' },
         { name: 'Woodland Hills Golf Course', city: 'Albertville', access: 'public' },
         { name: 'Big Spring Lake Golf Club', city: 'Albertville', access: 'private' },
@@ -53,6 +52,7 @@ export const ALABAMA: StateLibrary = {
         // Valley Hill CC's three nines; the Golf Trail's Hampton Cove is its three courses; driving ranges; Valley View closed.
         'Jetport Golf Course', 'Lake Guntersville State Park Golf Course', 'Lakeside Golf Course', 'Valleyside Golf Course', 'Hillside Golf Course',
         'Robert Trent Jones Golf Trail Hampton Cove', 'Madison Golf Center', 'Repar Golf DP', 'The Golf Club', 'Valley View Golf Course',
+        'Cedar Ridge Golf Course', // closed (Stephen, 2026-12-13)
       ],
     },
     {
