@@ -1,6 +1,9 @@
 'use client';
 /** Setup pieces shared by the everyday-round games (Batch 7 step 4). */
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { clampPercent, playStrokes } from '@/lib/handicapAllowance';
+import type { ActionResult } from '@/lib/actionResult';
 
 export type GamePlayer = { id: string; name: string; courseHandicap: number | null };
 
@@ -97,3 +100,41 @@ export function DollarField({ id, label, help, value, onChange }: { id: string; 
 }
 
 export const toCents = (v: string) => Math.max(0, Math.round((Number(v) || 0) * 100));
+
+/**
+ * Start, Save and Stop on a game's setup (Stephen, Dec 2026: "buttons that wait for the server"). The setup closes into
+ * a one-line "Starting Stableford…" at once while the save runs in the background; the board shows as soon as the
+ * round's new copy arrives. If the save fails, the setup comes back with what was entered and the reason.
+ */
+export function useGameSave(game: unknown, onDone: () => void, name: string) {
+  const router = useRouter();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const before = useRef<unknown>(undefined);
+  const waiting = useRef(false);
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    if (!waiting.current || game === before.current) return;
+    waiting.current = false;
+    setBusy(null);
+    done.current();
+  }, [game]);
+  const run = (kind: 'save' | 'stop', fn: () => Promise<ActionResult<null> | void>) => {
+    setBusy(kind === 'stop' ? `Stopping ${name}…` : `${game ? 'Saving' : 'Starting'} ${name}…`);
+    setMsg(null);
+    before.current = game;
+    fn().then((r) => {
+      if (!r) return setBusy(null); // stopped before saving, with its own message
+      if (!r.ok) { setBusy(null); setMsg(r.error); return; }
+      waiting.current = true;
+      router.refresh();
+    }, () => { setBusy(null); setMsg('Couldn’t save: check your signal and try again.'); });
+  };
+  return { busy, msg, setMsg, run };
+}
+
+/** What a game's setup shows while it saves: words, not only a spinner. */
+export function GameSaving({ text }: { text: string }) {
+  return <section className="row-card p-3" role="status" data-testid="game-saving"><p className="font-semibold text-silver-200">{text}</p></section>;
+}

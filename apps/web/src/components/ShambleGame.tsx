@@ -1,6 +1,6 @@
 'use client';
 import { useGameMoney } from '@/components/SettleUp';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveShamble, setShambleDrive } from '@/actions/games';
@@ -9,7 +9,7 @@ import { SHAMBLE_POINTS, shambleBoard, shambleDrives, shambleMargin, type Shambl
 import { STABLEFORD_ROWS, type StablefordPoints } from '@/lib/games/stableford';
 import { driveCounts, shortOnDrives } from '@/lib/games/scramble';
 import { money, payments } from '@/lib/games/settle';
-import { Choice, DollarField, StrokesFields, initialStrokes, numField, parseStrokes, toCents, type GamePlayer } from '@/components/GameParts';
+import { Choice, DollarField, StrokesFields, initialStrokes, numField, parseStrokes, toCents, type GamePlayer, GameSaving, useGameSave } from '@/components/GameParts';
 
 type Game = { settings: ShambleSettings; stakeCents: number } | null;
 
@@ -155,7 +155,6 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
 }
 
 function Setup({ roundId, players, game, onDone }: { roundId: string; players: GamePlayer[]; game: Game; onDone: () => void }) {
-  const router = useRouter();
   const g = game?.settings;
   const canTwo = players.length >= 4;
   const [mode, setMode] = useState<ShambleSettings['mode']>(g?.mode ?? (canTwo ? 'two' : 'one'));
@@ -171,21 +170,19 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
   const [fourClub, setFourClub] = useState<boolean>(g?.fourClub ?? false);
   const [moneyBy, setMoneyBy] = useState<ShambleSettings['money']>(g?.money ?? 'player');
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const { busy, msg, setMsg, run } = useGameSave(game, onDone, 'shamble');
   const two = mode === 'two';
   const sc = !two && scoring === 'match' ? 'stableford' : scoring;
   const unit = sc === 'stableford' ? 'point' : sc === 'stroke' ? 'stroke' : 'hole';
-  const save = () => start(async () => {
+  const save = () => run('save', async () => {
     const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
     const r = await saveShamble(roundId, {
       mode, teams, scoring: sc, balls, points, counts, percent: pct, strokes: parseStrokes(strokes),
       drives, minDrives: Math.max(0, Math.min(9, Math.round(Number(minDrives) || 0))), fourClub, money: moneyBy,
     }, two ? toCents(stake) : 0);
-    if (!r.ok) return setMsg(r.error);
-    onDone();
-    router.refresh();
+    return r;
   });
+  if (busy) return <GameSaving text={busy} />;
   return (
     <section aria-labelledby="shamble-setup" className="row-card space-y-4 p-3">
       <h2 id="shamble-setup" className="eyebrow text-gold-400">Shamble</h2>
@@ -268,18 +265,13 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
         </>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
-        <button type="button" disabled={pending} onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start shamble'}</button>
+        <button type="button" onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
+        <button type="button" onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start shamble'}</button>
       </div>
       {game && (
-        <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
+        <button type="button" className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
           if (!window.confirm('Stop playing shamble in this round?')) return;
-          start(async () => {
-            const r = await removeGame(roundId, 'shamble');
-            if (!r.ok) return setMsg(r.error);
-            onDone();
-            router.refresh();
-          });
+          run('stop', () => removeGame(roundId, 'shamble'));
         }}>Stop playing shamble</button>
       )}
       {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}

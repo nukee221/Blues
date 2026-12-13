@@ -19,7 +19,8 @@ const AT_ONCE = { timeout: 700 };
 
 /**
  * Stephen (Dec 2026): buttons felt laggy because the screen waited for the server. These change at once and save in
- * the background: like, comment, delete a comment, follow, start the hole timer, nudge, register, join the skins.
+ * the background: like, comment, delete a comment, follow, start the hole timer, nudge, Practice round, start and stop
+ * a game, register, join the skins.
  */
 test('buttons change the screen at once, before the save answers', async ({ browser }) => {
   const { data: tee } = await admin.from('tees').select('id, holes(number, par)').eq('name', 'Blue').eq('rating', 71.8).limit(1).single();
@@ -69,6 +70,22 @@ test('buttons change the screen at once, before the save answers', async ({ brow
     await p.getByRole('button', { name: /Nudge the group/ }).click();
     await expect(p.getByText('Nudge sent to the group')).toBeVisible(AT_ONCE);
     await expect.poll(async () => (await admin.from('casual_rounds').select('clock_started_at, nudged_by').eq('id', live!.id).single()).data?.nudged_by).toBe(me.id);
+
+    // Practice round flips at once; starting and stopping a game closes the setup at once with words.
+    await p.getByRole('button', { name: 'Practice round' }).click();
+    await expect(p.getByRole('button', { name: 'Practice round ✓' })).toHaveAttribute('aria-pressed', 'true', AT_ONCE);
+    await expect.poll(async () => (await admin.from('casual_rounds').select('practice').eq('id', live!.id).single()).data?.practice).toBe(true);
+    await p.getByRole('button', { name: 'Play Stableford' }).click();
+    await p.getByRole('button', { name: 'Start Stableford' }).click();
+    await expect(p.getByTestId('game-saving')).toHaveText('Starting Stableford…', AT_ONCE);
+    if (shots) await p.screenshot({ path: `${shots}/instant-game.png` });
+    await expect(p.getByTestId('stableford')).toBeVisible({ timeout: 15_000 });
+    await expect(p.getByTestId('game-saving')).toHaveCount(0);
+    await p.getByTestId('stableford').getByRole('button', { name: 'Change' }).click();
+    p.once('dialog', (d) => void d.accept());
+    await p.getByRole('button', { name: 'Stop playing Stableford' }).click();
+    await expect(p.getByTestId('game-saving')).toHaveText('Stopping Stableford…', AT_ONCE);
+    await expect(p.getByRole('button', { name: 'Play Stableford' })).toBeVisible({ timeout: 15_000 });
 
     // Register, then join the skins.
     await p.goto(`/events/${ev!.id}`);

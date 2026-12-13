@@ -1,13 +1,12 @@
 'use client';
 import { useGameMoney } from '@/components/SettleUp';
-import { useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveNassau } from '@/actions/games';
 import { betText, nassauBoard, settleNassau, type NassauSettings } from '@/lib/games/nassau';
 import { money, payments } from '@/lib/games/settle';
 import { netText } from '@/lib/handicapAllowance';
-import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer } from '@/components/GameParts';
+import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer, GameSaving, useGameSave } from '@/components/GameParts';
 
 type Game = { settings: NassauSettings; stakeCents: number } | null;
 
@@ -78,20 +77,17 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
 }
 
 function Setup({ roundId, players, game, onDone }: { roundId: string; players: GamePlayer[]; game: Game; onDone: () => void }) {
-  const router = useRouter();
   const [format, setFormat] = useState<NassauSettings['format']>(game?.settings.format ?? 'match');
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
   const [presses, setPresses] = useState<boolean>(game?.settings.presses ?? false);
   const [hcp, setHcp] = useState(() => initialHcp(players, game?.settings));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const save = () => start(async () => {
+  const { busy, msg, setMsg, run } = useGameSave(game, onDone, 'Nassau');
+  const save = () => run('save', async () => {
     const r = await saveNassau(roundId, { format, counts, presses, ...hcpOut(hcp) }, toCents(stake));
-    if (!r.ok) return setMsg(r.error);
-    onDone();
-    router.refresh();
+    return r;
   });
+  if (busy) return <GameSaving text={busy} />;
   return (
     <section aria-labelledby="nassau-setup" className="row-card space-y-4 p-3">
       <h2 id="nassau-setup" className="eyebrow text-gold-400">Nassau</h2>
@@ -106,18 +102,13 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
       {counts === 'net' && <NetFields prefix="na" players={players} hcp={hcp} onChange={setHcp} />}
       <DollarField id="nassau-stake" label="Dollars a bet" help="Each bet: front, back, total and each press. Leave at 0 for points only." value={stake} onChange={setStake} />
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
-        <button type="button" disabled={pending} onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start Nassau'}</button>
+        <button type="button" onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
+        <button type="button" onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start Nassau'}</button>
       </div>
       {game && (
-        <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
+        <button type="button" className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
           if (!window.confirm('Stop playing Nassau in this round?')) return;
-          start(async () => {
-            const r = await removeGame(roundId, 'nassau');
-            if (!r.ok) return setMsg(r.error);
-            onDone();
-            router.refresh();
-          });
+          run('stop', () => removeGame(roundId, 'nassau'));
         }}>Stop playing Nassau</button>
       )}
       {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}

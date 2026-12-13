@@ -81,6 +81,12 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   lib/courseGeo readFeatures reads with or without the column. Also fixed: the Course map went blank after any save
   that refreshed the page (the map was rebuilt because the centre came back as a new object). Audit rows for every
   save, choice and delete. Tests: test/holeMap.test.ts, e2e hole-map "trace a green, then pick it".
+- **Speed leftovers (2026-12-13, Stephen chose):** game setup Start / Save / Stop on all eight everyday games now close
+  at once into a one-line "Starting Stableford…" (GameParts useGameSave + GameSaving, data-testid game-saving) while
+  the save runs; the board shows when the round's new copy arrives (the setup waits for the `game` prop to change),
+  and a failed save brings the form back with the entries and the reason. Practice round flips at once and stays
+  tappable (latest tap wins; a failed save flips back). In-round picks (wolf partner, shamble and scramble drives)
+  were already instant. e2e instant-buttons covers Practice round and Start/Stop Stableford. No migration.
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

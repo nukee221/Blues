@@ -117,6 +117,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   const [practice, setPracticeOn] = useState(view.practice);
+  const practiceSeq = useRef(0);
   useEffect(() => setPracticeOn(view.practice), [view.practice]);
   const hole = view.holes[idx]!;
   const n = view.holes.length;
@@ -214,14 +215,16 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         <h1 className="display text-3xl">{view.courseName}</h1>
         <p className="text-silver-300">{view.teeName} tees · {n} holes{view.finished ? ' · finished' : ''}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" aria-pressed={practice} disabled={pending} onClick={() => {
+          <button type="button" aria-pressed={practice} onClick={() => {
+            // Flips at once and saves in the background; only the latest tap counts, and a failed save flips back.
             const next = !practice;
+            const mine = ++practiceSeq.current;
             setPracticeOn(next);
-            start(async () => {
-              const r = await setPractice(view.id, next);
-              if (!r.ok) { setPracticeOn(!next); return setMsg(r.error); }
-              router.refresh();
-            });
+            setMsg(null);
+            void setPractice(view.id, next).then((r) => {
+              if (mine !== practiceSeq.current) return;
+              if (!r.ok) { setPracticeOn(!next); setMsg(r.error); } else router.refresh();
+            }, () => { if (mine === practiceSeq.current) { setPracticeOn(!next); setMsg('Couldn’t save: check your signal and try again.'); } });
           }} className={`min-h-[44px] rounded-lg border-2 px-3 text-sm font-semibold ${practice ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>
             {practice ? 'Practice round ✓' : 'Practice round'}
           </button>

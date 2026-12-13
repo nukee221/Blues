@@ -1,13 +1,12 @@
 'use client';
 import { useGameMoney } from '@/components/SettleUp';
-import { useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveSkins } from '@/actions/games';
 import { settleSkins, skinsBoard, type SkinsSettings } from '@/lib/games/skins';
 import { money, payments } from '@/lib/games/settle';
 import { NetText } from '@/lib/handicapAllowance';
-import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer } from '@/components/GameParts';
+import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer, GameSaving, useGameSave } from '@/components/GameParts';
 
 type Game = { settings: SkinsSettings; stakeCents: number } | null;
 
@@ -77,20 +76,17 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
 }
 
 function Setup({ roundId, players, game, onDone }: { roundId: string; players: GamePlayer[]; game: Game; onDone: () => void }) {
-  const router = useRouter();
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
   const [carryover, setCarryover] = useState<boolean>(game?.settings.carryover ?? true);
   const [mode, setMode] = useState<SkinsSettings['money']>(game?.settings.money ?? 'per_skin');
   const [hcp, setHcp] = useState(() => initialHcp(players, game?.settings));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const save = () => start(async () => {
+  const { busy, msg, setMsg, run } = useGameSave(game, onDone, 'skins');
+  const save = () => run('save', async () => {
     const r = await saveSkins(roundId, { counts, carryover, money: mode, ...hcpOut(hcp) }, toCents(stake));
-    if (!r.ok) return setMsg(r.error);
-    onDone();
-    router.refresh();
+    return r;
   });
+  if (busy) return <GameSaving text={busy} />;
   return (
     <section aria-labelledby="skins-setup" className="row-card space-y-4 p-3">
       <h2 id="skins-setup" className="eyebrow text-gold-400">Skins</h2>
@@ -103,18 +99,13 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
         options={[{ value: 'per_skin', label: 'Set amount a skin' }, { value: 'pot', label: 'Pot split by skins' }]} />
       <DollarField id="skins-stake" label={mode === 'pot' ? 'Each player puts in' : 'Dollars a skin'} help="Leave at 0 to play for skins only." value={stake} onChange={setStake} />
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
-        <button type="button" disabled={pending} onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start skins'}</button>
+        <button type="button" onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
+        <button type="button" onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start skins'}</button>
       </div>
       {game && (
-        <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
+        <button type="button" className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
           if (!window.confirm('Stop playing skins in this round?')) return;
-          start(async () => {
-            const r = await removeGame(roundId, 'skins');
-            if (!r.ok) return setMsg(r.error);
-            onDone();
-            router.refresh();
-          });
+          run('stop', () => removeGame(roundId, 'skins'));
         }}>Stop playing skins</button>
       )}
       {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}

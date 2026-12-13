@@ -1,13 +1,12 @@
 'use client';
 import { useGameMoney } from '@/components/SettleUp';
-import { useMemo, useState, useTransition } from 'react';
-import { useRouter } from 'next/navigation';
+import { useMemo, useState } from 'react';
 import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveStableford } from '@/actions/games';
 import { STABLEFORD_ROWS, STANDARD_STABLEFORD, isStandard, stablefordBoard, type StablefordPoints, type StablefordSettings } from '@/lib/games/stableford';
 import { money, payments, settlePoints } from '@/lib/games/settle';
 import { netText } from '@/lib/handicapAllowance';
-import { Choice, DollarField, NetFields, hcpOut, initialHcp, numField, toCents, type GamePlayer } from '@/components/GameParts';
+import { Choice, DollarField, NetFields, hcpOut, initialHcp, numField, toCents, type GamePlayer, GameSaving, useGameSave } from '@/components/GameParts';
 
 type Player = GamePlayer;
 type Game = { settings: StablefordSettings; stakeCents: number } | null;
@@ -93,19 +92,16 @@ function Board({ holes, players, scores, game, finished, onEdit }: {
 }
 
 function Setup({ roundId, players, game, onDone }: { roundId: string; players: Player[]; game: Game; onDone: () => void }) {
-  const router = useRouter();
   const [points, setPoints] = useState<StablefordPoints>(game?.settings.points ?? STANDARD_STABLEFORD);
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
   const [hcp, setHcp] = useState(() => initialHcp(players, game?.settings));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const save = () => start(async () => {
+  const { busy, msg, setMsg, run } = useGameSave(game, onDone, 'Stableford');
+  const save = () => run('save', async () => {
     const r = await saveStableford(roundId, { points, counts, ...hcpOut(hcp) }, toCents(stake));
-    if (!r.ok) return setMsg(r.error);
-    onDone();
-    router.refresh();
+    return r;
   });
+  if (busy) return <GameSaving text={busy} />;
   return (
     <section aria-labelledby="stableford-setup" className="row-card space-y-4 p-3">
       <h2 id="stableford-setup" className="eyebrow text-gold-400">Stableford</h2>
@@ -134,18 +130,13 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: P
       <DollarField id="stake" label="Dollars a point" help="Leave at 0 to play for points only." value={stake} onChange={setStake} />
 
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
-        <button type="button" disabled={pending} onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start Stableford'}</button>
+        <button type="button" onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
+        <button type="button" onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start Stableford'}</button>
       </div>
       {game && (
-        <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
+        <button type="button" className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
           if (!window.confirm('Stop playing Stableford in this round?')) return;
-          start(async () => {
-            const r = await removeGame(roundId, 'stableford');
-            if (!r.ok) return setMsg(r.error);
-            onDone();
-            router.refresh();
-          });
+          run('stop', () => removeGame(roundId, 'stableford'));
         }}>Stop playing Stableford</button>
       )}
       {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}

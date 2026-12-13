@@ -1,6 +1,6 @@
 'use client';
 import { useGameMoney } from '@/components/SettleUp';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveScramble, saveScrambleScore } from '@/actions/games';
@@ -8,7 +8,7 @@ import { STANDARD_PERCENTS, driveCounts, scrambleBoard, scrambleWinner, shortOnD
 import { settleTeams } from '@/lib/games/bestBall';
 import { money, payments } from '@/lib/games/settle';
 import { toParText } from '@/lib/casualRound';
-import { Choice, DollarField, numField, toCents, type GamePlayer } from '@/components/GameParts';
+import { Choice, DollarField, numField, toCents, type GamePlayer, GameSaving, useGameSave } from '@/components/GameParts';
 
 type Game = { settings: ScrambleSettings; stakeCents: number; scores: ScrambleScores } | null;
 const btn = 'flex min-h-[56px] min-w-[56px] items-center justify-center rounded-lg text-2xl font-bold';
@@ -172,7 +172,6 @@ let seq = 0;
 const newKey = () => `g:${Date.now().toString(36)}${(seq++).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 function Setup({ roundId, players, game, onDone }: { roundId: string; players: GamePlayer[]; game: Game; onDone: () => void }) {
-  const router = useRouter();
   const [teams, setTeams] = useState<ScrambleTeam[]>(() => game?.settings.teams ?? [{ name: 'Team 1', members: players.map((p) => ({ key: p.id, name: p.name, hcp: p.courseHandicap ?? 0 })) }]);
   const [handicap, setHandicap] = useState<ScrambleSettings['handicap']>(game?.settings.handicap ?? 'gross');
   const [percents, setPercents] = useState((game?.settings.percents ?? STANDARD_PERCENTS).join(', '));
@@ -181,8 +180,7 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
   const [format, setFormat] = useState<ScrambleSettings['format']>(game?.settings.format ?? 'total');
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
   const [adding, setAdding] = useState<Record<number, { name: string; hcp: string }>>({});
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const { busy, msg, setMsg, run } = useGameSave(game, onDone, 'scramble');
 
   const setTeam = (i: number, t: ScrambleTeam) => setTeams(teams.map((x, k) => (k === i ? t : x)));
   const move = (from: number, key: string, to: number) => {
@@ -194,14 +192,13 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
     for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j]!, all[i]!]; }
     setTeams(teams.map((t, k) => ({ ...t, members: all.filter((_, n) => n % teams.length === k) })));
   };
-  const save = () => start(async () => {
+  const save = () => run('save', async () => {
     const pct = percents.split(/[,\s/]+/).filter(Boolean).map((x) => Math.round(Number(x) || 0));
     const r = await saveScramble(roundId, { teams, handicap, percents: pct, minDrives: track ? Math.round(Number(minDrives) || 0) : 0, format }, toCents(stake));
-    if (!r.ok) return setMsg(r.error);
-    onDone();
-    router.refresh();
+    return r;
   });
 
+  if (busy) return <GameSaving text={busy} />;
   return (
     <section aria-labelledby="scramble-setup" className="row-card space-y-4 p-3">
       <h2 id="scramble-setup" className="eyebrow text-gold-400">Scramble</h2>
@@ -281,18 +278,13 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
         <DollarField id="scramble-stake" label="Dollars a player" help="Each player on a losing team pays this, split among the winning team. Leave at 0 for points only." value={stake} onChange={setStake} />
       )}
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
-        <button type="button" disabled={pending} onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start scramble'}</button>
+        <button type="button" onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
+        <button type="button" onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start scramble'}</button>
       </div>
       {game && (
-        <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
+        <button type="button" className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
           if (!window.confirm('Stop playing the scramble in this round? Its scores go too.')) return;
-          start(async () => {
-            const r = await removeGame(roundId, 'scramble');
-            if (!r.ok) return setMsg(r.error);
-            onDone();
-            router.refresh();
-          });
+          run('stop', () => removeGame(roundId, 'scramble'));
         }}>Stop playing the scramble</button>
       )}
       {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}

@@ -1,13 +1,13 @@
 'use client';
 import { useGameMoney } from '@/components/SettleUp';
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import type { HoleInfo } from '@hgt/scoring';
 import { removeGame, saveWolf, setWolfPick } from '@/actions/games';
 import { shuffled, wolfBoard, type WolfPick, type WolfSettings } from '@/lib/games/wolf';
 import { money, payments } from '@/lib/games/settle';
 import { NetText } from '@/lib/handicapAllowance';
-import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer } from '@/components/GameParts';
+import { Choice, DollarField, NetFields, hcpOut, initialHcp, toCents, type GamePlayer, GameSaving, useGameSave } from '@/components/GameParts';
 
 type Game = { settings: WolfSettings; stakeCents: number } | null;
 
@@ -109,7 +109,6 @@ function Board({ roundId, holes, players, scores, game, finished, holeIdx, onEdi
 }
 
 function Setup({ roundId, players, game, onDone }: { roundId: string; players: GamePlayer[]; game: Game; onDone: () => void }) {
-  const router = useRouter();
   const [order, setOrder] = useState<string[]>(() => {
     const saved = game?.settings.order ?? [];
     return saved.length === players.length && players.every((p) => saved.includes(p.id)) ? saved : players.map((p) => p.id);
@@ -119,16 +118,14 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
   const [counts, setCounts] = useState<'net' | 'gross'>(game?.settings.counts ?? 'net');
   const [hcp, setHcp] = useState(() => initialHcp(players, game?.settings));
   const [stake, setStake] = useState(game ? String(game.stakeCents / 100) : '0');
-  const [msg, setMsg] = useState<string | null>(null);
-  const [pending, start] = useTransition();
+  const { busy, msg, setMsg, run } = useGameSave(game, onDone, 'wolf');
   const nameOf = new Map(players.map((p) => [p.id, p.name]));
   const up = (i: number) => setOrder(order.map((id, k) => (k === i - 1 ? order[i]! : k === i ? order[i - 1]! : id)));
-  const save = () => start(async () => {
+  const save = () => run('save', async () => {
     const r = await saveWolf(roundId, { order, blind, lastPlaceWolf: lastPlace, counts, ...hcpOut(hcp) }, toCents(stake));
-    if (!r.ok) return setMsg(r.error);
-    onDone();
-    router.refresh();
+    return r;
   });
+  if (busy) return <GameSaving text={busy} />;
   return (
     <section aria-labelledby="wolf-setup" className="row-card space-y-4 p-3">
       <h2 id="wolf-setup" className="eyebrow text-gold-400">Wolf</h2>
@@ -155,18 +152,13 @@ function Setup({ roundId, players, game, onDone }: { roundId: string; players: G
       {counts === 'net' && <NetFields prefix="wf" players={players} hcp={hcp} onChange={setHcp} />}
       <DollarField id="wolf-stake" label="Dollars a point" help="Each player on the losing side pays each winner a point (×2 lone, ×3 blind). Leave at 0 for points only." value={stake} onChange={setStake} />
       <div className="grid grid-cols-2 gap-2">
-        <button type="button" disabled={pending} onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
-        <button type="button" disabled={pending} onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start wolf'}</button>
+        <button type="button" onClick={onDone} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">Cancel</button>
+        <button type="button" onClick={save} className="btn-gold min-h-[56px]">{game ? 'Save' : 'Start wolf'}</button>
       </div>
       {game && (
-        <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
+        <button type="button" className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {
           if (!window.confirm('Stop playing wolf in this round?')) return;
-          start(async () => {
-            const r = await removeGame(roundId, 'wolf');
-            if (!r.ok) return setMsg(r.error);
-            onDone();
-            router.refresh();
-          });
+          run('stop', () => removeGame(roundId, 'wolf'));
         }}>Stop playing wolf</button>
       )}
       {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}
