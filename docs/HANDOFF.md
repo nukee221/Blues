@@ -1487,3 +1487,12 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
 `overpass_completeness.csv`, GolfCourseAPI spec copy in `gcapi/`), `/workspace/goose-pond/imagery/` (stitched imagery),
 `/workspace/goose-pond/` (Lake Course hole match `matches.json`, `lake_hole_elevations.csv`, `lake_elevation.png`,
 `lake_osm_map.png`). Ask the commissioner or Grok Bot to copy any of them into `docs/` if Builder needs them in the repo.
+
+## Course library: Alabama 1 fixes from Stephen (2026-12-13)
+- Stephen checked Alabama 1 by hand. Closed: Arab CC, Athens G&CC, Becky Peirce Municipal, Decatur CC, Fox Run, Guntersville Golf Club.
+  Renamed: Albertville G&CC is now Big Spring Lake Golf Club; Fort Payne CC is Terrapin Hills Country Club.
+  Duplicates: "Burningtree Country Club" (the map's "Burning Tree Country Club" is kept) and "Goosepond Plantation Golf Course" (Goose Pond Colony – Plantation is kept).
+- A part can now carry a `drop` list (exact names, case ignored). Those names never enter the library from either list.
+- Each run, parts already started follow list changes: dropped names are deleted from `course_library`, and new list names are queued.
+  This costs no lookups. No migration and nothing for Builder to run. The two new names (Big Spring Lake, Terrapin Hills CC) take 4 lookups.
+- Still on Stephen's list: "Hillside Golf Course" (map only; he couldn't find it). Left in place; it was not found anyway.

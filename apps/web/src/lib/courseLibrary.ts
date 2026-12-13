@@ -15,7 +15,11 @@ export const searchName = (name: string) => name.replace(/\s*\([^)]*\)\s*/g, ' '
 export const bothNames = (name: string) => /\([^)]+\)/.test(name);
 export type Place = { lat: number; lon: number };
 /** startsOn: this part's own week, when the state's parts aren't back to back (Stephen moved some, 2026-12-08). */
-export type Part = { state: string; part: number; name: string; centers: Place[]; list: ListCourse[]; startsOn?: string };
+/** drop: names kept out of the library, from either list (closed, renamed or a duplicate; Stephen, 2026-12-13). Exact names, case ignored. */
+export type Part = { state: string; part: number; name: string; centers: Place[]; list: ListCourse[]; startsOn?: string; drop?: string[] };
+
+/** Whether a part keeps this name out of the library. */
+export const dropped = (part: Part, name: string) => (part.drop ?? []).some((d) => d.toLowerCase() === name.trim().toLowerCase());
 /** A US state, or a country (country set: the course database lists it by country, with provinces as states). */
 export type StateLibrary = { state: string; name: string; country?: string; osmArea: string; startsOn: string; parts: Part[] };
 export type OsmCourse = { osmId: string; name: string; lat: number; lon: number; access: Access };
@@ -105,6 +109,7 @@ export function partEntries(part: Part, allParts: Part[], osm: OsmCourse[]): Lib
   const used = new Set<string>();
   const out: LibraryEntry[] = [];
   for (const l of part.list) {
+    if (dropped(part, l.name)) continue;
     const hit = mine.find((o) => !used.has(o.osmId) && sameCourse(l.name, o.name));
     if (hit) for (const o of mine) if (sameCourse(o.name, hit.name) && milesBetween(o, hit) < 3) used.add(o.osmId);
     out.push({
@@ -115,7 +120,7 @@ export function partEntries(part: Part, allParts: Part[], osm: OsmCourse[]): Lib
   for (const o of mine) {
     if (used.has(o.osmId)) continue;
     for (const p of mine) if (sameCourse(p.name, o.name) && milesBetween(p, o) < 3) used.add(p.osmId);
-    if (out.some((e) => e.name.toLowerCase() === o.name.toLowerCase())) continue;
+    if (dropped(part, o.name) || out.some((e) => e.name.toLowerCase() === o.name.toLowerCase())) continue;
     out.push({ state: part.state, part: part.part, name: o.name, city: null, lat: o.lat, lon: o.lon, source: 'osm', access: o.access, listClosed: false });
   }
   return out;

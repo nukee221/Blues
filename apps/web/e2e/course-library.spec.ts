@@ -48,6 +48,19 @@ test('course library: both lists checked, added straight into the app, closed co
   const { data: calls } = await admin.from('course_library').select('calls');
   expect(((calls ?? []) as { calls: number }[]).reduce((a, r) => a + r.calls, 0)).toBeLessThanOrEqual(20);
 
+  // A part already started follows list changes (Stephen, 2026-12-13): closed and renamed names leave, a new name is queued.
+  await admin.from('course_library').insert([
+    { state: 'AL', part: 1, name: 'Arab Country Club', source: 'list', status: 'no_match' },
+    { state: 'AL', part: 1, name: 'Goosepond Plantation Golf Course', source: 'osm', status: 'no_match' },
+  ]);
+  await admin.from('course_library').delete().eq('state', 'AL').eq('part', 1).eq('name', 'Big Spring Lake Golf Club');
+  await p.getByRole('button', { name: 'Run now' }).click();
+  await expect(p.getByRole('status')).toBeVisible();
+  await p.goto('/admin/courses/library?part=AL:1');
+  await expect(row('Big Spring Lake Golf Club')).toBeVisible();
+  await expect(rows.filter({ hasText: 'Arab Country Club' })).toHaveCount(0);
+  await expect(rows.filter({ hasText: 'Goosepond Plantation' })).toHaveCount(0);
+
   // Still open? Neither list found Old Mill: mark it closed. It leaves Start a round; its rounds would stay.
   const still = p.getByRole('region', { name: 'Still open?' });
   await expect(still).toContainText('Old Mill Golf Course');

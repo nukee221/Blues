@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bothNames, dueParts, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName } from '@/lib/courseLibrary';
+import { bothNames, dropped, dueParts, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName } from '@/lib/courseLibrary';
 import { PANAMA } from '@/data/courseLibrary/panama';
 import { GEORGIA } from '@/data/courseLibrary/georgia';
 import { ALABAMA } from '@/data/courseLibrary/alabama';
@@ -107,5 +107,21 @@ describe('course library', () => {
     expect(e.length).toBe(part.list.length + 1);
     const north = partEntries(ALABAMA.parts[1]!, ALABAMA.parts, osm);
     expect(north.find((x) => x.name === 'McFarland Park Golf Course')).toMatchObject({ source: 'both', access: 'public' });
+  });
+
+  it('keeps closed, renamed and duplicate courses out of a part (Stephen, 2026-12-13)', () => {
+    const al1 = ALABAMA.parts[0]!;
+    expect(dropped(al1, 'decatur country club')).toBe(true);
+    expect(dropped(al1, 'Burning Tree Country Club')).toBe(false);
+    const osm = [
+      { osmId: 'a', name: 'Goosepond Plantation Golf Course', lat: 34.66, lon: -86.02, access: 'public' as const },
+      { osmId: 'b', name: 'Fox Run Golf Course', lat: 34.85, lon: -86.57, access: 'public' as const },
+    ];
+    const names = partEntries(al1, ALABAMA.parts, osm).map((e) => e.name);
+    for (const n of ['Goosepond Plantation Golf Course', 'Fox Run Golf Course', 'Arab Country Club', 'Albertville Golf and Country Club']) expect(names).not.toContain(n);
+    expect(names).toContain('Big Spring Lake Golf Club');
+    expect(names).toContain('Terrapin Hills Country Club');
+    // Every name on a list is not also dropped.
+    for (const lib of LIBRARY) for (const p of lib.parts) for (const l of p.list) expect(dropped(p, l.name)).toBe(false);
   });
 });

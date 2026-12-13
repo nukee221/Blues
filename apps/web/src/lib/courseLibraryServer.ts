@@ -7,7 +7,7 @@ import { ACT } from '@/lib/actionCodes';
 import { getCourse, searchCourses } from '@/lib/golfCourseApi';
 import { bestMatch, milesBetween } from '@/lib/courseFinder';
 import { saveLookupCourse } from '@/lib/courseFinderServer';
-import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, bothNames, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
+import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, bothNames, dropped, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
 import { LIBRARY } from '@/data/courseLibrary';
 import { coursesChanged } from '@/lib/remember';
 
@@ -32,11 +32,36 @@ export async function fetchOsm(area: string): Promise<OsmCourse[]> {
  * Start the parts whose week has come: their courses from both lists go in the queue. When OpenStreetMap can't be
  * reached, a part waits two days for it, then starts from the hand-made list alone.
  */
+/**
+ * Started parts follow later list changes (Stephen, 2026-12-13): names on the part's drop list leave the library, and a
+ * course added to the list (a new name) is queued. Costs no lookups; the queued ones are checked like any other.
+ */
+async function fixStartedParts(admin: Admin, libs: StateLibrary[], rows: { state: string; part: number; name: string }[]) {
+  for (const lib of libs) for (const p of lib.parts) {
+    const mine = rows.filter((r) => r.state === p.state && r.part === p.part);
+    if (!mine.length) continue;
+    const gone = mine.filter((r) => dropped(p, r.name)).map((r) => r.name);
+    if (gone.length) {
+      const { error } = await admin.from('course_library').delete().eq('state', p.state).eq('part', p.part).in('name', gone);
+      if (error) console.warn('[course library] could not drop', error.message);
+    }
+    const have = new Set(mine.map((r) => r.name.toLowerCase()));
+    const fresh = p.list.filter((l) => !dropped(p, l.name) && !have.has(l.name.toLowerCase()));
+    if (fresh.length) {
+      const { error } = await admin.from('course_library').upsert(fresh.map((l) => ({
+        state: p.state, part: p.part, name: l.name, city: l.city, lat: null, lon: null, source: 'list', access: l.access ?? 'unknown', list_closed: !!l.closed,
+      })), { onConflict: 'state,part,name', ignoreDuplicates: true });
+      if (error) console.warn('[course library] could not queue new names', error.message);
+    }
+  }
+}
+
 async function seedDueParts(admin: Admin, libs: StateLibrary[], today: string): Promise<number> {
-  const { data: rows, error } = await admin.from('course_library').select('state, part, status');
+  const { data: rows, error } = await admin.from('course_library').select('state, part, status, name');
   if (error) return 0;
-  const list = (rows ?? []) as { state: string; part: number; status: string }[];
+  const list = (rows ?? []) as { state: string; part: number; status: string; name: string }[];
   const seeded = new Set(list.map((r) => `${r.state}:${r.part}`));
+  await fixStartedParts(admin, libs, list);
   const todo = partsToStart(libs, today, seeded, !list.some((r) => r.status === 'queued'));
   let added = 0;
   for (const lib of libs) {
