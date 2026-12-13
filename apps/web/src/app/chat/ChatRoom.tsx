@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatar';
 import { deleteMessage, getChat, markChatRead, postMessage, toggleReaction, type ChatMessage, type ChatView } from '@/actions/chat';
 import { EMOJIS } from '@/lib/chat';
 import { useT } from '@/components/LangProvider';
+import { everyOnScreen } from '@/lib/poll';
 
 const POLL_MS = 10_000;
 const when = (iso: string) =>
@@ -35,8 +36,8 @@ export default function ChatRoom({ initial }: { initial: ChatView }) {
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' });
     void fetch('/api/chat/read', { method: 'POST' }).catch(() => {});
-    const timer = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(timer);
+    const stop = everyOnScreen(() => void refresh(), POLL_MS);
+    return stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

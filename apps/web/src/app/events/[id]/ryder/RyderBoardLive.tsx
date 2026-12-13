@@ -2,6 +2,7 @@
 import { useEffect, useState, useTransition } from 'react';
 import { getRyderBoardView, setPlayoffWinner, type RyderBoardView } from '@/actions/ryderBoard';
 import { useT } from '@/components/LangProvider';
+import { everyOnScreen } from '@/lib/poll';
 
 const POLL_MS = 20_000;
 const fmt = (n: number) => {
@@ -21,8 +22,8 @@ export default function RyderBoardLive({ initial }: { initial: RyderBoardView })
     if (r.ok) setV(r.data);
   }
   useEffect(() => {
-    const t = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(t);
+    const stop = everyOnScreen(() => void refresh(), POLL_MS);
+    return stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.eventId]);
   const short = (id: string) => (v.names[id] ?? 'Player').split(' ').slice(-1)[0];

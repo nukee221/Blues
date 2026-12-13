@@ -4,6 +4,7 @@ import { createMatchCard, getBracketView, type BracketView, type MatchView } fro
 import { roundName } from '@/lib/bracketView';
 import { formatCentral } from '@/lib/time';
 import { useT } from '@/components/LangProvider';
+import { everyOnScreen } from '@/lib/poll';
 
 const POLL_MS = 20_000;
 type Tee = { id: string; label: string };
@@ -32,8 +33,8 @@ export default function BracketLive({ eventId, initial, tees }: { eventId: strin
   }
 
   useEffect(() => {
-    const t = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(t);
+    const stop = everyOnScreen(() => void refresh(), POLL_MS);
+    return stop;
   }, [eventId]);
 
   if (!view.drawn) {

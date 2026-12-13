@@ -15,6 +15,7 @@ import { getRoundLeaderboard, getWatchRound, type RoundLeaderboard } from '@/act
 import { formatPos, formatThru, formatToPar } from '@/lib/leaderboardFormat';
 import { throttle } from '@/lib/throttle';
 import { useT } from '@/components/LangProvider';
+import { everyOnScreen } from '@/lib/poll';
 
 const THROTTLE_MS = 2000; // at most one re-query per 2 s
 const POLL_MS = 20_000; // fallback when realtime is unavailable
@@ -49,11 +50,11 @@ export default function Live({ roundId, initial, watch = false, account = null }
     const throttled = throttle(() => void refresh(), THROTTLE_MS);
     // Signed-out spectators have no realtime access: the poll keeps their board fresh.
     const unwatch = watch ? () => {} : watchScores(`leaderboard-${roundId}`, () => throttled.call());
-    const poll = setInterval(() => throttled.call(), POLL_MS);
+    const stopPoll = everyOnScreen(() => throttled.call(), POLL_MS);
     return () => {
       alive = false;
       throttled.cancel();
-      clearInterval(poll);
+      stopPoll();
       unwatch();
     };
   }, [roundId, watch]);

@@ -3,6 +3,7 @@ import { useEffect, useState, useTransition } from 'react';
 import { getDraftView, makePick, startDraft, undoLastPick, type DraftView } from '@/actions/ryderDraft';
 import { formatHandicap } from '@/lib/handicapFormat';
 import { useT } from '@/components/LangProvider';
+import { everyOnScreen } from '@/lib/poll';
 
 const POLL_MS = 5000;
 const TEAM = {
@@ -22,8 +23,8 @@ export default function DraftRoom({ initial }: { initial: DraftView }) {
     if (r.ok) setV(r.data);
   }
   useEffect(() => {
-    const timer = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(timer);
+    const stop = everyOnScreen(() => void refresh(), POLL_MS);
+    return stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.eventId]);
 

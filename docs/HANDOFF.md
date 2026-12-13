@@ -1544,3 +1544,16 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
   lib/i18nServer. Files where a loop variable is called `t` use `tr` for the translator.
 - Text passed to t() as a variable (t(TITLE[k]), t(net ? 'Net' : 'Gross'), server error messages) is not seen by the
   i18n test: add its Spanish by hand. Some long sentences built from pieces stay English for now (they fall back safely).
+
+## Launch check (Stephen, 2026-12-13)
+- Data safety: every public table has row security on; tables with no policy are server-only. Players can update only
+  `home_club` and `pin_hash` on their own row (column grants), so nobody can make themselves commissioner. Secret keys
+  are read only in server files; no client component imports the admin client. Every server action and /api route
+  checks who is asking (cron uses CRON_SECRET). Guest card PINs have attempt limits (pin_attempts, pin_blocks).
+- Load: live screens (leaderboards, chat, draft, lineups, bracket, Ryder board) now pause their polling while the phone
+  screen is off or the tab is hidden, and refresh once when it comes back (lib/poll.ts `everyOnScreen`, test/poll.test.ts).
+- Costs and plans (as of this note): Supabase Free (500 MB database, no daily backups, pauses after a week idle);
+  Vercel Hobby (free, personal non-commercial use only); GolfCourseAPI and GolfCore free tiers. Recommended before a wider
+  launch: Supabase Pro ($25/mo, daily backups, no pausing). Vercel Pro ($20/mo) if the club is run as a business.
+  Player photos are stored in the database (up to 200 KB each), so about 1,000 photos would use 200 MB.
+  **Builder, please report:** the live database size (Supabase › Database › usage) and this month's Vercel usage.

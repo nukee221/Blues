@@ -12,6 +12,7 @@ import { getEventLeaderboard, getWatchEvent, type EventLeaderboard } from '@/act
 import { formatPos, formatThru, formatToPar } from '@/lib/leaderboardFormat';
 import { throttle } from '@/lib/throttle';
 import { useT } from '@/components/LangProvider';
+import { everyOnScreen } from '@/lib/poll';
 
 const THROTTLE_MS = 2000;
 
@@ -51,11 +52,11 @@ export default function EventLive({ eventId, initial, watch = false, account = n
     const throttled = throttle(() => void refresh(), THROTTLE_MS);
     // Signed-out spectators have no realtime access: the poll keeps their board fresh.
     const unwatch = watch ? () => {} : watchScores(`event-board-${eventId}`, () => throttled.call());
-    const poll = setInterval(() => throttled.call(), POLL_MS);
+    const stopPoll = everyOnScreen(() => throttled.call(), POLL_MS);
     return () => {
       alive = false;
       throttled.cancel();
-      clearInterval(poll);
+      stopPoll();
       unwatch();
     };
   }, [eventId, watch]);
