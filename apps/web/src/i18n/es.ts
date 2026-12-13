@@ -80,6 +80,8 @@ export const ES: Record<string, string> = {
   'Your scores, rounds, handicap and stats.': 'Tus resultados, rondas, hándicap y estadísticas.',
   'Things you choose to add: a photo, home club, Venmo or Cash App name, your bag and club yardages, goals, chat messages, comments and likes.': 'Lo que decidas añadir: una foto, club de casa, usuario de Venmo o Cash App, tu bolsa y distancias por palo, metas, mensajes del chat, comentarios y me gusta.',
   'Who you follow and who follows you.': 'A quién sigues y quién te sigue.',
+  'No tracking': 'Sin rastreo',
+  'We don’t track what you tap or which pages you visit. There are no ads, no analytics and no tracking cookies. The only cookies keep you signed in and remember your language and app style.': 'No rastreamos lo que tocas ni qué páginas visitas. No hay anuncios, ni analíticas, ni cookies de rastreo. Las únicas cookies mantienen tu sesión y recuerdan tu idioma y estilo de la app.',
   'Your location': 'Tu ubicación',
   'When you turn on GPS or ask for courses near you, your phone’s location is used on your phone to show distances. We don’t store it or send it anywhere.': 'Cuando activas el GPS o buscas campos cerca, la ubicación de tu teléfono se usa en tu teléfono para mostrar distancias. No la guardamos ni la enviamos a ningún lado.',
   'Who can see it': 'Quién puede verlo',

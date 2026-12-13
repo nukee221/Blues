@@ -35,6 +35,9 @@ export default async function PrivacyPage() {
         <li>{t('Who you follow and who follows you.')}</li>
       </ul>
 
+      <H>{t('No tracking')}</H>
+      <p>{t('We don’t track what you tap or which pages you visit. There are no ads, no analytics and no tracking cookies. The only cookies keep you signed in and remember your language and app style.')}</p>
+
       <H>{t('Your location')}</H>
       <p>{t('When you turn on GPS or ask for courses near you, your phone’s location is used on your phone to show distances. We don’t store it or send it anywhere.')}</p>
 

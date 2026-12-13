@@ -92,3 +92,15 @@ test('home-screen name and icon are open without signing in', async ({ request }
   for (const i of m.icons as { src: string }[]) expect((await request.get(`${baseURL}${i.src}`)).status()).toBe(200);
   expect((await request.get(`${baseURL}/brand/apple-touch-icon.png`)).status()).toBe(200);
 });
+
+test('security headers on every page, and the privacy page says there is no tracking', async ({ request }) => {
+  for (const path of ['/login', '/privacy']) {
+    const h = (await request.get(`${baseURL}${path}`)).headers();
+    expect(h['x-frame-options']).toBe('DENY');
+    expect(h['x-content-type-options']).toBe('nosniff');
+    expect(h['strict-transport-security']).toContain('max-age=');
+    expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(h['x-powered-by']).toBeUndefined();
+  }
+  expect(await (await request.get(`${baseURL}/privacy`)).text()).toContain('no analytics');
+});

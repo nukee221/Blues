@@ -15,6 +15,8 @@ Rules that must not change:
 - Don't pull TheGrint, 18Birdies or GHIN data through reverse engineering or private APIs. Never store members' passwords for other sites.
 - Read any third-party skill or code in full before adding it.
 - Keep players' private details out of outside services.
+- No analytics, tracking, ads or tracking cookies without Stephen's yes. Keep as little data as possible; nothing is saved or sent (payments included) until the person taps to do it. The privacy page (/privacy) must match what the app does: update it with any change to what is kept or shared.
+- Security headers live in apps/web/next.config.ts (no framing, HSTS, nosniff). Keep them.
 
 Where things stand:
 - Settle up with Venmo / Cash App is live (Builder ran 0091). Players add their @handle under Me › Venmo / Cash App. My bag has mini driver, 4 wood, 7 hybrid and chipper (0092 live).

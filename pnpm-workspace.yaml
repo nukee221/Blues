@@ -1,3 +1,7 @@
 packages:
   - "packages/*"
   - "apps/*"
+
+# Security (2026-12-13): Next bundles an old postcss with known advisories (it only reads our own CSS at build time).
+overrides:
+  "next>postcss": "^8.5.23"
