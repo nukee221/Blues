@@ -6,6 +6,8 @@ const admin = adminClient();
 const baseURL = `http://127.0.0.1:${process.env.E2E_PORT ?? 3000}`;
 const shots = process.env.SHOT_DIR;
 const flow = '.app-dock { position: static !important; }';
+// Each save looks up the spot's elevation at USGS (up to 8 s, slower in a full run).
+const SAVE_MS = 30_000;
 
 test('course map: Goose Pond Lake loaded with elevations; a new course placed by tapping', async ({ browser }) => {
   const c = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
@@ -48,10 +50,10 @@ test('course map: Goose Pond Lake loaded with elevations; a new course placed by
   await expect(map.locator('.leaflet-container, .leaflet-pane').first()).toBeAttached();
   await expect(c.getByText('Tap the map to place hole 1’s tee')).toBeVisible();
   await map.click({ position: { x: 60, y: 260 } });
-  await expect(c.getByRole('status')).toContainText('Hole 1 tee saved');
+  await expect(c.getByRole('status')).toContainText('Hole 1 tee saved', { timeout: SAVE_MS });
   await expect(c.getByText('Tap the map to place hole 1’s green')).toBeVisible();
   await map.click({ position: { x: 250, y: 60 } });
-  await expect(c.getByRole('status')).toContainText('Hole 1 green saved');
+  await expect(c.getByRole('status')).toContainText('Hole 1 green saved', { timeout: SAVE_MS });
   await expect(c.getByText('Tap the map to place hole 2’s tee')).toBeVisible();
   await expect(row(1)).toContainText(/\d+ yds on the map/);
   const { data: pts } = await admin.from('course_points').select('kind').eq('course_id', course!.id);
@@ -75,9 +77,9 @@ test('course map: start next to a same-name course; a spot far from the holes mo
     // Opening the map there saves nothing; the first tee does.
     expect((await admin.from('courses').select('lat').eq('id', id).single()).data!.lat).toBeNull();
     await map.click({ position: { x: 60, y: 260 } });
-    await expect(c.getByRole('status')).toContainText('Hole 1 tee saved');
+    await expect(c.getByRole('status')).toContainText('Hole 1 tee saved', { timeout: SAVE_MS });
     await map.click({ position: { x: 250, y: 60 } });
-    await expect(c.getByRole('status')).toContainText('Hole 1 green saved');
+    await expect(c.getByRole('status')).toContainText('Hole 1 green saved', { timeout: SAVE_MS });
     const spot = async () => (await admin.from('courses').select('lat, lon').eq('id', id).single()).data!;
     const placed = await spot();
     expect(placed.lat).not.toBeNull();
@@ -88,7 +90,7 @@ test('course map: start next to a same-name course; a spot far from the holes mo
     await expect(c.getByText('Tap the map to place hole 2’s tee')).toBeVisible();
     await expect(map.locator('.leaflet-marker-icon')).toHaveCount(2); // hole 1's tee and green are in view
     await map.click({ position: { x: 120, y: 200 } });
-    await expect(c.getByRole('status')).toContainText('Hole 2 tee saved');
+    await expect(c.getByRole('status')).toContainText('Hole 2 tee saved', { timeout: SAVE_MS });
     await expect.poll(async () => Math.abs(Number((await spot()).lat) - Number(placed.lat))).toBeLessThan(0.01);
     const { data: moved } = await admin.from('audit_log').select('after').eq('entity', 'course').eq('entity_id', id);
     expect(JSON.stringify(moved)).toContain('middle of its tees and greens');
