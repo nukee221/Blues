@@ -152,6 +152,14 @@ test('course library: both lists checked, added straight into the app, closed co
   expect(tl).toEqual({ status: 'linked', course_id: solo!.id });
   await admin.from('courses').delete().in('id', [twin!.id, solo!.id]);
 
+  // A course already found has a new name (Stephen, 2026-12-13: Cullman Golf Course): the app course takes it.
+  await p.goto('/admin/courses/library?part=AL:1');
+  await p.getByRole('button', { name: 'New name: Hidden Creek Golf Course' }).click();
+  await p.getByLabel('New name for Hidden Creek Golf Course').fill('Hidden Creek Links');
+  await p.getByRole('button', { name: 'Save new name' }).click();
+  await expect(rows.filter({ hasText: /^Hidden Creek Golf Course/ })).toContainText('Now called Hidden Creek Links');
+  const { data: renamed } = await admin.from('courses').select('name').eq('id', hc!.id).single();
+  expect(renamed!.name).toBe('Hidden Creek Links');
   // Leave nothing behind for tests that count courses.
   await admin.from('course_library').delete().neq('state', '');
   await admin.from('courses').delete().in('id', [old!.id, hc!.id]);

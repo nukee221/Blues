@@ -103,7 +103,7 @@ export function KeepOpenButton({ id, name, state, part }: { id: string; name: st
 }
 
 /** A waiting course has a new name, or is really several courses: one name per line. */
-export function RenameRowButton({ id, name }: { id: string; name: string }) {
+export function RenameRowButton({ id, name, found = false }: { id: string; name: string; found?: boolean }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -114,9 +114,9 @@ export function RenameRowButton({ id, name }: { id: string; name: string }) {
   );
   return (
     <div className="mt-2 w-full space-y-1">
-      <label className="block text-sm">New name for {name}. Several courses at one club? One per line.
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={700} className="mt-1 block w-full rounded border px-2 py-1"
-          placeholder={'The Shoals – Fighting Joe\nThe Shoals – Schoolmaster'} aria-label={`New name for ${name}`} />
+      <label className="block text-sm">{found ? `New name for ${name}. It changes in the app too.` : `New name for ${name}. Several courses at one club? One per line.`}
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={found ? 1 : 3} maxLength={700} className="mt-1 block w-full rounded border px-2 py-1"
+          placeholder={found ? '' : 'The Shoals – Fighting Joe\nThe Shoals – Schoolmaster'} aria-label={`New name for ${name}`} />
       </label>
       <div className="flex gap-2">
         <button type="button" disabled={pending || !text.trim()} className="min-h-[44px] flex-1 rounded border px-3 text-sm font-semibold disabled:opacity-50"

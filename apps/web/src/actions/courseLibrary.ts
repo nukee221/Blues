@@ -104,6 +104,8 @@ export async function startLibraryPart(state: string, part: number): Promise<Act
  * list doesn't bring it back) with a note; each new name joins the part in the old one's place, waiting like it was.
  * Only for courses not found yet (waiting, held, or not in the course database).
  */
+const FOUND = ['linked', 'added', 'incomplete'];
+
 export async function renameLibraryRow(id: string, newNames: string): Promise<ActionResult<{ added: number }>> {
   await requireCommissioner();
   return toResult(async () => {
@@ -111,9 +113,21 @@ export async function renameLibraryRow(id: string, newNames: string): Promise<Ac
     const names = [...new Set(newNames.split(/\n|;/).map((n) => n.replace(/\s+/g, ' ').trim()).filter(Boolean))];
     if (!names.length) throw new ActionError(ACT.lookupUnavailable, 'Type the new name');
     if (names.length > 6 || names.some((n) => n.length > 100)) throw new ActionError(ACT.lookupUnavailable, 'Up to 6 names, each up to 100 letters');
-    const { data: row } = await admin.from('course_library').select('state, part, name, status, city, lat, lon, access').eq('id', z.string().uuid().parse(id)).maybeSingle();
+    const { data: row } = await admin.from('course_library').select('state, part, name, status, city, lat, lon, access, course_id').eq('id', z.string().uuid().parse(id)).maybeSingle();
     if (!row) throw new ActionError(ACT.lookupUnavailable, 'That course is no longer in the library');
-    if (!['held', 'queued', 'no_match'].includes(row.status as string)) throw new ActionError(ACT.lookupUnavailable, 'Only courses not found yet can be renamed');
+    if (FOUND.includes(row.status as string) && row.course_id) {
+      // Found already (Stephen, 2026-12-13: Cullman Golf Course): the course in the app takes the new name. The library
+      // row keeps the old one, so the list doesn't queue it again.
+      if (names.length > 1) throw new ActionError(ACT.lookupUnavailable, 'A course already in the app takes one new name');
+      const { error: e1 } = await admin.from('courses').update({ name: names[0] }).eq('id', row.course_id);
+      if (e1) throw new ActionError(ACT.lookupUnavailable, `Could not rename: ${e1.message}`);
+      await admin.from('course_library').update({ note: `Now called ${names[0]}` }).eq('id', id);
+      revalidatePath('/admin/courses/library');
+      revalidatePath('/rounds/new');
+      coursesChanged();
+      return { added: 0 };
+    }
+    if (!['held', 'queued', 'no_match'].includes(row.status as string)) throw new ActionError(ACT.lookupUnavailable, 'This course can’t be renamed here');
     const { data: same } = await admin.from('course_library').select('name').eq('state', row.state).eq('part', row.part);
     const have = new Set(((same ?? []) as { name: string }[]).map((r) => r.name.toLowerCase()));
     const fresh = names.filter((n) => !have.has(n.toLowerCase()));

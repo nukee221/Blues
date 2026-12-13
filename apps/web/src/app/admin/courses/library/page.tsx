@@ -59,7 +59,7 @@ export default async function CourseLibraryPage({ searchParams }: { searchParams
                         </div>
                         {(r.status === 'held' || r.status === 'queued' || r.status === 'removed') && <RemoveRowButton id={r.id} name={r.name} removed={r.status === 'removed'} />}
                       </div>
-                      {(r.status === 'held' || r.status === 'queued' || r.status === 'no_match') && <div className="mt-1 flex justify-end"><RenameRowButton id={r.id} name={r.name} /></div>}
+                      {(['held', 'queued', 'no_match'].includes(r.status) || (['linked', 'added', 'incomplete'].includes(r.status) && r.course_id)) && <div className="mt-1 flex justify-end"><RenameRowButton id={r.id} name={r.name} found={r.status !== 'held' && r.status !== 'queued' && r.status !== 'no_match'} /></div>}
                     </li>
                   ))}
                 </ul>

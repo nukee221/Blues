@@ -1566,3 +1566,5 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
   waiting for OK, or not in the course database): type the new name, or several, one per line (renameLibraryRow). The
   old row becomes Removed with "New name: …" (so the list file doesn't bring it back); each new name joins the part with
   "Was …", waiting like the old one. No migration. The data files don't need editing for these.
+  A course already found (linked, added, incomplete) takes one new name: the app course is renamed and the library row
+  keeps the old name with "Now called …" (Stephen, 2026-12-13: Cullman Golf Course).
