@@ -1597,4 +1597,4 @@ Remove now shows on every course in a part, not just ones not looked up yet. A c
 - **Dependencies:** pnpm audit was 4 advisories, all postcss bundled in Next (build-time only). Fixed with an override in pnpm-workspace.yaml; audit now clean. Next 15.5.29, React 19.3.1.
 - **Rechecked:** every admin page and route checks the commissioner; every action and API route checks sign-in (lang.ts only sets a cookie); every public table has RLS on and no policy is open to anon; no keys in the repo (.env.example placeholders only).
 - **No tracking:** no analytics, ads or trackers in the app. Cookies: sign-in, language, style, club name. Privacy page now says so. Rule added to NEW-CHAT.md.
-- Note: the privacy page shows the commissioner's email publicly (Stephen chose it); set PRIVACY_EMAIL to a club address later if spam becomes a problem.
+- Privacy contact (Stephen: "Let fix that"): the email is no longer in the page. A "Show email" button calls actions/privacy.ts privacyContact (oldest commissioner, or PRIVACY_EMAIL), a few taps per IP per 10 minutes.

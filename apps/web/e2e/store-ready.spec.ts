@@ -17,7 +17,10 @@ test('privacy page opens without signing in, and is linked from sign-in and Me',
   await expect(q).toHaveURL(/\/privacy$/);
   await expect(q.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
   await expect(q.getByTestId('privacy')).toContainText('Former player');
-  await expect(q.getByRole('link', { name: /@/ })).toBeVisible(); // the commissioner's email to ask
+  // The commissioner's email isn't in the page until a person taps Show email (spam robots read pages, they don't tap).
+  expect(await q.content()).not.toMatch(/mailto:|@example\.test/);
+  await q.getByRole('button', { name: 'Show email' }).click();
+  await expect(q.getByRole('link', { name: /@/ })).toBeVisible();
   if (shots) await q.screenshot({ path: `${shots}/privacy.png`, fullPage: true });
 });
 

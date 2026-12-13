@@ -1,24 +1,14 @@
 import type { Metadata } from 'next';
 import { APP_NAME } from '@/lib/brand';
-import { createAdminClient } from '@/lib/supabase/admin';
+import ShowEmail from './ShowEmail';
 import { getT } from '@/lib/i18nServer';
 
 export const metadata: Metadata = { title: `Privacy · ${APP_NAME}` };
 export const dynamic = 'force-dynamic';
 
-/**
- * Privacy page (Stephen, 2026-12-13): the Apple and Google app stores need a public link to one. Open without signing in.
- * The contact is the commissioner's own sign-in email, read from the roster (never written in code); PRIVACY_EMAIL overrides it.
- */
-async function contactEmail(): Promise<string | null> {
-  if (process.env.PRIVACY_EMAIL) return process.env.PRIVACY_EMAIL;
-  const { data } = await createAdminClient().from('players').select('email').eq('is_commissioner', true).order('created_at').limit(1).maybeSingle();
-  return (data?.email as string | undefined) ?? null;
-}
-
+/** Privacy page (Stephen, 2026-12-13): the Apple and Google app stores need a public link to one. Open without signing in. */
 export default async function PrivacyPage() {
   const t = await getT();
-  const email = await contactEmail();
   const H = ({ children }: { children: React.ReactNode }) => <h2 className="mt-6 text-xl font-bold">{children}</h2>;
   return (
     <article className="space-y-3 pb-10 leading-relaxed" data-testid="privacy">
@@ -59,8 +49,7 @@ export default async function PrivacyPage() {
 
       <H>{t('Questions')}</H>
       <p>
-        {t('Ask the commissioner')}
-        {email && <> {t('at')} <a className="font-semibold underline" href={`mailto:${email}`}>{email}</a></>}.
+        {t('Ask the commissioner by email:')} <ShowEmail />
       </p>
     </article>
   );
