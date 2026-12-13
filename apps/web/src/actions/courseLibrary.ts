@@ -22,6 +22,34 @@ export async function runLibraryNow(): Promise<ActionResult<LibraryRun>> {
 }
 
 /** Commissioner: mark a course closed (hidden from Start a round; past rounds kept) or open again. */
+/**
+ * Commissioner: a course in the app is the same course as a library name (Stephen, 2026-12-13: Burningtree, Goose Pond
+ * Plantation). If the library added its own copy, the two become one with merge_courses: the library's copy is kept (its
+ * tees come from the course database), takes the app course's name, and the app course's tees move over marked
+ * "(old card)" with every past round unchanged. Otherwise the library name is just linked to the app course.
+ */
+export async function sameAsLibraryCourse(courseId: string, rowId: string): Promise<ActionResult<null>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    const keepName = z.string().uuid().parse(courseId);
+    const { data: here } = await admin.from('courses').select('id, name').eq('id', keepName).maybeSingle();
+    const { data: row } = await admin.from('course_library').select('id, course_id').eq('id', z.string().uuid().parse(rowId)).maybeSingle();
+    if (!here || !row) throw new ActionError(ACT.lookupUnavailable, 'That course is no longer there');
+    if (row.course_id && row.course_id !== here.id) {
+      const { error } = await admin.rpc('merge_courses', { p_keep: row.course_id, p_drop: here.id, p_actor: player.id, p_tee_suffix: '(old card)' });
+      if (error) throw new ActionError(ACT.lookupUnavailable, `Could not merge: ${error.message}`);
+      await admin.from('courses').update({ name: here.name }).eq('id', row.course_id);
+    } else {
+      await admin.from('course_library').update({ status: 'linked', course_id: here.id }).eq('id', row.id);
+    }
+    revalidatePath('/admin/courses/library');
+    revalidatePath('/rounds/new');
+    coursesChanged();
+    return null;
+  });
+}
+
 export async function setCourseClosed(courseId: string, closed: boolean): Promise<ActionResult<null>> {
   await requireCommissioner();
   return toResult(async () => {

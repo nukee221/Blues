@@ -1511,3 +1511,6 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
   Start turns `held` into `queued`, even before the part's date. Removed rows are never looked up and are not re-added by the list sync.
 - A held part counts as busy, so no other part starts early behind it. "Still open?" waits until a part has nothing held or queued.
 - Alabama 2 (North, Dec 14) fills on the first run after 0095 and waits for Stephen.
+- Still open? now has "Same course as [library name] → Merge" (Stephen, 2026-12-13: Burningtree Country Club and Goose Pond – Plantation).
+  If the library added its own copy, `merge_courses` keeps that copy (course-database tees), renames it to the app course's name and
+  moves the app course's tees over marked "(old card)", rounds unchanged. If not, the library name is just linked. No migration (0087 has merge_courses).

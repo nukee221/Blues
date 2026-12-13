@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { ActionError } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { getCourse, searchCourses } from '@/lib/golfCourseApi';
-import { bestMatch, milesBetween } from '@/lib/courseFinder';
+import { bestMatch, milesBetween, nameMatch } from '@/lib/courseFinder';
 import { saveLookupCourse } from '@/lib/courseFinderServer';
 import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, REVIEW_DAYS_AHEAD, bothNames, dropped, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
 import { LIBRARY } from '@/data/courseLibrary';
@@ -174,7 +174,8 @@ export async function runCourseLibrary(admin: Admin, today: string, maxCourses =
 
 export type LibraryPartView = { state: string; stateName: string; part: number; name: string; startsOn: string; started: boolean; counts: Record<string, number>; total: number };
 export type LibraryRowView = { id: string; name: string; city: string | null; source: string; access: string; status: string; note: string | null; course_id: string | null };
-export type UnconfirmedCourse = { id: string; name: string; city: string | null };
+/** A course in the app neither list found; options: that part's looked-up library names, the likeliest first. */
+export type UnconfirmedCourse = { id: string; name: string; city: string | null; options: { id: string; name: string }[] };
 
 /** The admin page: each part with its counts, and the rows of one part. */
 export async function libraryOverview(admin: Admin): Promise<{ ready: boolean; parts: LibraryPartView[]; rows: (LibraryRowView & { state: string; part: number })[]; closed: { id: string; name: string }[]; unconfirmed: UnconfirmedCourse[] }> {
@@ -201,7 +202,12 @@ export async function libraryOverview(admin: Admin): Promise<{ ready: boolean; p
       const inState = c.state ? names.includes(c.state.toUpperCase()) : Math.min(...p.centers.map((x) => milesBetween(x, at))) < 40;
       if (!inState) continue;
       const view = parts.find((v) => v.state === lib.state && v.part === p.part)!;
-      if (view.started && !view.counts.queued && !view.counts.held) unconfirmed.push({ id: c.id, name: c.name, city: c.city });
+      if (view.started && !view.counts.queued && !view.counts.held) {
+        const mine = rows.filter((r) => r.state === lib.state && r.part === p.part && r.status !== 'removed' && r.status !== 'closed');
+        const score = (n: string) => nameMatch(c.name, n, '') + nameMatch(n, c.name, '') + (n.replace(/\s+/g, '').toLowerCase() === c.name.replace(/\s+/g, '').toLowerCase() ? 2 : 0);
+        const options = mine.map((r) => ({ id: r.id, name: r.name, s: score(r.name) })).sort((a, b) => b.s - a.s || a.name.localeCompare(b.name)).map(({ id, name }) => ({ id, name }));
+        unconfirmed.push({ id: c.id, name: c.name, city: c.city, options });
+      }
       break;
     }
   }

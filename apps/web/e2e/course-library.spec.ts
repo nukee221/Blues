@@ -107,6 +107,31 @@ test('course library: both lists checked, added straight into the app, closed co
   await p.getByRole('region', { name: 'Closed courses' }).getByRole('button', { name: 'Reopen: Old Mill Golf Course' }).click();
   await expect(p.getByRole('region', { name: 'Closed courses' })).toHaveCount(0);
 
+  // Same course, two spellings (Stephen, 2026-12-13: Burningtree): a hand-added course merges with the one the library added.
+  // The library's copy is kept with the hand-added name; the old tee moves over and its rounds stay.
+  const { data: twin } = await admin.from('courses').insert({ name: 'Hiddencreek Golf Course', lat: 34.7, lon: -86.6 }).select('id').single();
+  const { data: twinTee } = await admin.from('tees').insert({ course_id: twin!.id, name: 'Blue', rating: 71, slope: 125, par: 72 }).select('id').single();
+  await p.reload();
+  const card = p.getByTestId('still-open').filter({ hasText: 'Hiddencreek Golf Course' });
+  await expect(card.getByLabel('Same course as (for Hiddencreek Golf Course)')).toHaveValue(/.+/);
+  await card.getByLabel('Same course as (for Hiddencreek Golf Course)').selectOption({ label: 'Hidden Creek Golf Course' });
+  await card.getByRole('button', { name: 'Merge: Hiddencreek Golf Course' }).click();
+  await expect(p.getByTestId('still-open').filter({ hasText: 'Hiddencreek' })).toHaveCount(0);
+  const { data: merged } = await admin.from('courses').select('name, gcapi_id').eq('id', hc!.id).single();
+  expect(merged).toEqual({ name: 'Hiddencreek Golf Course', gcapi_id: 'hc000001' });
+  const { data: movedTee } = await admin.from('tees').select('course_id').eq('id', twinTee!.id).single();
+  expect(movedTee!.course_id).toBe(hc!.id);
+  // No copy in the library: the name is just linked.
+  const { data: solo } = await admin.from('courses').insert({ name: 'Twinlakes Golf Course', lat: 34.6, lon: -86.55 }).select('id').single();
+  await p.reload();
+  const card2 = p.getByTestId('still-open').filter({ hasText: 'Twinlakes Golf Course' });
+  await card2.getByLabel('Same course as (for Twinlakes Golf Course)').selectOption({ label: 'Twin Lakes Golf Course' });
+  await card2.getByRole('button', { name: 'Merge: Twinlakes Golf Course' }).click();
+  await expect(p.getByTestId('still-open').filter({ hasText: 'Twinlakes' })).toHaveCount(0);
+  const { data: tl } = await admin.from('course_library').select('status, course_id').eq('name', 'Twin Lakes Golf Course').single();
+  expect(tl).toEqual({ status: 'linked', course_id: solo!.id });
+  await admin.from('courses').delete().in('id', [twin!.id, solo!.id]);
+
   // Leave nothing behind for tests that count courses.
   await admin.from('course_library').delete().neq('state', '');
   await admin.from('courses').delete().in('id', [old!.id, hc!.id]);

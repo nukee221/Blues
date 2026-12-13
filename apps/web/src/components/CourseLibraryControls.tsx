@@ -1,7 +1,7 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { runLibraryNow, setCourseClosed, setLibraryRowRemoved, startLibraryPart } from '@/actions/courseLibrary';
+import { runLibraryNow, sameAsLibraryCourse, setCourseClosed, setLibraryRowRemoved, startLibraryPart } from '@/actions/courseLibrary';
 
 /** Admin › Course library: run it now instead of waiting for the scheduler. */
 export function RunLibraryButton() {
@@ -59,5 +59,28 @@ export function RemoveRowButton({ id, name, removed }: { id: string; name: strin
       onClick={() => start(async () => { const r = await setLibraryRowRemoved(id, !removed); if (r.ok) router.refresh(); })}>
       {removed ? 'Put back' : 'Remove'}
     </button>
+  );
+}
+
+/** Still open? This course is one of the part's library names: make them one. */
+export function SameCourseControl({ id, name, options }: { id: string; name: string; options: { id: string; name: string }[] }) {
+  const router = useRouter();
+  const [pick, setPick] = useState(options[0]?.id ?? '');
+  const [msg, setMsg] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  if (!options.length) return null;
+  return (
+    <div className="space-y-1">
+      <label className="block text-sm">Same course as
+        <select value={pick} onChange={(e) => setPick(e.target.value)} className="mt-1 block min-h-[44px] w-full rounded border px-2" aria-label={`Same course as (for ${name})`}>
+          {options.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+        </select>
+      </label>
+      <button type="button" disabled={pending || !pick} aria-label={`Merge: ${name}`} className="min-h-[44px] w-full rounded border px-3 text-sm font-semibold disabled:opacity-50"
+        onClick={() => start(async () => { const r = await sameAsLibraryCourse(id, pick); if (!r.ok) return setMsg(r.error); router.refresh(); })}>
+        {pending ? 'Merging…' : `Merge (keeps the name ${name})`}
+      </button>
+      {msg && <p role="status" className="text-sm font-semibold">{msg}</p>}
+    </div>
   );
 }

@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { libraryOverview } from '@/lib/courseLibraryServer';
 import { LIBRARY_CALLS_A_DAY, REVIEW_DAYS_AHEAD, STATUS_TEXT, type LibraryStatus } from '@/lib/courseLibrary';
 import { formatShortDate } from '@/lib/time';
-import { CloseCourseButton, RemoveRowButton, RunLibraryButton, StartPartButton } from '@/components/CourseLibraryControls';
+import { CloseCourseButton, RemoveRowButton, SameCourseControl, RunLibraryButton, StartPartButton } from '@/components/CourseLibraryControls';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,9 +70,12 @@ export default async function CourseLibraryPage({ searchParams }: { searchParams
       {lib.unconfirmed.length > 0 && (
         <section aria-label="Still open?" className="space-y-2">
           <h2 className="text-lg font-bold">Still open?</h2>
-          <p className="text-sm text-gray-600">In the app, but neither list found them. Closed courses are hidden from Start a round; past rounds are kept.</p>
+          <p className="text-sm text-gray-600">In the app, but neither list found them. If one is a library course under another spelling, merge them; if it has closed, mark it closed (hidden from Start a round; past rounds are kept).</p>
           {lib.unconfirmed.map((c) => (
-            <div key={c.id} className="flex items-center justify-between gap-2 rounded border p-3"><span>{c.name}{c.city ? ` · ${c.city}` : ''}</span><CloseCourseButton id={c.id} name={c.name} closed={false} /></div>
+            <div key={c.id} className="space-y-2 rounded border p-3" data-testid="still-open">
+              <div className="flex items-center justify-between gap-2"><span>{c.name}{c.city ? ` · ${c.city}` : ''}</span><CloseCourseButton id={c.id} name={c.name} closed={false} /></div>
+              <SameCourseControl id={c.id} name={c.name} options={c.options} />
+            </div>
           ))}
         </section>
       )}
