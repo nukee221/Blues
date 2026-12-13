@@ -25,6 +25,6 @@ Where things stand:
   - GPS steps 3–4 done Dec 13 (waiting on Builder to run 0093). Next: trace greens on Goose Pond – Plantation and Huntsville CC
   - Missouri course list, then South Carolina
   - Postmark email (waiting on me)
-  - Club suggestion feature
+  - Club suggestion feature: built Dec 13 (needs Builder to run 0094)
   - More speed (see HANDOFF "Speed"): (1) done Dec 13 (game Start/Save/Stop and Practice round save in the background); (2) done Dec 11 (tabs load in the background); (3) done Dec 11 (5 minutes); also Dec 12: home opens from a saved copy, fills in as it loads, smaller pictures
   - Hole 10 on Stephen's Dec 12 round showed the green 634 yds from near the tee; he wasn't sure if that's right. Ask which course and check that hole's green spot

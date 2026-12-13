@@ -87,6 +87,16 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   and a failed save brings the form back with the entries and the reason. Practice round flips at once and stays
   tappable (latest tap wins; a failed save flips back). In-round picks (wolf partner, shamble and scramble drives)
   were already instant. e2e instant-buttons covers Practice round and Start/Stop Stableford. No migration.
+- **Club suggestions (2026-12-13, Stephen chose: type my yards, show in the GPS box, off the tee and on the hole map,
+  both clubs when between).** **Builder, please run migration `0094_club_yards.sql` on live** (players.club_yards jsonb,
+  object or null; no grant to other players; changes no rows; safe to rerun). My bag has "How far I hit them" boxes
+  (grey hint = a guess from the index: typical mid-handicap carries ×1.1 at 0–5 … ×0.85 at 29+); Save my bag saves both
+  (before 0094 the bag saves and it says distances aren't on yet). GET /api/me/club-yards (lib/bagServer myClubYards)
+  feeds HoleGps once GPS or the map is on: within 40 yds of the tee "Off the tee: …" (par 3 the club for the length;
+  short par 4 a lay-up leaving ~100; else the longest club), otherwise "Club: …" for plays-like (or straight) yards,
+  never the driver from the fairway; "· a guess: set my yards" while any club is guessed. The hole map adds the club to
+  a tapped spot and for what's left. lib/bag clubYards / suggestClub / teeSuggestion / suggestionText (tested);
+  e2e club-suggest.
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

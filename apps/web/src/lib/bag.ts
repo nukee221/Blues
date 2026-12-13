@@ -34,3 +34,85 @@ export function teeClubs(bag: Club[], picked: string | null = null): Club[] {
   if (isClub(picked) && !out.includes(picked)) return CLUBS.map((c) => c.key).filter((k) => k === picked || out.includes(k));
   return out;
 }
+
+/**
+ * Club suggestions (0094, Stephen Dec 2026). Usual carry in yards for each club, for a mid handicap; a player's own
+ * yards from My bag replace these. Chipper and putter are never suggested from a distance.
+ */
+const TYPICAL: Partial<Record<Club, number>> = {
+  D: 230, MD: 215, '3W': 210, '4W': 200, '5W': 195, '7W': 180, '9W': 170,
+  '2H': 200, '3H': 190, '4H': 180, '5H': 170, '6H': 160, '7H': 150,
+  '2i': 195, '3i': 185, '4i': 175, '5i': 165, '6i': 155, '7i': 145, '8i': 135, '9i': 125,
+  PW: 115, GW: 100, SW: 85, LW: 65,
+};
+export const NO_YARDS: readonly string[] = ['Ch', 'Pu'];
+/** Longer hitters go further: about +10% for single figures, −15% from 29 up. */
+const hcpFactor = (index: number | null) => (index === null ? 1 : index <= 5 ? 1.1 : index <= 12 ? 1.05 : index <= 20 ? 1 : index <= 28 ? 0.92 : 0.85);
+
+export type ClubYards = { yards: Partial<Record<Club, number>>; guessed: boolean };
+
+/** A saved set of yards, cleaned: clubs in the bag only, whole yards 10–400. */
+export function cleanYards(saved: unknown, bag: Club[]): Partial<Record<Club, number>> {
+  const out: Partial<Record<Club, number>> = {};
+  if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return out;
+  for (const k of bag) {
+    if (NO_YARDS.includes(k)) continue;
+    const v = Math.round(Number((saved as Record<string, unknown>)[k]));
+    if (Number.isFinite(v) && v >= 10 && v <= 400) out[k] = v;
+  }
+  return out;
+}
+
+/** My yards for each club in my bag: what I typed, the rest guessed from my handicap (guessed = any guess at all). */
+export function clubYards(bag: Club[], saved: unknown, index: number | null): ClubYards {
+  const mine = cleanYards(saved, bag);
+  const f = hcpFactor(index);
+  const yards: Partial<Record<Club, number>> = {};
+  let guessed = false;
+  for (const k of bag) {
+    if (NO_YARDS.includes(k)) continue;
+    if (mine[k] !== undefined) yards[k] = mine[k];
+    else if (TYPICAL[k] !== undefined) { yards[k] = Math.round(TYPICAL[k]! * f / 5) * 5; guessed = true; }
+  }
+  return { yards, guessed };
+}
+
+export type Suggestion = { clubs: { club: Club; yards: number }[]; note: 'one' | 'between' | 'longer' | 'shorter' } | null;
+
+/**
+ * The club for a distance. Within 3 yards of a club: that club. Between two: both, shorter first ("7 iron (150) or
+ * 6 iron (160)"). Past the longest club allowed: that club ("longer"); under the shortest: that one ("shorter").
+ * Off the tee the driver is allowed; from the fairway it isn't.
+ */
+export function suggestClub(target: number, cy: ClubYards, teeShot = false): Suggestion {
+  const list = (Object.entries(cy.yards) as [Club, number][])
+    .filter(([k]) => teeShot || (k !== 'D' && k !== 'MD'))
+    .map(([club, yards]) => ({ club, yards }))
+    .sort((a, b) => a.yards - b.yards);
+  if (!list.length || !(target > 0)) return null;
+  const near = list.find((c) => Math.abs(c.yards - target) <= 3);
+  if (near) return { clubs: [near], note: 'one' };
+  const longer = list.find((c) => c.yards > target);
+  if (!longer) return { clubs: [list[list.length - 1]!], note: 'longer' };
+  const shorter = [...list].reverse().find((c) => c.yards < target);
+  if (!shorter) return { clubs: [longer], note: 'shorter' };
+  return { clubs: [shorter, longer], note: 'between' };
+}
+
+/**
+ * Off the tee: on a par 3, the club for the hole's length. On a longer hole, the longest club, unless that runs within
+ * 40 yards of the green on a par 4; then the club that leaves about 100 yards.
+ */
+export function teeSuggestion(holeYards: number, par: number | null, cy: ClubYards): Suggestion {
+  if (par === 3) return suggestClub(holeYards, cy, true);
+  const longest = Object.values(cy.yards).reduce((m, v) => Math.max(m, v ?? 0), 0);
+  if (par === 4 && longest > holeYards - 40) return suggestClub(holeYards - 100, cy, true);
+  return suggestClub(longest, cy, true);
+}
+
+/** "7 iron (150)", "7 iron (150) or 6 iron (160)", "3 wood (210): longest club". */
+export function suggestionText(s: Suggestion): string {
+  if (!s) return '';
+  const t = s.clubs.map((c) => `${clubLabel(c.club)} (${c.yards})`).join(' or ');
+  return s.note === 'longer' ? `${t}: your longest` : s.note === 'shorter' ? `${t} or less` : t;
+}

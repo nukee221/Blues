@@ -4,13 +4,26 @@ import { gpsReading, type HoleGeo } from '@/lib/geo';
 import HoleMap, { greenYards } from '@/components/HoleMap';
 import { keepFix, weakSignal, type Fix } from '@/lib/gpsFix';
 import { holePictures } from '@/lib/holeMap';
+import { suggestClub, suggestionText, teeSuggestion, type ClubYards } from '@/lib/bag';
+import { yardsBetween } from '@/lib/geo';
+
+/** My club yards for the suggestions (0094), fetched once a minute at most; null when signed out or unavailable. */
+let yardsCache: { at: number; p: Promise<ClubYards | null> } | null = null;
+function loadClubYards(): Promise<ClubYards | null> {
+  if (yardsCache && Date.now() - yardsCache.at < 60_000) return yardsCache.p;
+  const p = fetch('/api/me/club-yards', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) as Promise<ClubYards | null>;
+  yardsCache = { at: Date.now(), p };
+  return p;
+}
+/** Within this many yards of the tee counts as on the tee, for the tee-shot suggestion. */
+const ON_TEE = 40;
 
 const KEY = 'hgt_gps';
 const read = () => { try { return window.localStorage.getItem(KEY) === 'on'; } catch { return false; } };
 const write = (on: boolean) => { try { window.localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private mode */ } };
 
 /** Scorecard: yards from the phone to the middle of this hole's green, and "plays like" with the height change. */
-export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | undefined }) {
+export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: HoleGeo | undefined; par?: number | null }) {
   const [on, setOn] = useState(false);
   const [pos, setPos] = useState<{ lat: number; lon: number; acc: number } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -23,6 +36,14 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
   const closeMap = useCallback(() => setMap(false), []);
 
   useEffect(() => setOn(read()), []);
+  // Club suggestions (Stephen, Dec 2026): my yards for each club, once GPS or the map is on.
+  const [cy, setCy] = useState<ClubYards | null>(null);
+  useEffect(() => {
+    if (!on && !map) return;
+    let live = true;
+    void loadClubYards().then((v) => { if (live) setCy(v && Object.keys(v.yards ?? {}).length ? v : null); });
+    return () => { live = false; };
+  }, [on, map]);
   // With GPS on (out on the course), start loading this hole's sharp map pictures now, so the hole map has them
   // ready when it opens. USGS lets phones keep them for 12 hours.
   const tee = geo?.tee, green = geo?.green;
@@ -81,6 +102,11 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
   const r = pos ? gpsReading(pos, geo) : null;
   const far = r !== null && r.toGreen > 700;
   const fb = pos && !far ? greenYards(pos, geo) : null;
+  const holeYards = r?.teeToGreen ?? null;
+  const teeClub = cy && holeYards ? teeSuggestion(holeYards, par, cy) : null;
+  const onTee = !!(pos && geo.tee && yardsBetween(pos, geo.tee) <= ON_TEE);
+  const club = cy && r && !far ? (onTee ? teeClub : suggestClub(r.playsLike ?? r.toGreen, cy)) : null;
+  const guessNote = cy?.guessed ? <> · <a href="/me/bag" className="underline">a guess: set my yards</a></> : null;
   const weak = on && !err && now > 0 && weakSignal(last.current, onAt.current, now);
   const tile = (label: string, n: number | null, id: string, big = false) => (
     <div className={`flex-1 rounded-lg border-2 px-2 py-1 text-center ${big ? 'border-gold-400 bg-gold-400/10' : 'border-white/25'}`} aria-label={`${label} ${n ?? 'not known'} yards`}>
@@ -119,9 +145,13 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
                   {r.playsLike !== null && r.playsLike !== r.toGreen ? <>Plays like <strong className="text-white">{r.playsLike}</strong> · </> : null}
                   ±{Math.max(1, Math.round((pos?.acc ?? 0) / 0.9144))} yds
                 </p>
+                {club && <p className="mt-1 font-semibold text-white" data-testid="gps-club">{onTee ? 'Off the tee' : 'Club'}: {suggestionText(club)}<span className="font-normal text-silver-300">{guessNote}</span></p>}
               </>
             ) : r && far ? (
-              <p className="text-silver-300">Not on hole {hole} yet. Tee to green {r.teeToGreen ?? '—'} yds.</p>
+              <>
+                <p className="text-silver-300">Not on hole {hole} yet. Tee to green {r.teeToGreen ?? '—'} yds.</p>
+                {teeClub && <p className="mt-1 font-semibold text-white" data-testid="gps-club">Off the tee: {suggestionText(teeClub)}<span className="font-normal text-silver-300">{guessNote}</span></p>}
+              </>
             ) : (
               <p className="text-silver-300">{err ?? 'Finding you…'}</p>
             )}
@@ -131,7 +161,7 @@ export default function HoleGps({ hole, geo }: { hole: number; geo: HoleGeo | un
         </div>
       )}
       {mapButton && <div className="mt-2">{mapButton}</div>}
-      {map && <HoleMap hole={hole} geo={geo} me={pos} onClose={closeMap} origin={origin} onGps={on ? null : () => toggle(true)} />}
+      {map && <HoleMap hole={hole} geo={geo} me={pos} clubs={cy} onClose={closeMap} origin={origin} onGps={on ? null : () => toggle(true)} />}
       <p className="mt-1 text-[11px] text-silver-400">Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI · heights USGS</p>
     </section>
   );

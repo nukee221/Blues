@@ -255,7 +255,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
           <h2 className="display text-5xl">Hole <span className="text-gold-grad">{hole.number}</span></h2>
           <p className="font-label text-xl font-semibold uppercase tracking-wider text-silver-300">Par {hole.par} · SI {hole.strokeIndex}</p>
         </div>
-        {!view.finished && <HoleGps hole={hole.number} geo={view.gps[hole.number]} />}
+        {!view.finished && <HoleGps hole={hole.number} par={hole.par} geo={view.gps[hole.number]} />}
         {!view.finished && <WeatherNowLine w={view.weather} />}
         <ul className="space-y-3">
           {view.players.map((p) => {

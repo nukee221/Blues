@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BAG, bagOf, clubLabel, isClub, teeClubs } from '@/lib/bag';
+import { DEFAULT_BAG, DEFAULT_BAG as BAG, bagOf, cleanYards, clubLabel, clubYards, isClub, suggestClub, suggestionText, teeClubs, teeSuggestion } from '@/lib/bag';
 import { EMPTY_STATS, golfStats, statsFromRow, statsToRow, type StatRound } from '@/lib/golfStats';
 
 describe('my bag', () => {
@@ -46,5 +46,32 @@ describe('more clubs (0092)', () => {
   it('mini driver, 4 wood, 7 hybrid and chipper sit in order', () => {
     expect(bagOf(['Pu', 'Ch', '7H', '4W', 'MD', 'D'])).toEqual(['D', 'MD', '4W', '7H', 'Ch', 'Pu']);
     expect(clubLabel('MD')).toBe('Mini driver');
+  });
+});
+
+
+describe('club suggestions (0094)', () => {
+  const mine = clubYards(['D', '3W', '5i', '6i', '7i', '8i', 'PW', 'SW', 'Pu'], { D: 240, '3W': 215, '6i': 160, '7i': 150, '8i': 140, PW: 120, SW: 90, Pu: 30, '5i': 'x' }, 14);
+  it('uses my yards, guesses the rest from the index, and never the putter', () => {
+    expect(mine.yards['7i']).toBe(150);
+    expect(mine.yards['5i']).toBe(165); // guessed (typical 165 at a 14)
+    expect(mine.yards.Pu).toBeUndefined();
+    expect(mine.guessed).toBe(true);
+    expect(clubYards(BAG, null, 3).yards.D).toBe(255); // 230 × 1.1, to the nearest 5
+    expect(clubYards(BAG, null, 30).yards['7i']).toBe(125);
+    expect(cleanYards({ '7i': 500, '8i': 5, PW: 120.4, LW: 60 }, ['7i', '8i', 'PW'])).toEqual({ PW: 120 });
+  });
+  it('one club when close, both when between, and words at the ends', () => {
+    expect(suggestionText(suggestClub(151, mine))).toBe('7 iron (150)');
+    expect(suggestionText(suggestClub(155, mine))).toBe('7 iron (150) or 6 iron (160)');
+    expect(suggestionText(suggestClub(230, mine))).toBe('3 wood (215): your longest'); // no driver from the fairway
+    expect(suggestionText(suggestClub(230, mine, true))).toBe('3 wood (215) or Driver (240)');
+    expect(suggestionText(suggestClub(40, mine))).toBe('Sand wedge (90) or less');
+    expect(suggestClub(0, mine)).toBeNull();
+  });
+  it('off the tee: the club for a par 3, the longest on a long hole, a lay-up on a short par 4', () => {
+    expect(suggestionText(teeSuggestion(150, 3, mine))).toBe('7 iron (150)');
+    expect(suggestionText(teeSuggestion(410, 4, mine))).toBe('Driver (240)');
+    expect(suggestionText(teeSuggestion(270, 4, mine))).toBe('5 iron (165) or 3 wood (215)'); // leaves about 100
   });
 });

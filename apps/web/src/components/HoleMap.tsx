@@ -5,6 +5,7 @@ import type { HoleGeo, LatLon } from '@/lib/geo';
 import { bearing, centroid, frame, greenDepth, hazardYards, holePictures, ringYards, roughTiles, USGS_CREDIT, yds, type MapPic } from '@/lib/holeMap';
 import { myHoleNotes, saveHoleNote } from '@/actions/holeMap';
 import { EASE, SPRING, lerp, reduceMotion, runSpring, runTween } from '@/lib/motion';
+import { suggestClub, suggestionText, type ClubYards } from '@/lib/bag';
 
 const YD = 0.9144;
 type Pt = [number, number];
@@ -39,7 +40,7 @@ export function greenYards(from: LatLon, geo: HoleGeo): { front: number | null; 
  * the top bar closes it; the target glides to a tapped spot and stays under a dragging finger; Hole ↔ Green zooms;
  * the photo fades in; the blue dot glides. Numbers never move. Reduce motion: none of it.
  */
-export default function HoleMap({ hole, geo, me, onClose, onGps, origin }: { hole: number; geo: HoleGeo; me: LatLon | null; onClose: () => void; onGps: (() => void) | null; origin?: () => DOMRect | null }) {
+export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs = null }: { hole: number; geo: HoleGeo; me: LatLon | null; onClose: () => void; onGps: (() => void) | null; origin?: () => DOMRect | null; clubs?: ClubYards | null }) {
   const tee = geo.tee!;
   const green = geo.green!;
   const [view, setView] = useState<'hole' | 'green'>('hole');
@@ -250,6 +251,10 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin }: { hol
   const toTarget = target ? yds(from, target) : null;
   const targetToGreen = target ? yds(target, green) : null;
   const toGreen = gy3.middle;
+  // Club suggestions for the tapped spot (0094): to it (a tee shot when measured from the tee) and for what's left.
+  const fromTee = yds(from, tee) <= 40;
+  const clubTo = clubs && toTarget ? suggestionText(suggestClub(toTarget, clubs, fromTee)) : '';
+  const clubThen = clubs && targetToGreen ? suggestionText(suggestClub(targetToGreen, clubs)) : '';
   const fromPt = P(from);
   const hazards = (geo.hazards ?? [])
     .map((h) => ({ ...h, y: hazardYards(from, green, h.ring), at: P(centroid(h.ring)) }))
@@ -333,7 +338,7 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin }: { hol
         </div>
         <p className="text-sm text-silver-300" aria-live="polite" data-testid="map-reading">
           {onHole ? 'From you' : 'From the tee'}
-          {target ? <> · to target <strong className="text-white">{toTarget}</strong> · then <strong className="text-white">{targetToGreen}</strong> to the middle</> : ' · tap the map to measure'}
+          {target ? <> · to target <strong className="text-white">{toTarget}</strong>{clubTo && <span data-testid="map-club-to"> ({clubTo})</span>} · then <strong className="text-white">{targetToGreen}</strong> to the middle{clubThen && <span data-testid="map-club-then"> ({clubThen})</span>}</> : ' · tap the map to measure'}
           {!onHole && onGps && <> · <button type="button" onClick={onGps} className="press min-h-[44px] font-semibold text-gold-400 underline">Use my GPS</button></>}
         </p>
         {hazards.length > 0 && <p className="text-xs text-silver-400">Bunker and water numbers: yards to reach / to carry.</p>}
