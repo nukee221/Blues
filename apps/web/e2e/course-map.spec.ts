@@ -73,6 +73,7 @@ test('course map: start next to a same-name course; a spot far from the holes mo
     await expect(c.getByRole('heading', { name: 'Find the course' })).toBeVisible();
     await c.getByRole('button', { name: /^Start next to Goose Pond/ }).click();
     const map = c.getByLabel('Course map');
+    await expect(map.locator('.leaflet-pane').first()).toBeAttached(); // the map is built (a tap before then does nothing)
     await expect(c.getByText('Tap the map to place hole 1’s tee')).toBeVisible();
     // Opening the map there saves nothing; the first tee does.
     expect((await admin.from('courses').select('lat').eq('id', id).single()).data!.lat).toBeNull();

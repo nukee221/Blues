@@ -1515,3 +1515,11 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
 - Still open? now has "Same course as [library name] → Merge" (Stephen, 2026-12-13: Burningtree Country Club and Goose Pond – Plantation).
   If the library added its own copy, `merge_courses` keeps that copy (course-database tees), renames it to the app course's name and
   moves the app course's tees over marked "(old card)", rounds unchanged. If not, the library name is just linked. No migration (0087 has merge_courses).
+
+## Map editor crash while tracing (Stephen, Burningtree, 2026-12-13)
+- Cause: the first tee/green saves move the course's saved spot (recentreCourse), which used to rebuild the Leaflet map. A hole photo
+  still loading then added itself to the removed map ("Cannot read properties of undefined (reading 'appendChild')").
+- Fix (CourseMapEditor): the map is built once, when there is first a place to show, and removed only on leaving the page; late photo
+  loads check that their map and layer are still current.
+- New src/app/error.tsx: a readable white card ("Something went wrong on this page", Try again / Go back) instead of Next's
+  dark-on-dark message. Shows the error digest as "Code for Claude".

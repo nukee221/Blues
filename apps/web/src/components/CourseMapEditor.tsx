@@ -72,6 +72,11 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
     });
   };
 
+  // The map is built once, when there is first a place to show. Saving the first tees and greens can move the course's
+  // saved spot (recentreCourse); rebuilding then left photos still loading pointed at the old, removed map, which crashed
+  // the page (Stephen, Burningtree, 2026-12-13). The map already shows the course, so it stays.
+  const hasCenter = !!center;
+  useEffect(() => () => { map.current?.remove(); map.current = null; }, []);
   useEffect(() => {
     if (!center || !box.current || map.current) return;
     let cancelled = false;
@@ -127,14 +132,9 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
       map.current = m;
       setReady(true);
     });
-    return () => {
-      cancelled = true;
-      map.current?.remove();
-      map.current = null;
-    };
-    // Only a new centre rebuilds the map: a page refresh after a save passes an equal one, which must keep the map.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [center?.lat, center?.lon]);
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- built once; see above
+  }, [hasCenter]);
 
   useEffect(() => {
     const Lf = L.current;
@@ -209,7 +209,7 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
       const pane = holeSpots(hole).length === 2 && i === 0 ? 'holePhoto' : 'greenPhoto';
       const img = new Image();
       img.onload = () => {
-        if (!live) return;
+        if (!live || !map.current || pinLayer.current !== g) return;
         const b = Lf.latLngBounds([pic.sw.lat, pic.sw.lon], [pic.ne.lat, pic.ne.lon]);
         Lf.imageOverlay(pic.url, b, { interactive: false, pane }).addTo(g);
         pinned.current.push(b);
