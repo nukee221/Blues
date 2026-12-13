@@ -17,9 +17,15 @@ import GoalsCard from '@/components/GoalsCard';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MePage() {
+export default async function MePage({ searchParams }: { searchParams: Promise<{ find?: string }> }) {
   const { player } = await requireUser();
   const admin = createAdminClient();
+  // Find friends (Stephen, 2026-12-13): anyone with an account, by name. Only name, photo and home club are shown.
+  const find = ((await searchParams).find ?? '').trim().slice(0, 60);
+  const found = find.length >= 2
+    ? (((await admin.from('players').select('id, name, photo_version, home_club').not('user_id', 'is', null).neq('id', player.id)
+      .ilike('name', `%${find.replace(/[\\%_]/g, (c) => `\\${c}`)}%`).order('name').limit(20)).data ?? []) as { id: string; name: string; photo_version: number; home_club: string | null }[])
+    : null;
   // All at once (Stephen, Dec 2026: Me was the slowest page).
   const [follows, league, { count: followerCount }, { count: invites }, goals] = await Promise.all([
     getMyFollows(),
@@ -113,6 +119,33 @@ export default async function MePage() {
                 <FollowButton playerId={p.playerId} following name={p.name} dark />
               </li>
             ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="find-friends" className="space-y-2">
+        <h2 id="find-friends" className="eyebrow border-b-2 border-gold-400/70 pb-2 text-silver-300">Find friends</h2>
+        <form action="/me#find-friends" className="flex gap-2">
+          <input name="find" defaultValue={find} aria-label="Search players by name" placeholder="Name" autoComplete="off" className="min-h-[48px] min-w-0 flex-1 rounded-lg border-2 border-white/20 bg-navy-800/80 px-3 text-lg text-white" />
+          <button type="submit" className="min-h-[48px] rounded-lg border-2 border-white/25 px-4 font-semibold">Search</button>
+        </form>
+        {find.length === 1 && <p className="text-sm text-silver-300">Type at least 2 letters.</p>}
+        {found && found.length === 0 && <p className="text-sm text-silver-300">No one on the app by that name yet.</p>}
+        {found && found.length > 0 && (
+          <ul className="divide-y divide-white/10" aria-label="Players found">
+            {found.map((p) => {
+              const following = f.following.some((x) => x.playerId === p.id);
+              return (
+                <li key={p.id} className="flex min-h-[60px] items-center gap-3 py-2">
+                  <Avatar playerId={p.id} name={p.name} photoVersion={p.photo_version} size={36} />
+                  <Link href={`/players/${p.id}`} className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold text-white">{p.name}</span>
+                    {p.home_club && <span className="block truncate text-xs text-silver-400">{p.home_club}</span>}
+                  </Link>
+                  <FollowButton playerId={p.id} following={following} name={p.name} dark />
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

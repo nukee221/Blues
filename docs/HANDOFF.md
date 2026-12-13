@@ -1523,3 +1523,7 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
   loads check that their map and layer are still current.
 - New src/app/error.tsx: a readable white card ("Something went wrong on this page", Try again / Go back) instead of Next's
   dark-on-dark message. Shows the error digest as "Code for Claude".
+
+## Find friends on Me (Stephen, 2026-12-13)
+- Me › Find friends: search by name (2+ letters, GET ?find=) across everyone with an account (players.user_id set), up to 20,
+  yourself left out. Shows only name, photo and home club, with Follow. Roster players who never signed in aren't found.

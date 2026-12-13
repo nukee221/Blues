@@ -68,3 +68,30 @@ test('leaderboard: followed players are pinned in a Following strip and starred'
     await page.screenshot({ path: `${process.env.SHOT_DIR}/following-strip.png`, fullPage: true });
   }
 });
+
+test('find friends: search anyone with an account by name on Me, then follow (Stephen, 2026-12-13)', async ({ browser }) => {
+  // Evan signs in once, so he has an account; a roster player who never signed in isn't found.
+  await (await (await phoneAs(browser, baseURL, 'player05@example.test')).newPage()).goto('/me');
+  const { data: evan } = await admin.from('players').select('id').eq('email', 'player05@example.test').single();
+  const { data: ghost } = await admin.from('players').insert({ name: 'Evangeline Nobody', email: 'ghost.find@example.test' }).select('id').single();
+  try {
+    const page = await (await phoneAs(browser, baseURL, 'player06@example.test')).newPage();
+    await page.goto('/me');
+    const find = page.getByRole('region', { name: 'Find friends' });
+    await find.getByLabel('Search players by name').fill('evan');
+    await find.getByRole('button', { name: 'Search' }).click();
+    const list = find.getByRole('list', { name: 'Players found' });
+    await expect(list).toContainText('Evan Brooks');
+    await expect(list).not.toContainText('Evangeline Nobody');
+    await expect(list).not.toContainText('@'); // no emails
+    await list.getByRole('button', { name: 'Follow Evan Brooks' }).click();
+    await expect(page.getByRole('region', { name: 'Following' })).toContainText('Evan Brooks');
+    await find.getByLabel('Search players by name').fill('zzqq');
+    await find.getByRole('button', { name: 'Search' }).click();
+    await expect(find).toContainText('No one on the app by that name yet.');
+  } finally {
+    const { data: me } = await admin.from('players').select('id').eq('email', 'player06@example.test').single();
+    await admin.from('follows').delete().eq('follower_id', me!.id).eq('followee_id', evan!.id);
+    await admin.from('players').delete().eq('id', ghost!.id);
+  }
+});
