@@ -7,7 +7,7 @@ import { ACT } from '@/lib/actionCodes';
 import { getCourse, searchCourses } from '@/lib/golfCourseApi';
 import { bestMatch, milesBetween } from '@/lib/courseFinder';
 import { saveLookupCourse } from '@/lib/courseFinderServer';
-import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, bothNames, dropped, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
+import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, REVIEW_DAYS_AHEAD, bothNames, dropped, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
 import { LIBRARY } from '@/data/courseLibrary';
 import { coursesChanged } from '@/lib/remember';
 
@@ -53,8 +53,10 @@ async function fixStartedParts(admin: Admin, libs: StateLibrary[], rows: { state
     const have = new Set(mine.map((r) => r.name.toLowerCase()));
     const fresh = p.list.filter((l) => !dropped(p, l.name) && !have.has(l.name.toLowerCase()));
     if (fresh.length) {
+      const held = mine.some((r) => r.status === 'held');
       const { error } = await admin.from('course_library').upsert(fresh.map((l) => ({
         state: p.state, part: p.part, name: l.name, city: l.city, lat: null, lon: null, source: 'list', access: l.access ?? 'unknown', list_closed: !!l.closed,
+        ...(held ? { status: 'held' } : {}),
       })), { onConflict: 'state,part,name', ignoreDuplicates: true });
       if (error) console.warn('[course library] could not queue new names', error.message);
     }
@@ -67,7 +69,8 @@ async function seedDueParts(admin: Admin, libs: StateLibrary[], today: string): 
   const list = (rows ?? []) as { state: string; part: number; status: string; name: string; course_id: string | null }[];
   const seeded = new Set(list.map((r) => `${r.state}:${r.part}`));
   await fixStartedParts(admin, libs, list);
-  const todo = partsToStart(libs, today, seeded, !list.some((r) => r.status === 'queued'));
+  // A part waiting for the commissioner's OK counts as busy, so parts don't keep starting early behind it.
+  const todo = partsToStart(libs, today, seeded, !list.some((r) => r.status === 'queued' || r.status === 'held'), REVIEW_DAYS_AHEAD);
   let added = 0;
   for (const lib of libs) {
     const mine = todo.filter((x) => x.lib === lib);
@@ -79,10 +82,12 @@ async function seedDueParts(admin: Admin, libs: StateLibrary[], today: string): 
       const waited = !early && Date.parse(`${today}T12:00:00Z`) - Date.parse(`${partStartsOn(lib, p.part)}T12:00:00Z`) >= 2 * 864e5;
       if (!osm && !waited) continue;
       const entries = partEntries(p, lib.parts, osm ?? []);
+      // Held until the commissioner taps Start. Before migration 0095 the database refuses "held": the part waits for it.
       const { error: ie } = await admin.from('course_library').upsert(entries.map((e) => ({
         state: e.state, part: e.part, name: e.name, city: e.city, lat: e.lat, lon: e.lon, source: e.source, access: e.access,
-        list_closed: e.listClosed, note: osm ? null : 'OpenStreetMap could not be reached; hand-made list only',
+        list_closed: e.listClosed, status: 'held', note: osm ? null : 'OpenStreetMap could not be reached; hand-made list only',
       })), { onConflict: 'state,part,name', ignoreDuplicates: true });
+      if (ie?.code === '23514') { console.warn('[course library] new parts wait for migration 0095'); return added; }
       if (ie) throw new Error(ie.message);
       added += entries.length;
     }
@@ -196,7 +201,7 @@ export async function libraryOverview(admin: Admin): Promise<{ ready: boolean; p
       const inState = c.state ? names.includes(c.state.toUpperCase()) : Math.min(...p.centers.map((x) => milesBetween(x, at))) < 40;
       if (!inState) continue;
       const view = parts.find((v) => v.state === lib.state && v.part === p.part)!;
-      if (view.started && !view.counts.queued) unconfirmed.push({ id: c.id, name: c.name, city: c.city });
+      if (view.started && !view.counts.queued && !view.counts.held) unconfirmed.push({ id: c.id, name: c.name, city: c.city });
       break;
     }
   }

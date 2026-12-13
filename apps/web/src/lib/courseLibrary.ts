@@ -53,10 +53,12 @@ export function dueParts(libs: StateLibrary[], today: string): Part[] {
  * The parts to start now: every part whose date has come and isn't started, and, when nothing is waiting to be looked
  * up and no part is due, the next part in date order, early (Stephen, 2026-12-13: "if an area gets done faster then we
  * start the next region quicker"). One early part at a time, so the daily share of lookups still sets the pace.
+ * aheadDays: parts this close to their date fill their list early too, to wait for the commissioner's OK.
  */
-export function partsToStart(libs: StateLibrary[], today: string, started: Set<string>, queueEmpty: boolean): { lib: StateLibrary; part: Part; early: boolean }[] {
+export function partsToStart(libs: StateLibrary[], today: string, started: Set<string>, queueEmpty: boolean, aheadDays = 0): { lib: StateLibrary; part: Part; early: boolean }[] {
   const waiting = partsByWeek(libs).filter((x) => !started.has(`${x.lib.state}:${x.part.part}`));
-  const due = waiting.filter((x) => x.startsOn <= today).map((x) => ({ lib: x.lib, part: x.part, early: false }));
+  const soon = addDays(today, aheadDays);
+  const due = waiting.filter((x) => x.startsOn <= soon).map((x) => ({ lib: x.lib, part: x.part, early: x.startsOn > today }));
   if (due.length || !queueEmpty || !waiting.length) return due;
   return [{ lib: waiting[0]!.lib, part: waiting[0]!.part, early: true }];
 }
@@ -126,8 +128,16 @@ export function partEntries(part: Part, allParts: Part[], osm: OsmCourse[]): Lib
   return out;
 }
 
-export type LibraryStatus = 'queued' | 'added' | 'linked' | 'no_match' | 'incomplete' | 'closed' | 'error';
+/**
+ * Stephen checks each part's list before any lookups (2026-12-13): a part fills its list this many days before its date
+ * and waits ("held") until he taps Start; he can remove closed courses, ranges and duplicates first.
+ */
+export const REVIEW_DAYS_AHEAD = 3;
+
+export type LibraryStatus = 'held' | 'removed' | 'queued' | 'added' | 'linked' | 'no_match' | 'incomplete' | 'closed' | 'error';
 export const STATUS_TEXT: Record<LibraryStatus, string> = {
+  held: 'Waiting for your OK',
+  removed: 'Removed',
   queued: 'Waiting',
   added: 'Added',
   linked: 'Already here',

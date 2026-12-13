@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bothNames, dropped, dueParts, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName } from '@/lib/courseLibrary';
+import { REVIEW_DAYS_AHEAD, STATUS_TEXT, bothNames, dropped, dueParts, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName } from '@/lib/courseLibrary';
 import { PANAMA } from '@/data/courseLibrary/panama';
 import { GEORGIA } from '@/data/courseLibrary/georgia';
 import { ALABAMA } from '@/data/courseLibrary/alabama';
@@ -52,6 +52,17 @@ describe('course library', () => {
     expect(partsToStart(LIBRARY, '2026-12-14', started, true).map((x) => `${x.part.state}${x.part.part} ${x.early}`)).toEqual(['AL2 false']);
     // After Alabama 2: South Georgia (Dec 28) is next in date order.
     expect(partsToStart(LIBRARY, '2026-12-16', new Set([...started, 'AL:2']), true).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA2']);
+  });
+
+  it('a part fills its list 3 days early to wait for the commissioner (Stephen, 2026-12-13)', () => {
+    const started = new Set(['AL:1', 'PA:1']);
+    // Alabama 2 (Dec 14) is within 3 days of Dec 13 even while lookups are still going: it fills early.
+    expect(partsToStart(LIBRARY, '2026-12-13', started, false, REVIEW_DAYS_AHEAD).map((x) => `${x.part.state}${x.part.part} ${x.early}`)).toEqual(['AL2 true']);
+    // South Georgia (Dec 28) fills on Dec 25, not before.
+    const al2 = new Set([...started, 'AL:2']);
+    expect(partsToStart(LIBRARY, '2026-12-24', al2, false, REVIEW_DAYS_AHEAD)).toEqual([]);
+    expect(partsToStart(LIBRARY, '2026-12-25', al2, false, REVIEW_DAYS_AHEAD).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA2']);
+    expect(STATUS_TEXT.held).toBe('Waiting for your OK');
   });
 
   it('Panama keeps both names; searches use the Spanish one without accents', () => {

@@ -21,11 +21,30 @@ test('course library: both lists checked, added straight into the app, closed co
   await expect(p.getByTestId('library-part').filter({ hasText: 'Panama 1: All of Panama' })).toContainText(/checked|starts Dec 13/);
   await expect(p.getByTestId('library-part').filter({ hasText: 'Georgia 1: Savannah and the coast' })).toContainText('starts Jan 4');
 
-  // First run: this week's part goes in the queue (both lists), then the courses on both lists are looked up first.
+  // First run: the parts due within 3 days fill their lists (both lists) and wait for the commissioner's OK: no lookups.
   await p.getByRole('button', { name: 'Run now' }).click();
-  await expect(p.getByRole('status')).toContainText(/new names in the queue · checked 4, added 0/);
+  await expect(p.getByRole('status')).toContainText(/new names · checked 0, added 0/);
+  await p.goto('/admin/courses/library?part=AL:1');
   const rows = p.getByTestId('library-row');
   const row = (n: string) => rows.filter({ hasText: n });
+  const al1 = p.getByTestId('library-part').filter({ hasText: 'Alabama 1: Huntsville area' });
+  await expect(al1).toContainText('waiting for your OK');
+  await expect(p.getByTestId('library-part').filter({ hasText: 'Alabama 2: North' })).toContainText('waiting for your OK'); // due Dec 14
+  await expect(row('Cherokee Ridge Country Club')).toContainText('Waiting for your OK');
+  // He takes one off the list (closed, a range or a duplicate), puts it back, takes it off again, then starts the part.
+  await p.getByRole('button', { name: 'Remove: Woodland Hills Golf Course' }).click();
+  await expect(row('Woodland Hills Golf Course')).toContainText('Removed');
+  await p.getByRole('button', { name: 'Put back: Woodland Hills Golf Course' }).click();
+  await expect(row('Woodland Hills Golf Course')).toContainText('Waiting for your OK');
+  await p.getByRole('button', { name: 'Remove: Woodland Hills Golf Course' }).click();
+  await expect(row('Woodland Hills Golf Course')).toContainText('Removed');
+  if (shots) await p.screenshot({ path: `${shots}/course-library-review.png`, fullPage: true });
+  await p.getByRole('button', { name: 'List looks right: start Alabama 1' }).click();
+  await expect(row('Cherokee Ridge Country Club')).toContainText(/^(?!.*your OK).*Waiting/);
+
+  // Then the courses on both lists are looked up first.
+  await p.getByRole('button', { name: 'Run now' }).click();
+  await expect(p.getByRole('status')).toContainText(/checked 4, added 0/);
   await expect(row('Cherokee Ridge Country Club')).toContainText('Already here');
   await expect(row('Cherokee Ridge Country Club')).toContainText('Union Grove · Both lists · public');
   await expect(row('Goose Pond Colony – Lake')).toContainText('Already here'); // the hand-added Goose Pond, now linked
@@ -41,6 +60,9 @@ test('course library: both lists checked, added straight into the app, closed co
   await expect(p.getByRole('status')).toContainText(/checked [12], added 1/); // a Panama list course may be looked up too (Panama starts Dec 13)
   await p.goto('/admin/courses/library?part=AL:1'); // Panama (started Dec 13) is the latest part, so open Alabama 1
   await expect(row('Hidden Creek Golf Course')).toContainText('Added');
+  await expect(row('Woodland Hills Golf Course')).toContainText('Removed'); // never looked up
+  const { data: wh } = await admin.from('course_library').select('calls').eq('name', 'Woodland Hills Golf Course').single();
+  expect(wh!.calls).toBe(0);
   const { data: hc } = await admin.from('courses').select('id, gcapi_id, added_by, tees(id)').eq('name', 'Hidden Creek Golf Course').single();
   expect(hc!.gcapi_id).toBe('hc000001');
   expect(hc!.added_by).toBeNull();

@@ -1501,3 +1501,13 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
   Madison Golf Center and Repar Golf DP (driving ranges), The Golf Club, Valley View Golf Course and Cedar Ridge Golf Course (closed).
 - A dropped row the library had itself added to the app ("Added") also gets its course marked closed: off Start a round, past rounds kept,
   reopen from Admin › Course library › Closed courses. "Already here" courses are never touched.
+
+## Course library: each part waits for Stephen's OK (2026-12-13)
+- **Builder, please run migration `0095_course_library_review.sql` on live.** It only widens `course_library.status` to allow
+  `held` and `removed`. Until it runs, new parts don't start (the insert is refused and the part waits); lookups of parts already
+  started go on as before.
+- A part now fills its list `REVIEW_DAYS_AHEAD` (3) days before its date, as `held`: no lookups. Admin › Course library shows
+  "waiting for your OK", a Remove button on each course not yet looked up (Put back undoes it), and "List looks right: start …".
+  Start turns `held` into `queued`, even before the part's date. Removed rows are never looked up and are not re-added by the list sync.
+- A held part counts as busy, so no other part starts early behind it. "Still open?" waits until a part has nothing held or queued.
+- Alabama 2 (North, Dec 14) fills on the first run after 0095 and waits for Stephen.
