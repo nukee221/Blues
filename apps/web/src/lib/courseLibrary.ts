@@ -45,6 +45,18 @@ export function dueParts(libs: StateLibrary[], today: string): Part[] {
   return libs.flatMap((l) => l.parts.filter((p) => partStartsOn(l, p.part) <= today));
 }
 
+/**
+ * The parts to start now: every part whose date has come and isn't started, and, when nothing is waiting to be looked
+ * up and no part is due, the next part in date order, early (Stephen, 2026-12-13: "if an area gets done faster then we
+ * start the next region quicker"). One early part at a time, so the daily share of lookups still sets the pace.
+ */
+export function partsToStart(libs: StateLibrary[], today: string, started: Set<string>, queueEmpty: boolean): { lib: StateLibrary; part: Part; early: boolean }[] {
+  const waiting = partsByWeek(libs).filter((x) => !started.has(`${x.lib.state}:${x.part.part}`));
+  const due = waiting.filter((x) => x.startsOn <= today).map((x) => ({ lib: x.lib, part: x.part, early: false }));
+  if (due.length || !queueEmpty || !waiting.length) return due;
+  return [{ lib: waiting[0]!.lib, part: waiting[0]!.part, early: true }];
+}
+
 /** The Overpass query for every golf course in a state (ways and relations, with their centre). */
 export const osmQuery = (area: string) =>
   `[out:json][timeout:90];${area.includes('-') ? `area["ISO3166-2"="${area}"][admin_level=4]` : `area["ISO3166-1"="${area}"][admin_level=2]`}->.a;(way["leisure"="golf_course"](area.a);relation["leisure"="golf_course"](area.a););out center tags;`;

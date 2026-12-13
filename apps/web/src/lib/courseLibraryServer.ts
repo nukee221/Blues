@@ -7,7 +7,7 @@ import { ACT } from '@/lib/actionCodes';
 import { getCourse, searchCourses } from '@/lib/golfCourseApi';
 import { bestMatch, milesBetween } from '@/lib/courseFinder';
 import { saveLookupCourse } from '@/lib/courseFinderServer';
-import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, bothNames, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
+import { LIBRARY_CALLS_A_DAY, LIBRARY_COURSES_A_RUN, bothNames, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName, type OsmCourse, type StateLibrary } from '@/lib/courseLibrary';
 import { LIBRARY } from '@/data/courseLibrary';
 import { coursesChanged } from '@/lib/remember';
 
@@ -33,17 +33,20 @@ export async function fetchOsm(area: string): Promise<OsmCourse[]> {
  * reached, a part waits two days for it, then starts from the hand-made list alone.
  */
 async function seedDueParts(admin: Admin, libs: StateLibrary[], today: string): Promise<number> {
-  const { data: rows, error } = await admin.from('course_library').select('state, part');
+  const { data: rows, error } = await admin.from('course_library').select('state, part, status');
   if (error) return 0;
-  const seeded = new Set(((rows ?? []) as { state: string; part: number }[]).map((r) => `${r.state}:${r.part}`));
+  const list = (rows ?? []) as { state: string; part: number; status: string }[];
+  const seeded = new Set(list.map((r) => `${r.state}:${r.part}`));
+  const todo = partsToStart(libs, today, seeded, !list.some((r) => r.status === 'queued'));
   let added = 0;
   for (const lib of libs) {
-    const todo = dueParts([lib], today).filter((p) => !seeded.has(`${p.state}:${p.part}`));
-    if (!todo.length) continue;
+    const mine = todo.filter((x) => x.lib === lib);
+    if (!mine.length) continue;
     let osm: OsmCourse[] | null = null;
     try { osm = await fetchOsm(lib.osmArea); } catch (e) { console.warn('[course library] OpenStreetMap failed', e instanceof Error ? e.message : e); }
-    for (const p of todo) {
-      const waited = Date.parse(`${today}T12:00:00Z`) - Date.parse(`${partStartsOn(lib, p.part)}T12:00:00Z`) >= 2 * 864e5;
+    for (const { part: p, early } of mine) {
+      // Without OpenStreetMap a due part waits two days, then goes on with the hand-made list; an early part just waits.
+      const waited = !early && Date.parse(`${today}T12:00:00Z`) - Date.parse(`${partStartsOn(lib, p.part)}T12:00:00Z`) >= 2 * 864e5;
       if (!osm && !waited) continue;
       const entries = partEntries(p, lib.parts, osm ?? []);
       const { error: ie } = await admin.from('course_library').upsert(entries.map((e) => ({

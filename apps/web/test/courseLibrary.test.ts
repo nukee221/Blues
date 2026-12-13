@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { bothNames, dueParts, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName } from '@/lib/courseLibrary';
+import { bothNames, dueParts, partsToStart, osmQuery, parseOsm, partEntries, partFor, partStartsOn, partsByWeek, sameCourse, searchName } from '@/lib/courseLibrary';
 import { PANAMA } from '@/data/courseLibrary/panama';
 import { GEORGIA } from '@/data/courseLibrary/georgia';
 import { ALABAMA } from '@/data/courseLibrary/alabama';
@@ -40,6 +40,18 @@ describe('course library', () => {
     expect(dueParts(LIBRARY, '2027-01-04').map((p) => `${p.state}${p.part}`)).toEqual(['AL1', 'AL2', 'PA1', 'GA1', 'GA2']);
     expect(dueParts(LIBRARY, '2026-12-13').map((p) => `${p.state}${p.part}`)).toEqual(['AL1', 'PA1']);
     expect(osmQuery('PA')).toContain('area["ISO3166-1"="PA"][admin_level=2]');
+  });
+
+  it('the next part starts early when the queue is empty (Stephen, 2026-12-13)', () => {
+    const started = new Set(['AL:1', 'PA:1']);
+    // Something still waiting to be looked up: nothing early.
+    expect(partsToStart(LIBRARY, '2026-12-13', started, false)).toEqual([]);
+    // All looked up: the next part in date order (Alabama 2, due Dec 14) starts now, marked early.
+    expect(partsToStart(LIBRARY, '2026-12-13', started, true).map((x) => `${x.part.state}${x.part.part} ${x.early}`)).toEqual(['AL2 true']);
+    // A part whose date has come starts on time, and nothing else starts early alongside it.
+    expect(partsToStart(LIBRARY, '2026-12-14', started, true).map((x) => `${x.part.state}${x.part.part} ${x.early}`)).toEqual(['AL2 false']);
+    // After Alabama 2: South Georgia (Dec 28) is next in date order.
+    expect(partsToStart(LIBRARY, '2026-12-16', new Set([...started, 'AL:2']), true).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA2']);
   });
 
   it('Panama keeps both names; searches use the Spanish one without accents', () => {

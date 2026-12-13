@@ -87,6 +87,11 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   and a failed save brings the form back with the entries and the reason. Practice round flips at once and stays
   tappable (latest tap wins; a failed save flips back). In-round picks (wolf partner, shamble and scramble drives)
   were already instant. e2e instant-buttons covers Practice round and Start/Stop Stableford. No migration.
+- **Next part starts early (2026-12-13, Stephen: "if an area gets done faster then we start the next region
+  quicker"):** lib/courseLibrary partsToStart: parts whose date has come start as before; when nothing is queued and no
+  part is due, the next part in date order starts now (one at a time; without OpenStreetMap an early part waits rather
+  than going on with the list alone). The daily share (30 calls, ~15 courses) still sets the pace, so this stays within
+  GolfCourseAPI's terms. Unit test in test/courseLibrary. No migration.
 - **Panama now, Savannah later (2026-12-13, Stephen: not going to Savannah now; a friend in Panama will test):** Panama
   starts 2026-12-13 (was Jan 4) and Georgia 1 "Savannah and the coast" moves to Jan 4. The e2e OSM fake now answers
   only for Alabama (US-AL), and the library test opens Alabama 1 by link. Same 30 calls a day.
