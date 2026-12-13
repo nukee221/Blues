@@ -158,6 +158,10 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       </Link>}
 
       <LogOutForm className="flex min-h-[56px] w-full items-center justify-center rounded-xl border-2 border-white/30 font-label text-lg font-semibold uppercase tracking-wider text-white hover:border-brandred-500 hover:text-brandred-500" />
+      <div className="flex justify-between gap-3 text-sm">
+        <Link href="/privacy" className="inline-flex min-h-[44px] items-center text-silver-300 underline">{t("Privacy")}</Link>
+        <Link href="/me/delete" className="inline-flex min-h-[44px] items-center text-silver-300 underline">{t("Delete my account")}</Link>
+      </div>
     </div>
   );
 }

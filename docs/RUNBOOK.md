@@ -88,7 +88,10 @@ Then in **Authentication > Email Templates > Magic link**, do not use `{{ .Confi
 <h2>Sign in to Huntsville Golf Tour</h2>
 <p>Tap the button below, then confirm on the next page. This extra step stops email apps from using up the link when they preview it.</p>
 <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Sign in</a></p>
+<p>Or type this code on the sign-in page: <strong style="font-size:24px;letter-spacing:4px">{{ .Token }}</strong></p>
 ```
+
+The code line is for the phone apps (2026-12-13): a tapped link opens the web browser, so app users type the code instead.
 
 The person taps the email link, then taps **Sign in** on the site to finish.
 

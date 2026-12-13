@@ -10,7 +10,7 @@ import { allowLoginRequest, allowPasswordTry, clientIp } from '@/lib/loginLimit'
 import { linkPlayerByEmail } from '@/lib/auth';
 import { linkSpectatorByEmail } from '@/lib/spectators';
 import { watchOpen } from '@/lib/watch';
-import { markPasswordReset } from '@/lib/passwordReset';
+import { afterLinkSignIn, markPasswordReset } from '@/lib/passwordReset';
 
 /** Supabase Auth's email rate limit / resend cooldown (429, over_email_send_rate_limit, "for security purposes ... after N seconds"). */
 function isRateLimit(e: { status?: number; code?: string; message?: string }): boolean {
@@ -175,5 +175,33 @@ export async function signInWithPassword(email: string, password: string): Promi
     if (await linkSpectatorByEmail(admin, data.user)) return { to: '/watch' };
     await supabase.auth.signOut();
     throw new ActionError(ACT.invalid, WRONG_PASSWORD);
+  });
+}
+
+const WRONG_CODE = 'That code didn’t work. Check it, or get a new one.';
+
+/**
+ * Type the 6-digit code from the sign-in email instead of tapping its link (Stephen, 2026-12-13, for the phone apps:
+ * an emailed link opens the web browser, not the app). Same checks as the link: roster or spectator email only.
+ * Limited like password tries, so a code can't be guessed.
+ */
+export async function signInWithCode(email: string, code: string): Promise<ActionResult<{ to: string }>> {
+  return toResult(async () => {
+    const address = emailSchema.parse(email);
+    const token = z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code from the email').parse(code.replace(/\s+/g, ''));
+    const h = await headers();
+    if (!allowPasswordTry([clientIp(h), address])) throw new ActionError(ACT.invalid, 'Too many tries. Wait 10 minutes, or get a new code.');
+    const supabase = await createServerClient();
+    const { data, error } = await supabase.auth.verifyOtp({ email: address, token, type: 'email' });
+    if (error || !data.user) {
+      if (error && isRateLimit(error)) throw new ActionError(ACT.invalid, 'Too many tries. Wait 10 minutes, or get a new code.');
+      throw new ActionError(ACT.invalid, WRONG_CODE);
+    }
+    const admin = createAdminClient();
+    const linked = await linkPlayerByEmail(admin, data.user);
+    if (linked.ok) return { to: await afterLinkSignIn(admin, data.user) };
+    if (await linkSpectatorByEmail(admin, data.user)) return { to: '/watch' };
+    await supabase.auth.signOut();
+    throw new ActionError(ACT.invalid, WRONG_CODE);
   });
 }

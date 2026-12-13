@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useT } from '@/components/LangProvider';
-import { requestPasswordReset, requestSignInLink, requestSignUpLink, signInWithPassword } from '@/actions/login';
+import { requestPasswordReset, requestSignInLink, requestSignUpLink, signInWithCode, signInWithPassword } from '@/actions/login';
 
 export const LINK_SENT = 'If that email is on the roster, a link is on its way.';
 export const SIGNUP_SENT = 'Check your email: your sign-in link is on its way.';
@@ -46,7 +46,12 @@ export function LoginForm() {
   }
 
   if (status === 'sent') {
-    return <p role="status" className="card-dark p-4 text-lg">{t(mode === 'up' ? SIGNUP_SENT : mode === 'reset' ? RESET_SENT : LINK_SENT)}</p>;
+    return (
+      <div className="space-y-4">
+        <p role="status" className="card-dark p-4 text-lg">{t(mode === 'up' ? SIGNUP_SENT : mode === 'reset' ? RESET_SENT : LINK_SENT)}</p>
+        <CodeForm email={email} />
+      </div>
+    );
   }
   return (
     <form onSubmit={onSubmit} className="space-y-4">
@@ -129,6 +134,48 @@ export function LoginForm() {
         {t(mode !== 'up' ? 'New here? Create an account' : 'Already have an account? Sign in')}
       </button>
       {status === 'error' && <p role="alert" className="font-semibold text-brandred-500">{message}</p>}
+    </form>
+  );
+}
+
+/** Or type the 6-digit code from the same email (for the phone apps, where the link would open the web browser). */
+function CodeForm({ email }: { email: string }) {
+  const t = useT();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    try {
+      const r = await signInWithCode(email, code);
+      if (r.ok) {
+        window.location.assign(r.data.to);
+        return;
+      }
+      setErr(t(r.error));
+    } catch {
+      setErr(t('Could not sign in. Try again.'));
+    }
+    setBusy(false);
+  }
+  return (
+    <form onSubmit={onSubmit} className="space-y-3">
+      <label className="eyebrow block text-silver-300" htmlFor="code">{t('Or type the 6-digit code from the email')}</label>
+      <input
+        id="code"
+        required
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        pattern="[0-9 ]{6,7}"
+        maxLength={7}
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        className="min-h-[52px] w-full rounded-lg border-2 border-white/20 bg-navy-800/80 px-3 text-center font-mono text-2xl tracking-[0.3em] text-white focus:border-gold-400 focus:outline-none"
+      />
+      <button type="submit" disabled={busy} className="btn-red w-full disabled:opacity-60">{t(busy ? 'Signing in...' : 'Sign in with the code')}</button>
+      {err && <p role="alert" className="font-semibold text-brandred-500">{err}</p>}
     </form>
   );
 }

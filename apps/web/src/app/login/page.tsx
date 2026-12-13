@@ -11,8 +11,8 @@ const ERRORS: Record<string, string> = {
   'invalid-link': 'That sign-in link is invalid or expired. Request a new one.',
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; deleted?: string }> }) {
+  const { error, deleted } = await searchParams;
   const t = await getT();
   // The tour or club this phone last signed in with, shown along with Golf Format Club.
   const raw = (await cookies()).get(CLUB_COOKIE)?.value;
@@ -41,11 +41,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           {t(ERRORS[error] ?? 'Something went wrong.')}
         </p>
       )}
+      {deleted && <p role="status" className="card-dark p-3 font-semibold text-white">{t('Your account is deleted.')}</p>}
       <LoginForm />
       <p className="text-center text-silver-300">
         {t('Scoring a round?')}{' '}
         <a href="/c" className="font-semibold text-gold-400 underline">{t('Enter your group code')}</a> {t('— no sign-in needed.')}
       </p>
+      <p className="text-center"><a href="/privacy" className="text-sm text-silver-300 underline">{t('Privacy')}</a></p>
     </div>
   );
 }
