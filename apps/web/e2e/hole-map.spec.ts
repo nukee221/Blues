@@ -80,7 +80,7 @@ test('hole map: satellite view, front/middle/back, tap to measure, hazards and a
   const box = (await svg.boundingBox())!;
   await svg.click({ position: { x: box.width / 2, y: box.height * 0.45 } });
   await expect(map.getByTestId('map-target')).toBeVisible();
-  const reading = (await map.getByTestId('map-reading').innerText()).match(/to target (\d+) · then (\d+) to the middle/);
+  const reading = (await map.getByTestId('map-reading').innerText()).match(/to target (\d+).*? · then (\d+) to the middle/); // club suggestions may follow each number
   expect(reading).not.toBeNull();
   const [toT, toG] = [Number(reading![1]), Number(reading![2])];
   expect(toT + toG).toBeGreaterThanOrEqual(355); // a point on (or near) the line splits the hole
@@ -101,7 +101,7 @@ test('hole map: satellite view, front/middle/back, tap to measure, hazards and a
   }, 0.3);
   expect(glide.steps).toBeGreaterThan(4);
   expect(glide.settled).toBe(true);
-  await expect(map.getByTestId('map-reading')).not.toContainText(`to target ${toT} ·`);
+  await expect(map.getByTestId('map-reading')).not.toContainText(new RegExp(`to target ${toT}\\b`));
 
   // A short swipe down on the top bar springs back; the map stays open.
   const bar = (await map.getByTestId('hole-map-bar').boundingBox())!;
