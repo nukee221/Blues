@@ -3,7 +3,8 @@ import { yardsBetween, type LatLon } from '@/lib/geo';
 
 export type Ring = [number, number][]; // [lat, lon] pairs
 export type FeatureKind = 'green' | 'bunker' | 'water';
-export type Feature = { kind: FeatureKind; ring: Ring; osmWay?: number | null };
+/** An outline. hole (0093): null = matched at view time; 1–18 = the commissioner chose it for that hole; 0 = not a hole's green. */
+export type Feature = { kind: FeatureKind; ring: Ring; osmWay?: number | null; hole?: number | null; source?: 'osm' | 'admin' };
 export type Hazard = { kind: 'bunker' | 'water'; ring: Ring };
 
 const M_PER_DEG = 111_320;
@@ -132,20 +133,28 @@ function toSegment(p: [number, number], a: [number, number], b: [number, number]
 }
 
 /**
- * The outlines that belong to one hole: its green (the outline holding the green point, or the nearest within 35 m) and
- * the bunkers and water within 55 m of the tee-to-green line (carried 30 m past the green). Holes are matched here, at
- * view time, so a moved tee or green point never strands an outline.
+ * The outlines that belong to one hole. Its green: the one the commissioner chose for this hole (a traced one first),
+ * else the outline holding the green point, else the nearest within 35 m, leaving out greens chosen for another hole or
+ * marked "not a hole's green" (a traced one wins where two hold the point). Then the bunkers and water within 55 m of
+ * the tee-to-green line (carried 30 m past the green). Matched here, at view time, so a moved tee or green point never
+ * strands an outline.
  */
-export function holeFeatures(tee: LatLon | undefined, green: LatLon, features: Feature[]): { greenRing: Ring | null; hazards: Hazard[] } {
+export function holeFeatures(tee: LatLon | undefined, green: LatLon, features: Feature[], hole?: number): { greenRing: Ring | null; hazards: Hazard[] } {
   const f = frame(green);
   const g: [number, number] = [0, 0];
-  let greenRing: Ring | null = null;
-  let best = 35;
-  for (const x of features) {
-    if (x.kind !== 'green') continue;
-    if (pointInRing(green, x.ring)) { greenRing = x.ring; break; }
-    const d = Math.hypot(...f.xy(centroid(x.ring)));
-    if (d < best) { best = d; greenRing = x.ring; }
+  const greens = features.filter((x) => x.kind === 'green');
+  const admin = (x: Feature) => (x.source === 'admin' ? 0 : 1);
+  const chosen = hole === undefined ? [] : greens.filter((x) => x.hole === hole).sort((a, b) => admin(a) - admin(b));
+  let greenRing: Ring | null = chosen[0]?.ring ?? null;
+  if (!greenRing) {
+    const free = greens.filter((x) => x.hole == null);
+    const holding = free.filter((x) => pointInRing(green, x.ring)).sort((a, b) => admin(a) - admin(b));
+    greenRing = holding[0]?.ring ?? null;
+    let best = 35;
+    for (const x of holding.length ? [] : free) {
+      const d = Math.hypot(...f.xy(centroid(x.ring)));
+      if (d < best) { best = d; greenRing = x.ring; }
+    }
   }
   const t = tee ? f.xy(tee) : g;
   const tl = Math.hypot(t[0], t[1]) || 1;

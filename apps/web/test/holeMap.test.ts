@@ -49,6 +49,19 @@ describe('holeMap', () => {
     expect(holeFeatures(tee, at(0, 400), [features[0]!]).greenRing).toBeNull();
   });
 
+  it('uses the green the commissioner chose for the hole, a traced one first, and skips greens chosen elsewhere', () => {
+    const osm = { kind: 'green' as const, ring: box(0, 300, 12, 15), source: 'osm' as const };
+    const far = { kind: 'green' as const, ring: box(200, 300, 12, 15), source: 'osm' as const, hole: 5 };
+    expect(holeFeatures(tee, green, [osm, far], 5).greenRing).toBe(far.ring); // chosen for hole 5, even far from its point
+    expect(holeFeatures(tee, green, [osm, far], 4).greenRing).toBe(osm.ring); // hole 4 falls back to the green point
+    const traced = { kind: 'green' as const, ring: box(0, 300, 10, 12), source: 'admin' as const, hole: 5 };
+    expect(holeFeatures(tee, green, [far, traced], 5).greenRing).toBe(traced.ring);
+    expect(holeFeatures(tee, green, [{ ...osm, hole: 0 }], 4).greenRing).toBeNull(); // not a hole's green
+    expect(holeFeatures(tee, green, [{ ...osm, hole: 7 }], 4).greenRing).toBeNull(); // another hole's green
+    const tracedFree = { kind: 'green' as const, ring: box(0, 300, 10, 12), source: 'admin' as const, hole: null };
+    expect(holeFeatures(tee, green, [osm, tracedFree], 4).greenRing).toBe(tracedFree.ring); // both hold the point: the trace wins
+  });
+
   it('point in ring', () => {
     expect(pointInRing(green, box(0, 300, 5, 5))).toBe(true);
     expect(pointInRing(tee, box(0, 300, 5, 5))).toBe(false);

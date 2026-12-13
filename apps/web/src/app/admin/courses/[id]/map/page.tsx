@@ -2,7 +2,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireCommissioner } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
-import CourseMapEditor, { type MapFeature, type MapPoint, type PointKind } from '@/components/CourseMapEditor';
+import CourseMapEditor, { type MapPoint, type PointKind } from '@/components/CourseMapEditor';
+import { readFeatures } from '@/lib/courseGeo';
 
 export const dynamic = 'force-dynamic';
 /** Room for the USGS elevation lookups (up to 40 s) in this page's actions. */
@@ -18,9 +19,9 @@ export default async function CourseMapPage({ params }: { params: Promise<{ id: 
   const [{ data: geo, error }, { data: pts }, feats] = await Promise.all([
     admin.from('courses').select('lat, lon').eq('id', id).maybeSingle(),
     admin.from('course_points').select('hole, kind, lat, lon, elev_ft, confidence, note').eq('course_id', id),
-    admin.from('course_features').select('kind, ring').eq('course_id', id),
+    readFeatures(admin, id),
   ]);
-  const features = feats.error ? [] : ((feats.data ?? []) as MapFeature[]);
+  const features = feats;
   const pars: Record<number, number> = {};
   for (const h of ((course.tees ?? [])[0]?.holes ?? []) as { number: number; par: number }[]) pars[h.number] = h.par;
   const initial: MapPoint[] = ((pts ?? []) as { hole: number; kind: PointKind; lat: number; lon: number; elev_ft: number | string | null; confidence: string | null; note: string | null }[])

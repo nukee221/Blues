@@ -36,10 +36,16 @@ export async function importCourseFeatures(courseId: string): Promise<ActionResu
     }
     if (!json) throw new ActionError(ACT.lookupUnavailable, 'OpenStreetMap didn’t answer. Try again in a minute.');
     const features = parseOverpass(json);
+    // Keep the commissioner's hole choices (0093) across a re-import: same OpenStreetMap outline, same hole.
+    const kept = await admin.from('course_features').select('osm_way, hole').eq('course_id', id).eq('source', 'osm').not('hole', 'is', null);
+    const holeOf = new Map(((kept.error ? [] : kept.data ?? []) as { osm_way: number | null; hole: number }[]).filter((x) => x.osm_way != null).map((x) => [Number(x.osm_way), x.hole]));
     const del = await admin.from('course_features').delete().eq('course_id', id).eq('source', 'osm');
     if (del.error) throw new ActionError(ACT.lookupUnavailable, 'The hole map needs migration 0078 first');
     if (features.length) {
-      const { error } = await admin.from('course_features').insert(features.map((f) => ({ course_id: id, kind: f.kind, ring: f.ring, osm_way: f.osmWay ?? null, source: 'osm' })));
+      const { error } = await admin.from('course_features').insert(features.map((f) => {
+        const hole = f.osmWay != null ? holeOf.get(f.osmWay) : undefined;
+        return { course_id: id, kind: f.kind, ring: f.ring, osm_way: f.osmWay ?? null, source: 'osm', ...(hole !== undefined ? { hole } : {}) };
+      }));
       if (error) throw new Error(error.message);
     }
     const n = (k: string) => features.filter((f) => f.kind === k).length;
@@ -85,6 +91,80 @@ export async function saveOsmHolePoints(courseId: string, holes: { hole: number;
     await Promise.all(rows.map((r, i) => (ft[i] === null ? null : admin.from('course_points').update({ elev_ft: ft[i] }).eq('course_id', id).eq('hole', r.hole).eq('kind', r.kind))));
     const noElev = ft.filter((v) => v === null).length;
     return { placed: rows.length, kept, noElev };
+  });
+}
+
+const NEEDS_0093 = 'Choosing holes for outlines needs database update 0093 first (Builder runs it).';
+const MAX_YDS = 3500;
+
+/**
+ * Commissioner traced an outline on the Course map (GPS plan step 4): a green for the chosen hole, or a bunker or water.
+ * Saved as source 'admin', so an OpenStreetMap re-import never removes it. A new green trace for a hole replaces the
+ * last traced green for that hole.
+ */
+export async function saveTracedFeature(courseId: string, kind: 'green' | 'bunker' | 'water', ring: [number, number][], hole: number | null): Promise<ActionResult<{ id: number }>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const p = z.object({
+      courseId: z.string().uuid(),
+      kind: z.enum(['green', 'bunker', 'water']),
+      ring: z.array(z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(180)])).min(3).max(80),
+      hole: z.number().int().min(1).max(18).nullable(),
+    }).parse({ courseId, kind, ring, hole });
+    if (p.kind === 'green' && p.hole === null) throw new ActionError(ACT.invalid, 'Pick the hole first');
+    const admin = createAdminClient();
+    const { data: c } = await admin.from('courses').select('lat, lon').eq('id', p.courseId).maybeSingle();
+    if (c?.lat == null || c?.lon == null) throw new ActionError(ACT.invalid, 'Place the course on the map first');
+    const centre = { lat: Number(c.lat), lon: Number(c.lon) };
+    if (p.ring.some(([lat, lon]) => yardsBetween(centre, { lat, lon }) > MAX_YDS)) throw new ActionError(ACT.invalid, 'That outline is too far from the course');
+    const closed: [number, number][] = [...p.ring, p.ring[0]!];
+    const forHole = p.kind === 'green' ? p.hole : null;
+    if (forHole !== null) {
+      const old = await admin.from('course_features').delete().eq('course_id', p.courseId).eq('source', 'admin').eq('kind', 'green').eq('hole', forHole);
+      if (old.error) throw new ActionError(ACT.lookupUnavailable, NEEDS_0093);
+      await admin.from('course_features').update({ hole: null }).eq('course_id', p.courseId).eq('kind', 'green').eq('hole', forHole);
+    }
+    const { data, error } = await admin.from('course_features').insert({ course_id: p.courseId, kind: p.kind, ring: closed, osm_way: null, source: 'admin', hole: forHole }).select('id').single();
+    if (error) throw new ActionError(ACT.lookupUnavailable, NEEDS_0093);
+    await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_features', entity_id: p.courseId, before: null, after: { traced: p.kind, hole: forHole, points: p.ring.length, id: data.id } });
+    return { id: Number(data.id) };
+  });
+}
+
+/**
+ * Commissioner picked a green outline (GPS plan step 3): it is hole N's green (any other green chosen for N lets go),
+ * "not a hole's green" (0, e.g. a practice green), or back to matching by the green point (null).
+ */
+export async function setFeatureHole(courseId: string, featureId: number, hole: number | null): Promise<ActionResult<null>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const p = z.object({ courseId: z.string().uuid(), featureId: z.number().int().positive(), hole: z.number().int().min(0).max(18).nullable() }).parse({ courseId, featureId, hole });
+    const admin = createAdminClient();
+    const { data: f, error: e1 } = await admin.from('course_features').select('id, kind, hole').eq('id', p.featureId).eq('course_id', p.courseId).maybeSingle();
+    if (e1) throw new ActionError(ACT.lookupUnavailable, NEEDS_0093);
+    if (!f) throw new ActionError(ACT.notFound, 'Outline not found');
+    if (f.kind !== 'green') throw new ActionError(ACT.invalid, 'Only greens belong to a hole');
+    if (p.hole) await admin.from('course_features').update({ hole: null }).eq('course_id', p.courseId).eq('kind', 'green').eq('hole', p.hole).neq('id', p.featureId);
+    const { error } = await admin.from('course_features').update({ hole: p.hole }).eq('id', p.featureId);
+    if (error) throw new Error(error.message);
+    await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_features', entity_id: p.courseId, before: { id: f.id, hole: f.hole }, after: { id: f.id, hole: p.hole } });
+    return null;
+  });
+}
+
+/** Commissioner deletes an outline they traced (OpenStreetMap ones are marked "not a hole's green" instead). */
+export async function deleteTracedFeature(courseId: string, featureId: number): Promise<ActionResult<null>> {
+  const { player } = await requireCommissioner();
+  return toResult(async () => {
+    const p = z.object({ courseId: z.string().uuid(), featureId: z.number().int().positive() }).parse({ courseId, featureId });
+    const admin = createAdminClient();
+    const { data: f } = await admin.from('course_features').select('id, kind, source, ring').eq('id', p.featureId).eq('course_id', p.courseId).maybeSingle();
+    if (!f) throw new ActionError(ACT.notFound, 'Outline not found');
+    if (f.source !== 'admin') throw new ActionError(ACT.invalid, 'Only outlines you traced can be deleted');
+    const { error } = await admin.from('course_features').delete().eq('id', p.featureId);
+    if (error) throw new Error(error.message);
+    await admin.from('audit_log').insert({ actor_player_id: player.id, entity: 'course_features', entity_id: p.courseId, before: { id: f.id, kind: f.kind, ring: f.ring }, after: null });
+    return null;
   });
 }
 

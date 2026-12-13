@@ -213,3 +213,50 @@ test('admin course map: front and back buttons and the outline count', async ({ 
   await expect(p.getByText(/back edge of the green/)).toBeVisible();
   await expect(p.getByRole('button', { name: 'Update outlines from OpenStreetMap' })).toBeVisible();
 });
+
+test('admin course map: trace a green, then pick it and say which hole (GPS plan steps 3–4)', async ({ browser }) => {
+  const { data: lake } = await admin.from('courses').select('id').ilike('name', '%goose pond%lake%').single();
+  await admin.from('course_features').delete().eq('course_id', lake!.id).eq('source', 'admin');
+  const p = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
+  await p.goto(`/admin/courses/${lake!.id}/map`);
+  await p.getByRole('group', { name: 'Hole' }).getByRole('button', { name: /^1\b/ }).click();
+  await p.getByRole('button', { name: 'Trace outline' }).click();
+  await expect(p.getByTestId('trace-help')).toContainText('Tap round the edge of hole 1’s green: 0 spots so far.');
+
+  // Tap five spots round hole 1's green marker (a circle with "1" in it).
+  const marker = p.locator('.leaflet-marker-icon div[style*="border-radius:50%"]', { hasText: /^1$/ });
+  await expect(marker).toBeVisible();
+  await p.getByLabel('Course map').scrollIntoViewIfNeeded();
+  await p.waitForTimeout(500); // the map's zoom to the hole settles
+  const m = (await marker.boundingBox())!;
+  const cx = m.x + m.width / 2, cy = m.y + m.height / 2;
+  for (const [dx, dy] of [[0, -40], [38, -12], [24, 32], [-24, 32], [-38, -12]] as const) await p.mouse.click(cx + dx, cy + dy);
+  await expect(p.getByTestId('trace-help')).toContainText('5 spots so far');
+  await p.getByRole('button', { name: 'Undo spot' }).click();
+  await expect(p.getByTestId('trace-help')).toContainText('4 spots so far');
+  await p.mouse.click(cx - 38, cy - 12);
+  if (shots) await p.screenshot({ path: `${shots}/course-map-trace.png` });
+  await p.getByRole('button', { name: 'Save green' }).click();
+  await expect(p.getByRole('status').filter({ hasText: 'Hole 1 green saved' })).toBeVisible({ timeout: 20_000 });
+  const traced = async () => (await admin.from('course_features').select('id, hole, ring').eq('course_id', lake!.id).eq('source', 'admin')).data ?? [];
+  await expect.poll(async () => (await traced()).map((f) => [f.hole, (f.ring as unknown[]).length])).toEqual([[1, 6]]);
+  await expect(p.locator('[data-outline-label]', { hasText: 'Hole 1 green' })).toBeVisible();
+
+  // Pick it: say it isn't a hole's green, let the app match it again, then delete it.
+  await p.getByRole('button', { name: 'Pick outline' }).click();
+  await p.getByLabel('Course map').scrollIntoViewIfNeeded();
+  const m2 = (await marker.boundingBox())!; // the panel above the map changed height
+  await p.mouse.click(m2.x + m2.width / 2, m2.y + m2.height / 2 + 10);
+  await expect(p.getByTestId('picked')).toContainText('Green you traced');
+  await expect(p.getByTestId('picked')).toContainText('Hole 1 green');
+  if (shots) await p.screenshot({ path: `${shots}/course-map-pick.png` });
+  await p.getByRole('button', { name: /Not a hole’s green/ }).click();
+  await expect(p.getByTestId('picked')).toContainText('Not a hole’s green');
+  await expect.poll(async () => (await traced()).map((f) => f.hole)).toEqual([0]);
+  await p.getByRole('button', { name: 'Let the app match it' }).click();
+  await expect.poll(async () => (await traced()).map((f) => f.hole)).toEqual([null]);
+  await p.getByRole('button', { name: 'Make it hole 1’s green' }).click();
+  await expect.poll(async () => (await traced()).map((f) => f.hole)).toEqual([1]);
+  await p.getByRole('button', { name: 'Delete this outline' }).click();
+  await expect.poll(async () => (await traced()).length).toBe(0);
+});

@@ -4,12 +4,17 @@ import { useEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import type * as Leaflet from 'leaflet';
 import { fillElevations, setCourseCenter, setCoursePoint } from '@/actions/courseMap';
-import { importCourseFeatures, saveOsmHolePoints, type HolePreview } from '@/actions/holeMap';
+import { deleteTracedFeature, importCourseFeatures, saveOsmHolePoints, saveTracedFeature, setFeatureHole, type HolePreview } from '@/actions/holeMap';
 import { playsLike, yardsBetween } from '@/lib/geo';
 import { naipUrl } from '@/lib/holeMap';
 
 export type PointKind = 'tee' | 'green' | 'front' | 'back';
-export type MapFeature = { kind: 'green' | 'bunker' | 'water'; ring: [number, number][] };
+export type MapFeature = { id?: number; kind: 'green' | 'bunker' | 'water'; ring: [number, number][]; hole?: number | null; source?: 'osm' | 'admin' };
+type Mode = 'place' | 'trace' | 'pick';
+type TraceKind = MapFeature['kind'];
+const KIND_WORD: Record<TraceKind, string> = { green: 'green', bunker: 'bunker', water: 'water' };
+/** Words for an outline's hole: Stephen is colourblind, so the map and panel say it rather than colour it. */
+const holeWord = (f: MapFeature) => (f.kind !== 'green' ? null : f.hole === 0 ? 'Not a hole’s green' : f.hole ? `Hole ${f.hole} green` : null);
 export type MapPoint = { hole: number; kind: PointKind; lat: number; lon: number; elevFt: number | null; confidence: string | null; note: string | null };
 
 const IMAGERY = 'https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}';
@@ -34,8 +39,17 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
   const [ready, setReady] = useState(false);
   const [sharpening, setSharpening] = useState(false);
   const [preview, setPreview] = useState<{ holes: HolePreview[]; twice: number[] } | null>(null);
+  // GPS plan steps 3–4: trace an outline by tapping round its edge, or pick an outline and say which hole it belongs to.
+  const [mode, setMode] = useState<Mode>('place');
+  const [traceKind, setTraceKind] = useState<TraceKind>('green');
+  const [verts, setVerts] = useState<[number, number][]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const pickRef = useRef<(id: number) => void>(() => {});
+  pickRef.current = (id) => setSelected(id);
 
   tap.current = (lat, lon) => {
+    if (mode === 'trace') return setVerts((v) => (v.length >= 80 ? v : [...v, [lat, lon]]));
+    if (mode === 'pick') return setSelected(null);
     if (pending) return;
     start(async () => {
       const r = await setCoursePoint({ courseId, hole, kind, lat, lon });
@@ -97,7 +111,9 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
       map.current?.remove();
       map.current = null;
     };
-  }, [center]);
+    // Only a new centre rebuilds the map: a page refresh after a save passes an equal one, which must keep the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [center?.lat, center?.lon]);
 
   useEffect(() => {
     const Lf = L.current;
@@ -106,7 +122,27 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
     g.clearLayers();
     for (const f of features) {
       const color = f.kind === 'green' ? '#86efac' : f.kind === 'water' ? '#38bdf8' : '#fde68a';
-      Lf.polygon(f.ring, { color, weight: 1.5, fill: f.kind === 'green', fillOpacity: 0.15, interactive: false }).addTo(g);
+      const sel = mode === 'pick' && f.id !== undefined && f.id === selected;
+      const pg = Lf.polygon(f.ring, { color: sel ? '#ffffff' : color, weight: sel ? 4 : f.source === 'admin' ? 2.5 : 1.5, dashArray: sel ? '6 4' : undefined, fill: f.kind === 'green' || sel, fillOpacity: sel ? 0.3 : 0.15, interactive: mode === 'pick' && f.id !== undefined }).addTo(g);
+      if (mode === 'pick' && f.id !== undefined) {
+        const id = f.id;
+        pg.on('click', (e: Leaflet.LeafletMouseEvent) => { Lf.DomEvent.stopPropagation(e); pickRef.current(id); });
+      }
+      const word = holeWord(f);
+      if (word) {
+        const c = pg.getBounds().getCenter();
+        const icon = Lf.divIcon({ className: '', iconSize: [0, 0], html: `<div data-outline-label style="transform:translate(-50%,-50%);white-space:nowrap;background:#fff;color:#0b2154;font:700 11px/1.4 system-ui;padding:1px 5px;border-radius:9px;border:1px solid #0b2154;width:max-content">${word}</div>` });
+        Lf.marker(c, { icon, interactive: false, keyboard: false }).addTo(g);
+      }
+    }
+    if (mode === 'trace' && verts.length) {
+      const line = verts.length >= 3 ? Lf.polygon(verts, { color: '#ffffff', weight: 3, dashArray: '6 4', fillOpacity: 0.2, interactive: false }) : Lf.polyline(verts, { color: '#ffffff', weight: 3, dashArray: '6 4', interactive: false });
+      line.addTo(g);
+      verts.forEach((v, i) => {
+        const icon = Lf.divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<div style="width:22px;height:22px;border-radius:4px;background:#fff;color:#0b2154;font:700 11px/18px system-ui;text-align:center;border:2px solid #0b2154">${i + 1}</div>` });
+        const m = Lf.marker(v, { icon, draggable: true, keyboard: false, title: `Spot ${i + 1}: drag to move` }).addTo(g);
+        m.on('dragend', () => { const q = m.getLatLng(); setVerts((vs) => vs.map((x, k) => (k === i ? [q.lat, q.lng] : x))); });
+      });
     }
     for (let h = 1; h <= 18; h++) {
       const t = points.get(key(h, 'tee'));
@@ -128,7 +164,7 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
         Lf.marker([p.lat, p.lon], { icon, interactive: false, keyboard: false }).addTo(g);
       }
     }
-  }, [points, hole, ready, features]);
+  }, [points, hole, ready, features, mode, selected, verts]);
 
   // Zoom to the chosen hole once it has a tee or green; otherwise show the whole course.
   useEffect(() => {
@@ -182,15 +218,81 @@ export default function CourseMapEditor({ courseId, center, pars, initial, featu
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-4 gap-2">
-        {(['tee', 'green', 'front', 'back'] as const).map((k) => (
-          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
-            className={`min-h-[44px] rounded border-2 font-semibold ${kind === k ? (k === 'tee' ? 'border-blue-700 bg-blue-600 text-white' : 'border-yellow-600 bg-yellow-300 text-slate-900') : 'bg-paper'}`}>
-            {k[0]!.toUpperCase() + k.slice(1)}
+      <div className="grid grid-cols-3 gap-2" role="group" aria-label="What to do">
+        {([['place', 'Tee & green'], ['trace', 'Trace outline'], ['pick', 'Pick outline']] as const).map(([m, label]) => (
+          <button key={m} type="button" aria-pressed={mode === m} onClick={() => { setMode(m); setSelected(null); setMsg(null); }}
+            className={`min-h-[44px] rounded border-2 px-1 text-sm font-semibold ${mode === m ? 'border-green-800 bg-green-700 text-white' : 'bg-paper'}`}>
+            {mode === m ? '● ' : ''}{label}
           </button>
         ))}
       </div>
-      <p className="font-semibold">Tap the map to place hole {hole}’s {kind === 'tee' ? 'tee (back of the tee box you play)' : kind === 'green' ? 'green (its middle)' : `${kind} edge of the green (only needed where there’s no green outline)`}.</p>
+      {mode === 'place' && <>
+      <div className="grid grid-cols-4 gap-2">
+          {(['tee', 'green', 'front', 'back'] as const).map((k) => (
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
+              className={`min-h-[44px] rounded border-2 font-semibold ${kind === k ? (k === 'tee' ? 'border-blue-700 bg-blue-600 text-white' : 'border-yellow-600 bg-yellow-300 text-slate-900') : 'bg-paper'}`}>
+              {k[0]!.toUpperCase() + k.slice(1)}
+            </button>
+          ))}
+        </div>
+        <p className="font-semibold">Tap the map to place hole {hole}’s {kind === 'tee' ? 'tee (back of the tee box you play)' : kind === 'green' ? 'green (its middle)' : `${kind} edge of the green (only needed where there’s no green outline)`}.</p>
+      </>}
+      {mode === 'trace' && (
+        <section aria-label="Trace an outline" className="space-y-2 rounded border p-3">
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Outline">
+            {(['green', 'bunker', 'water'] as const).map((k) => (
+              <button key={k} type="button" aria-pressed={traceKind === k} onClick={() => setTraceKind(k)}
+                className={`min-h-[44px] rounded border-2 font-semibold ${traceKind === k ? 'border-green-800 bg-green-700 text-white' : 'bg-paper'}`}>
+                {traceKind === k ? '● ' : ''}{k[0]!.toUpperCase() + k.slice(1)}
+              </button>
+            ))}
+          </div>
+          <p className="font-semibold" data-testid="trace-help">
+            Tap round the edge of {traceKind === 'green' ? `hole ${hole}’s green` : `the ${KIND_WORD[traceKind]}`}: {verts.length} spot{verts.length === 1 ? '' : 's'} so far.
+            <span className="block text-sm font-normal text-gray-700">8–20 spots is best. Drag a numbered spot to move it.{traceKind === 'green' ? ' Pick the hole above first.' : ''}</span>
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            <button type="button" disabled={!verts.length} className="min-h-[44px] rounded border px-2 font-semibold disabled:opacity-50" onClick={() => setVerts((v) => v.slice(0, -1))}>Undo spot</button>
+            <button type="button" disabled={!verts.length} className="min-h-[44px] rounded border px-2 font-semibold disabled:opacity-50" onClick={() => setVerts([])}>Start again</button>
+            <button type="button" disabled={verts.length < 3 || pending} className="min-h-[44px] rounded bg-green-800 px-2 font-semibold text-white disabled:opacity-50" onClick={() => start(async () => {
+              const r = await saveTracedFeature(courseId, traceKind, verts, traceKind === 'green' ? hole : null);
+              if (!r.ok) return setMsg(r.error);
+              setVerts([]);
+              setMsg(traceKind === 'green' ? `Hole ${hole} green saved: the hole map uses it now` : `${traceKind === 'bunker' ? 'Bunker' : 'Water'} saved`);
+              router.refresh();
+            })}>Save {KIND_WORD[traceKind]}</button>
+          </div>
+        </section>
+      )}
+      {mode === 'pick' && (() => {
+        const f = features.find((x) => x.id !== undefined && x.id === selected);
+        const act = (fn: () => Promise<{ ok: boolean; error?: string }>, done: string) => start(async () => {
+          const r = await fn();
+          if (!r.ok) return setMsg(r.error ?? 'Something went wrong');
+          setMsg(done);
+          router.refresh();
+        });
+        return (
+          <section aria-label="Pick an outline" className="space-y-2 rounded border p-3">
+            {!f ? <p className="font-semibold">Tap a green, bunker or water outline on the map.</p> : (
+              <>
+                <p className="font-semibold" data-testid="picked">
+                  {f.kind === 'green' ? 'Green' : f.kind === 'bunker' ? 'Bunker' : 'Water'} {f.source === 'admin' ? 'you traced' : 'from OpenStreetMap'}
+                  <span className="block text-sm font-normal text-gray-700">{holeWord(f) ?? (f.kind === 'green' ? 'Hole worked out from the green spots' : 'Shown on the hole it’s next to')}</span>
+                </p>
+                {f.kind === 'green' && (
+                  <div className="grid gap-2">
+                    <button type="button" disabled={pending || f.hole === hole} className="min-h-[44px] rounded bg-green-800 px-3 font-semibold text-white disabled:opacity-50" onClick={() => act(() => setFeatureHole(courseId, f.id!, hole), `Now hole ${hole}’s green`)}>Make it hole {hole}’s green</button>
+                    <button type="button" disabled={pending || f.hole === 0} className="min-h-[44px] rounded border px-3 font-semibold disabled:opacity-50" onClick={() => act(() => setFeatureHole(courseId, f.id!, 0), 'Marked: not a hole’s green')}>Not a hole’s green (practice green)</button>
+                    {f.hole != null && <button type="button" disabled={pending} className="min-h-[44px] rounded border px-3 font-semibold" onClick={() => act(() => setFeatureHole(courseId, f.id!, null), 'Back to matching by the green spots')}>Let the app match it</button>}
+                  </div>
+                )}
+                {f.source === 'admin' && <button type="button" disabled={pending} className="min-h-[44px] w-full rounded border-2 border-red-700 px-3 font-semibold text-red-800" onClick={() => act(() => deleteTracedFeature(courseId, f.id!), 'Outline deleted')}>Delete this outline</button>}
+              </>
+            )}
+          </section>
+        );
+      })()}
       <div className="relative">
         <div ref={box} aria-label="Course map" className="h-[60vh] min-h-[320px] w-full overflow-hidden rounded border bg-slate-800" />
         {sharpening && <p className="pointer-events-none absolute bottom-2 left-2 z-[1000] rounded bg-black/70 px-2 py-1 text-sm font-semibold text-white" aria-hidden="true" data-testid="map-sharpening">Sharpening the picture…</p>}

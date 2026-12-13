@@ -67,6 +67,20 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
   address now depends on the tee and green only (lib/holeMap holePictures), so with GPS on the scorecard loads each
   hole's sharp pictures ahead (USGS lets phones keep them 12 h). Scorecard totals are a table: Out (holes 1–9), In
   (10–18), Total with to-par, Net; a 9-hole round shows Total and Net. USGS imagery only, no keys. No migration.
+- **GPS plan steps 3–4 (2026-12-13, Stephen chose both, tap-around tracing, greens + bunkers + water).**
+  **Builder, please run migration `0093_course_feature_hole.sql` on live** (adds `course_features.hole`: null = matched
+  at view time as before; 1–18 = the commissioner's choice; 0 = "not a hole's green"; changes no rows, safe to rerun).
+  Until it runs, everything works as before; Save on a trace and the Pick buttons say "needs database update 0093".
+  Admin › Courses › Course map now has three modes: **Tee & green** (as before), **Trace outline** (Green / Bunker /
+  Water; tap round the edge, numbered spots you can drag, Undo spot, Start again, Save; a green is saved for the chosen
+  hole and replaces that hole's last traced green; source 'admin', so an OSM re-import keeps it) and **Pick outline**
+  (tap an outline: "Make it hole N's green", "Not a hole's green (practice green)", "Let the app match it", and Delete
+  for traced ones). Greens with a hole show a "Hole N green" label on the map (words, not colour). An OSM re-import
+  keeps hole choices by osm_way. lib/holeMap holeFeatures: the chosen green first (traced before OSM), else the
+  view-time match leaving out greens chosen for other holes or marked 0 (a trace wins when two hold the green point).
+  lib/courseGeo readFeatures reads with or without the column. Also fixed: the Course map went blank after any save
+  that refreshed the page (the map was rebuilt because the centre came back as a new object). Audit rows for every
+  save, choice and delete. Tests: test/holeMap.test.ts, e2e hole-map "trace a green, then pick it".
   **Builder, please check and report (no code needed unless they differ):** (a) Supabase Project Settings › General ›
   Region, and Vercel blues-web Settings › Functions › Function Region. If they are not the same area, set the Vercel
   function region next to the database (us-east-1 = iad1 Washington, us-east-2 = cle1 Cleveland, us-west-1 = sfo1)

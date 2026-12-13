@@ -22,7 +22,7 @@ Where things stand:
 - Saturday test round with Terry and Mike: the "X added you to a round · Join" card, typed score boxes, and Settle up. After the round, triage the bugs they report with /triage.
 - You offered a "ready for the whole world" launch check covering data safety, lots of users at once, and monthly costs. Ask me before starting it.
 - For later:
-  - GPS steps 3–4
+  - GPS steps 3–4 done Dec 13 (waiting on Builder to run 0093). Next: trace greens on Goose Pond – Plantation and Huntsville CC
   - Missouri course list, then South Carolina
   - Postmark email (waiting on me)
   - Club suggestion feature
