@@ -129,10 +129,10 @@ export function partEntries(part: Part, allParts: Part[], osm: OsmCourse[]): Lib
 }
 
 /**
- * Stephen checks each part's list before any lookups (2026-12-13): a part fills its list this many days before its date
+ * Stephen checks each part's list before any lookups (2026-12-13; a week ahead from 2026-12-14): a part fills its list this many days before its date
  * and waits ("held") until he taps Start; he can remove closed courses, ranges and duplicates first.
  */
-export const REVIEW_DAYS_AHEAD = 3;
+export const REVIEW_DAYS_AHEAD = 7;
 
 export type LibraryStatus = 'held' | 'removed' | 'queued' | 'added' | 'linked' | 'no_match' | 'incomplete' | 'closed' | 'error';
 export const STATUS_TEXT: Record<LibraryStatus, string> = {

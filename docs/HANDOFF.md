@@ -1508,7 +1508,7 @@ On the Grok research box, not in this repo: `/workspace/goose-pond/batch7/` (Ove
 - **Builder, please run migration `0095_course_library_review.sql` on live.** It only widens `course_library.status` to allow
   `held` and `removed`. Until it runs, new parts don't start (the insert is refused and the part waits); lookups of parts already
   started go on as before.
-- A part now fills its list `REVIEW_DAYS_AHEAD` (3) days before its date, as `held`: no lookups. Admin › Course library shows
+- A part now fills its list `REVIEW_DAYS_AHEAD` (7 since 2026-12-14, Stephen: see South Georgia now; was 3) days before its date, as `held`: no lookups. Admin › Course library shows
   "waiting for your OK", a Remove button on each course not yet looked up (Put back undoes it), and "List looks right: start …".
   Start turns `held` into `queued`, even before the part's date. Removed rows are never looked up and are not re-added by the list sync.
 - A held part counts as busy, so no other part starts early behind it. "Still open?" waits until a part has nothing held or queued.

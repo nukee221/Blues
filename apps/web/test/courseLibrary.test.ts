@@ -54,14 +54,18 @@ describe('course library', () => {
     expect(partsToStart(LIBRARY, '2026-12-16', new Set([...started, 'AL:2']), true).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA2']);
   });
 
-  it('a part fills its list 3 days early to wait for the commissioner (Stephen, 2026-12-13)', () => {
+  it('a part fills its list 7 days early to wait for the commissioner (Stephen, 2026-12-13; 7 days from 2026-12-14)', () => {
     const started = new Set(['AL:1', 'PA:1']);
-    // Alabama 2 (Dec 14) is within 3 days of Dec 13 even while lookups are still going: it fills early.
+    expect(REVIEW_DAYS_AHEAD).toBe(7);
+    // Alabama 2 (Dec 14) is within 7 days of Dec 13 even while lookups are still going: it fills early.
     expect(partsToStart(LIBRARY, '2026-12-13', started, false, REVIEW_DAYS_AHEAD).map((x) => `${x.part.state}${x.part.part} ${x.early}`)).toEqual(['AL2 true']);
-    // South Georgia (Dec 21) fills on Dec 18, not before.
+    // South Georgia (Dec 21) fills on Dec 14, not before; Savannah (Jan 4) on Dec 28.
     const al2 = new Set([...started, 'AL:2']);
-    expect(partsToStart(LIBRARY, '2026-12-17', al2, false, REVIEW_DAYS_AHEAD)).toEqual([]);
-    expect(partsToStart(LIBRARY, '2026-12-18', al2, false, REVIEW_DAYS_AHEAD).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA2']);
+    expect(partsToStart(LIBRARY, '2026-12-13', al2, false, REVIEW_DAYS_AHEAD)).toEqual([]);
+    expect(partsToStart(LIBRARY, '2026-12-14', al2, false, REVIEW_DAYS_AHEAD).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA2']);
+    const ga2 = new Set([...al2, 'GA:2']);
+    expect(partsToStart(LIBRARY, '2026-12-27', ga2, false, REVIEW_DAYS_AHEAD)).toEqual([]);
+    expect(partsToStart(LIBRARY, '2026-12-28', ga2, false, REVIEW_DAYS_AHEAD).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA1']);
     expect(STATUS_TEXT.held).toBe('Waiting for your OK');
   });
 

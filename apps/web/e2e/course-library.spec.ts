@@ -21,7 +21,7 @@ test('course library: both lists checked, added straight into the app, closed co
   await expect(p.getByTestId('library-part').filter({ hasText: 'Panama 1: All of Panama' })).toContainText(/checked|starts Dec 13/);
   await expect(p.getByTestId('library-part').filter({ hasText: 'Georgia 1: Savannah and the coast' })).toContainText('starts Jan 4');
 
-  // First run: the parts due within 3 days fill their lists (both lists) and wait for the commissioner's OK: no lookups.
+  // First run: the parts due within 7 days fill their lists (both lists) and wait for the commissioner's OK: no lookups.
   await p.getByRole('button', { name: 'Run now' }).click();
   await expect(p.getByRole('status')).toContainText(/new names · checked 0, added 0/);
   await p.goto('/admin/courses/library?part=AL:1');
