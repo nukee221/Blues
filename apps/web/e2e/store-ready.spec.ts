@@ -17,6 +17,10 @@ test('privacy page opens without signing in, and is linked from sign-in and Me',
   await expect(q).toHaveURL(/\/privacy$/);
   await expect(q.getByRole('heading', { name: 'Privacy', level: 1 })).toBeVisible();
   await expect(q.getByTestId('privacy')).toContainText('Former player');
+  // Phone notifications in the store apps (store apps step 8).
+  await expect(q.getByTestId('privacy')).toContainText('the app keeps a notification code for each phone');
+  await expect(q.getByTestId('privacy')).toContainText('Notification text (names, tee times) passes through Apple’s and Google’s notification services');
+  await expect(q.getByTestId('privacy')).toContainText('turn them off on Me › Notifications or in your phone’s settings');
   // The commissioner's email isn't in the page until a person taps Show email (spam robots read pages, they don't tap).
   expect(await q.content()).not.toMatch(/mailto:|@example\.test/);
   await q.getByRole('button', { name: 'Show email' }).click();

@@ -14,7 +14,7 @@ export default async function PrivacyPage() {
     <article className="space-y-3 pb-10 leading-relaxed" data-testid="privacy">
       <p className="eyebrow">{APP_NAME}</p>
       <h1 className="display text-4xl">{t('Privacy')}</h1>
-      <p>{t('Updated December 13, 2026.')}</p>
+      <p>{t('Updated December 14, 2026.')}</p>
       <p>{t('Golf Format Club runs golf leagues and keeps your scores. We only keep what the app needs to do that. We don’t sell your information or show ads.')}</p>
 
       <H>{t('What we keep')}</H>
@@ -31,6 +31,11 @@ export default async function PrivacyPage() {
       <H>{t('Your location')}</H>
       <p>{t('When you turn on GPS or ask for courses near you, your phone’s location is used on your phone to show distances. We don’t store it or send it anywhere.')}</p>
 
+      <H>{t('Phone notifications')}</H>
+      <p>{t('If you use the Golf Format Club app on your phone and turn on notifications, the app keeps a notification code for each phone, so it knows where to send them. The code is deleted when you log out in the app or delete your account.')}</p>
+      <p>{t('Notification text (names, tee times) passes through Apple’s and Google’s notification services on its way to your phone. They deliver it; we don’t give them anything else.')}</p>
+      <p>{t('You choose which ones you get: turn them off on Me › Notifications or in your phone’s settings.')}</p>
+
       <H>{t('Who can see it')}</H>
       <p>{t('Other players in the app can see your name, photo, scores, handicap and results. Chat is seen by the people in it. Your email is only seen by the commissioner. You can stop clubs finding you on Clubs.')}</p>
 
@@ -38,11 +43,12 @@ export default async function PrivacyPage() {
       <ul className="list-disc space-y-1 pl-6">
         <li>{t('Supabase stores the app’s data. Vercel runs the website.')}</li>
         <li>{t('Resend sends our emails (sign-in codes, tee times, results).')}</li>
+        <li>{t('Apple and Google deliver phone notifications for the app (Apple Push Notification service and Firebase Cloud Messaging).')}</li>
         <li>{t('Course details come from GolfCourseAPI and GolfCore. Maps come from USGS and OpenStreetMap. Weather comes from the US National Weather Service. None of these get your personal details.')}</li>
       </ul>
 
       <H>{t('Deleting your account')}</H>
-      <p>{t('You can delete your account at any time on Me › Delete my account. Your sign-in, email, photo, payment names, bag, goals, chat messages, comments, follows and everyday rounds are deleted. Your scores in league events stay, so past standings don’t change, but your name is replaced with “Former player”.')}</p>
+      <p>{t('You can delete your account at any time on Me › Delete my account. Your sign-in, email, photo, payment names, bag, goals, chat messages, comments, follows, notification codes and everyday rounds are deleted. Your scores in league events stay, so past standings don’t change, but your name is replaced with “Former player”.')}</p>
 
       <H>{t('Children')}</H>
       <p>{t('The app is not meant for children under 13.')}</p>
