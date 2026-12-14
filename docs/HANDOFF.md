@@ -188,7 +188,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - Done this session: Nassau, Calcutta (3 types), member/guest (+ shamble/scramble/alt shot), pace-of-play map, pace by
   player (slow players kept apart in Make groups), Batch 6 steps 1–3: course map (Goose Pond Lake loaded), GPS on the
   scorecard, everyday rounds. Details are in the notes further down (search for each name).
-- Migrations: applied on live through **0095 course library review** (version 20261213204042; 0094 club yards 20261213042950; 0093 course feature hole 20261213040750; 0092 more clubs 20261211025332). Update this line after each one.
+- Migrations: applied on live through **0095 course library review** (version 20261213204042; 0094 club yards 20261213042950; 0093 course feature hole 20261213040750; 0092 more clubs 20261211025332). **Waiting: 0096 push devices** (store apps step 1). Update this line after each one.
 - Batch 6 step 4 League handicap done (no migration; notes below, search "League handicap (Batch 6 step 4").
 - Batch 6 step 5 Weather done (migration **0062_round_weather.sql** applied on live; notes below, search "Weather (Batch 6 step 5").
 - Batch 6 step 6 Stats done (migration **0063_hole_stats.sql** applied on live; notes below, search "Stats (Batch 6 step 6").
@@ -1618,3 +1618,13 @@ No migration.
   closed") and the Nassau had 2 players, so the dollars came out +$10/−$10 instead of +$20/−$10/−$10. nassau.spec now
   waits for the saved `in_nassau` before starting the round. Real players aren't affected (a refused save shows its
   error and the button flips back).
+
+## Store apps, step 1: phones and notification switches (2026-12-14)
+- Design: docs/superpowers/specs/2026-12-14-store-apps-design.md. Plan: docs/superpowers/plans/2026-12-14-store-apps.md.
+- **Builder, please run migration `0096_push_devices.sql` on live.** New table `push_devices` (one row per phone that gets
+  notifications; RLS: a player sees and removes only their own; the server writes). New player columns, all `true` to start:
+  `notify_tee`, `notify_results`, `notify_chat`, `notify_follows`, `email_tee`, `email_results`; and `app_style_chosen`
+  (`false`, set `true` for anyone not on the default retro style). Nothing in the app uses them yet.
+- **Order:** later steps read these columns, so their pushes wait until Builder confirms 0096 is on live; otherwise every
+  page would fail to load the signed-in player.
+- Tests: supabase/tests/push_devices.test.sql (11 checks).
