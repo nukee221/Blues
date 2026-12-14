@@ -1,5 +1,8 @@
 'use server';
 import { watchOpen } from '@/lib/watch';
+import { getPusher } from '@/lib/push';
+import { followersOf, notifyPlayers, placesByPoints } from '@/lib/notify';
+import { followWinText, resultText } from '@/lib/notifyText';
 import { podium, postAuto } from '@/lib/chatPosts';
 import { z } from 'zod';
 import { round2, seasonStandings, type Award, type StandingsRow } from '@hgt/scoring';
@@ -74,6 +77,17 @@ export async function finalizeEvent(eventId: string): Promise<ActionResult<Final
       const { data: people } = await admin.from('players').select('id, name').in('id', stored.map((r) => r.player_id));
       const nameOf = new Map(((people ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
       await postAuto(admin, `${ev.name} is final: ${podium(stored.map((r) => ({ name: nameOf.get(r.player_id) ?? 'Player', points: Number(r.points) })))}. Season points are on the standings.`, id);
+      // Phone notifications (store apps, 2026-12-14): each finisher's place and points; followers of the winner(s).
+      const pusher = getPusher();
+      if (pusher) {
+        const rows = stored.map((r) => ({ playerId: r.player_id, points: Number(r.points) }));
+        const place = placesByPoints(rows);
+        const url = `/events/${id}`;
+        await notifyPlayers(admin, pusher, 'results', rows.map((r) => ({ playerId: r.playerId, ...resultText(ev.name, place.get(r.playerId)!, r.points), url })));
+        const winners = rows.filter((r) => place.get(r.playerId) === 1).map((r) => r.playerId);
+        const fans = await followersOf(admin, winners);
+        await notifyPlayers(admin, pusher, 'follows', fans.map((f) => ({ playerId: f.follower_id, ...followWinText(nameOf.get(f.followee_id) ?? 'A player you follow', ev.name), url })));
+      }
     }
     return { awards: stored.map((r) => ({ playerId: r.player_id, points: r.points, override: r.override })) };
   });

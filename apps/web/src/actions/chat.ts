@@ -7,6 +7,9 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { EMOJIS, type ChatEmoji } from '@/lib/chat';
+import { getPusher } from '@/lib/push';
+import { afterReply } from '@/lib/notify';
+import { notifyChatPost } from '@/lib/notifyMoments';
 
 /** League chat (0030): read with the user's client; writes through the service role after these checks. */
 
@@ -83,6 +86,8 @@ export async function postMessage(body: string): Promise<ActionResult<null>> {
     const { error } = await admin.from('chat_messages').insert({ author_id: player.id, kind: 'user', body: text });
     if (error) throw new Error(error.message);
     await markChatRead();
+    // Phone notifications after replying, so posting stays instant (store apps, 2026-12-14).
+    afterReply(() => notifyChatPost(createAdminClient(), getPusher(), { id: player.id, name: player.name }, text));
     return null;
   });
 }

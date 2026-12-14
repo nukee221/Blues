@@ -1,5 +1,8 @@
 'use server';
 import { z } from 'zod';
+import { getPusher, type Pusher } from '@/lib/push';
+import { emailStillWanted, notifyPlayers, type NotifyItem } from '@/lib/notify';
+import { teeSheetText } from '@/lib/notifyText';
 import { forecastHours, teeLocation } from '@/lib/weatherServer';
 import { forecastText, summarize } from '@/lib/weather';
 import { playingHandicap, type HandicapBasis } from '@hgt/scoring';
@@ -254,7 +257,7 @@ export async function saveGroups(roundId: string, groups: GroupInput[]): Promise
  * Idempotent: groups that already have a code and players that already have a snapshot
  * keep them, so a resend only re-emails. Moves the event registration_closed -> in_progress.
  */
-export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<ActionResult<{ sent: number }>> {
+export async function sendTeeSheet(roundId: string, mailer: Mailer, pusher: Pusher | null = null): Promise<ActionResult<{ sent: number }>> {
   const { player: actor } = await requireCommissioner();
   return toResult(async () => {
     idSchema.parse(roundId);
@@ -362,12 +365,16 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
       const f = summarize(hours, from, from + 5 * 3_600_000);
       return f ? forecastText(f) : null;
     };
-    const messages: MailMessage[] = [];
+    const messages: (MailMessage & { playerId: string })[] = [];
+    const pushes: NotifyItem[] = [];
     for (const g of groups) {
       const code = codes.get(g.id)!;
       const inGroup = members.filter((m) => m.group_id === g.id).map((m) => byId.get(m.player_id)!);
       for (const p of inGroup) {
+        const text = teeSheetText(event.name, formatTeeTime(round.play_date, g.tee_time), inGroup.filter((x) => x.id !== p.id).map((x) => x.name));
+        pushes.push({ playerId: p.id, ...text, url: `/events/${event.id}/tee-sheet` });
         messages.push({
+          playerId: p.id,
           to: p.email,
           subject: teeSheetSubject({ eventName: event.name, roundNumber: round.round_number }),
           html: renderTeeSheetEmail({
@@ -395,13 +402,17 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
         });
       }
     }
+    // Phone notifications first (store apps, 2026-12-14): a player reached by one who turned "Also email me" off gets no email.
+    const pushed = await notifyPlayers(admin, pusher, 'tee', pushes);
+    const emailTo = await emailStillWanted(admin, 'tee', [...new Set(messages.map((m) => m.playerId))], pushed);
+    const mail: MailMessage[] = messages.filter((m) => emailTo.has(m.playerId)).map(({ playerId: _p, ...m }) => m);
     try {
-      await mailer.sendBatch(messages); // one request per 100 (Resend rate limit is ~2 req/s)
+      await mailer.sendBatch(mail); // one request per 100 (Resend rate limit is ~2 req/s)
     } catch (err) {
       // Codes, snapshots and the status move are already saved; a retry keeps them and only re-sends.
       console.error('[sendTeeSheet] email send failed', err);
       await audit(admin, actor.id, 'round', roundId, null, {
-        tee_sheet_send_failed: messages.length,
+        tee_sheet_send_failed: mail.length,
         error: err instanceof Error ? err.message.slice(0, 200) : String(err).slice(0, 200),
       });
       throw new ActionError(
@@ -409,7 +420,7 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
         'The groups and codes are saved, but the emails could not be sent. Try sending again; codes will not change.',
       );
     }
-    const sent = messages.length;
+    const sent = mail.length + [...pushed].filter((id) => !emailTo.has(id)).length;
 
     await audit(admin, actor.id, 'round', roundId, null, { tee_sheet_sent: sent });
     await postAuto(admin, `Tee sheet is out: ${event.name}, round ${round.round_number}${round.play_date ? ` (${roundDate})` : ''}. Check your email for your tee time.`, event.id);
@@ -420,5 +431,5 @@ export async function sendTeeSheet(roundId: string, mailer: Mailer): Promise<Act
 /** Page entry point: send with the configured mailer (Resend, or the fake one in dev). */
 export async function sendRoundTeeSheet(roundId: string): Promise<ActionResult<{ sent: number }>> {
   await requireCommissioner(); // before getMailer, which can throw a config error
-  return sendTeeSheet(roundId, getMailer());
+  return sendTeeSheet(roundId, getMailer(), getPusher());
 }

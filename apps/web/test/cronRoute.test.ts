@@ -26,6 +26,6 @@ describe('/api/cron/reminders', () => {
   });
   it('with the secret, sends whatever is due', async () => {
     expect(await (await call('Bearer s3cret-value')).json()).toEqual({ rounds: 1, emails: 3 });
-    expect(h.send).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Date), 'https://tour.example.test');
+    expect(h.send).toHaveBeenCalledWith(expect.anything(), expect.anything(), expect.any(Date), 'https://tour.example.test', null); // no FCM_SERVICE_ACCOUNT in tests: no notifications
   });
 });

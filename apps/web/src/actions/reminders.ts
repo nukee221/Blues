@@ -6,6 +6,7 @@ import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { getMailer, type Mailer } from '@/lib/mailer';
 import { sendReminderNow } from '@/lib/reminders';
+import { getPusher } from '@/lib/push';
 
 const settingsSchema = z.object({
   eventId: z.string().uuid(),
@@ -51,7 +52,7 @@ export async function sendRoundReminderNow(roundId: string, resend = false, mail
     try {
       // A browser cannot pass a mailer (functions do not cross the wire); tests can.
       const m = typeof mailer?.sendBatch === 'function' ? mailer : getMailer();
-      sent = await sendReminderNow(admin, m, id, new Date(), appUrl, resend === true);
+      sent = await sendReminderNow(admin, m, id, new Date(), appUrl, resend === true, getPusher());
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg === 'Round not found') throw new ActionError(ACT.notFound, 'Round not found');

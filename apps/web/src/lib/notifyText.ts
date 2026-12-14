@@ -13,9 +13,15 @@ export const teeSheetText = (eventName: string, teeTime: string, partners: strin
   body: `${eventName}: you tee off ${teeTime}${partners.length ? ` with ${list(partners)}` : ''}`,
 });
 
-export const reminderText = (eventName: string, teeTime: string, courseName: string): NotifyText => ({
-  title: `${eventName} tomorrow`,
-  body: `You tee off ${teeTime} at ${courseName}`,
+/** when: 'tomorrow' (the evening-before run), 'today' or 'soon' (a commissioner's Send now on another day). */
+export const reminderText = (eventName: string, teeTime: string | null, courseName: string | null, when = 'tomorrow'): NotifyText => ({
+  title: `${eventName} ${when}`,
+  body: `${teeTime ? `You tee off ${teeTime}` : 'You play'}${courseName ? ` at ${courseName}` : ''}`,
+});
+
+export const matchReminderText = (eventName: string, matchLabel: string, opponent: string | null, when = 'tomorrow'): NotifyText => ({
+  title: `${eventName} ${when}`,
+  body: opponent ? `${matchLabel} vs ${opponent}` : matchLabel,
 });
 
 export const resultText = (eventName: string, place: number, points: number): NotifyText => ({

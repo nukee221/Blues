@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDb } from './fakeDb';
 import { formatHandicap } from '@/lib/handicapFormat';
 import { createFakeMailer } from '@/lib/mailer';
+import { createFakePusher } from '@/lib/push';
 
 const h = vi.hoisted(() => ({
   db: null as unknown as ReturnType<typeof import('./fakeDb').createFakeDb>,
@@ -373,6 +374,40 @@ describe('sendTeeSheet', () => {
     vi.mocked(generateGroupCode).mockReturnValueOnce('TAKEN2').mockReturnValueOnce('TAKEN2').mockReturnValueOnce('FRESH3');
     await sendTeeSheet(ROUND, createFakeMailer());
     expect(groupsOf().find((g) => g.round_id === ROUND)!.code).toBe('FRESH3');
+  });
+  it('notifications: a phone player with Also email me off gets the notification only; a player without a phone gets the email', async () => {
+    await saveGroups(ROUND, twoGroups());
+    h.db.tables.players!.find((p) => p.id === P[0])!.email_tee = false;
+    h.db.tables.push_devices = [{ id: 'd0', player_id: P[0], token: 'tok-alex' }];
+    const mailer = createFakeMailer();
+    const pusher = createFakePusher();
+    await expect(sendTeeSheet(ROUND, mailer, pusher)).resolves.toMatchObject({ ok: true });
+    expect(pusher.sent).toEqual([{
+      token: 'tok-alex', title: 'Spring Opener',
+      body: 'Spring Opener: you tee off 8:10 AM CDT with Blake Morgan, Casey Reynolds and Drew Patterson',
+      url: `/events/${EVENT}/tee-sheet`,
+    }]);
+    const to = mailer.sent.map((m) => m.to);
+    expect(to).not.toContain('player1@example.test');
+    expect(to).toContain('player2@example.test');
+    expect(to).toHaveLength(6);
+  });
+  it('notifications: Also email me on (the default) sends both', async () => {
+    await saveGroups(ROUND, twoGroups());
+    h.db.tables.push_devices = [{ id: 'd0', player_id: P[0], token: 'tok-alex' }];
+    const mailer = createFakeMailer();
+    const pusher = createFakePusher();
+    await sendTeeSheet(ROUND, mailer, pusher);
+    expect(pusher.sent).toHaveLength(1);
+    expect(mailer.sent).toHaveLength(7);
+  });
+  it('notifications: with no pusher, emails are exactly as before', async () => {
+    await saveGroups(ROUND, twoGroups());
+    h.db.tables.players!.find((p) => p.id === P[0])!.email_tee = false;
+    h.db.tables.push_devices = [{ id: 'd0', player_id: P[0], token: 'tok-alex' }];
+    const mailer = createFakeMailer();
+    await sendTeeSheet(ROUND, mailer, null);
+    expect(mailer.sent).toHaveLength(7);
   });
   it('gives up after 5 unique violations', async () => {
     h.db.tables.groups!.push({ id: 'other', round_id: 'other-round', code: 'TAKEN2', locked: false, signed_at: null });

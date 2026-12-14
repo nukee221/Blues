@@ -98,6 +98,10 @@ const g = globalThis as { __gfcFakePusher?: ReturnType<typeof createFakePusher> 
 export function fakePusherSent(): PushMessage[] {
   return g.__gfcFakePusher?.sent ?? [];
 }
+/** Tests: start again with an empty shared fake. */
+export function resetFakePusher(): void {
+  g.__gfcFakePusher = undefined;
+}
 
 /** PUSHER=fake gives the shared fake; no FCM_SERVICE_ACCOUNT gives null (nothing is sent, nothing else changes). */
 export function getPusher(): Pusher | null {

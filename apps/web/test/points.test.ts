@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { drawBracket, recordWinner, type Bracket } from '@hgt/scoring';
 import { createFakeDb } from './fakeDb';
 
@@ -23,6 +23,7 @@ import { clearOverride, finalizeEvent, getStandings, overridePoints, saveEventTy
 import { setEventStatus } from '@/actions/events';
 import { FEDEX_500 } from '@hgt/scoring';
 import type { ActionResult } from '@/lib/actionResult';
+import { fakePusherSent, resetFakePusher } from '@/lib/push';
 
 function data<T>(r: ActionResult<T>): T {
   if (!r.ok) throw new Error(`expected ok, got ${r.code}: ${r.error}`);
@@ -102,6 +103,52 @@ beforeEach(() => {
   h.requireCommissioner.mockResolvedValue({ userId: 'u-c', player: { id: COMMISH, is_commissioner: true } });
   h.requireUser.mockResolvedValue({ userId: 'u-p', player: { id: P[0], is_commissioner: false } });
   h.getTeeInfo.mockResolvedValue(tee);
+});
+
+describe('finalizeEvent notifications (store apps)', () => {
+  beforeEach(() => {
+    vi.stubEnv('PUSHER', 'fake');
+    resetFakePusher();
+  });
+  afterEach(() => vi.unstubAllEnvs());
+  it('each finisher with a phone gets their place and points; ties share a place; followers of the winner hear about the win', async () => {
+    const b = seedBracket(P.slice(0, 8));
+    const fin = finalMatch(b);
+    const champion = fin.winner!;
+    const runnerUp = fin.winner === fin.a ? fin.b! : fin.a!;
+    const semi = losersOf(b, 2)[0]!;
+    h.db.tables.push_devices = [
+      { id: 'd1', player_id: champion, token: 'tok-champ' },
+      { id: 'd2', player_id: runnerUp, token: 'tok-second' },
+      { id: 'd3', player_id: semi, token: 'tok-semi' },
+      { id: 'd4', player_id: P[9], token: 'tok-fan' },
+    ];
+    h.db.tables.follows = [{ follower_id: P[9], followee_id: champion }];
+    data(await finalizeEvent(EVENT));
+    const sent = fakePusherSent();
+    const byToken = (t: string) => sent.filter((m) => m.token === t).map((m) => m.body);
+    expect(byToken('tok-champ')).toEqual(['Match Play Opener is final: you finished 1st, 500 points']);
+    expect(byToken('tok-second')).toEqual(['Match Play Opener is final: you finished 2nd, 300 points']);
+    expect(byToken('tok-semi')).toEqual(['Match Play Opener is final: you finished 3rd, 162.5 points']);
+    expect(byToken('tok-fan')).toEqual([`${NAME(P.indexOf(champion))} won the Match Play Opener`]);
+    expect(sent.find((m) => m.token === 'tok-champ')!.url).toBe(`/events/${EVENT}`);
+  });
+  it('the commissioner who played gets their own result', async () => {
+    const b = seedBracket(P.slice(0, 8));
+    const champion = finalMatch(b).winner!;
+    h.requireCommissioner.mockResolvedValue({ userId: 'u-c', player: { id: champion, is_commissioner: true } });
+    h.db.tables.push_devices = [{ id: 'd1', player_id: champion, token: 'tok-champ' }];
+    data(await finalizeEvent(EVENT));
+    expect(fakePusherSent().map((m) => m.token)).toEqual(['tok-champ']);
+  });
+  it('a recalculation sends nothing', async () => {
+    const b = seedBracket(P.slice(0, 8));
+    h.db.tables.push_devices = [{ id: 'd1', player_id: finalMatch(b).winner!, token: 'tok-champ' }];
+    data(await finalizeEvent(EVENT));
+    resetFakePusher();
+    data(await finalizeEvent(EVENT));
+    expect(fakePusherSent()).toEqual([]);
+  });
 });
 
 // ---------------------------------------------------------------------------

@@ -4,6 +4,9 @@ import type { MailMessage, Mailer } from '@/lib/mailer';
 import { renderReminderEmail, reminderSubject } from '@/emails/reminder';
 import { centralToday } from '@/lib/home';
 import { formatRoundDate, formatTeeTime, TOUR_TZ } from '@/lib/time';
+import type { Pusher } from '@/lib/push';
+import { emailStillWanted, notifyPlayers, type NotifyItem } from '@/lib/notify';
+import { matchReminderText, reminderText } from '@/lib/notifyText';
 
 /** Central wall-clock time now, as HH:MM. */
 export function centralClock(now: Date): string {
@@ -37,7 +40,7 @@ type EventRow = { id: string; name: string; status: string; reminder_mode?: stri
  * reminders automatically and whose time has come, email everyone playing, once per round.
  * Stroke rounds go to the field; a bracket match's round to its two players. Service-role client.
  */
-export async function sendDueReminders(admin: SupabaseClient, mailer: Mailer, now: Date, appUrl: string): Promise<{ rounds: number; emails: number }> {
+export async function sendDueReminders(admin: SupabaseClient, mailer: Mailer, now: Date, appUrl: string, pusher: Pusher | null = null): Promise<{ rounds: number; emails: number }> {
   const tomorrow = addDays(centralToday(now), 1);
   const { data: due, error } = await admin
     .from('rounds')
@@ -52,7 +55,7 @@ export async function sendDueReminders(admin: SupabaseClient, mailer: Mailer, no
     const { data: event } = await admin.from('events').select('id, name, status, reminder_mode, reminder_time').eq('id', round.event_id).maybeSingle();
     const ev = event as EventRow | null;
     if (!ev || !OPEN.has(ev.status) || (ev.reminder_mode ?? 'auto') !== 'auto' || !isDue(ev.reminder_time ?? '18:00', now)) continue;
-    const sent = await sendRound(admin, mailer, round, ev, now, appUrl, false);
+    const sent = await sendRound(admin, mailer, pusher, round, ev, now, appUrl, false);
     if (sent) {
       rounds += 1;
       emails += sent;
@@ -66,12 +69,12 @@ export async function sendDueReminders(admin: SupabaseClient, mailer: Mailer, no
  * (the round already had its reminder). Returns the number of emails, or null when it was
  * already sent and `resend` is false (0: nobody to email). Throws if the round is not found or the event is not open.
  */
-export async function sendReminderNow(admin: SupabaseClient, mailer: Mailer, roundId: string, now: Date, appUrl: string, resend: boolean): Promise<number | null> {
+export async function sendReminderNow(admin: SupabaseClient, mailer: Mailer, roundId: string, now: Date, appUrl: string, resend: boolean, pusher: Pusher | null = null): Promise<number | null> {
   const { data: round } = await admin.from('rounds').select('id, event_id, round_number, play_date, kind, tee_id, reminder_sent_at').eq('id', roundId).maybeSingle();
   if (!round) throw new Error('Round not found');
   const { data: event } = await admin.from('events').select('id, name, status').eq('id', (round as RoundRow).event_id).maybeSingle();
   if (!event || !OPEN.has((event as EventRow).status)) throw new Error('This event is not open');
-  return sendRound(admin, mailer, round as RoundRow, event as EventRow, now, appUrl, resend);
+  return sendRound(admin, mailer, pusher, round as RoundRow, event as EventRow, now, appUrl, resend);
 }
 
 /**
@@ -79,16 +82,20 @@ export async function sendReminderNow(admin: SupabaseClient, mailer: Mailer, rou
  * failed send release the claim so it can be tried again. Returns the emails sent: 0 when there
  * is nobody to email (left unclaimed), null when it was already sent.
  */
-async function sendRound(admin: SupabaseClient, mailer: Mailer, round: RoundRow, event: EventRow, now: Date, appUrl: string, resend: boolean): Promise<number | null> {
+async function sendRound(admin: SupabaseClient, mailer: Mailer, pusher: Pusher | null, round: RoundRow, event: EventRow, now: Date, appUrl: string, resend: boolean): Promise<number | null> {
   // Nobody to email (no one registered yet, or a match already decided): leave it unclaimed.
-  const messages = await buildMessages(admin, round, event, appUrl, now);
-  if (messages.length === 0) return 0;
+  const built = await buildMessages(admin, round, event, appUrl, now);
+  if (built.length === 0) return 0;
   const previous = round.reminder_sent_at ?? null;
   let claim = admin.from('rounds').update({ reminder_sent_at: now.toISOString() }).eq('id', round.id);
   claim = previous && resend ? claim.eq('reminder_sent_at', previous) : claim.is('reminder_sent_at', null);
   const { data: claimed, error } = await claim.select('id');
   if (error) throw new Error(error.message);
   if (!claimed || claimed.length === 0) return null;
+  // Phone notifications first (store apps, 2026-12-14); "Also email me" off skips the email for those reached.
+  const pushed = await notifyPlayers(admin, pusher, 'tee', built.map((b) => b.push));
+  const emailTo = await emailStillWanted(admin, 'tee', built.map((b) => b.push.playerId), pushed);
+  const messages = built.filter((b) => b.mail && emailTo.has(b.push.playerId)).map((b) => b.mail!);
   try {
     await mailer.sendBatch(messages);
     return messages.length;
@@ -98,7 +105,9 @@ async function sendRound(admin: SupabaseClient, mailer: Mailer, round: RoundRow,
   }
 }
 
-async function buildMessages(admin: SupabaseClient, round: RoundRow, event: EventRow, appUrl: string, now: Date): Promise<MailMessage[]> {
+type Built = { mail: MailMessage | null; push: NotifyItem };
+
+async function buildMessages(admin: SupabaseClient, round: RoundRow, event: EventRow, appUrl: string, now: Date): Promise<Built[]> {
   const { data: tee } = await admin.from('tees').select('name, course_id').eq('id', round.tee_id).maybeSingle();
   const { data: course } = tee?.course_id ? await admin.from('courses').select('name').eq('id', tee.course_id).maybeSingle() : { data: null };
   const { data: groups } = await admin.from('groups').select('id, tee_time, start_hole, code').eq('round_id', round.id);
@@ -134,14 +143,22 @@ async function buildMessages(admin: SupabaseClient, round: RoundRow, event: Even
   const today = centralToday(now);
   const when = round.play_date === today ? 'today' : round.play_date === addDays(today, 1) ? 'tomorrow' : 'soon';
 
-  return seats.flatMap((s) => {
+  return seats.flatMap((s): Built[] => {
     const p = personOf.get(s.playerId);
-    if (!p?.email) return [];
+    if (!p) return [];
     const g = groupList.find((x) => x.id === s.groupId);
     const mates = g ? seats.filter((x) => x.groupId === g.id && x.playerId !== p.id).map((x) => personOf.get(x.playerId)?.name ?? 'Player') : [];
     const opponentName = matchLabel ? (mates[0] ?? null) : null;
-    return [
-      {
+    const courseName = (course?.name as string | undefined) ?? null;
+    const text = matchLabel
+      ? matchReminderText(event.name, matchLabel, opponentName, when)
+      : reminderText(event.name, g ? formatTeeTime(round.play_date ?? null, g.tee_time) : null, courseName, when);
+    const push: NotifyItem = { playerId: p.id, ...text, url: g?.code ? `/c/${g.code}` : `/events/${event.id}` };
+    // Players added without an email (0039) can still get the notification.
+    if (!p.email) return [{ mail: null, push }];
+    return [{
+      push,
+      mail: {
         to: p.email,
         subject: reminderSubject({ eventName: event.name, roundNumber: round.round_number, when, opponentName }),
         html: renderReminderEmail({
@@ -162,6 +179,6 @@ async function buildMessages(admin: SupabaseClient, round: RoundRow, event: Even
           when,
         }),
       },
-    ];
+    }];
   });
 }

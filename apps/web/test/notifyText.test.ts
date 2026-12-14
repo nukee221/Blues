@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatText, followRoundText, followWinText, reminderText, resultText, teeSheetText } from '@/lib/notifyText';
+import { chatText, followRoundText, followWinText, matchReminderText, reminderText, resultText, teeSheetText } from '@/lib/notifyText';
 
 describe('notification text', () => {
   it('tee sheet names the partners', () => {
@@ -11,6 +11,14 @@ describe('notification text', () => {
   });
   it('reminder says tomorrow, the time and the course', () => {
     expect(reminderText('Masters', '8:10', 'Hampton Cove')).toEqual({ title: 'Masters tomorrow', body: 'You tee off 8:10 at Hampton Cove' });
+  });
+  it('reminder before groups, or on the day', () => {
+    expect(reminderText('Masters', null, 'Hampton Cove')).toEqual({ title: 'Masters tomorrow', body: 'You play at Hampton Cove' });
+    expect(reminderText('Masters', '8:10', null, 'today').title).toBe('Masters today');
+    expect(reminderText('Masters', '8:10', null, 'today').body).toBe('You tee off 8:10');
+  });
+  it('bracket match reminder names the match and the opponent', () => {
+    expect(matchReminderText('Match Play Cup', 'Round 2, match 3', 'Dave Smith')).toEqual({ title: 'Match Play Cup tomorrow', body: 'Round 2, match 3 vs Dave Smith' });
   });
   it('result gives the place and points', () => {
     expect(resultText('Masters', 3, 40)).toEqual({ title: 'Masters is final', body: 'Masters is final: you finished 3rd, 40 points' });

@@ -2,6 +2,9 @@
 import { cleanCashApp, cleanVenmo } from '@/lib/settleUp';
 import { z } from 'zod';
 import { after } from 'next/server';
+import { getPusher } from '@/lib/push';
+import { afterReply } from '@/lib/notify';
+import { notifyRoundFinished } from '@/lib/notifyMoments';
 import { forecastFor, HUNTSVILLE, saveCasualRoundWeather } from '@/lib/weatherServer';
 import { FORECAST_DAYS, forecastText } from '@/lib/weather';
 import { centralInputToIso, TOUR_TZ } from '@/lib/time';
@@ -141,11 +144,15 @@ export async function finishRound(roundId: string, finished = true): Promise<Act
   return toResult(async () => {
     const admin = createAdminClient();
     if (!(await roundForMe(admin, roundId, player.id))) throw new ActionError(ACT.notFound, 'Round not found');
+    const { data: before } = await admin.from('casual_rounds').select('finished_at').eq('id', roundId).maybeSingle();
+    const wasFinished = !!before?.finished_at;
     const finishedAt = finished ? new Date().toISOString() : null;
     const { data: row, error } = await admin.from('casual_rounds').update({ finished_at: finishedAt }).eq('id', roundId).select('id, tee_id, created_at, finished_at, play_date').single();
     if (error) throw new Error(error.message);
     // Save the weather it was played in (Batch 6 step 5) after replying, so finishing stays quick.
     if (finished && row) after(() => saveCasualRoundWeather(createAdminClient(), row as { id: string; tee_id: string; created_at: string; finished_at: string | null; play_date: string }));
+    // Followers hear about it (store apps, 2026-12-14). Only the first time it's marked finished.
+    if (finished && row && !wasFinished) afterReply(() => notifyRoundFinished(createAdminClient(), getPusher(), roundId));
     return null;
   });
 }

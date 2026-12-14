@@ -2,6 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getMailer } from '@/lib/mailer';
 import { sendDueReminders } from '@/lib/reminders';
+import { getPusher } from '@/lib/push';
 import { after } from 'next/server';
 import { saveDueRoundWeather } from '@/lib/weatherServer';
 import { runCourseLibrary } from '@/lib/courseLibraryServer';
@@ -34,5 +35,5 @@ export async function GET(req: Request) {
   } catch {
     // Outside a request (unit tests): skip.
   }
-  return Response.json(await sendDueReminders(createAdminClient(), getMailer(), new Date(), appUrl));
+  return Response.json(await sendDueReminders(createAdminClient(), getMailer(), new Date(), appUrl, getPusher()));
 }

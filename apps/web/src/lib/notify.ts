@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { after } from 'next/server';
 import type { Pusher } from '@/lib/push';
 
 /** The four kinds a player switches on or off on Me › Notifications (store apps, 2026-12-14). */
@@ -51,4 +52,27 @@ export async function emailStillWanted(admin: SupabaseClient, kind: 'tee' | 'res
   if (error) return new Set(playerIds);
   for (const p of (data ?? []) as unknown as Record<string, unknown>[]) if (p[col] !== false) keep.add(p.id as string);
   return keep;
+}
+
+/** Who follows each of these players (player follows, 0031; not spectators). */
+export async function followersOf(admin: SupabaseClient, playerIds: string[]): Promise<{ follower_id: string; followee_id: string }[]> {
+  if (playerIds.length === 0) return [];
+  const { data, error } = await admin.from('follows').select('follower_id, followee_id').in('followee_id', playerIds);
+  if (error) return [];
+  return (data ?? []) as { follower_id: string; followee_id: string }[];
+}
+
+/** Place by points, ties sharing the better place (3 players on 162.5 are all 3rd). */
+export function placesByPoints(rows: { playerId: string; points: number }[]): Map<string, number> {
+  return new Map(rows.map((r) => [r.playerId, 1 + rows.filter((o) => o.points > r.points).length]));
+}
+
+/** Run notifications once the action has replied; outside a request (unit tests) run them now, without waiting. */
+export function afterReply(fn: () => Promise<unknown>): void {
+  const safe = () => fn().catch((e) => console.error(`[notify] ${e instanceof Error ? e.message : 'failed'}`));
+  try {
+    after(safe);
+  } catch {
+    void safe();
+  }
 }

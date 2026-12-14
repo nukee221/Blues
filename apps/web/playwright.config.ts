@@ -33,6 +33,7 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_ANON_KEY: supabase.anonKey,
       SUPABASE_SERVICE_ROLE_KEY: supabase.serviceKey,
       MAILER: 'fake',
+      PUSHER: 'fake',
       WEATHER_FAKE: '1',
       GOLFCOURSE_FAKE: '1',
       GOLFCORE_FAKE: '1',

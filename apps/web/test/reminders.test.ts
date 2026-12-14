@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createFakeDb } from './fakeDb';
 import { createFakeMailer } from '@/lib/mailer';
+import { createFakePusher } from '@/lib/push';
 import { addDays, isDue, sendDueReminders, sendReminderNow } from '@/lib/reminders';
 
 const E = 'e1';
@@ -88,6 +89,34 @@ describe('sendRoundReminders', () => {
     const failing = { ...createFakeMailer(), sendBatch: async () => { throw new Error('down'); } };
     await expect(sendDueReminders(db as never, failing, SIX_PM_CDT, APP)).rejects.toThrow(/down/);
     expect(db.tables.rounds!.find((r) => r.id === 'r1')!.reminder_sent_at).toBeNull();
+  });
+});
+
+describe('reminder notifications (store apps)', () => {
+  it('a grouped player with a phone gets the tee time and course; with Also email me off, no email', async () => {
+    seed({ grouped: true });
+    db.tables.players!.find((p) => p.id === 'p1')!.email_tee = false;
+    db.tables.push_devices = [{ id: 'd1', player_id: 'p1', token: 'tok-p1' }];
+    const mailer = createFakeMailer();
+    const pusher = createFakePusher();
+    await sendDueReminders(db as never, mailer, SIX_PM_CDT, APP, pusher);
+    expect(pusher.sent).toEqual([{ token: 'tok-p1', title: 'Masters 2027 tomorrow', body: 'You tee off 8:10 AM CDT at Cherokee Ridge', url: '/c/K7MPQ3' }]);
+    expect(mailer.sent.map((m) => m.to).sort()).toEqual(['p2@example.test', 'p3@example.test']);
+  });
+  it('before groups: says where they play, links to the event, and still emails by default', async () => {
+    db.tables.push_devices = [{ id: 'd2', player_id: 'p2', token: 'tok-p2' }];
+    const mailer = createFakeMailer();
+    const pusher = createFakePusher();
+    await sendDueReminders(db as never, mailer, SIX_PM_CDT, APP, pusher);
+    expect(pusher.sent).toEqual([{ token: 'tok-p2', title: 'Masters 2027 tomorrow', body: 'You play at Cherokee Ridge', url: `/events/${E}` }]);
+    expect(mailer.sent).toHaveLength(3);
+  });
+  it('Send reminder now notifies too', async () => {
+    seed({ grouped: true, mode: 'manual' });
+    db.tables.push_devices = [{ id: 'd3', player_id: 'p3', token: 'tok-p3' }];
+    const pusher = createFakePusher();
+    await sendReminderNow(db as never, createFakeMailer(), 'r1', SIX_PM_CDT, APP, false, pusher);
+    expect(pusher.sent.map((m) => m.body)).toEqual(['You tee off 8:20 AM CDT at Cherokee Ridge']);
   });
 });
 
