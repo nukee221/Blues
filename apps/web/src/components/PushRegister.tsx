@@ -47,7 +47,7 @@ export function PushRegister({ platform }: { platform: 'ios' | 'android' }) {
     setNote(t(r === 'denied' ? 'Notifications are off for this app. Turn them on in your phone’s Settings.' : 'Could not turn on notifications. Try again in Me.'));
   };
   return (
-    <section aria-label={t('Get notified')} className="card-dark fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-xl space-y-3 p-4 shadow-xl" data-testid="push-ask">
+    <section aria-label={t('Get notified')} className="card-dark fixed inset-x-3 bottom-[calc(6rem+env(safe-area-inset-bottom))] z-20 mx-auto max-w-xl space-y-3 bg-navy-800 p-4" style={{ boxShadow: '0 8px 32px rgba(0,0,0,0.35)' }} data-testid="push-ask">
       <p className="font-semibold text-white">{t('Get notified about tee times, results and chat')}</p>
       <p className="text-sm text-silver-300">{t('You choose which ones in Me › Notifications.')}</p>
       {note ? (
