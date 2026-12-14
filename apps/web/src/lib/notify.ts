@@ -1,0 +1,54 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Pusher } from '@/lib/push';
+
+/** The four kinds a player switches on or off on Me › Notifications (store apps, 2026-12-14). */
+export type NotifyKind = 'tee' | 'results' | 'chat' | 'follows';
+export type NotifyItem = { playerId: string; title: string; body: string; url: string };
+
+/**
+ * Sends each item to every phone of its player, unless the player turned that kind off. Phones the notification
+ * service no longer knows are removed. Returns the players reached on at least one phone. Never throws: a failed
+ * notification must not undo or block the action that caused it.
+ */
+export async function notifyPlayers(admin: SupabaseClient, pusher: Pusher | null, kind: NotifyKind, items: NotifyItem[]): Promise<Set<string>> {
+  const reached = new Set<string>();
+  if (!pusher || items.length === 0) return reached;
+  try {
+    const ids = [...new Set(items.map((i) => i.playerId))];
+    const col = `notify_${kind}`;
+    const { data: players, error: pErr } = await admin.from('players').select(`id, ${col}`).in('id', ids);
+    if (pErr) throw new Error(pErr.message);
+    const wanted = new Set(((players ?? []) as unknown as Record<string, unknown>[]).filter((p) => p[col] !== false).map((p) => p.id as string));
+    if (wanted.size === 0) return reached;
+    const { data: devices, error: dErr } = await admin.from('push_devices').select('player_id, token').in('player_id', [...wanted]);
+    if (dErr) throw new Error(dErr.message);
+    const owner = new Map<string, string>();
+    const msgs = items.filter((i) => wanted.has(i.playerId)).flatMap((i) =>
+      ((devices ?? []) as { player_id: string; token: string }[]).filter((d) => d.player_id === i.playerId).map((d) => {
+        owner.set(d.token, i.playerId);
+        return { token: d.token, title: i.title, body: i.body, url: i.url };
+      }));
+    if (msgs.length === 0) return reached;
+    const results = await pusher.send(msgs);
+    for (const r of results) if (r.ok) reached.add(owner.get(r.token)!);
+    const dead = results.filter((r) => r.dead).map((r) => r.token);
+    if (dead.length) await admin.from('push_devices').delete().in('token', dead);
+  } catch (e) {
+    // No tokens or keys in the log.
+    console.error(`[notify] ${kind} notifications not sent: ${e instanceof Error ? e.message : 'unknown error'}`);
+  }
+  return reached;
+}
+
+/** Who should still get the email: everyone not reached by a notification, plus those who kept "Also email me" on. */
+export async function emailStillWanted(admin: SupabaseClient, kind: 'tee' | 'results', playerIds: string[], pushed: Set<string>): Promise<Set<string>> {
+  const keep = new Set(playerIds.filter((id) => !pushed.has(id)));
+  const reached = playerIds.filter((id) => pushed.has(id));
+  if (reached.length === 0) return keep;
+  const col = `email_${kind}`;
+  const { data, error } = await admin.from('players').select(`id, ${col}`).in('id', reached);
+  // If the switches can't be read, send the email: a doubled message beats a missed tee time.
+  if (error) return new Set(playerIds);
+  for (const p of (data ?? []) as unknown as Record<string, unknown>[]) if (p[col] !== false) keep.add(p.id as string);
+  return keep;
+}
