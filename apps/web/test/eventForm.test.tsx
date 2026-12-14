@@ -64,7 +64,8 @@ describe('EventForm after play starts', () => {
     fireEvent.click(screen.getByText('Save event'));
     await screen.findByRole('alertdialog');
     fireEvent.click(screen.getByText('Cancel'));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    // Under a busy full run the close can land a moment after the click.
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(saveEvent).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Recalculate points')).toBeNull();
   });
