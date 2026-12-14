@@ -1613,3 +1613,8 @@ All 22 admin screens checked on a phone (scratch spec, not committed): no page e
   "Edit event details" (▼ Open / ▲ Close). Status and Finalize stay open; the setup list's "Event details" link opens it.
   New events show it open. e2e specs that edit an event click "Edit event details" first.
 No migration.
+- **Nassau e2e fixed (same day; Stephen: "look into why dollar amount is off").** Not an app bug: the Join button flips at
+  once (instant buttons), and the test closed sign-up before the save arrived, so the join was refused ("Sign-up is
+  closed") and the Nassau had 2 players, so the dollars came out +$10/−$10 instead of +$20/−$10/−$10. nassau.spec now
+  waits for the saved `in_nassau` before starting the round. Real players aren't affected (a refused save shows its
+  error and the button flips back).

@@ -40,6 +40,9 @@ test('nassau: head-to-head with automatic presses, then as a field pool', async 
   await expect(p.getByText('head-to-head in your group, gross, $5 a bet · 2 in')).toBeVisible();
   await p.getByRole('button', { name: 'Join the Nassau' }).click();
   await expect(p.getByRole('button', { name: 'You’re in · Leave the Nassau' })).toBeVisible();
+  // The button flips at once; wait for the save itself before sign-up closes below (2026-12-14: the round used to
+  // start before the save arrived, so it was refused and the Nassau had 2 players, not 3).
+  await expect.poll(async () => (await admin.from('registrations').select('in_nassau').eq('event_id', ev!.id).eq('player_id', ps[1]!.id).single()).data?.in_nassau).toBe(true);
   if (shots) {
     await p.addStyleTag({ content: flow });
     await p.screenshot({ path: `${shots}/nassau-join.png` });
