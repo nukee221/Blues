@@ -29,6 +29,7 @@ import { MoneyProvider, SettleUp } from '@/components/SettleUp';
 import HoleStatsPanel from '@/components/HoleStatsPanel';
 import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
 import { useT } from '@/components/LangProvider';
+import { haptic } from '@/lib/native';
 
 type Grid = Record<string, (number | null)[]>;
 // touch-manipulation: on iPhone a quick second tap would otherwise be taken as a double-tap zoom and lost (Dave, Dec 10).
@@ -177,6 +178,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     recent.current.set(`${pid}:${hole.number}`, { gross, at: Date.now() });
     if (pid === view.myRow) writeDraft(view.id, hole.number, null); // the stats go with the score now
     setGrid((g) => ({ ...g, [pid]: (g[pid] ?? []).map((v, k) => (k === idx ? gross : v)) }));
+    void haptic('light'); // a small tap in the store apps; nothing on the website
     send({ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString(), ...(pid === view.myRow ? { stats: stats[idx] ?? EMPTY_STATS } : {}) });
   }
 

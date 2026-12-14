@@ -6,7 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import type { AppStyle } from '@/lib/appStyle';
 
 /** Every players column a signed-in client may read (not pin_hash). */
-const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version, on_tour, findable, app_style, app_style_chosen';
+const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version, on_tour, findable, app_style, app_style_chosen, notify_tee, notify_results, notify_chat, notify_follows, email_tee, email_results';
 
 export type PlayerRow = {
   id: string;
@@ -30,6 +30,13 @@ export type PlayerRow = {
   app_style: AppStyle;
   /** They picked a style themselves (0096); until then the iPhone app shows Apple style. */
   app_style_chosen: boolean;
+  /** Me › Notifications (0096): which kinds reach their phone, and whether the email still comes too. */
+  notify_tee: boolean;
+  notify_results: boolean;
+  notify_chat: boolean;
+  notify_follows: boolean;
+  email_tee: boolean;
+  email_results: boolean;
 };
 
 /** Current session's user and own player row (RLS lets a player read only their own row). Null when signed out. */

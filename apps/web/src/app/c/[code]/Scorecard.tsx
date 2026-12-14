@@ -18,6 +18,7 @@ import { formatHandicap } from '@/lib/handicapFormat';
 import Sign, { SignedBanner } from './Sign';
 import TakeOver from './TakeOver';
 import { fillScores, isNewer, loadCachedView, loadGroupView, pickNewer, saveCachedView, updateCachedCell } from '@/lib/viewCache';
+import { haptic } from '@/lib/native';
 import { useT } from '@/components/LangProvider';
 
 const FLUSH_MS = 15_000;
@@ -229,6 +230,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     const t = Math.max(Date.now(), lastTs.current + 1); // strictly increasing per device
     lastTs.current = t;
     queueRef.current?.enqueue({ playerId, hole: hole.number, gross, clientTs: new Date(t).toISOString() });
+    void haptic('light'); // a small tap in the store apps; nothing on the website
     // Keep the cached view in step, so a reload with no signal still shows this score.
     if (storageRef.current) updateCachedCell(storageRef.current, code, playerId, idx, gross);
   }

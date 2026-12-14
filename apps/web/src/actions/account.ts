@@ -58,6 +58,7 @@ export async function deleteMyAccount(confirm: string): Promise<ActionResult<nul
       ['chat_reactions', 'player_id'], ['chat_reads', 'player_id'], ['chat_messages', 'author_id'], ['chat_messages', 'for_player_id'],
       ['goals', 'player_id'], ['course_favorites', 'player_id'], ['hole_notes', 'player_id'], ['trophy_shares', 'player_id'],
       ['club_members', 'player_id'], ['club_weekly_signups', 'player_id'], ['pin_attempts', 'player_id'], ['pin_blocks', 'player_id'],
+      ['push_devices', 'player_id'],
     ];
     for (const [table, col] of personal) must(await admin.from(table).delete().eq(col, id));
 

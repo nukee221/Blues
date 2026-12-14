@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { isNative, shareSheet } from '@/lib/native';
 
 type Format = 'text' | 'csv';
 
@@ -25,13 +26,16 @@ export default function ExportPanel({ href, title, group, testId = 'export' }: {
   }, [url]);
 
   const name = format === 'csv' ? 'golf-round.csv' : 'golf-round.txt';
-  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const [canShare, setCanShare] = useState(false);
+  useEffect(() => setCanShare(isNative() || typeof navigator.share === 'function'), []);
   const copy = () => {
     if (!body) return;
     navigator.clipboard?.writeText(body).then(() => setMsg('Copied. Paste it into Claude, a text or an email.'), () => setMsg('Could not copy on this phone: use Download.'));
   };
   const share = () => {
     if (!body) return;
+    // In the store apps: the phone's own share sheet (it takes the text; files need the browser's).
+    if (isNative()) return void shareSheet({ title, text: body });
     const file = new File([body], name, { type: format === 'csv' ? 'text/csv' : 'text/plain' });
     const data: ShareData = format === 'csv' && navigator.canShare?.({ files: [file] }) ? { files: [file], title } : { text: body, title };
     navigator.share(data).then(() => setMsg(null), () => {});

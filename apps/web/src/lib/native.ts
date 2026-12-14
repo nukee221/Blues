@@ -1,0 +1,84 @@
+/**
+ * The phone apps' native parts, from the page (store apps step 6). The app shell puts `window.Capacitor` (its native
+ * bridge) into the page; on the website it is absent and every call here does nothing. No Capacitor or Firebase code
+ * is bundled into the site: calls go straight through the bridge by plugin and method name.
+ */
+type Bridge = {
+  isNativePlatform?: () => boolean;
+  nativePromise?: (plugin: string, method: string, options?: object) => Promise<unknown>;
+  addListener?: (plugin: string, event: string, cb: (data: unknown) => void) => { remove?: () => unknown } | undefined;
+};
+
+const bridge = (): Bridge | null => {
+  if (typeof window === 'undefined') return null;
+  const cap = (window as unknown as { Capacitor?: Bridge }).Capacitor;
+  return cap?.isNativePlatform?.() && typeof cap.nativePromise === 'function' ? cap : null;
+};
+
+export const isNative = (): boolean => bridge() !== null;
+
+const call = <T>(plugin: string, method: string, options: object = {}): Promise<T> => {
+  const b = bridge();
+  return b ? (b.nativePromise!(plugin, method, options) as Promise<T>) : Promise.reject(new Error('not in the app'));
+};
+
+/** A small tap on the phone (score entered, button pressed); a fuller one for success. Never throws. */
+export async function haptic(kind: 'light' | 'success'): Promise<void> {
+  if (!isNative()) return;
+  try {
+    if (kind === 'success') await call('Haptics', 'notification', { type: 'SUCCESS' });
+    else await call('Haptics', 'impact', { style: 'LIGHT' });
+  } catch {
+    /* a phone without haptics */
+  }
+}
+
+/** The phone's share sheet (in the app), else the browser's; false when neither is there or it failed to open. */
+export async function shareSheet({ title, text, url }: { title: string; text?: string; url?: string }): Promise<boolean> {
+  if (isNative()) {
+    try {
+      await call('Share', 'share', { title, text, url, dialogTitle: title });
+    } catch {
+      /* closed without sharing */
+    }
+    return true;
+  }
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    await navigator.share({ title, text, url }).catch(() => undefined);
+    return true;
+  }
+  return false;
+}
+
+/** Ask the phone for notifications (its own question the first time) and return this phone's token, or null. */
+export async function pushToken(): Promise<string | null> {
+  if (!isNative()) return null;
+  try {
+    const perm = await call<{ receive?: string }>('FirebaseMessaging', 'requestPermissions');
+    if (perm?.receive !== 'granted') return null;
+    const r = await call<{ token?: string | null }>('FirebaseMessaging', 'getToken');
+    return typeof r?.token === 'string' && r.token ? r.token : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A tapped notification opens its page. Only paths on this site are followed. Returns a stop function. */
+export function onPushTap(cb: (url: string) => void): () => void {
+  const b = bridge();
+  if (!b?.addListener) return () => {};
+  const handle = b.addListener('FirebaseMessaging', 'notificationActionPerformed', (e) => {
+    const url = (e as { notification?: { data?: { url?: unknown } } } | null)?.notification?.data?.url;
+    if (typeof url === 'string' && /^\/(?!\/)/.test(url)) cb(url);
+  });
+  return () => void handle?.remove?.();
+}
+
+/** This phone's saved token and the player's answer to the "Get notified" card, kept on the phone only. */
+const TOKEN_KEY = 'gfc-push-token';
+const ASKED_KEY = 'gfc-push-asked';
+const store = () => (typeof window === 'undefined' ? null : window.localStorage);
+export const savedPushToken = (): string | null => store()?.getItem(TOKEN_KEY) ?? null;
+export const savePushToken = (t: string | null) => (t ? store()?.setItem(TOKEN_KEY, t) : store()?.removeItem(TOKEN_KEY));
+export const pushAsked = (): boolean => store()?.getItem(ASKED_KEY) === '1';
+export const setPushAsked = () => store()?.setItem(ASKED_KEY, '1');

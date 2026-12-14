@@ -4,6 +4,7 @@ import { Avatar } from '@/components/Avatar';
 import { formatHandicap } from '@/lib/handicapFormat';
 import ProfileForm from './ProfileForm';
 import LogOutForm from './LogOutForm';
+import { NotificationSettings } from './NotificationSettings';
 import { StylePicker } from '@/components/StylePicker';
 import { inAppPlatform, styleInUse } from '@/lib/inApp';
 import { getMyFollows } from '@/actions/follows';
@@ -23,6 +24,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function MePage({ searchParams }: { searchParams: Promise<{ find?: string }> }) {
   const { player } = await requireUser();
+  const platform = await inAppPlatform();
   const admin = createAdminClient();
   const t = await getT();
   const find = (await searchParams).find ?? '';
@@ -100,8 +102,18 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
         <h2 className="eyebrow text-silver-300">{t('App style')}</h2>
         <p className="text-sm text-silver-300">{t("How the app looks for you. Nobody else sees your choice.")}</p>
         {/* The style on screen: in the iPhone app that is Apple style until they pick one. */}
-        <StylePicker current={styleInUse({ platform: await inAppPlatform(), saved: player.app_style, chosen: player.app_style_chosen !== false })} />
+        <StylePicker current={styleInUse({ platform, saved: player.app_style, chosen: player.app_style_chosen !== false })} />
       </section>
+
+      {platform && (
+        <NotificationSettings
+          platform={platform}
+          initial={{
+            tee: player.notify_tee !== false, results: player.notify_results !== false, chat: player.notify_chat !== false,
+            follows: player.notify_follows !== false, emailTee: player.email_tee !== false, emailResults: player.email_results !== false,
+          }}
+        />
+      )}
 
       <section aria-labelledby="following" className="space-y-2">
         <h2 id="following" className="eyebrow flex items-baseline justify-between border-b-2 border-gold-400/70 pb-2 text-silver-300">

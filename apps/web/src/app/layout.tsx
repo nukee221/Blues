@@ -10,6 +10,7 @@ import { APP_NAME, splitGolf } from '@/lib/brand';
 import { clubNameFor, tourName } from '@/lib/brandServer';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { inAppPlatform, styleInUse } from '@/lib/inApp';
+import { PushRegister } from '@/components/PushRegister';
 import { RememberClub } from '@/components/RememberClub';
 import { SideMenu } from '@/components/SideMenu';
 import { BackButton } from '@/components/BackButton';
@@ -93,6 +94,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <p className="eyebrow mt-12 text-center text-[11px] text-silver-400" data-testid="app-name">{APP_NAME}</p>
         </main>
         {current?.player && <RememberClub name={club} />}
+        {current?.player && platform && <PushRegister platform={platform} />}
         {current?.player && <TabBar onTour={current.player.on_tour !== false} inApp={!!platform} />}
         </LangProvider>
       </body>
