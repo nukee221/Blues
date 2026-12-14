@@ -208,12 +208,16 @@ Each line's test is added to the owning task (Tasks 2, 2, 2, 3, 4).
 **Files:** Create `docs/STORE-APPS.md` (Stephen's steps, short and numbered, plain words; screenshots requested back from him).
 
 - [ ] **Step 1: Write `docs/STORE-APPS.md`**:
-  1. Check both store accounts are active; note account types (Apple: own name or company; Google: personal before/after Nov 2023 or organization) and tell Claude.
+  1. Apple: Account › Membership details: check it says Active (renew the $99 if not) and the Entity type; tell Claude.
+     Google: the old Play account was closed by Google (Mar 20, 2024, unused) and can't be reopened. Make a **new personal
+     account** in Stephen's name ($25, ID check; Stephen chose personal 2026-12-14). New personal accounts must run a
+     **closed test with at least 12 testers for 14 days** before production: recruit 12+ players with Android phones
+     early (their Google account emails go in the tester list).
   2. Install Xcode and Android Studio; `git clone`, `pnpm install`, `cd apps/mobile && npx cap open ios`.
   3. Firebase: new project "Golf Format Club", **Analytics off**, add iOS app `com.golfformatclub.app` and Android app; download `GoogleService-Info.plist` / `google-services.json` into the paths in Task 9; upload the APNs key (.p8) from Apple; create a service account key and paste it into Vercel env `FCM_SERVICE_ACCOUNT` (never in chat); set `APPLE_TEAM_ID` and `ANDROID_SHA256` in Vercel.
   4. Run on the Simulator and on his iPhone; send Claude screenshots.
   5. Create the demo review account (password sign-in, no real data).
-  6. Archive and upload to TestFlight; Android internal testing (or closed test with 12 testers for 14 days if the account needs it).
+  6. Archive and upload to TestFlight; Android closed test with 12+ players for 14 days (required for the new personal account), then apply for production.
 - [ ] **Step 2:** Work through Stephen's screenshots: fix what's off (tab bar look on iOS 27.2, safe areas, swipe-back, offline page, notifications arriving and opening the right page).
 - [ ] **Step 3:** Draft store listings (name, subtitle, description, keywords, privacy label / Data safety answers, gambling questions answered honestly, review notes with the demo login) in `docs/STORE-APPS.md`; Stephen checks and submits.
 - [ ] **Step 4:** HANDOFF note with everything done and what's waiting on Apple/Google. Commit; ask Stephen to push.
