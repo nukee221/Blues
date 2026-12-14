@@ -63,9 +63,10 @@ describe('EventForm after play starts', () => {
     render(<EventForm initial={initial} status="in_progress" {...props} />);
     fireEvent.click(screen.getByText('Save event'));
     await screen.findByRole('alertdialog');
+    // Cancel stays disabled until the save that raised the confirm step has finished (busy full runs are slower).
+    await waitFor(() => expect((screen.getByText('Cancel').closest('button') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByText('Cancel'));
-    // Under a busy full run the close can land a moment after the click.
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(saveEvent).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Recalculate points')).toBeNull();
   });
