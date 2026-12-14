@@ -15,7 +15,7 @@ import { useT } from '@/components/LangProvider';
  * Each tab and Play load in the background (Stephen, Dec 2026), so a tap opens at once; a copy older than 30 seconds
  * (next.config staleTimes) is fetched fresh instead.
  */
-export function TabBar({ onTour = true }: { onTour?: boolean }) {
+export function TabBar({ onTour = true, inApp = false }: { onTour?: boolean; inApp?: boolean }) {
   const pathname = usePathname();
   const t = useT();
   // The chat dot: anything new from someone else since the player last opened the chat (checked every minute).
@@ -65,6 +65,14 @@ export function TabBar({ onTour = true }: { onTour?: boolean }) {
   const tabs = tabsFor(onTour);
   const playing = pathname === '/rounds/new';
   if (typing) return null;
+  // In the store apps the phone's own tab bar replaces these tabs; the round-in-play bar stays.
+  if (inApp) {
+    return (
+      <div className="app-dock pointer-events-none fixed inset-x-0 bottom-0 z-10 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
+        <div className="mx-auto max-w-xl px-3"><RoundInPlayBar /></div>
+      </div>
+    );
+  }
   return (
     <div className="app-dock pointer-events-none fixed inset-x-0 bottom-0 z-10 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
       <div className="mx-auto max-w-xl px-3"><RoundInPlayBar /></div>

@@ -5,6 +5,7 @@ import { formatHandicap } from '@/lib/handicapFormat';
 import ProfileForm from './ProfileForm';
 import LogOutForm from './LogOutForm';
 import { StylePicker } from '@/components/StylePicker';
+import { inAppPlatform, styleInUse } from '@/lib/inApp';
 import { getMyFollows } from '@/actions/follows';
 import { getT } from '@/lib/i18nServer';
 import { LangPicker } from '@/components/LangPicker';
@@ -98,7 +99,8 @@ export default async function MePage({ searchParams }: { searchParams: Promise<{
       <section className="card-dark space-y-3 p-4">
         <h2 className="eyebrow text-silver-300">{t('App style')}</h2>
         <p className="text-sm text-silver-300">{t("How the app looks for you. Nobody else sees your choice.")}</p>
-        <StylePicker current={player.app_style} />
+        {/* The style on screen: in the iPhone app that is Apple style until they pick one. */}
+        <StylePicker current={styleInUse({ platform: await inAppPlatform(), saved: player.app_style, chosen: player.app_style_chosen !== false })} />
       </section>
 
       <section aria-labelledby="following" className="space-y-2">

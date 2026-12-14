@@ -8,7 +8,7 @@ export const LINK_SENT = 'If that email is on the roster, a link is on its way.'
 export const SIGNUP_SENT = 'Check your email: your sign-in link is on its way.';
 export const RESET_SENT = 'If that email is on the roster, a link is on its way. Tap it on this phone and you’ll be asked to choose a new password.';
 
-export function LoginForm() {
+export function LoginForm({ inApp = false }: { inApp?: boolean }) {
   const t = useT();
   const [mode, setMode] = useState<'in' | 'up' | 'pw' | 'reset'>('in');
   const [password, setPassword] = useState('');
@@ -46,6 +46,14 @@ export function LoginForm() {
   }
 
   if (status === 'sent') {
+    if (inApp) {
+      return (
+        <div className="space-y-4">
+          <CodeForm email={email} label="Type the code from the email" />
+          <p role="status" className="text-center text-silver-300">{t('Or tap the link in the email.')}</p>
+        </div>
+      );
+    }
     return (
       <div className="space-y-4">
         <p role="status" className="card-dark p-4 text-lg">{t(mode === 'up' ? SIGNUP_SENT : mode === 'reset' ? RESET_SENT : LINK_SENT)}</p>
@@ -106,7 +114,7 @@ export function LoginForm() {
         disabled={status === 'sending'}
         className="btn-red w-full disabled:opacity-60"
       >
-        {t(status === 'sending' ? (mode === 'pw' ? 'Signing in...' : 'Sending...') : mode === 'up' ? 'Create my account' : mode === 'pw' ? 'Sign in' : mode === 'reset' ? 'Email me a reset link' : 'Email me a sign-in link')}
+        {t(status === 'sending' ? (mode === 'pw' ? 'Signing in...' : 'Sending...') : mode === 'up' ? 'Create my account' : mode === 'pw' ? 'Sign in' : mode === 'reset' ? 'Email me a reset link' : inApp ? 'Email me a sign-in code' : 'Email me a sign-in link')}
       </button>
       {(mode === 'pw' || mode === 'in') && (
         <button
@@ -139,7 +147,7 @@ export function LoginForm() {
 }
 
 /** Or type the code from the same email (for the phone apps, where the link would open the web browser). */
-function CodeForm({ email }: { email: string }) {
+function CodeForm({ email, label = 'Or type the code from the email' }: { email: string; label?: string }) {
   const t = useT();
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -162,7 +170,7 @@ function CodeForm({ email }: { email: string }) {
   }
   return (
     <form onSubmit={onSubmit} className="space-y-3">
-      <label className="eyebrow block text-silver-300" htmlFor="code">{t('Or type the code from the email')}</label>
+      <label className="eyebrow block text-silver-300" htmlFor="code">{t(label)}</label>
       <input
         id="code"
         required

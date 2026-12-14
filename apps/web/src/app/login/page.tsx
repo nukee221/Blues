@@ -5,6 +5,7 @@ import { APP_NAME, CLUB_COOKIE } from '@/lib/brand';
 import { tourName } from '@/lib/brandServer';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getT } from '@/lib/i18nServer';
+import { inAppPlatform } from '@/lib/inApp';
 
 const ERRORS: Record<string, string> = {
   'not-on-roster': 'No account for that email yet. Tap “New here? Create an account”.',
@@ -42,7 +43,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </p>
       )}
       {deleted && <p role="status" className="card-dark p-3 font-semibold text-white">{t('Your account is deleted.')}</p>}
-      <LoginForm />
+      {/* In the store apps an emailed link opens the web browser, so the app leads with the code (store apps step 5). */}
+      <LoginForm inApp={!!(await inAppPlatform())} />
       <p className="text-center text-silver-300">
         {t('Scoring a round?')}{' '}
         <a href="/c" className="font-semibold text-gold-400 underline">{t('Enter your group code')}</a> {t('— no sign-in needed.')}

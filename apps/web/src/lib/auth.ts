@@ -6,7 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import type { AppStyle } from '@/lib/appStyle';
 
 /** Every players column a signed-in client may read (not pin_hash). */
-const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version, on_tour, findable, app_style';
+const PLAYER_COLS = 'id, created_at, user_id, name, email, handicap_index, handicap_source, is_commissioner, has_pin, home_club, photo_version, on_tour, findable, app_style, app_style_chosen';
 
 export type PlayerRow = {
   id: string;
@@ -28,6 +28,8 @@ export type PlayerRow = {
   findable: boolean;
   /** How the app looks for them (0067). */
   app_style: AppStyle;
+  /** They picked a style themselves (0096); until then the iPhone app shows Apple style. */
+  app_style_chosen: boolean;
 };
 
 /** Current session's user and own player row (RLS lets a player read only their own row). Null when signed out. */

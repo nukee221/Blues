@@ -5,10 +5,11 @@ import './globals.css';
 import { TabBar } from '@/components/TabBar';
 import { getCurrentPlayer } from '@/lib/auth';
 import { PageFrame } from '@/components/PageFrame';
-import { STYLE_COOKIE, STYLE_INFO, asAppStyle } from '@/lib/appStyle';
+import { STYLE_COOKIE, STYLE_INFO } from '@/lib/appStyle';
 import { APP_NAME, splitGolf } from '@/lib/brand';
 import { clubNameFor, tourName } from '@/lib/brandServer';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { inAppPlatform, styleInUse } from '@/lib/inApp';
 import { RememberClub } from '@/components/RememberClub';
 import { SideMenu } from '@/components/SideMenu';
 import { BackButton } from '@/components/BackButton';
@@ -30,7 +31,8 @@ export const metadata: Metadata = {
 };
 /** The phone's top bar follows the app style (cookie; the signed-in choice is mirrored there when saved). */
 export async function generateViewport(): Promise<Viewport> {
-  const style = asAppStyle((await cookies()).get(STYLE_COOKIE)?.value);
+  const saved = (await cookies()).get(STYLE_COOKIE)?.value;
+  const style = styleInUse({ platform: await inAppPlatform(), saved, chosen: saved !== undefined });
   return { width: 'device-width', initialScale: 1, viewportFit: 'cover', themeColor: STYLE_INFO[style].barDark
     ? [{ media: '(prefers-color-scheme: light)', color: STYLE_INFO[style].bar }, { media: '(prefers-color-scheme: dark)', color: STYLE_INFO[style].barDark }]
     : STYLE_INFO[style].bar };
@@ -51,7 +53,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     );
   }
   const current = onScorecard ? null : await getCurrentPlayer();
-  const style = current?.player ? asAppStyle(current.player.app_style) : asAppStyle((await cookies()).get(STYLE_COOKIE)?.value);
+  // In the store apps (store apps step 5) the native tab bar replaces ours, and the iPhone app starts in Apple style.
+  const platform = await inAppPlatform();
+  const cookieStyle = (await cookies()).get(STYLE_COOKIE)?.value;
+  const style = current?.player
+    ? styleInUse({ platform, saved: current.player.app_style, chosen: current.player.app_style_chosen !== false })
+    : styleInUse({ platform, saved: cookieStyle, chosen: cookieStyle !== undefined });
   // The name at the top: the tour on its spectator and scorecard pages, the person's tour or club, else Golf Format Club.
   const admin = createAdminClient();
   const club = current?.player ? await clubNameFor(admin, current.player) : null;
@@ -59,7 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const topName = (current?.player ? club : tourPage ? await tourName(admin) : null) ?? APP_NAME;
   const [before, golf, after] = splitGolf(topName);
   return (
-    <html lang={lang} data-theme={style}>
+    <html lang={lang} data-theme={style} data-in-app={platform ?? undefined}>
       <body className="edge-slashes">
         <LangProvider lang={lang}>
         <Suspense fallback={null}><NavProgress /></Suspense>
@@ -86,7 +93,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <p className="eyebrow mt-12 text-center text-[11px] text-silver-400" data-testid="app-name">{APP_NAME}</p>
         </main>
         {current?.player && <RememberClub name={club} />}
-        {current?.player && <TabBar onTour={current.player.on_tour !== false} />}
+        {current?.player && <TabBar onTour={current.player.on_tour !== false} inApp={!!platform} />}
         </LangProvider>
       </body>
     </html>
