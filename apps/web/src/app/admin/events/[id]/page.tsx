@@ -221,11 +221,18 @@ export default async function EditEventPage({ params }: { params: Promise<{ id: 
   // (speed, Dec 2026: this page made ~35 trips to the database one after another).
   const unsignedP = event.status === 'in_progress' ? unsignedGroups(supabase, event.rounds) : Promise.resolve([] as Awaited<ReturnType<typeof unsignedGroups>>);
   // End event anyway: who on each unsigned card is missing holes.
-  const forceCardsP = unsignedP.then((unsigned) => {
+  // Each card is named "Round 1 · Group 2", numbered as on the round's score sheet (Stephen, 2026-12-14: not every name again).
+  const forceCardsP = unsignedP.then(async (unsigned) => {
     const admin = createAdminClient();
+    const roundIds = [...new Set(unsigned.map((g) => g.roundId))];
+    const { data: all } = roundIds.length
+      ? await admin.from('groups').select('id, round_id').in('round_id', roundIds).order('tee_time', { ascending: true, nullsFirst: false }).order('created_at')
+      : { data: [] as { id: string; round_id: string }[] };
+    const groupNo = new Map<string, number>();
+    for (const r of roundIds) (all ?? []).filter((x) => x.round_id === r).forEach((x, i) => groupNo.set(x.id, i + 1));
     return Promise.all(unsigned.map(async (g): Promise<ForceCard> => {
       const card = await loadCard(admin, { id: g.id, round_id: g.roundId });
-      return { groupId: g.id, label: `Round ${g.roundNumber} · ${g.names || 'Empty group'}`, kind: card.round.kind, holeCount: card.holes.length, missing: missingHoles(card) };
+      return { groupId: g.id, label: `Round ${g.roundNumber} · Group ${groupNo.get(g.id) ?? '?'}`, kind: card.round.kind, holeCount: card.holes.length, missing: missingHoles(card) };
     }));
   });
   const allRounds = event.rounds as { id: string; play_date: string | null; reminder_sent_at: string | null }[];

@@ -21,6 +21,7 @@ test('max score: the commissioner sets it on the event; the phone scorecard stop
     // The commissioner picks "double bogey" on the event form.
     const c = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
     await c.goto(`/admin/events/${ev!.id}`);
+    await c.getByText('Edit event details').click(); // folded since 2026-12-14
     await c.getByLabel('Max score per hole').selectOption('gross');
     await expect(c.getByLabel('Over par')).toHaveValue('2');
     if (shots) {

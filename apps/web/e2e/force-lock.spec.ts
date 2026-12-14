@@ -60,11 +60,15 @@ test('commissioner override: lock a card without signatures, then end the event 
 
   // End the event anyway: two cards left, each with a player missing holes. The commissioner decides each.
   await c.goto(`/admin/events/${ev!.id}`);
+  // The details form starts folded on an existing event; the status buttons stay open (2026-12-14).
+  await expect(c.getByLabel('Event name')).toBeHidden();
+  await c.getByText('Edit event details').click();
+  await expect(c.getByLabel('Event name')).toHaveValue('Override Open');
   const end = c.getByRole('region', { name: 'End event anyway' });
   await expect(end.getByTestId('missing-row')).toHaveCount(2);
-  await expect(end.getByTestId('missing-row').first()).toContainText('Dee Lock · Round 1');
+  await expect(end.getByTestId('missing-row').first()).toContainText('Dee Lock · Round 1 · Group 2 · holes 16–18 missing');
   await expect(end.getByTestId('missing-row').first()).toContainText('holes 16–18 missing');
-  await expect(end.getByTestId('missing-row').last()).toContainText('Fay Lock · Round 1');
+  await expect(end.getByTestId('missing-row').last()).toContainText('Fay Lock · Round 1 · Group 3 · holes 10–18 missing');
   await expect(end.getByTestId('missing-row').last()).toContainText('holes 10–18 missing');
   await end.getByLabel('Reason (saved in the history)').fill('Rain, players went home');
   await end.getByRole('group', { name: 'Dee Lock missing holes' }).getByRole('button', { name: 'Count as is' }).click();

@@ -14,6 +14,7 @@ test('Ryder Cup setup: format, Red and Blue captains, first pick and season poin
 
   const boss = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   await boss.goto(`/admin/events/${ev!.id}`);
+  await boss.getByText('Edit event details').click(); // folded since 2026-12-14
   await boss.getByLabel('Format').selectOption('ryder_cup');
   await expect(boss.getByLabel('Individual or teams')).toHaveCount(0);
   await expect(boss.getByLabel('Handicap mode')).toHaveValue('gross');

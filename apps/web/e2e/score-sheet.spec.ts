@@ -29,6 +29,8 @@ test('score sheet: the commissioner types a whole card for a group, saves it, an
   await boss.getByRole('link', { name: 'Enter scores for every group' }).click();
   const first = boss.getByRole('region', { name: /^Group 1/ });
   await expect(boss.getByRole('region', { name: /^Group 2/ })).toBeVisible();
+  // Phone: only the first holes show, so each grid says it scrolls (2026-12-14).
+  await expect(first.getByText('Swipe sideways for all 18 holes →')).toBeVisible();
   // Group 1: both players par every hole (typed in like a paper card).
   for (const p of [players![0]!, players![1]!]) {
     for (const h of pars) await first.getByLabel(`${p.name} hole ${h.number}`, { exact: true }).fill(String(h.par));

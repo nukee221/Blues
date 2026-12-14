@@ -167,8 +167,9 @@ export default function CardAdmin(p: Props) {
       <section className="space-y-2 rounded border p-3">
         <h2 className="text-lg font-semibold">Edit a score</h2>
         {p.locked && <p className="text-sm text-gray-700">The card stays signed; the change is recorded in the history.</p>}
-        <div className="grid grid-cols-3 gap-2">
-          <label className="text-sm">
+        {/* Player gets its own full line so names aren't cut off on a phone (Stephen, 2026-12-14). */}
+        <div className="grid grid-cols-2 gap-2">
+          <label className="col-span-2 text-sm">
             Player
             <select value={edit.playerId} onChange={(e) => setEdit({ ...edit, playerId: e.target.value })} className={field}>
               {p.players.map((pl) => (

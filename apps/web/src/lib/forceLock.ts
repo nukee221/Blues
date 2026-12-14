@@ -11,9 +11,9 @@ export function missingHoles(card: { players: { id: string; name: string; withdr
     .filter((r) => r.holes.length > 0);
 }
 
-/** "holes 16–18" / "holes 3, 7" / "no scores". */
+/** "holes 16–18" / "holes 3, 7" / "all 18 holes" (shown with "missing" after it, so never "no scores"). */
 export function holesText(holes: number[], total: number): string {
-  if (holes.length === total) return 'no scores';
+  if (holes.length === total) return `all ${total} holes`;
   const runs: string[] = [];
   for (let i = 0; i < holes.length;) {
     let j = i;

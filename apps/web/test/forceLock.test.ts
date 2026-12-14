@@ -16,7 +16,7 @@ describe('force lock', () => {
     expect(holesText([3, 7], 18)).toBe('holes 3, 7');
     expect(holesText([9], 18)).toBe('hole 9');
     expect(holesText([1, 2, 5, 6, 7], 18)).toBe('holes 1, 2, 5–7');
-    expect(holesText(holes.map((h) => h.number), 18)).toBe('no scores');
+    expect(holesText(holes.map((h) => h.number), 18)).toBe('all 18 holes');
   });
   it('a lock with fewer than two signatures is the commissioner’s', () => {
     expect(lockedByCommissioner(true, 0)).toBe(true);

@@ -13,6 +13,7 @@ test('best ball: choose it on the event form with 2 scores a hole and full team 
 
   const page = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
   await page.goto(`/admin/events/${ev!.id}`);
+  await page.getByText('Edit event details').click(); // folded since 2026-12-14
   await page.getByLabel('Individual or teams').selectOption('teams');
   await expect(page.getByLabel('Players per team')).toHaveValue('2');
   await page.getByLabel('Let players pick their partner when they sign up').check();

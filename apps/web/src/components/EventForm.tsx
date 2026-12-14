@@ -1,6 +1,6 @@
 'use client';
 import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, DEFAULT_TEAM_HCP, type StablefordTable } from '@hgt/scoring';
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { saveEvent } from '@/actions/events';
@@ -102,6 +102,8 @@ export default function EventForm({
           <EventStatusButtons eventId={ev.id} status={status} />
         </section>
       )}
+
+      <Fold folded={!!ev.id}>
 
       <label className="block">
         <span className="text-sm font-medium">Event name</span>
@@ -548,6 +550,31 @@ export default function EventForm({
         className="min-h-[44px] w-full rounded bg-green-700 px-4 font-semibold text-white disabled:opacity-50">
         {pending ? 'Saving…' : 'Save event'}
       </button>
+      </Fold>
     </div>
+  );
+}
+
+/**
+ * On an existing event the details form starts closed behind "Edit event details" (Stephen, 2026-12-14: the page was
+ * about 11 phone screens long). The setup list's "Event details" link (#event-form) opens it. A new event shows it open.
+ */
+function Fold({ folded, children }: { folded: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const check = () => { if (window.location.hash === '#event-form') setOpen(true); };
+    check();
+    window.addEventListener('hashchange', check);
+    return () => window.removeEventListener('hashchange', check);
+  }, []);
+  if (!folded) return <>{children}</>;
+  return (
+    <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="rounded border">
+      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-3 font-semibold [&::-webkit-details-marker]:hidden">
+        <span>Edit event details</span>
+        <span aria-hidden="true">{open ? '▲ Close' : '▼ Open'}</span>
+      </summary>
+      <div className="space-y-6 p-3">{children}</div>
+    </details>
   );
 }

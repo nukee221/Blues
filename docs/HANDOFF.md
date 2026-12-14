@@ -1602,3 +1602,14 @@ Remove now shows on every course in a part, not just ones not looked up yet. A c
 
 ## Match play counts in stats, League handicap and trophy room (Stephen, 2026-12-13: "count full cards only")
 leagueHandicapServer `handicapRounds` (used by stats, League handicap and trophies) now also counts match-play event rounds, any round kind, when the event's team_match is none (singles) or best_ball (own ball), and only when every hole of the tee has a score: a match that ended 4&3 doesn't count, even with a full front nine. Scramble and alternate-shot team matches and Ryder Cup stay out. Same signed/locked/final rule as stroke rounds. **Visible effect on live:** non-GHIN players who played full-card matches may see their League handicap and stats change. No migration. e2e league-handicap.spec.ts.
+
+## Admin phone walk-through (Stephen, 2026-12-14)
+All 22 admin screens checked on a phone (scratch spec, not committed): no page errors, nothing wider than the screen. Fixed:
+- End event anyway: a player with no scores said "no scores missing"; now "all 18 holes missing" (lib/forceLock holesText).
+- End event anyway: each player line named the card as "Round 1 · Group 2" (numbered as on the round's score sheet) instead of every name in the group again.
+- Round scores: "Swipe sideways for all 18 holes →" above each grid on phones (hidden on wide screens).
+- A group's card, Edit a score: Player gets its own full line, so names aren't cut off.
+- Event admin page: on an existing event the details form (name, format, handicaps, rounds, Save event) starts folded behind
+  "Edit event details" (▼ Open / ▲ Close). Status and Finalize stay open; the setup list's "Event details" link opens it.
+  New events show it open. e2e specs that edit an event click "Edit event details" first.
+No migration.

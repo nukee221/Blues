@@ -67,6 +67,8 @@ function GroupSheet({ holes, group }: { holes: Hole[]; group: SheetGroup }) {
         </span>
       </div>
       {group.locked && <p className="text-sm text-amber-800">This card is signed: changes are allowed and logged, but check with the players.</p>}
+      {/* Stephen, 2026-12-14: on a phone only holes 1–4 show, so say the grid scrolls (words and an arrow, not colour). */}
+      <p className="text-sm text-gray-700 lg:hidden">Swipe sideways for all {holes.length} holes →</p>
       <div className="-mx-3 overflow-x-auto">
         <table className="border-collapse text-sm">
           <thead>
