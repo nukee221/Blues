@@ -62,3 +62,11 @@ test('in the app the sign-in page leads with the emailed code', async ({ browser
   await expect(q).not.toHaveURL(/\/login/);
   await removePlayer(me);
 });
+
+test('the Universal Links file opens without signing in; the Android one waits for its setting', async ({ request }) => {
+  const r = await request.get('/.well-known/apple-app-site-association', { maxRedirects: 0 });
+  expect(r.status()).toBe(200);
+  expect(r.headers()['content-type']).toContain('application/json');
+  expect(await r.json()).toEqual({ applinks: { details: [{ appIDs: ['TEAMID1234.com.golfformatclub.app'], components: [{ '/': '/*' }] }] } });
+  expect((await request.get('/.well-known/assetlinks.json', { maxRedirects: 0 })).status()).toBe(404);
+});

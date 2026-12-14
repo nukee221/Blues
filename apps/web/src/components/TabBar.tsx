@@ -7,6 +7,7 @@ import { Icon } from '@/components/Icons';
 import { tabsFor } from '@/lib/nav';
 import { RoundInPlayBar } from '@/components/RoundInPlayBar';
 import { useT } from '@/components/LangProvider';
+import { nativeTabBar } from '@/lib/native';
 
 /**
  * Bottom tabs: a floating rounded bar, the current tab in a soft bubble, and a round Play button beside it that starts
@@ -36,6 +37,10 @@ export function TabBar({ onTour = true, inApp = false }: { onTour?: boolean; inA
       clearInterval(t);
     };
   }, [pathname, onTour]);
+  // In the store apps the same new-message check puts a badge on the native Chat tab.
+  useEffect(() => {
+    if (inApp && onTour) nativeTabBar.setBadge('/chat', chatNew ? 1 : 0);
+  }, [inApp, onTour, chatNew]);
   // iPhone Safari can leave a bottom-pinned bar where the keyboard's top edge was (mid-screen) after typing. Hide it
   // while a text box has the keyboard open, and bring it back a moment after the keyboard closes: shown afresh, it lands
   // at the bottom again.

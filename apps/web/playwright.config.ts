@@ -34,6 +34,7 @@ export default defineConfig({
       SUPABASE_SERVICE_ROLE_KEY: supabase.serviceKey,
       MAILER: 'fake',
       PUSHER: 'fake',
+      APPLE_TEAM_ID: 'TEAMID1234',
       WEATHER_FAKE: '1',
       GOLFCOURSE_FAKE: '1',
       GOLFCORE_FAKE: '1',

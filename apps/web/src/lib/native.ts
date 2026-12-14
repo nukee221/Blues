@@ -82,3 +82,21 @@ export const savedPushToken = (): string | null => store()?.getItem(TOKEN_KEY) ?
 export const savePushToken = (t: string | null) => (t ? store()?.setItem(TOKEN_KEY, t) : store()?.removeItem(TOKEN_KEY));
 export const pushAsked = (): boolean => store()?.getItem(ASKED_KEY) === '1';
 export const setPushAsked = () => store()?.setItem(ASKED_KEY, '1');
+
+/** The app's native tab bar (store apps step 7). The shell's TabBar plugin draws it; these tell it what to show. */
+export type NativeTab = { href: string; label: string; icon: string };
+export const nativeTabBar = {
+  setTabs: (tabs: NativeTab[], play: string | null) => void call('TabBar', 'setTabs', { tabs, play: play ? { href: play } : null }).catch(() => null),
+  setCurrent: (href: string | null) => void call('TabBar', 'setCurrent', { href }).catch(() => null),
+  setBadge: (href: string, count: number) => void call('TabBar', 'setBadge', { href, count }).catch(() => null),
+  /** A tapped native tab; only paths on this site are followed. Returns a stop function. */
+  onTap: (cb: (href: string) => void): (() => void) => {
+    const b = bridge();
+    if (!b?.addListener) return () => {};
+    const handle = b.addListener('TabBar', 'tabTap', (e) => {
+      const href = (e as { href?: unknown } | null)?.href;
+      if (typeof href === 'string' && /^\/(?!\/)/.test(href)) cb(href);
+    });
+    return () => void handle?.remove?.();
+  },
+};
