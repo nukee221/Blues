@@ -28,12 +28,12 @@ describe('course library', () => {
     expect(GEORGIA.parts.length).toBe(7);
     expect(GEORGIA.parts.slice(0, 2).map((p) => p.name)).toEqual(['Savannah and the coast', 'South Georgia']);
     expect(partStartsOn(GEORGIA, 1)).toBe('2027-01-04');
-    expect(partStartsOn(GEORGIA, 2)).toBe('2026-12-28');
+    expect(partStartsOn(GEORGIA, 2)).toBe('2026-12-21'); // Stephen 2026-12-14: for Kinderlou Forest
     expect(partStartsOn(GEORGIA, 3)).toBe('2027-02-15');
     expect(partStartsOn(GEORGIA, 7)).toBe('2027-03-15');
     const weeks = partsByWeek(LIBRARY);
     expect(weeks.map((w) => `${w.part.state}${w.part.part} ${w.startsOn}`)).toEqual([
-      'AL1 2026-12-07', 'PA1 2026-12-13', 'AL2 2026-12-14', 'GA2 2026-12-28', 'GA1 2027-01-04',
+      'AL1 2026-12-07', 'PA1 2026-12-13', 'AL2 2026-12-14', 'GA2 2026-12-21', 'GA1 2027-01-04',
       'AL3 2027-01-11', 'AL4 2027-01-18', 'AL5 2027-01-25', 'AL6 2027-02-01', 'AL7 2027-02-08',
       'GA3 2027-02-15', 'GA4 2027-02-22', 'GA5 2027-03-01', 'GA6 2027-03-08', 'GA7 2027-03-15',
     ]);
@@ -50,7 +50,7 @@ describe('course library', () => {
     expect(partsToStart(LIBRARY, '2026-12-13', started, true).map((x) => `${x.part.state}${x.part.part} ${x.early}`)).toEqual(['AL2 true']);
     // A part whose date has come starts on time, and nothing else starts early alongside it.
     expect(partsToStart(LIBRARY, '2026-12-14', started, true).map((x) => `${x.part.state}${x.part.part} ${x.early}`)).toEqual(['AL2 false']);
-    // After Alabama 2: South Georgia (Dec 28) is next in date order.
+    // After Alabama 2: South Georgia (Dec 21) is next in date order.
     expect(partsToStart(LIBRARY, '2026-12-16', new Set([...started, 'AL:2']), true).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA2']);
   });
 
@@ -58,10 +58,10 @@ describe('course library', () => {
     const started = new Set(['AL:1', 'PA:1']);
     // Alabama 2 (Dec 14) is within 3 days of Dec 13 even while lookups are still going: it fills early.
     expect(partsToStart(LIBRARY, '2026-12-13', started, false, REVIEW_DAYS_AHEAD).map((x) => `${x.part.state}${x.part.part} ${x.early}`)).toEqual(['AL2 true']);
-    // South Georgia (Dec 28) fills on Dec 25, not before.
+    // South Georgia (Dec 21) fills on Dec 18, not before.
     const al2 = new Set([...started, 'AL:2']);
-    expect(partsToStart(LIBRARY, '2026-12-24', al2, false, REVIEW_DAYS_AHEAD)).toEqual([]);
-    expect(partsToStart(LIBRARY, '2026-12-25', al2, false, REVIEW_DAYS_AHEAD).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA2']);
+    expect(partsToStart(LIBRARY, '2026-12-17', al2, false, REVIEW_DAYS_AHEAD)).toEqual([]);
+    expect(partsToStart(LIBRARY, '2026-12-18', al2, false, REVIEW_DAYS_AHEAD).map((x) => `${x.part.state}${x.part.part}`)).toEqual(['GA2']);
     expect(STATUS_TEXT.held).toBe('Waiting for your OK');
   });
 

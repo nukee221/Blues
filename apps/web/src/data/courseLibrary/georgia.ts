@@ -2,7 +2,7 @@ import type { StateLibrary } from '@/lib/courseLibrary';
 
 /**
  * Georgia, in 7 parts. Stephen (2026-12-08): Savannah and the coast and South Georgia go first, right after Alabama 2
- * (Dec 21 and 28, before New Year's weekend in Savannah); the other five follow Alabama, Feb 15 to Mar 15. Hand-made list from public course directories
+ * (Savannah moved to Jan 4; South Georgia moved to Dec 21 for Kinderlou Forest, Stephen 2026-12-14); the other five follow Alabama, Feb 15 to Mar 15. Hand-made list from public course directories
  * (written 2026-12-07); checked against OpenStreetMap, and GolfCourseAPI decides what is added.
  */
 export const GEORGIA: StateLibrary = {
@@ -49,7 +49,7 @@ export const GEORGIA: StateLibrary = {
       ],
     },
     {
-      state: 'GA', part: 2, name: 'South Georgia', startsOn: '2026-12-28',
+      state: 'GA', part: 2, name: 'South Georgia', startsOn: '2026-12-21',
       centers: [{ lat: 31.58, lon: -84.16 }, { lat: 30.83, lon: -83.28 }, { lat: 30.84, lon: -83.98 }, { lat: 31.45, lon: -83.51 }, { lat: 31.21, lon: -82.35 }, { lat: 32.07, lon: -84.23 }],
       list: [
         { name: 'Doublegate Country Club', city: 'Albany', access: 'private' },

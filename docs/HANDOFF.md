@@ -96,6 +96,7 @@ Read `docs/ROADMAP.md` first: it has the plan, the working style, and the next u
 - **Panama now, Savannah later (2026-12-13, Stephen: not going to Savannah now; a friend in Panama will test):** Panama
   starts 2026-12-13 (was Jan 4) and Georgia 1 "Savannah and the coast" moves to Jan 4. The e2e OSM fake now answers
   only for Alabama (US-AL), and the library test opens Alabama 1 by link. Same 30 calls a day.
+- **South Georgia moved to Dec 21 (2026-12-14, Stephen, for Kinderlou Forest Golf Club in Valdosta).** Georgia 2 "South Georgia" (18 courses, Kinderlou already on its list) now starts 2026-12-21 (was Dec 28), right after Alabama 2. It fills its list on Dec 18 and waits for Stephen's OK, or starts sooner if Alabama 2 finishes early. Same 30 calls a day. No migration.
 - **Course library: 30 calls a day, listed parts only (2026-12-13, Stephen).** LIBRARY_CALLS_A_DAY 20 → 30: about
   15 courses a day instead of 10 (North Alabama, 24 courses from Dec 14, done in about 2 days). The parts keep their
   weekly dates. **Do not speed this up or load whole states:** GolfCourseAPI's terms (section 3) forbid automated
