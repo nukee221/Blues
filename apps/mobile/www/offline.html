@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>No signal</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; padding: 48px 20px; background: #0b3d2e; color: #fff; }
+  h1 { font-size: 22px; margin: 0 0 12px; }
+  p { font-size: 17px; line-height: 1.4; }
+  button, a.round { display: block; width: 100%; box-sizing: border-box; margin: 12px 0; padding: 16px; font-size: 18px;
+    border-radius: 10px; border: 2px solid #fff; background: #fff; color: #0b3d2e; text-align: left; text-decoration: none; }
+  #rounds:empty { display: none; }
+</style>
+</head>
+<body>
+  <h1>⚠ No signal</h1>
+  <p>The app could not reach Golf Format Club. Scores you already entered are kept on this phone and send when the signal is back.</p>
+  <div id="rounds"></div>
+  <button id="retry" type="button">↻ Try again</button>
+<script>
+  // Shown by the app when the site can't be reached. On iPhone the app's ScoreVault can list open rounds here;
+  // on Android this page has no plugins (Capacitor docs), so it only offers Try again.
+  document.getElementById('retry').onclick = () => history.length > 1 ? history.back() : location.reload();
+  (async () => {
+    const cap = window.Capacitor;
+    if (!cap || !cap.isNativePlatform || !cap.isNativePlatform() || typeof cap.nativePromise !== 'function') return;
+    try {
+      const r = await cap.nativePromise('ScoreVault', 'list', { prefix: 'hgt_round_' });
+      const box = document.getElementById('rounds');
+      for (const item of (r && r.items) || []) {
+        let v; try { v = JSON.parse(item.value); } catch { continue; }
+        if (!v || typeof v.url !== 'string' || !/^https:\/\//.test(v.url)) continue;
+        const a = document.createElement('a');
+        a.className = 'round';
+        a.href = v.url;
+        a.textContent = '▶ Open ' + String(v.title || 'my round');
+        box.appendChild(a);
+      }
+    } catch { /* no vault: Try again still works */ }
+  })();
+</script>
+</body>
+</html>

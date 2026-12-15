@@ -143,7 +143,7 @@ export const scoreVault = {
   },
   /** This round can be reopened from the offline start page: its address and a title. */
   rememberRound: (id: string, path: string, title: string) =>
-    void call('ScoreVault', 'set', { key: `hgt_round_${id}`, value: JSON.stringify({ path, title, at: new Date().toISOString() }) }).catch(() => null),
+    void call('ScoreVault', 'set', { key: `hgt_round_${id}`, value: JSON.stringify({ url: `${location.origin}${path}`, path, title, at: new Date().toISOString() }) }).catch(() => null),
 };
 
 /** Wire a score queue to ScoreVault in the app: mirror every change, and bring back what the web storage lost. */

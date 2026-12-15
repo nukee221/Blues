@@ -72,6 +72,6 @@ describe('ScoreVault (the app keeps its own copy of unsent scores)', () => {
     const app = fakeApp();
     scoreVault.rememberRound('ABC', '/c/ABC', 'Week 3');
     await tick();
-    expect(JSON.parse(app.files['hgt_round_ABC']!)).toMatchObject({ path: '/c/ABC', title: 'Week 3' });
+    expect(JSON.parse(app.files['hgt_round_ABC']!)).toMatchObject({ url: `${location.origin}/c/ABC`, path: '/c/ABC', title: 'Week 3' });
   });
 });
