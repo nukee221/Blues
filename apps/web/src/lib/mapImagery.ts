@@ -34,18 +34,39 @@ export const usgsCovers = (p: LatLon): boolean => inside(p, LOWER_48) || BOXES.s
 export const OSM_TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 export const OSM_CREDIT = '© OpenStreetMap contributors';
 
-/** The OpenStreetMap tiles covering a box, at zoom 17 (sharp enough to see a green), at most 30. */
-export function osmTiles(sw: LatLon, ne: LatLon, z = 17): { url: string; sw: LatLon; ne: LatLon }[] {
+type Tile = { url: string; sw: LatLon; ne: LatLon };
+
+/** The web-map tiles (z/x/y) covering a box, from a URL with {z}, {x} and {y} in it. */
+function xyzTiles(template: string, sw: LatLon, ne: LatLon, z: number): Tile[] {
   const n = 2 ** z;
   const tx = (lon: number) => Math.floor(((lon + 180) / 360) * n);
   const ty = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n);
   const lonOf = (x: number) => (x / n) * 360 - 180;
   const latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
-  const out: { url: string; sw: LatLon; ne: LatLon }[] = [];
+  const out: Tile[] = [];
   for (let y = ty(ne.lat); y <= ty(sw.lat); y++) {
     for (let x = tx(sw.lon); x <= tx(ne.lon); x++) {
-      out.push({ url: `https://tile.openstreetmap.org/${z}/${x}/${y}.png`, sw: { lat: latOf(y + 1), lon: lonOf(x) }, ne: { lat: latOf(y), lon: lonOf(x + 1) } });
+      out.push({ url: template.replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y)), sw: { lat: latOf(y + 1), lon: lonOf(x) }, ne: { lat: latOf(y), lon: lonOf(x + 1) } });
     }
   }
-  return out.slice(0, 30);
+  return out;
+}
+
+/** The OpenStreetMap tiles covering a box, at zoom 17 (sharp enough to see a green), at most 30. */
+export const osmTiles = (sw: LatLon, ne: LatLon, z = 17): Tile[] => xyzTiles(OSM_TILE, sw, ne, z).slice(0, 30);
+
+/**
+ * Google aerial photos for the players' hole map outside the US (Stephen, 2026-12-15), through Google's Map Tiles API:
+ * a session from lib/googleMaps.ts, the browser key locked to the website. Only shown, never traced: Google's rules
+ * forbid making map data from its photos, so the commissioner's course map stays the OpenStreetMap drawing.
+ */
+export type GoogleSession = { session: string; key: string };
+export const GOOGLE_CREDIT = 'Google Maps';
+export function googleTiles(g: GoogleSession, sw: LatLon, ne: LatLon): Tile[] {
+  const url = `https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=${encodeURIComponent(g.session)}&key=${encodeURIComponent(g.key)}`;
+  for (let z = 19; z > 16; z--) {
+    const t = xyzTiles(url, sw, ne, z);
+    if (t.length <= 30) return t;
+  }
+  return xyzTiles(url, sw, ne, 16).slice(0, 30);
 }

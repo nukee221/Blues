@@ -14,7 +14,7 @@ export default async function PrivacyPage() {
     <article className="space-y-3 pb-10 leading-relaxed" data-testid="privacy">
       <p className="eyebrow">{APP_NAME}</p>
       <h1 className="display text-4xl">{t('Privacy')}</h1>
-      <p>{t('Updated December 14, 2026.')}</p>
+      <p>{t('Updated December 15, 2026.')}</p>
       <p>{t('Golf Format Club runs golf leagues and keeps your scores. We only keep what the app needs to do that. We don’t sell your information or show ads.')}</p>
 
       <H>{t('What we keep')}</H>
@@ -44,7 +44,7 @@ export default async function PrivacyPage() {
         <li>{t('Supabase stores the app’s data. Vercel runs the website.')}</li>
         <li>{t('Resend sends our emails (sign-in codes, tee times, results).')}</li>
         <li>{t('Apple and Google deliver phone notifications for the app (Apple Push Notification service and Firebase Cloud Messaging).')}</li>
-        <li>{t('Course details come from GolfCourseAPI and GolfCore. Maps come from USGS and OpenStreetMap. Weather comes from the US National Weather Service. None of these get your personal details.')}</li>
+        <li>{t('Course details come from GolfCourseAPI and GolfCore. Maps come from USGS and OpenStreetMap; outside the US, the aerial photos on the hole map come from Google Maps (your phone asks Google for the pictures, so Google sees your internet address and the area shown). Weather comes from the US National Weather Service. None of these get your personal details.')}</li>
       </ul>
 
       <H>{t('Deleting your account')}</H>

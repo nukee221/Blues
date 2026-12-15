@@ -4,6 +4,7 @@ import { gpsReading, type HoleGeo } from '@/lib/geo';
 import HoleMap, { greenYards } from '@/components/HoleMap';
 import { keepFix, weakSignal, type Fix } from '@/lib/gpsFix';
 import { holePictures } from '@/lib/holeMap';
+import { usgsCovers } from '@/lib/mapImagery';
 import { suggestClub, suggestionText, teeSuggestion, type ClubYards } from '@/lib/bag';
 import { yardsBetween } from '@/lib/geo';
 import { useT } from '@/components/LangProvider';
@@ -50,7 +51,7 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
   // ready when it opens. USGS lets phones keep them for 12 hours.
   const tee = geo?.tee, green = geo?.green;
   useEffect(() => {
-    if (!on || !tee || !green) return;
+    if (!on || !tee || !green || !usgsCovers(tee)) return; // no USGS photos outside the US
     const p = holePictures(tee, green);
     for (const u of [p.hole.url, p.green.url]) new Image().src = u;
   }, [on, tee?.lat, tee?.lon, green?.lat, green?.lon]); // eslint-disable-line react-hooks/exhaustive-deps

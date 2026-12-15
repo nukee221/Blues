@@ -43,6 +43,8 @@ export default defineConfig({
       // The tests change courses straight in the database, so nothing is remembered (lib/remember; checked by hand).
       REMEMBER_OFF: process.env.E2E_REMEMBER === '1' ? '0' : '1',
       OSM_FAKE: '1',
+      // Turns on Google photos for courses outside the US; the tests answer for Google (e2e/hole-map.spec.ts).
+      NEXT_PUBLIC_GOOGLE_MAPS_KEY: 'TEST_BROWSER_KEY',
       APP_URL: baseURL,
     },
   },

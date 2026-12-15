@@ -1,5 +1,5 @@
 /** Hole map geometry (Batch 7 step 7). Pure (tested): no network, no React. */
-import { osmTiles, usgsCovers } from '@/lib/mapImagery';
+import { googleTiles, osmTiles, usgsCovers, type GoogleSession } from '@/lib/mapImagery';
 import { yardsBetween, type LatLon } from '@/lib/geo';
 
 export type Ring = [number, number][]; // [lat, lon] pairs
@@ -279,9 +279,9 @@ export function holePictures(tee: LatLon, green: LatLon): { hole: MapPic; green:
 const TILE_Z = 16; // the deepest zoom USGS serves its quick, ready-made picture tiles at (about 2.4 m a pixel)
 
 /** The quick, rougher USGS picture tiles that cover a lat/lon box: they show at once while the sharp one loads. */
-export function roughTiles(sw: LatLon, ne: LatLon, z = TILE_Z): MapPic[] {
-  // Outside the US (Panama) USGS has no photos: the OpenStreetMap drawing instead.
-  if (!usgsCovers({ lat: (sw.lat + ne.lat) / 2, lon: (sw.lon + ne.lon) / 2 })) return osmTiles(sw, ne);
+export function roughTiles(sw: LatLon, ne: LatLon, z = TILE_Z, google: GoogleSession | null = null): MapPic[] {
+  // Outside the US (Panama) USGS has no photos: Google's aerial photos when switched on, else the OpenStreetMap drawing.
+  if (!usgsCovers({ lat: (sw.lat + ne.lat) / 2, lon: (sw.lon + ne.lon) / 2 })) return google ? googleTiles(google, sw, ne) : osmTiles(sw, ne);
   const n = 2 ** z;
   const tx = (lon: number) => Math.floor(((lon + 180) / 360) * n);
   const ty = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n);

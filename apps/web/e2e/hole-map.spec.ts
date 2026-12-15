@@ -260,3 +260,43 @@ test('admin course map: trace a green, then pick it and say which hole (GPS plan
   await p.getByRole('button', { name: 'Delete this outline' }).click();
   await expect.poll(async () => (await traced()).length).toBe(0);
 });
+
+test('hole map outside the US (Panama): Google aerial photos with the Google Maps credit', async ({ browser }) => {
+  // Hole 1 at a course in Panama, placed by pasting spots from Google Maps.
+  const { data: course } = await admin.from('courses').insert({ name: 'Tucán Hole Map Test' }).select('id').single();
+  const T = { lat: 8.95251, lon: -79.63702 }, G = { lat: 8.95541, lon: -79.63521 };
+  await admin.from('course_points').insert([{ course_id: course!.id, hole: 1, kind: 'tee', ...T }, { course_id: course!.id, hole: 1, kind: 'green', ...G }]);
+  const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
+  const { data: tee } = await admin.from('tees').insert({ course_id: course!.id, name: 'Panama', rating: 70.1, slope: 125, par: 72 }).select('id').single();
+  await admin.from('holes').insert(PARS.map((par, i) => ({ tee_id: tee!.id, number: i + 1, par, stroke_index: i + 1 })));
+  const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name: 'Panama Day', event_type: 'regular', format: 'stroke', status: 'in_progress', handicap_mode: 'gross', registration_deadline: '2027-06-01T12:00:00Z' }).select('id').single();
+  const { data: round } = await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-06-05', kind: 'stroke' }).select('id').single();
+  const { data: ps } = await admin.from('players').select('id').in('email', ['player11@example.test']);
+  const code = generateGroupCode();
+  const { data: g } = await admin.from('groups').insert({ round_id: round!.id, code }).select('id').single();
+  await admin.from('group_players').insert(ps!.map((x) => ({ group_id: g!.id, player_id: x.id, playing_handicap: 0 })));
+
+  const ctx = await anonymousPhone(browser, baseURL);
+  const page = await ctx.newPage();
+  // Google answers for the test: a session, the credit for the view, and a green square for each photo tile.
+  const asked: string[] = [];
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkqPrPAAAD/wHC9cN3AAAAAElFTkSuQmCC', 'base64');
+  await ctx.route('https://tile.googleapis.com/**', (r) => {
+    const u = r.request().url();
+    asked.push(u);
+    if (u.includes('/v1/createSession')) return r.fulfill({ json: { session: 'TESTSESSION', expiry: String(Math.floor(Date.now() / 1000) + 14 * 86400), tileWidth: 256, tileHeight: 256, imageFormat: 'jpeg' } });
+    if (u.includes('/tile/v1/viewport')) return r.fulfill({ json: { copyright: 'Imagery ©2026 Test', maxZoom: 21 } });
+    return r.fulfill({ body: png, contentType: 'image/png' });
+  });
+  await page.goto(`/c/${code}`);
+  await page.getByRole('region', { name: 'GPS' }).getByRole('button', { name: /Hole map/ }).click();
+  const map = page.getByTestId('hole-map');
+  await expect(map.locator('[data-testid=rough-tile][href*="tile.googleapis.com/v1/2dtiles/"]').first()).toBeAttached();
+  await expect(map.locator('[data-testid=rough-tile][href*="nationalmap.gov"]')).toHaveCount(0);
+  await expect(map.getByTestId('google-maps-credit')).toHaveText('Google Maps');
+  await expect(map).toContainText('Imagery: Google Maps · Imagery ©2026 Test. Outlines © OpenStreetMap contributors.');
+  await expect(map.getByTestId('fmb')).toContainText(/Middle\d+/);
+  expect(asked.some((u) => u.includes('/v1/createSession?key=TEST_BROWSER_KEY'))).toBe(true);
+  expect(asked.filter((u) => u.includes('/2dtiles/')).every((u) => u.includes('session=TESTSESSION&key=TEST_BROWSER_KEY'))).toBe(true);
+  if (shots) await map.screenshot({ path: `${shots}/hole-map-panama.png` });
+});

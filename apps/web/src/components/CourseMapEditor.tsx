@@ -8,6 +8,7 @@ import { deleteTracedFeature, importCourseFeatures, saveOsmHolePoints, saveTrace
 import { playsLike, yardsBetween } from '@/lib/geo';
 import { holePictures, naipUrl } from '@/lib/holeMap';
 import { OSM_CREDIT, OSM_TILE, usgsCovers } from '@/lib/mapImagery';
+import { parseSpot } from '@/lib/pasteSpot';
 
 export type PointKind = 'tee' | 'green' | 'front' | 'back';
 export type MapFeature = { id?: number; kind: 'green' | 'bunker' | 'water'; ring: [number, number][]; hole?: number | null; source?: 'osm' | 'admin' };
@@ -49,6 +50,7 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
   const pinLayer = useRef<Leaflet.LayerGroup | null>(null);
   const pinned = useRef<Leaflet.LatLngBounds[]>([]);
   const resharpen = useRef<() => void>(() => {});
+  const [pasted, setPasted] = useState('');
   const [preview, setPreview] = useState<{ holes: HolePreview[]; twice: number[] } | null>(null);
   // GPS plan steps 3–4: trace an outline by tapping round its edge, or pick an outline and say which hole it belongs to.
   const [mode, setMode] = useState<Mode>('place');
@@ -301,6 +303,22 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
           ))}
         </div>
         <p className="font-semibold">Tap the map to place hole {hole}’s {kind === 'tee' ? 'tee (back of the tee box you play)' : kind === 'green' ? 'green (its middle)' : `${kind} edge of the green (only needed where there’s no green outline)`}.</p>
+        {/* Or paste the spot from the Google Maps app (press and hold the spot, copy the numbers): needed outside the US,
+            where there are no aerial photos to tap on (Stephen, 2026-12-15). */}
+        <form className="space-y-1" onSubmit={(e) => {
+          e.preventDefault();
+          const p = parseSpot(pasted);
+          if (!p) return setMsg('That isn’t a spot. In Google Maps, press and hold the spot, then copy the numbers, like 8.95251, -79.63702.');
+          map.current?.setView([p.lat, p.lon], Math.max(map.current.getZoom(), 17));
+          tap.current(p.lat, p.lon);
+          setPasted('');
+        }}>
+          <label htmlFor="paste-spot" className="block text-sm">Or paste hole {hole}’s {kind} from Google Maps (press and hold the spot, copy the numbers):</label>
+          <div className="flex gap-2">
+            <input id="paste-spot" value={pasted} onChange={(e) => setPasted(e.target.value)} placeholder="8.95251, -79.63702" inputMode="text" autoComplete="off" className="min-h-[44px] min-w-0 flex-1 rounded border px-2" />
+            <button type="submit" disabled={pending || !pasted.trim()} className="min-h-[44px] rounded bg-green-800 px-3 font-semibold text-white disabled:opacity-50">Save spot</button>
+          </div>
+        </form>
       </>}
       {mode === 'trace' && (
         <section aria-label="Trace an outline" className="space-y-2 rounded border p-3">
@@ -362,7 +380,7 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
         <div ref={box} aria-label="Course map" className="h-[60vh] min-h-[320px] w-full overflow-hidden rounded border bg-slate-800" />
         {sharpening && <p className="pointer-events-none absolute bottom-2 left-2 z-[1000] rounded bg-black/70 px-2 py-1 text-sm font-semibold text-white" aria-hidden="true" data-testid="map-sharpening">Sharpening the picture…</p>}
       </div>
-      {!us && <p className="text-sm text-gray-700" data-testid="no-photos">Outside the US there are no aerial photos, so this is a street-map drawing. If OpenStreetMap has this course’s holes, “Bring in outlines from OpenStreetMap” below can place them for you. Elevation and “plays like” are US only.</p>}
+      {!us && <p className="text-sm text-gray-700" data-testid="no-photos">Outside the US there are no aerial photos, so this is a street-map drawing. Paste each tee and green from the Google Maps app in the box above, or, if OpenStreetMap has this course’s holes, “Bring in outlines from OpenStreetMap” below can place them for you. Elevation and “plays like” are US only.</p>}
       {us ? <p className="text-xs text-gray-600">Imagery: USGS The National Map. Elevation: USGS 3DEP. Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI.</p>
         : <p className="text-xs text-gray-600">Map {OSM_CREDIT}. Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI.</p>}
       <p role="status" className="min-h-[1.5rem] text-sm font-semibold">{pending ? 'Saving…' : msg}</p>

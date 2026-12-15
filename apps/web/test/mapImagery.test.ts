@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { usgsCovers, osmTiles, OSM_TILE } from '@/lib/mapImagery';
+import { googleTiles, usgsCovers, osmTiles, OSM_TILE } from '@/lib/mapImagery';
 import { roughTiles } from '@/lib/holeMap';
 
 describe('usgsCovers: where USGS aerial photos exist', () => {
@@ -27,5 +27,32 @@ describe('OpenStreetMap tiles outside the US', () => {
     expect(roughTiles({ lat: 34.73, lon: -86.6 }, { lat: 34.734, lon: -86.596 }).every((t) => t.url.includes('nationalmap.gov'))).toBe(true);
     expect(osmTiles(sw, ne)[0]!.url).toMatch(/^https:\/\/tile\.openstreetmap\.org\/17\/\d+\/\d+\.png$/);
     expect(OSM_TILE).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png');
+  });
+});
+
+describe('Google aerial tiles outside the US', () => {
+  const g = { session: 'SESS', key: 'KEY' };
+  const sw = { lat: 8.948, lon: -79.641 }, ne = { lat: 8.957, lon: -79.633 };
+  it('uses the session and key in each tile, as sharp as fits in 30 tiles', () => {
+    const t = googleTiles(g, sw, ne);
+    expect(t.length).toBeGreaterThan(0);
+    expect(t.length).toBeLessThanOrEqual(30);
+    expect(t[0]!.url).toMatch(/^https:\/\/tile\.googleapis\.com\/v1\/2dtiles\/\d+\/\d+\/\d+\?session=SESS&key=KEY$/);
+    const z = Number(t[0]!.url.split('/')[5]);
+    expect(z).toBeGreaterThanOrEqual(16);
+    expect(z).toBeLessThanOrEqual(19);
+  });
+  it('covers the whole box', () => {
+    const t = googleTiles(g, sw, ne);
+    expect(Math.min(...t.map((x) => x.sw.lat))).toBeLessThanOrEqual(sw.lat);
+    expect(Math.max(...t.map((x) => x.ne.lat))).toBeGreaterThanOrEqual(ne.lat);
+    expect(Math.min(...t.map((x) => x.sw.lon))).toBeLessThanOrEqual(sw.lon);
+    expect(Math.max(...t.map((x) => x.ne.lon))).toBeGreaterThanOrEqual(ne.lon);
+  });
+  it('the hole map takes Google photos outside the US when there is a session, else the drawing', () => {
+    expect(roughTiles(sw, ne, undefined, g)[0]!.url).toContain('tile.googleapis.com');
+    expect(roughTiles(sw, ne)[0]!.url).toContain('tile.openstreetmap.org');
+    const hsv = { lat: 34.588, lon: -86.081 }, hne = { lat: 34.59, lon: -86.077 };
+    expect(roughTiles(hsv, hne, undefined, g)[0]!.url).toContain('nationalmap.gov'); // US stays USGS
   });
 });

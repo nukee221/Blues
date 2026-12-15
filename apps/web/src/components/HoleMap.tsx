@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { HoleGeo, LatLon } from '@/lib/geo';
-import { OSM_CREDIT, usgsCovers } from '@/lib/mapImagery';
+import { GOOGLE_CREDIT, OSM_CREDIT, usgsCovers, type GoogleSession } from '@/lib/mapImagery';
+import { googleCopyright, googlePhotosOn, googleSession } from '@/lib/googleMaps';
 import { bearing, centroid, frame, greenDepth, hazardYards, holePictures, ringYards, roughTiles, USGS_CREDIT, yds, type MapPic } from '@/lib/holeMap';
 import { myHoleNotes, saveHoleNote } from '@/actions/holeMap';
 import { EASE, SPRING, lerp, reduceMotion, runSpring, runTween } from '@/lib/motion';
@@ -197,9 +198,26 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
     const [ex1, ny1] = f.xy(m.ne);
     return { href: m.url, x: ex0 - pad, y: -ny1 - pad, w: ex1 - ex0 + 2 * pad, h: ny1 - ny0 + 2 * pad };
   };
-  const rough = roughTiles(sw, ne).map((t) => place(t, 0.3)); // a hair of overlap so no seams show between tiles
-  // Outside the US there are no USGS photos: the rough tiles are the OpenStreetMap drawing and nothing sharper comes.
+  // Outside the US: Google's aerial photos once switched on (lib/googleMaps.ts), else the OpenStreetMap drawing.
   const us = usgsCovers(tee);
+  const [google, setGoogle] = useState<GoogleSession | null>(null);
+  const [googleCopy, setGoogleCopy] = useState('');
+  useEffect(() => {
+    if (us || !googlePhotosOn()) return;
+    let live = true;
+    googleSession().then((g) => live && setGoogle(g));
+    return () => { live = false; };
+  }, [us]);
+  const roughList = roughTiles(sw, ne, undefined, google);
+  const rough = roughList.map((t) => place(t, 0.3));
+  const googleZoom = google && roughList[0] ? Number(roughList[0].url.split('/')[5]) : 0;
+  useEffect(() => {
+    if (!google || !googleZoom) return;
+    let live = true;
+    googleCopyright(google, sw, ne, googleZoom).then((c) => live && setGoogleCopy(c));
+    return () => { live = false; };
+  }, [google, googleZoom, view, hole]); // eslint-disable-line react-hooks/exhaustive-deps // a hair of overlap so no seams show between tiles
+  // Outside the US there are no USGS photos: the rough tiles (Google's or the drawing) are all there is.
   const sharp = useMemo(() => holePictures(tee, green), [tee.lat, tee.lon, green.lat, green.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   const img = (view === 'green' ? sharp.green : sharp.hole).url;
   // 8. Each new sharp photo loads out of sight, then fades in (180ms) over the one before, which stays until it has;
@@ -329,6 +347,7 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
             );
           })()}
         </svg>
+        {google && <span className="pointer-events-none absolute bottom-1 left-2 text-xs font-semibold text-white [text-shadow:0_1px_2px_#000]" aria-label="Google Maps" data-testid="google-maps-credit">Google Maps</span>}
         {!imgOk ? <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-sm text-silver-300">{t("Sharp picture didn’t load. Distances still work.")}</p>
           : us && loaded !== img && <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-xs text-white/80 [text-shadow:0_1px_2px_#000]" data-testid="sharp-loading">Sharper picture loading…</p>}
       </div>
@@ -349,7 +368,7 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
         </p>
         {hazards.length > 0 && <p className="text-xs text-silver-400">{t("Bunker and water numbers: yards to reach / to carry.")}</p>}
         {geo.courseId && <HoleNote courseId={geo.courseId} hole={hole} />}
-        <p className="text-[10px] leading-tight text-silver-400">{us ? <>{USGS_CREDIT} Outlines © OpenStreetMap contributors.</> : <>Map {OSM_CREDIT}. No aerial photos outside the US.</>}</p>
+        <p className="text-[10px] leading-tight text-silver-400">{us ? <>{USGS_CREDIT} Outlines © OpenStreetMap contributors.</> : google ? <>Imagery: {GOOGLE_CREDIT}{googleCopy ? ` · ${googleCopy}` : ''}. Outlines © OpenStreetMap contributors.</> : <>Map {OSM_CREDIT}. No aerial photos outside the US.</>}</p>
       </div>
     </div>,
     document.body,

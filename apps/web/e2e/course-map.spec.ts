@@ -120,6 +120,17 @@ test('course map outside the US (Panama): the OpenStreetMap drawing, not black U
   // Tapping still places holes.
   await map.click({ position: { x: 60, y: 260 } });
   await expect(c.getByRole('status')).toContainText('Hole 1 tee saved', { timeout: SAVE_MS });
+  // Or paste a spot copied from the Google Maps app.
+  const paste = c.getByLabel(/Or paste hole 1’s green from Google Maps/);
+  await paste.fill('hole 1 green');
+  await c.getByRole('button', { name: 'Save spot' }).click();
+  await expect(c.getByRole('status')).toContainText('That isn’t a spot.');
+  await paste.fill('8.95541, -79.63521');
+  await c.getByRole('button', { name: 'Save spot' }).click();
+  await expect(c.getByRole('status')).toContainText('Hole 1 green saved', { timeout: SAVE_MS });
+  await expect(c.getByLabel(/Or paste hole 2’s tee from Google Maps/)).toHaveValue('');
+  const { data: green } = await admin.from('course_points').select('lat, lon').eq('course_id', course!.id).eq('hole', 1).eq('kind', 'green').single();
+  expect(green).toEqual({ lat: 8.95541, lon: -79.63521 });
   if (shots) {
     await c.addStyleTag({ content: flow });
     await c.waitForTimeout(3000); // tiles
