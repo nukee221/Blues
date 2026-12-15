@@ -11,14 +11,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { claimScorer, openGroup, saveScores, type GroupView } from '@/actions/scorecard';
 import { unwrap } from '@/lib/actionResult';
 import { SC } from '@/lib/scorecardCodes';
-import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
+import { createScoreQueue, queueKey, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
 import { extraScored, holeAt, holeStableford, liveMatch, netOnHole, nextExtraHole, playOrder, scoreRows } from '@/lib/scorecardView';
 import { cardCompletion } from '@/lib/cardCompletion';
 import { formatHandicap } from '@/lib/handicapFormat';
 import Sign, { SignedBanner } from './Sign';
 import TakeOver from './TakeOver';
 import { fillScores, isNewer, loadCachedView, loadGroupView, pickNewer, saveCachedView, updateCachedCell } from '@/lib/viewCache';
-import { haptic } from '@/lib/native';
+import { haptic, scoreVault, vaultFor } from '@/lib/native';
 import { useT } from '@/components/LangProvider';
 import { QueueWarnings } from '@/components/QueueWarnings';
 import { CorrectionNotices } from '@/components/CorrectionNotices';
@@ -125,6 +125,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   useEffect(() => {
     const storage = pageStorage();
     storageRef.current = storage;
+    const vault = vaultFor(queueKey(code));
     const q = createScoreQueue(storage, async (entries) => {
       const r = unwrap(await saveScores(code, entries));
       // What the server stored is now what this phone has seen. A score it kept instead of ours: show it.
@@ -141,8 +142,11 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     }, {
       code,
       onChange: setQueueState,
+      mirror: vault.mirror,
     });
     queueRef.current = q;
+    vault.restoreInto(q);
+    if (initial.isScorerDevice && !initial.locked) scoreVault.rememberRound(code, `/c/${code}`, initial.eventName);
     setQueueState((s) => ({ ...s, pending: q.pending() }));
     // Offline, `initial` is the stale render inside the service worker's cached HTML: start
     // from whichever of it and the cached view is newer, filling gaps from the other, with

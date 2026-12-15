@@ -2,12 +2,12 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Icon } from '@/components/Icons';
 import { tabsFor } from '@/lib/nav';
 import { RoundInPlayBar } from '@/components/RoundInPlayBar';
 import { useT } from '@/components/LangProvider';
-import { nativeTabBar } from '@/lib/native';
+import { nativeTabBar, nativeTabsReady, onNativeTabsChange } from '@/lib/native';
 
 /**
  * Bottom tabs: a floating rounded bar, the current tab in a soft bubble, and a round Play button beside it that starts
@@ -19,6 +19,7 @@ import { nativeTabBar } from '@/lib/native';
 export function TabBar({ onTour = true, inApp = false }: { onTour?: boolean; inApp?: boolean }) {
   const pathname = usePathname();
   const t = useT();
+  const nativeShown = useSyncExternalStore(onNativeTabsChange, nativeTabsReady, () => false);
   // The chat dot: anything new from someone else since the player last opened the chat (checked every minute).
   const [chatNew, setChatNew] = useState(false);
   useEffect(() => {
@@ -70,8 +71,9 @@ export function TabBar({ onTour = true, inApp = false }: { onTour?: boolean; inA
   const tabs = tabsFor(onTour);
   const playing = pathname === '/rounds/new';
   if (typing) return null;
-  // In the store apps the phone's own tab bar replaces these tabs; the round-in-play bar stays.
-  if (inApp) {
+  // In the store apps the phone's own tab bar replaces these tabs, but only once it has said it is showing; the
+  // round-in-play bar stays.
+  if (inApp && nativeShown) {
     return (
       <div className="app-dock pointer-events-none fixed inset-x-0 bottom-0 z-10 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-xl px-3"><RoundInPlayBar /></div>

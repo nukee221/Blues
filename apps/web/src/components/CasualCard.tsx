@@ -3,7 +3,7 @@ import { roundHoleKey } from '@/lib/roundHole';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { unwrap } from '@/lib/actionResult';
-import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
+import { createScoreQueue, queueKey, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
 import Link from 'next/link';
 import { deleteRound, finishRound, roundLatest, saveRoundScores, setPractice } from '@/actions/rounds';
 import { nines, openingHole, rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
@@ -32,7 +32,7 @@ import { useT } from '@/components/LangProvider';
 import { QueueWarnings } from '@/components/QueueWarnings';
 import { CorrectionNotices } from '@/components/CorrectionNotices';
 import { pageStorage } from '@/lib/pageStorage';
-import { haptic } from '@/lib/native';
+import { haptic, scoreVault, vaultFor } from '@/lib/native';
 
 type Grid = Record<string, (number | null)[]>;
 // touch-manipulation: on iPhone a quick second tap would otherwise be taken as a double-tap zoom and lost (Dave, Dec 10).
@@ -129,6 +129,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
 
   useEffect(() => {
     const s = pageStorage();
+    const vault = vaultFor(queueKey(`round_${view.id}`));
     const q = createScoreQueue(s, async (entries) => {
       const r = unwrap(await saveRoundScores(view.id, entries));
       for (const a of [...(r.applied ?? []), ...(r.superseded ?? [])]) revs.current.set(`${a.playerId}:${a.hole}`, a.revision);
@@ -150,8 +151,10 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         void roundLatest(v.id).then((res) => { if (res.ok) setView(res.data); }).catch(() => {});
       }
       return r;
-    }, { code: `round_${view.id}`, onChange: setQs });
+    }, { code: `round_${view.id}`, onChange: setQs, mirror: vault.mirror });
     queue.current = q;
+    vault.restoreInto(q);
+    if (!view.finished) scoreVault.rememberRound(`round_${view.id}`, `/rounds/${view.id}`, view.courseName);
     const g = merge(view, q, recent.current);
     setGrid(g);
     setStats(mergeStats(view, q, readDrafts(view.id)));

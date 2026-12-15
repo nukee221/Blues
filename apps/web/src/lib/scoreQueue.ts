@@ -47,7 +47,12 @@ const isFailed = (f: unknown): f is FailedScore => {
 export function createScoreQueue(
   storage: Storage,
   send: SendScores,
-  opts: { code?: string; onChange?: (s: QueueState) => void } = {},
+  opts: {
+    code?: string;
+    onChange?: (s: QueueState) => void;
+    /** In the store apps: a second copy in the app's own storage (ScoreVault), which the phone doesn't clear. */
+    mirror?: (key: string, json: string) => void;
+  } = {},
 ) {
   const key = opts.code ? queueKey(opts.code) : 'hgt_queue';
   const failedKey = `${key}_failed`;
@@ -73,6 +78,11 @@ export function createScoreQueue(
   let onPhone = true;
 
   function persist() {
+    try {
+      opts.mirror?.(key, JSON.stringify(list));
+    } catch {
+      /* the app copy is extra; the web copy below still counts */
+    }
     try {
       if (list.length) storage.setItem(key, JSON.stringify(list));
       else storage.removeItem(key);
@@ -163,6 +173,22 @@ export function createScoreQueue(
     notify();
   }
 
+  /** Scores from the app's own copy that this queue lacks (the phone cleared the web storage); newest per hole wins. */
+  function restore(from: unknown[]) {
+    let changed = false;
+    for (const e of from) {
+      if (!isEntry(e)) continue;
+      const have = list.find((x) => sameSlot(x, e));
+      if (have && Date.parse(have.clientTs) >= Date.parse(e.clientTs)) continue;
+      list = [...list.filter((x) => !sameSlot(x, e)), e];
+      changed = true;
+    }
+    if (!changed) return;
+    persist();
+    notify();
+    void flush().catch(() => {});
+  }
+
   /** The golfer has seen the refused scores. */
   function dismissFailed() {
     failed = [];
@@ -175,6 +201,7 @@ export function createScoreQueue(
     flush,
     clear,
     dismissFailed,
+    restore,
     pending: () => list.length,
     entries: read,
     failed: () => failed.slice(),

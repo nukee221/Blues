@@ -284,3 +284,35 @@ describe('createScoreQueue score states', () => {
   });
 });
 
+
+describe('createScoreQueue with the app\'s own storage (ScoreVault) as a second copy', () => {
+  it('mirrors every change of the queue to the app', async () => {
+    const mirror = vi.fn();
+    const q = createScoreQueue(memoryStorage(), failing(), { code: CODE, mirror });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    await settle();
+    expect(mirror).toHaveBeenLastCalledWith(queueKey(CODE), JSON.stringify([entry(P1, 1, 4, '00:00')]));
+    q.clear();
+    expect(mirror).toHaveBeenLastCalledWith(queueKey(CODE), '[]');
+  });
+
+  it('mirrors even when the web storage refuses to save', async () => {
+    const mirror = vi.fn();
+    const q = createScoreQueue(brokenStorage(), failing(), { code: CODE, mirror });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    await settle();
+    expect(mirror).toHaveBeenCalledWith(queueKey(CODE), JSON.stringify([entry(P1, 1, 4, '00:00')]));
+  });
+
+  it('restores scores the web storage lost (the phone cleared it), keeping the newest per hole', async () => {
+    const send = vi.fn(async (es: ScoreEntry[]) => ({ accepted: es.length }));
+    const storage = memoryStorage();
+    const q = createScoreQueue(storage, failing(), { code: CODE });
+    q.enqueue(entry(P1, 2, 6, '00:05'));
+    await settle();
+    q.restore([entry(P1, 1, 4, '00:00'), entry(P1, 2, 5, '00:01'), { bad: true } as unknown as ScoreEntry]);
+    expect(q.entries()).toEqual([entry(P1, 2, 6, '00:05'), entry(P1, 1, 4, '00:00')]);
+    // and they are on the phone and sent
+    expect(createScoreQueue(storage, send, { code: CODE }).pending()).toBe(2);
+  });
+});

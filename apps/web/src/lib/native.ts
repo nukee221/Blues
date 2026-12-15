@@ -85,8 +85,33 @@ export const setPushAsked = () => store()?.setItem(ASKED_KEY, '1');
 
 /** The app's native tab bar (store apps step 7). The shell's TabBar plugin draws it; these tell it what to show. */
 export type NativeTab = { href: string; label: string; icon: string };
+/**
+ * Whether the phone's own tab bar has said it is showing (reviewer, 2026-12-15). Until it does, or if it fails, the
+ * web tabs stay, so a player is never left with no navigation. Marked on <html data-native-tabs="ready">.
+ */
+let nativeTabsShown = false;
+const tabListeners = new Set<() => void>();
+function markNativeTabs(shown: boolean) {
+  nativeTabsShown = shown;
+  if (typeof document !== 'undefined') {
+    if (shown) document.documentElement.dataset.nativeTabs = 'ready';
+    else delete document.documentElement.dataset.nativeTabs;
+  }
+  tabListeners.forEach((f) => f());
+}
+export const nativeTabsReady = () => nativeTabsShown;
+export const onNativeTabsChange = (f: () => void) => {
+  tabListeners.add(f);
+  return () => void tabListeners.delete(f);
+};
+/** Tests: start again. */
+export const resetNativeTabs = () => markNativeTabs(false);
+
 export const nativeTabBar = {
-  setTabs: (tabs: NativeTab[], play: string | null) => void call('TabBar', 'setTabs', { tabs, play: play ? { href: play } : null }).catch(() => null),
+  /** The shell answers `{ shown: true }` once its bar is on screen (an empty list hides it: `shown: false`). */
+  setTabs: (tabs: NativeTab[], play: string | null) =>
+    void call<{ shown?: boolean } | null>('TabBar', 'setTabs', { tabs, play: play ? { href: play } : null })
+      .then((r) => markNativeTabs(tabs.length > 0 && r?.shown === true), () => markNativeTabs(false)),
   setCurrent: (href: string | null) => void call('TabBar', 'setCurrent', { href }).catch(() => null),
   setBadge: (href: string, count: number) => void call('TabBar', 'setBadge', { href, count }).catch(() => null),
   /** A tapped native tab; only paths on this site are followed. Returns a stop function. */
@@ -100,3 +125,42 @@ export const nativeTabBar = {
     return () => void handle?.remove?.();
   },
 };
+
+/**
+ * ScoreVault (mobile trial, reviewer 2026-12-15): the app's own storage for active rounds, in files the phone does
+ * not clear the way it can clear a web page's storage. A second copy of unsent scores, and the list of rounds the
+ * offline start page can reopen. On the website every call does nothing.
+ */
+export const scoreVault = {
+  set: (key: string, value: string) => void call('ScoreVault', 'set', { key, value }).catch(() => null),
+  get: async (key: string): Promise<string | null> => {
+    try {
+      const r = await call<{ value?: string | null }>('ScoreVault', 'get', { key });
+      return typeof r?.value === 'string' ? r.value : null;
+    } catch {
+      return null;
+    }
+  },
+  /** This round can be reopened from the offline start page: its address and a title. */
+  rememberRound: (id: string, path: string, title: string) =>
+    void call('ScoreVault', 'set', { key: `hgt_round_${id}`, value: JSON.stringify({ path, title, at: new Date().toISOString() }) }).catch(() => null),
+};
+
+/** Wire a score queue to ScoreVault in the app: mirror every change, and bring back what the web storage lost. */
+export function vaultFor(key: string): { mirror?: (k: string, json: string) => void; restoreInto: (q: { restore: (e: unknown[]) => void }) => void } {
+  if (!isNative()) return { restoreInto: () => {} };
+  return {
+    mirror: (k, json) => scoreVault.set(k, json),
+    restoreInto: (q) => {
+      void scoreVault.get(key).then((json) => {
+        if (!json) return;
+        try {
+          const list: unknown = JSON.parse(json);
+          if (Array.isArray(list)) q.restore(list);
+        } catch {
+          /* a damaged copy is ignored; the web copy stands */
+        }
+      });
+    },
+  };
+}
