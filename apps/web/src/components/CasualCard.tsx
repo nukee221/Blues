@@ -29,21 +29,13 @@ import { MoneyProvider, SettleUp } from '@/components/SettleUp';
 import HoleStatsPanel from '@/components/HoleStatsPanel';
 import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
 import { useT } from '@/components/LangProvider';
+import { QueueWarnings } from '@/components/QueueWarnings';
+import { pageStorage } from '@/lib/pageStorage';
 import { haptic } from '@/lib/native';
 
 type Grid = Record<string, (number | null)[]>;
 // touch-manipulation: on iPhone a quick second tap would otherwise be taken as a double-tap zoom and lost (Dave, Dec 10).
 const btn = 'flex min-h-[56px] min-w-[56px] touch-manipulation select-none items-center justify-center rounded-lg text-2xl font-bold';
-
-function storage(): Storage | null {
-  try {
-    window.localStorage.setItem('__p', '1');
-    window.localStorage.removeItem('__p');
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 /** The hole this phone was last on, per round, so the card reopens there (Terry: it kept going back a hole). */
 const holeKey = roundHoleKey;
@@ -127,8 +119,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
   const n = view.holes.length;
 
   useEffect(() => {
-    const s = storage();
-    if (!s) return;
+    const s = pageStorage();
     const q = createScoreQueue(s, async (entries) => unwrap(await saveRoundScores(view.id, entries)), { code: `round_${view.id}`, onChange: setQs });
     queue.current = q;
     const g = merge(view, q, recent.current);
@@ -247,7 +238,11 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         )}
         {practice && <p className="mt-1 text-sm text-silver-300" data-testid="practice-note">{tr("Practice: counts for your stats only, not your handicap, trophies or the feed.")}</p>}
         {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">{tr("Played in")} <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
-        {unsent > 0 && (slow || qs?.error) && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
+        {unsent > 0 && (slow || qs?.error) && !qs?.notOnPhone && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
+        <div className="mt-2 space-y-2">
+          <QueueWarnings state={qs} failed={qs && qs.dropped >= 0 ? (queue.current?.failed() ?? []) : []}
+            names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))} onDismiss={() => queue.current?.dismissFailed()} />
+        </div>
       </div>
 
       {!view.finished && view.clock && (

@@ -1,20 +1,25 @@
 /**
  * Offline-first score queue for the group scorecard. Entries persist in `storage`
  * (localStorage in the browser) under `hgt_queue_<code>`, so a reload or a dead
- * signal loses nothing. One entry per (playerId, hole): the newest clientTs wins.
+ * signal loses nothing. If the phone refuses to save, entries stay in memory and are still sent. One entry per (playerId, hole): the newest clientTs wins.
  */
 import type { HoleStats } from '@/lib/golfStats';
 
 /** `stats`: everyday rounds only, the player's own hole stats (0063). */
 export type ScoreEntry = { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats };
+export type FailedScore = { entry: ScoreEntry; reason: string };
 export type QueueState = {
   pending: number;
   sending: boolean;
   /** Last send failure (display text) and its stable code, if the error carried one. */
   error: string | null;
   errorCode: string | null;
-  /** Entries the server refused one by one (bad value, player, hole) and that were dropped. */
+  /** Scores the server refused one by one (bad value, player, hole): kept and listed until dismissed. */
   dropped: number;
+  /** Pending scores held only in memory because the phone refused to save them: warn the golfer. */
+  notOnPhone: number;
+  /** Scores the server confirmed since this page opened. */
+  synced: number;
 };
 /**
  * Sends a batch. Resolving means the server handled every entry: written, skipped as
@@ -33,6 +38,10 @@ const isEntry = (e: unknown): e is ScoreEntry => {
   const x = e as ScoreEntry;
   return !!x && typeof x.playerId === 'string' && typeof x.hole === 'number' && typeof x.gross === 'number' && typeof x.clientTs === 'string';
 };
+const isFailed = (f: unknown): f is FailedScore => {
+  const x = f as FailedScore;
+  return !!x && isEntry(x.entry) && typeof x.reason === 'string';
+};
 
 export function createScoreQueue(
   storage: Storage,
@@ -40,37 +49,62 @@ export function createScoreQueue(
   opts: { code?: string; onChange?: (s: QueueState) => void } = {},
 ) {
   const key = opts.code ? queueKey(opts.code) : 'hgt_queue';
+  const failedKey = `${key}_failed`;
   let inFlight: Promise<void> | null = null;
   let again = false;
   let error: string | null = null;
   let errorCode: string | null = null;
-  let dropped = 0;
+  let synced = 0;
 
-  function read(): ScoreEntry[] {
+  function load<T>(k: string, ok: (x: unknown) => x is T): T[] {
     try {
-      const raw = storage.getItem(key);
+      const raw = storage.getItem(k);
       const parsed: unknown = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter(isEntry) : [];
+      return Array.isArray(parsed) ? parsed.filter(ok) : [];
     } catch {
       return [];
     }
   }
-  function write(list: ScoreEntry[]) {
+  // Memory is the working copy and storage the backup (reviewer, 2026-12-15): when the phone refuses to save,
+  // nothing is lost while the page is open, the golfer is warned, and every flush tries to save again.
+  let list: ScoreEntry[] = load(key, isEntry);
+  let failed: FailedScore[] = load(failedKey, isFailed);
+  let onPhone = true;
+
+  function persist() {
     try {
       if (list.length) storage.setItem(key, JSON.stringify(list));
       else storage.removeItem(key);
+      if (failed.length) storage.setItem(failedKey, JSON.stringify(failed));
+      else storage.removeItem(failedKey);
+      onPhone = true;
     } catch {
-      // Storage full or blocked: the in-memory copy is gone too, nothing better to do.
+      onPhone = false; // full, private mode or blocked: kept in memory, retried on every flush
     }
   }
-  const notify = () => opts.onChange?.({ pending: read().length, sending: inFlight !== null, error, errorCode, dropped });
+  function write(next: ScoreEntry[]) {
+    list = next;
+    persist();
+  }
+  const read = () => list.slice();
+  const notify = () =>
+    opts.onChange?.({
+      pending: list.length,
+      sending: inFlight !== null,
+      error,
+      errorCode,
+      dropped: failed.length,
+      notOnPhone: onPhone ? 0 : list.length,
+      synced,
+    });
 
   async function run(): Promise<void> {
+    if (!onPhone) persist();
     const batch = read();
     if (batch.length === 0) return;
+    let res: Awaited<ReturnType<SendScores>>;
     try {
-      const res = await send(batch);
-      dropped += res?.rejected?.length ?? 0;
+      res = await send(batch);
       error = null;
       errorCode = null;
     } catch (e) {
@@ -80,8 +114,14 @@ export function createScoreQueue(
       again = false;
       throw e;
     }
-    // Remove exactly what was sent (rejected entries included: resending cannot fix them);
-    // anything enqueued (or re-scored) meanwhile stays.
+    // Refused entries cannot be fixed by resending: they move to the failed list (kept until dismissed).
+    const refused = (res?.rejected ?? []).flatMap((r) => {
+      const e = batch.find((b) => b.playerId === r.playerId && b.hole === r.hole);
+      return e ? [{ entry: e, reason: r.reason }] : [];
+    });
+    failed = [...failed.filter((f) => !refused.some((r) => sameSlot(r.entry, f.entry))), ...refused];
+    synced += batch.length - refused.length;
+    // Remove exactly what was sent; anything enqueued (or re-scored) meanwhile stays.
     write(read().filter((e) => !batch.some((b) => sameEntry(b, e))));
   }
 
@@ -95,7 +135,7 @@ export function createScoreQueue(
       notify();
       if (again) {
         again = false;
-        if (read().length) void flush().catch(() => {});
+        if (list.length) void flush().catch(() => {});
       }
     });
     inFlight = p;
@@ -104,10 +144,11 @@ export function createScoreQueue(
   }
 
   function enqueue(entry: ScoreEntry) {
-    const list = read();
     const t = Date.parse(entry.clientTs);
     const existing = list.find((e) => sameSlot(e, entry));
     if (existing && Date.parse(existing.clientTs) > t) return; // a newer value is already queued
+    // A new value for a refused slot replaces the refusal.
+    failed = failed.filter((f) => !sameSlot(f.entry, entry));
     write([...list.filter((e) => !sameSlot(e, entry)), entry]);
     notify();
     void flush().catch(() => {}); // errors surface through onChange / the next explicit flush
@@ -121,7 +162,24 @@ export function createScoreQueue(
     notify();
   }
 
-  return { enqueue, flush, clear, pending: () => read().length, entries: read, dropped: () => dropped };
+  /** The golfer has seen the refused scores. */
+  function dismissFailed() {
+    failed = [];
+    persist();
+    notify();
+  }
+
+  return {
+    enqueue,
+    flush,
+    clear,
+    dismissFailed,
+    pending: () => list.length,
+    entries: read,
+    failed: () => failed.slice(),
+    dropped: () => failed.length,
+    notOnPhone: () => (onPhone ? 0 : list.length),
+  };
 }
 
 export type ScoreQueue = ReturnType<typeof createScoreQueue>;

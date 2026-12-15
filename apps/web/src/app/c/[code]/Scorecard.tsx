@@ -20,33 +20,13 @@ import TakeOver from './TakeOver';
 import { fillScores, isNewer, loadCachedView, loadGroupView, pickNewer, saveCachedView, updateCachedCell } from '@/lib/viewCache';
 import { haptic } from '@/lib/native';
 import { useT } from '@/components/LangProvider';
+import { QueueWarnings } from '@/components/QueueWarnings';
+import { pageStorage } from '@/lib/pageStorage';
 
 const FLUSH_MS = 15_000;
 const POLL_READONLY_MS = 10_000;
 const POLL_SCORER_MS = 30_000; // the scorer still needs to learn about a lock or a hand-off
 type Grid = Record<string, (number | null)[]>;
-
-/** localStorage, or a throwaway in-memory store where it is blocked (private mode). */
-function browserStorage(): Storage {
-  try {
-    const t = '__hgt_probe__';
-    window.localStorage.setItem(t, t);
-    window.localStorage.removeItem(t);
-    return window.localStorage;
-  } catch {
-    const m = new Map<string, string>();
-    return {
-      get length() {
-        return m.size;
-      },
-      clear: () => m.clear(),
-      getItem: (k) => m.get(k) ?? null,
-      key: (i) => [...m.keys()][i] ?? null,
-      removeItem: (k) => void m.delete(k),
-      setItem: (k, v) => void m.set(k, String(v)),
-    };
-  }
-}
 
 const copyGrid = (g: Grid): Grid => Object.fromEntries(Object.entries(g).map(([k, v]) => [k, [...v]]));
 
@@ -79,7 +59,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   const [grid, setGrid] = useState<Grid>(() => copyGrid(initial.scores));
   const [idx, setIdx] = useState(() => firstOpenHole(initial, initial.scores));
   const [extrasShown, setExtrasShown] = useState(0);
-  const [queueState, setQueueState] = useState<QueueState>({ pending: 0, sending: false, error: null, errorCode: null, dropped: 0 });
+  const [queueState, setQueueState] = useState<QueueState>({ pending: 0, sending: false, error: null, errorCode: null, dropped: 0, notOnPhone: 0, synced: 0 });
   const [offline, setOffline] = useState(false);
   const [gone, setGone] = useState(false);
   const [claimFor, setClaimFor] = useState(initial.scorerPlayerId ?? '');
@@ -134,7 +114,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
 
   // Browser-only state, once per code: storage, the queue, the cached view.
   useEffect(() => {
-    const storage = browserStorage();
+    const storage = pageStorage();
     storageRef.current = storage;
     const q = createScoreQueue(storage, async (entries) => unwrap(await saveScores(code, entries)), {
       code,
@@ -333,14 +313,11 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
         </p>
       </header>
 
-      {offline && view.isScorerDevice && !view.locked && (
+      {offline && view.isScorerDevice && !view.locked && !queueState.notOnPhone && (
         <p className="rounded-lg border-2 border-gold-400 bg-navy-800 p-2 text-base font-semibold">{tr("No signal: scores are kept on this phone and sent when it reconnects.")}</p>
       )}
-      {queueState.dropped > 0 && (
-        <p role="alert" className="rounded-lg border-2 border-brandred-500 bg-brandred-700/30 p-2 text-base font-semibold text-white">
-          {queueState.dropped === 1 ? tr('1 score was refused by the server and not saved. Check the card.') : tr('{n} scores were refused by the server and not saved. Check the card.', { n: queueState.dropped })}
-        </p>
-      )}
+      <QueueWarnings state={queueState} failed={queueState.dropped >= 0 ? (queueRef.current?.failed() ?? []) : []}
+        names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))} onDismiss={() => queueRef.current?.dismissFailed()} />
 
       {view.locked && <SignedBanner view={view} />}
       {!view.locked && completion.complete && (
