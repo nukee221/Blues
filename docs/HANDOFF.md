@@ -1665,3 +1665,12 @@ No migration.
 - **For Builder: migration `0097_score_revisions.sql` — TEST project first; production only after the reviewer and Stephen say yes.** Adds `scores.revision/writer/updated_at` (revision set by trigger), `score_history` (every gross change; commissioners only), `admin_edit_score` marks `commissioner:<id>`, `casual_scores.revision/writer`. The code falls back to the old rule if it runs before 0097, so scoring never stops.
 - **Rule** (lib/scoreRevision.ts): phones send the revision they saw (`baseRevision`). Same revision: saved. This phone wrote the stored score: its own later edit wins. Otherwise the stored score stands and the phone is sent it ("Hole 7 for Kyle corrected to 5 by the commissioner" on the scorer's card until OK; Stephen: no extra notification). Old pages without a revision: newest-wins as before but never over the commissioner. Commissioner card page has "Every score change".
 - Tests: test/appEnv, scoreQueue (+ reviewer's storage failure first, commit 27d16ea), scoreRevision, scorecard (revision scenarios), roundScores, scorecardUi; supabase/tests/score_revisions.test.sql; e2e storage-full, score-corrections.
+
+## Mobile readiness steps 5–7: phone app trial and reviewer report (2026-12-15, branch `claude/determined-curie-wwmvyf`, NOT on production)
+
+- Report for the reviewer: `docs/mobile/REVIEWER-REPORT.md`. Open decision before any store build: `docs/mobile/TRIAL.md`.
+- `apps/mobile`: Capacitor 9.2.0 trial, test site only (`GFC_TRIAL_URL`; refuses golfformatclub.com). Left out of the
+  pnpm workspace, so the website's install and build don't change. Needs Node 24+.
+- Website side: `/api/app/config` (public) reads `APP_MIN_BUILD` / `APP_LATEST_BUILD` (both default 1). **For Builder:**
+  nothing to set now; these are for later app updates.
+- No new migration in steps 5–7. 0097 (step 4) still goes to the TEST project first.
