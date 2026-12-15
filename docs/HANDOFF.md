@@ -1674,3 +1674,8 @@ No migration.
 - Website side: `/api/app/config` (public) reads `APP_MIN_BUILD` / `APP_LATEST_BUILD` (both default 1). **For Builder:**
   nothing to set now; these are for later app updates.
 - No new migration in steps 5–7. 0097 (step 4) still goes to the TEST project first.
+- 2026-12-15: no free Supabase slot for `gfc-staging` (2 of 2 used: live golf app, Rep CRM). Stephen chose: no paid
+  test database for now. Builder makes Vercel **Preview** safe instead (Production untouched): remove
+  `RESEND_API_KEY`, `GOLFCORE_API_KEY` and the live `SUPABASE_SERVICE_ROLE_KEY` from Preview; add `APP_ENV=staging`
+  and `PROD_SUPABASE_REF=vvdcumpmmbjvgxevliow`. Preview then has no database: it builds but can't read or send anything.
+  Real-phone testing waits for a test database (dev branch ~$10/month or Pro), Stephen's call later.
