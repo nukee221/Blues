@@ -35,8 +35,8 @@ Scenarios you asked for, and where they are tested:
 | Wrong phone clocks | same file: a phone clock hours ahead cannot beat a newer revision; the server's revision decides, not the clock |
 | Delayed offline uploads | same file + `e2e/score-corrections.spec.ts` (late upload after a commissioner correction) |
 | Commissioner corrections | `e2e/score-corrections.spec.ts`, `supabase/tests/score_revisions.test.sql` |
-| Duplicate submissions | `test/scorecard.test.ts`, `test/scoreQueue.test.ts` (same entry twice = one change, no revision bump) |
-| Closed rounds | `test/scorecard.test.ts` (locked card refuses, queue shows the refusal) |
+| Duplicate submissions | `test/scorecard.test.ts`, `test/roundScores.test.ts` (the queue resends after a lost answer: nothing changes) |
+| Closed rounds | `test/scorecard.test.ts` (locked or signed card refuses), `test/roundScores.test.ts` (finished round takes no scores) |
 | Scores and stats edited separately | `test/roundScores.test.ts` |
 | Storage refuses to save | `test/scoreQueue.test.ts`, `e2e/storage-full.spec.ts` |
 | Web storage lost in the app | `e2e/score-vault.spec.ts` |
