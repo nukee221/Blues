@@ -19,6 +19,7 @@ import { normalizeCode } from '@/lib/codes';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { REJECT, SC } from '@/lib/scorecardCodes';
 import { verifyPlayerPin } from '@/lib/pinCheck';
+import { decideScore, deviceWriter, isCommissionerWriter, type StoredScore } from '@/lib/scoreRevision';
 import { loadCard, roundOf, type CardSignature } from '@/lib/cardData';
 import { roundLeaders, roundMarks } from '@/lib/closestPin';
 
@@ -79,11 +80,22 @@ export type GroupView = {
   gps?: Record<number, HoleGeo>;
   /** Weather now at the course, on the day of play (Batch 6 step 5). */
   weather?: WeatherNow | null;
+  /** 0097: the server revision of each score, same layout as `scores`. The phone sends it back with an edit. */
+  revisions?: Record<string, (number | null)[]>;
+  /** 0097: scores the commissioner set (still standing), for the notice on the card. */
+  corrections?: Correction[];
 };
 
-export type ScoreInput = { playerId: string; hole: number; gross: number; clientTs: string };
+export type Correction = { playerId: string; hole: number; gross: number; revision: number };
+
+/** `baseRevision`: the server revision the phone last saw for this hole (0: none). Missing from pages cached before 0097. */
+export type ScoreInput = { playerId: string; hole: number; gross: number; clientTs: string; baseRevision?: number };
 export type RejectedScore = { playerId: string; hole: number; reason: string };
-export type SaveResult = { accepted: number; rejected: RejectedScore[] };
+/** A score now stored, and its revision. */
+export type AppliedScore = { playerId: string; hole: number; gross: number; revision: number };
+/** The phone's score was not used: the stored one is newer than what the phone saw. `by` who set the stored one. */
+export type SupersededScore = AppliedScore & { by: 'commissioner' | 'other' };
+export type SaveResult = { accepted: number; rejected: RejectedScore[]; applied?: AppliedScore[]; superseded?: SupersededScore[] };
 
 const DEVICE_COOKIE = 'hgt_dev';
 const DEVICE_RE = /^[A-Za-z0-9_-]{43}$/; // 32 bytes, base64url
@@ -96,6 +108,7 @@ const entrySchema = z.object({
   hole: z.number().int().min(1).max(MAX_HOLE),
   gross: z.number().int('Gross must be a whole number').min(1, 'Gross must be 1–15').max(15, 'Gross must be 1–15'),
   clientTs: z.iso.datetime({ offset: true }),
+  baseRevision: z.number().int().min(0).optional(),
 });
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -157,6 +170,30 @@ async function membersOf(admin: Admin, groupId: string) {
 
 const isSigned = (g: { locked: boolean; signed_at: string | null }) => g.locked || !!g.signed_at;
 
+/** Score slot for a hole: holes in order, then extra hole 19 + k at holes.length + k (as GroupView.scores). */
+const slotFor = (holeCount: number, hole: number, holeIndex: (h: number) => number) => (hole > 18 ? holeCount + (hole - 19) : holeIndex(hole));
+
+/** 0097: each score's revision and the commissioner's standing corrections. Empty before 0097 is on the database. */
+async function revisionsOf(admin: Admin, groupId: string, holesInOrder: number[]): Promise<Pick<GroupView, 'revisions' | 'corrections'>> {
+  const holeCount = holesInOrder.length;
+  const { data, error } = await admin.from('scores').select('player_id, hole, gross, revision, writer').eq('group_id', groupId);
+  if (error) return {};
+  const rows = (data ?? []) as { player_id: string; hole: number; gross: number; revision: number; writer: string }[];
+  const revisions: Record<string, (number | null)[]> = {};
+  for (const r of rows) {
+    const slot = slotFor(holeCount, r.hole, (h) => holesInOrder.indexOf(h));
+    if (slot < 0) continue;
+    const row = (revisions[r.player_id] ??= Array<number | null>(holeCount).fill(null));
+    while (row.length <= slot) row.push(null);
+    row[slot] = r.revision;
+  }
+  const corrections = rows
+    .filter((r) => isCommissionerWriter(r.writer))
+    .map((r) => ({ playerId: r.player_id, hole: r.hole, gross: r.gross, revision: r.revision }))
+    .sort((a, b) => a.hole - b.hole);
+  return { revisions, corrections };
+}
+
 export async function openGroup(code: string): Promise<ActionResult<GroupView>> {
   return toResult(async () => {
     const c = parseCode(code);
@@ -200,6 +237,7 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       roundNumber: card.round.round_number,
       gps: await courseGeoForTee(admin, card.round.tee_id),
       weather,
+      ...(await revisionsOf(admin, group.id, card.holes.map((h) => h.number))),
     };
   });
 }
@@ -414,6 +452,37 @@ function rejectionKey(raw: unknown): { playerId: string; hole: number } {
  * entry older than the server copy is skipped. `accepted` counts rows written.
  * Holes 19+ are match-play extra holes (tee hole ((n - 1) % 18) + 1).
  */
+/** The rule before 0097 (newest phone time wins), used only until 0097 is on the database. */
+async function legacySave(admin: Admin, groupId: string, newest: Map<string, { playerId: string; hole: number; gross: number; t: number }>): Promise<{ accepted: number }> {
+  const { data: rows, error } = await admin.from('scores').select('id, player_id, hole, client_ts').eq('group_id', groupId);
+  if (error) throw new Error(error.message);
+  const existing = new Map(((rows ?? []) as { id: string; player_id: string; hole: number; client_ts: string | null }[]).map((r) => [`${r.player_id}:${r.hole}`, r]));
+  let accepted = 0;
+  const inserts: Record<string, unknown>[] = [];
+  for (const [k, e] of newest) {
+    const ts = new Date(e.t).toISOString();
+    const row = existing.get(k);
+    if (!row) {
+      inserts.push({ group_id: groupId, player_id: e.playerId, hole: e.hole, gross: e.gross, client_ts: ts });
+      continue;
+    }
+    if (row.client_ts && Date.parse(row.client_ts) >= e.t) continue;
+    const base = admin.from('scores').update({ gross: e.gross, client_ts: ts }).eq('id', row.id);
+    const { data: hit, error: upError } = await (row.client_ts ? base.lt('client_ts', ts) : base.is('client_ts', null)).select('id');
+    if (upError) throw dbError(upError);
+    accepted += (hit ?? []).length;
+  }
+  if (inserts.length) {
+    const { error: insError } = await admin.from('scores').insert(inserts);
+    if (insError) {
+      if (insError.code === '23505') throw new ActionError(SC.conflict, 'Scores changed while saving; retrying');
+      throw dbError(insError);
+    }
+    accepted += inserts.length;
+  }
+  return { accepted };
+}
+
 export async function saveScores(code: string, entries: ScoreInput[]): Promise<ActionResult<SaveResult>> {
   return toResult(async () => {
     const c = parseCode(code);
@@ -454,14 +523,14 @@ export async function saveScores(code: string, entries: ScoreInput[]): Promise<A
 
     // Clamp to server now and keep the newest entry per (player, hole).
     const now = Date.now();
-    const newest = new Map<string, { playerId: string; hole: number; gross: number; t: number }>();
+    const newest = new Map<string, { playerId: string; hole: number; gross: number; t: number; base?: number }>();
     for (const e of valid) {
       const t = Math.min(Date.parse(e.clientTs), now);
       const k = `${e.playerId}:${e.hole}`;
       const prev = newest.get(k);
-      if (!prev || t > prev.t) newest.set(k, { playerId: e.playerId, hole: e.hole, gross: e.gross, t });
+      if (!prev || t > prev.t) newest.set(k, { playerId: e.playerId, hole: e.hole, gross: e.gross, t, base: e.baseRevision });
     }
-    if (newest.size === 0) return { accepted: 0, rejected };
+    if (newest.size === 0) return { accepted: 0, rejected, applied: [], superseded: [] };
     // The event's maximum score per hole (0046): a score above it is saved as the maximum.
     const { data: rule } = await admin.from('events').select('max_score_kind, max_score_value').eq('id', round.event_id).maybeSingle();
     const max = maxScoreOf((rule as { max_score_kind?: string | null } | null)?.max_score_kind, (rule as { max_score_value?: number | null } | null)?.max_score_value);
@@ -476,49 +545,71 @@ export async function saveScores(code: string, entries: ScoreInput[]): Promise<A
 
     const { data: rows, error } = await admin
       .from('scores')
-      .select('id, player_id, hole, client_ts')
+      .select('id, player_id, hole, gross, client_ts, revision, writer')
       .eq('group_id', group.id);
-    if (error) throw new Error(error.message);
-    const existing = new Map(
-      ((rows ?? []) as { id: string; player_id: string; hole: number; client_ts: string | null }[]).map((r) => [
-        `${r.player_id}:${r.hole}`,
-        r,
-      ]),
-    );
+    if (error) {
+      // Before 0097 is on the database: the old newest-wins rule, so scoring never stops.
+      if (!/revision|writer/.test(error.message)) throw new Error(error.message);
+      return { ...(await legacySave(admin, group.id, newest)), rejected };
+    }
+    type Row = StoredScore & { id: string; player_id: string; hole: number };
+    const existing = new Map(((rows ?? []) as Row[]).map((r) => [`${r.player_id}:${r.hole}`, r]));
 
-    let accepted = 0;
+    // 0097: the server decides by revision, never by comparing phone clocks (lib/scoreRevision.ts).
+    const writer = deviceWriter(device);
+    const applied: AppliedScore[] = [];
+    const superseded: SupersededScore[] = [];
     const inserts: Record<string, unknown>[] = [];
+    /** Scores actually written in this save (inserted or changed). */
+    const written = new Set<string>();
     for (const [k, e] of newest) {
       const ts = new Date(e.t).toISOString();
-      const row = existing.get(k);
-      if (!row) {
-        inserts.push({ group_id: group.id, player_id: e.playerId, hole: e.hole, gross: e.gross, client_ts: ts });
+      const row = existing.get(k) ?? null;
+      const decision = decideScore(row, e, writer);
+      if (decision === 'insert') {
+        inserts.push({ group_id: group.id, player_id: e.playerId, hole: e.hole, gross: e.gross, client_ts: ts, writer, revision: 1 });
         continue;
       }
-      if (row.client_ts && Date.parse(row.client_ts) >= e.t) continue; // server copy is as new or newer
-      // Atomic last-write-wins: only replace a row that is still older than this entry.
-      const base = admin.from('scores').update({ gross: e.gross, client_ts: ts }).eq('id', row.id);
-      const { data: hit, error: upError } = await (row.client_ts ? base.lt('client_ts', ts) : base.is('client_ts', null)).select('id');
-      if (upError) throw dbError(upError);
-      accepted += (hit ?? []).length;
+      const stored = { playerId: e.playerId, hole: e.hole, gross: row!.gross, revision: row!.revision };
+      if (decision === 'same' && row!.gross === e.gross) applied.push(stored);
+      else if (decision !== 'update') superseded.push({ ...stored, by: isCommissionerWriter(row!.writer) ? 'commissioner' : 'other' });
+      else {
+        // Only if nobody changed it since it was read; otherwise the queue retries and decides again.
+        const { data: hit, error: upError } = await admin
+          .from('scores')
+          .update({ gross: e.gross, client_ts: ts, writer, revision: row!.revision + 1 })
+          .eq('id', row!.id)
+          .eq('revision', row!.revision)
+          .select('revision');
+        if (upError) throw dbError(upError);
+        const done = (hit ?? []) as { revision: number }[];
+        if (!done.length) throw new ActionError(SC.conflict, 'Scores changed while saving; retrying');
+        applied.push({ playerId: e.playerId, hole: e.hole, gross: e.gross, revision: done[0]!.revision });
+        written.add(k);
+      }
     }
     if (inserts.length) {
-      const { error: insError } = await admin.from('scores').insert(inserts);
+      const { data: made, error: insError } = await admin.from('scores').insert(inserts).select('player_id, hole, gross, revision');
       if (insError) {
         // A concurrent save created one of these rows; the queue retries and takes the update path.
         if (insError.code === '23505') throw new ActionError(SC.conflict, 'Scores changed while saving; retrying');
         throw dbError(insError);
       }
-      accepted += inserts.length;
+      for (const m of (made ?? []) as { player_id: string; hole: number; gross: number; revision: number }[]) {
+        applied.push({ playerId: m.player_id, hole: m.hole, gross: m.gross, revision: m.revision });
+        written.add(`${m.player_id}:${m.hole}`);
+      }
     }
+    const accepted = written.size;
     // Eagles or better (gross) -> private notes for the player's followers (once per hole of this card).
     for (const e of newest.values()) {
+      if (!written.has(`${e.playerId}:${e.hole}`)) continue;
       const hole = teeHoles.find((h) => h.number === e.hole);
       const what = hole && e.hole <= 18 ? bigHole(e.gross, hole.par) : null;
       if (!what) continue;
       const { data: evRow } = await admin.from('events').select('id, name').eq('id', round.event_id).maybeSingle();
       await noteFollowers(admin, [e.playerId], (n) => `${n} made ${what} on hole ${e.hole} at ${(evRow?.name as string) ?? 'the event'}!`, round.event_id, `big:${group.id}:${e.playerId}:${e.hole}`);
     }
-    return { accepted, rejected };
+    return { accepted, rejected, applied, superseded };
   });
 }

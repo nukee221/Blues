@@ -21,6 +21,7 @@ import { fillScores, isNewer, loadCachedView, loadGroupView, pickNewer, saveCach
 import { haptic } from '@/lib/native';
 import { useT } from '@/components/LangProvider';
 import { QueueWarnings } from '@/components/QueueWarnings';
+import { CorrectionNotices } from '@/components/CorrectionNotices';
 import { pageStorage } from '@/lib/pageStorage';
 
 const FLUSH_MS = 15_000;
@@ -70,6 +71,13 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   const lastTs = useRef(0);
   const lastEditAt = useRef(0);
   const viewRef = useRef(initial);
+  /** 0097: the server revision this phone has seen per `${playerId}:${slot}`; sent back with each edit. */
+  const revsRef = useRef(new Map<string, number>());
+  const learnRevisions = (v: GroupView) => {
+    if (!v.revisions) return;
+    for (const [pid, row] of Object.entries(v.revisions)) row.forEach((r, i) => { if (r != null) revsRef.current.set(`${pid}:${i}`, r); });
+  };
+  const [notices, setNotices] = useState<string[]>([]);
 
   const canEdit = view.isScorerDevice && !view.locked;
   const hole = holeAt(view.holes, idx);
@@ -84,6 +92,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   const apply = useCallback((next: GroupView, startedAt: number) => {
     if (isNewer(viewRef.current, next)) return; // e.g. an old cached view while offline
     viewRef.current = next;
+    learnRevisions(next);
     setView(next);
     // A tap landed while this read was in flight: keep the local grid, take the rest.
     if (lastEditAt.current > startedAt && next.isScorerDevice && !next.locked) return;
@@ -116,7 +125,20 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   useEffect(() => {
     const storage = pageStorage();
     storageRef.current = storage;
-    const q = createScoreQueue(storage, async (entries) => unwrap(await saveScores(code, entries)), {
+    const q = createScoreQueue(storage, async (entries) => {
+      const r = unwrap(await saveScores(code, entries));
+      // What the server stored is now what this phone has seen. A score it kept instead of ours: show it.
+      const v = viewRef.current;
+      for (const a of [...(r.applied ?? []), ...(r.superseded ?? [])]) revsRef.current.set(`${a.playerId}:${slotOf(v, a.hole)}`, a.revision);
+      const changed = (r.superseded ?? []).filter((x) => entries.some((e) => e.playerId === x.playerId && e.hole === x.hole && e.gross !== x.gross));
+      if (changed.length) {
+        const nameOf = (id: string) => v.players.find((p) => p.id === id)?.name ?? '?';
+        const other = changed.filter((x) => x.by !== 'commissioner'); // the commissioner's show from the card itself
+        if (other.length) setNotices((n) => [...n, ...other.map((x) => tr('Hole {n} for {name} was changed to {gross} on another phone', { n: x.hole, name: nameOf(x.playerId), gross: x.gross }))]);
+        void refresh();
+      }
+      return r;
+    }, {
       code,
       onChange: setQueueState,
     });
@@ -133,6 +155,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     const merged = { ...base, scores: other ? fillScores(base.scores, other.scores) : base.scores };
     const start = merged.isScorerDevice && !merged.locked ? withPending(merged, q) : copyGrid(merged.scores);
     viewRef.current = base;
+    learnRevisions(base);
     setView(base);
     setGrid(start);
     if (base !== initial) setIdx(firstOpenHole(base, start));
@@ -209,7 +232,9 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     });
     const t = Math.max(Date.now(), lastTs.current + 1); // strictly increasing per device
     lastTs.current = t;
-    queueRef.current?.enqueue({ playerId, hole: hole.number, gross, clientTs: new Date(t).toISOString() });
+    // The revision this phone saw (0 = no score yet); left out when the server has no revisions yet (before 0097).
+    const baseRevision = viewRef.current.revisions ? (revsRef.current.get(`${playerId}:${idx}`) ?? 0) : undefined;
+    queueRef.current?.enqueue({ playerId, hole: hole.number, gross, clientTs: new Date(t).toISOString(), baseRevision });
     void haptic('light'); // a small tap in the store apps; nothing on the website
     // Keep the cached view in step, so a reload with no signal still shows this score.
     if (storageRef.current) updateCachedCell(storageRef.current, code, playerId, idx, gross);
@@ -316,6 +341,8 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       {offline && view.isScorerDevice && !view.locked && !queueState.notOnPhone && (
         <p className="rounded-lg border-2 border-gold-400 bg-navy-800 p-2 text-base font-semibold">{tr("No signal: scores are kept on this phone and sent when it reconnects.")}</p>
       )}
+      <CorrectionNotices code={code} corrections={view.corrections ?? []} others={notices} onDismissOthers={() => setNotices([])}
+        names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))} />
       <QueueWarnings state={queueState} failed={queueState.dropped >= 0 ? (queueRef.current?.failed() ?? []) : []}
         names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))} onDismiss={() => queueRef.current?.dismissFailed()} />
 

@@ -16,6 +16,7 @@ import { getTeeInfo } from '@/lib/courses';
 import { casualCourseHandicap, roundHoles } from '@/lib/casualRound';
 import { casualRoundView, roundForMe, type CasualRoundView } from '@/lib/casualRoundServer';
 import { statsToRow, type HoleStats } from '@/lib/golfStats';
+import { decideScore, type StoredScore } from '@/lib/scoreRevision';
 import { CLUBS, MAX_CLUBS, NEW_92, bagOf, cleanYards, isClub } from '@/lib/bag';
 
 const startSchema = z.object({
@@ -74,7 +75,7 @@ const statsSchema = z.object({
   teeClub: z.string().refine(isClub).nullable().default(null), // 0088
 });
 /** `stats` (0063) only from the player's own phone; without it the hole's stats are left as they are. */
-const entry = z.object({ playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string(), stats: statsSchema.optional() });
+const entry = z.object({ playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string(), stats: statsSchema.optional(), baseRevision: z.number().int().min(0).optional() });
 
 /**
  * The card's latest copy, for its 30-second check on the other phones' scores. A server action, not router.refresh():
@@ -91,8 +92,21 @@ export async function roundLatest(roundId: string): Promise<ActionResult<CasualR
   });
 }
 
-/** Score queue send: `playerId` is the round player's row. Newest client time wins per hole. */
-export async function saveRoundScores(roundId: string, entries: unknown[]): Promise<ActionResult<{ accepted: number; rejected: { playerId: string; hole: number; reason: string }[] }>> {
+type RoundScore = { playerId: string; hole: number; gross: number; revision: number };
+type RoundSaveResult = {
+  accepted: number;
+  rejected: { playerId: string; hole: number; reason: string }[];
+  /** 0097: scores now stored, with their revision; and scores another phone set that the server kept instead. */
+  applied?: RoundScore[];
+  superseded?: (RoundScore & { by: 'other' })[];
+};
+
+/**
+ * Score queue send: `playerId` is the round player's row. 0097: the server decides by revision (lib/scoreRevision.ts),
+ * never by comparing phones' clocks. A player's own stats go only on their own row and are written separately from
+ * the score, so another phone's score and a stats edit never undo each other.
+ */
+export async function saveRoundScores(roundId: string, entries: unknown[]): Promise<ActionResult<RoundSaveResult>> {
   const { player } = await requireUser();
   return toResult(async () => {
     const admin = createAdminClient();
@@ -100,11 +114,13 @@ export async function saveRoundScores(roundId: string, entries: unknown[]): Prom
     if (!r) throw new ActionError(ACT.notFound, 'Round not found');
     if (r.finished_at) throw new ActionError(ACT.invalid, 'This round is finished');
     if (!Array.isArray(entries) || entries.length > 200) throw new ActionError(ACT.invalid, 'Too many scores');
-    const { data: rps } = await admin.from('casual_round_players').select('id').eq('round_id', roundId);
-    const members = new Set(((rps ?? []) as { id: string }[]).map((x) => x.id));
+    const { data: rps } = await admin.from('casual_round_players').select('id, player_id').eq('round_id', roundId);
+    const rpList = (rps ?? []) as { id: string; player_id: string | null }[];
+    const members = new Set(rpList.map((x) => x.id));
+    const myRow = rpList.find((x) => x.player_id === player.id)?.id;
     const played = new Set(roundHoles((await getTeeInfo(r.tee_id, admin)).holes, r.holes, r.start_hole).map((h) => h.number));
     const rejected: { playerId: string; hole: number; reason: string }[] = [];
-    type Row = { round_player_id: string; hole: number; gross: number; client_ts: string; stats?: z.infer<typeof statsSchema> };
+    type Row = { round_player_id: string; hole: number; gross: number; client_ts: string; t: number; base?: number; stats?: z.infer<typeof statsSchema> };
     const newest = new Map<string, Row>();
     const now = Date.now();
     for (const raw of entries) {
@@ -117,24 +133,72 @@ export async function saveRoundScores(roundId: string, entries: unknown[]): Prom
       const t = Math.min(now, Date.parse(e.data.clientTs) || now);
       const k = `${e.data.playerId}:${e.data.hole}`;
       const prev = newest.get(k);
-      if (!prev || Date.parse(prev.client_ts) <= t) newest.set(k, { round_player_id: e.data.playerId, hole: e.data.hole, gross: e.data.gross, client_ts: new Date(t).toISOString(), stats: e.data.stats });
+      if (!prev || prev.t <= t) newest.set(k, { round_player_id: e.data.playerId, hole: e.data.hole, gross: e.data.gross, client_ts: new Date(t).toISOString(), t, base: e.data.baseRevision, stats: e.data.stats });
     }
     const rows = [...newest.values()];
-    // Stats only for the signed-in player's own row; a score from another phone keeps the stats already saved.
-    const { data: mine } = await admin.from('casual_round_players').select('id').eq('round_id', roundId).eq('player_id', player.id).maybeSingle();
-    const myRow = (mine as { id: string } | null)?.id;
-    const plain = rows.filter((x) => !x.stats || x.round_player_id !== myRow).map(({ stats: _s, ...x }) => x);
-    const mineWith = rows.filter((x) => x.stats && x.round_player_id === myRow);
-    const full = (level: 88 | 77 | 63) => mineWith.map(({ stats, ...x }) => ({ ...x, ...statsToRow(stats as HoleStats, level) }));
-    for (const batch of [plain, full(88)]) {
-      if (!batch.length) continue;
-      let { error } = await admin.from('casual_scores').upsert(batch, { onConflict: 'round_player_id,hole' });
-      // Before 0088 / 0077 are on the database: save what it can hold.
-      if (error && batch !== plain && /tee_club/.test(error.message)) ({ error } = await admin.from('casual_scores').upsert(full(77), { onConflict: 'round_player_id,hole' }));
-      if (error && batch !== plain && /green|penalty_types|fairway_bunker|first_putt|made_putt/.test(error.message)) ({ error } = await admin.from('casual_scores').upsert(full(63), { onConflict: 'round_player_id,hole' }));
-      if (error) throw new Error(error.message);
+    if (!rows.length) return { accepted: 0, rejected, applied: [], superseded: [] };
+
+    // Stats only for the signed-in player's own row (columns by which database update is on: 0088, 0077, 0063).
+    const statsFor = (x: Row) => (x.stats && x.round_player_id === myRow ? (level: 88 | 77 | 63) => statsToRow(x.stats as HoleStats, level) : null);
+    async function withStats<T extends { error: { message: string } | null }>(x: Row, write: (cols: Record<string, unknown>) => PromiseLike<T>): Promise<T> {
+      const st = statsFor(x);
+      if (!st) return write({});
+      let res = await write(st(88));
+      if (res.error && /tee_club/.test(res.error.message)) res = await write(st(77));
+      if (res.error && /green|penalty_types|fairway_bunker|first_putt|made_putt/.test(res.error.message)) res = await write(st(63));
+      return res;
     }
-    return { accepted: rows.length, rejected };
+
+    const { data: cur, error: curErr } = await admin.from('casual_scores')
+      .select('round_player_id, hole, gross, client_ts, revision, writer').in('round_player_id', [...members]);
+    if (curErr) {
+      // Before 0097 is on the database: the old rule (each upload replaces the hole), so scoring never stops.
+      if (!/revision|writer/.test(curErr.message)) throw new Error(curErr.message);
+      for (const x of rows) {
+        const { error } = await withStats(x, (cols) => admin.from('casual_scores')
+          .upsert({ round_player_id: x.round_player_id, hole: x.hole, gross: x.gross, client_ts: x.client_ts, ...cols }, { onConflict: 'round_player_id,hole' }));
+        if (error) throw new Error(error.message);
+      }
+      return { accepted: rows.length, rejected };
+    }
+    const stored = new Map(((cur ?? []) as (StoredScore & { round_player_id: string; hole: number })[]).map((x) => [`${x.round_player_id}:${x.hole}`, x]));
+    const writer = `player:${player.id}`;
+    const conflict = () => new Error('Scores changed while saving; retrying'); // the queue keeps the batch and retries
+    const applied: RoundScore[] = [];
+    const superseded: (RoundScore & { by: 'other' })[] = [];
+    let accepted = 0;
+    for (const x of rows) {
+      const k = `${x.round_player_id}:${x.hole}`;
+      const row = stored.get(k) ?? null;
+      const decision = decideScore(row, { gross: x.gross, t: x.t, base: x.base }, writer);
+      const key = { playerId: x.round_player_id, hole: x.hole };
+      if (decision === 'insert') {
+        const { data, error } = await withStats(x, (cols) => admin.from('casual_scores')
+          .insert({ round_player_id: x.round_player_id, hole: x.hole, gross: x.gross, client_ts: x.client_ts, writer, revision: 1, ...cols }).select('revision'));
+        if (error) throw (error as { code?: string }).code === '23505' ? conflict() : new Error(error.message);
+        applied.push({ ...key, gross: x.gross, revision: ((data ?? []) as { revision: number }[])[0]?.revision ?? 1 });
+        accepted++;
+      } else if (decision === 'update') {
+        const { data, error } = await withStats(x, (cols) => admin.from('casual_scores')
+          .update({ gross: x.gross, client_ts: x.client_ts, writer, revision: row!.revision + 1, ...cols })
+          .eq('round_player_id', x.round_player_id).eq('hole', x.hole).eq('revision', row!.revision).select('revision'));
+        if (error) throw new Error(error.message);
+        const done = (data ?? []) as { revision: number }[];
+        if (!done.length) throw conflict();
+        applied.push({ ...key, gross: x.gross, revision: done[0]!.revision });
+        accepted++;
+      } else {
+        // The stored score stands; my own stats for the hole are still saved (they are mine alone).
+        if (statsFor(x)) {
+          const { error } = await withStats(x, (cols) => admin.from('casual_scores').update(cols).eq('round_player_id', x.round_player_id).eq('hole', x.hole));
+          if (error) throw new Error(error.message);
+        }
+        const now = { ...key, gross: row!.gross, revision: row!.revision };
+        if (decision === 'same' && row!.gross === x.gross) applied.push(now);
+        else superseded.push({ ...now, by: 'other' });
+      }
+    }
+    return { accepted, rejected, applied, superseded };
   });
 }
 

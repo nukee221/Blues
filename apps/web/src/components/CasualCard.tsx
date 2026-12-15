@@ -30,6 +30,7 @@ import HoleStatsPanel from '@/components/HoleStatsPanel';
 import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
 import { useT } from '@/components/LangProvider';
 import { QueueWarnings } from '@/components/QueueWarnings';
+import { CorrectionNotices } from '@/components/CorrectionNotices';
 import { pageStorage } from '@/lib/pageStorage';
 import { haptic } from '@/lib/native';
 
@@ -117,10 +118,39 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
   useEffect(() => setPracticeOn(view.practice), [view.practice]);
   const hole = view.holes[idx]!;
   const n = view.holes.length;
+  /** 0097: the server revision this phone has seen per `${roundPlayerId}:${hole}`; sent back with each edit. */
+  const revs = useRef(new Map<string, number>());
+  const viewNow = useRef(view);
+  const [notices, setNotices] = useState<string[]>([]);
+  useEffect(() => {
+    viewNow.current = view;
+    for (const [pid, row] of Object.entries(view.revisions ?? {})) row.forEach((r, i) => { if (r != null) revs.current.set(`${pid}:${view.holes[i]!.number}`, r); });
+  }, [view]);
 
   useEffect(() => {
     const s = pageStorage();
-    const q = createScoreQueue(s, async (entries) => unwrap(await saveRoundScores(view.id, entries)), { code: `round_${view.id}`, onChange: setQs });
+    const q = createScoreQueue(s, async (entries) => {
+      const r = unwrap(await saveRoundScores(view.id, entries));
+      for (const a of [...(r.applied ?? []), ...(r.superseded ?? [])]) revs.current.set(`${a.playerId}:${a.hole}`, a.revision);
+      // Another phone's score was kept instead of ours: show it now, and say so.
+      const changed = (r.superseded ?? []).filter((x) => entries.some((e) => e.playerId === x.playerId && e.hole === x.hole && e.gross !== x.gross));
+      if (changed.length) {
+        const v = viewNow.current;
+        for (const x of changed) recent.current.delete(`${x.playerId}:${x.hole}`);
+        setGrid((g) => {
+          const next = { ...g };
+          for (const x of changed) {
+            const i = v.holes.findIndex((h) => h.number === x.hole);
+            if (i >= 0 && next[x.playerId]) next[x.playerId] = next[x.playerId]!.map((val, k) => (k === i ? x.gross : val));
+          }
+          return next;
+        });
+        const nameOf = (id: string) => v.players.find((p) => p.id === id)?.name ?? '?';
+        setNotices((n) => [...n, ...changed.map((x) => tr('Hole {n} for {name} was changed to {gross} on another phone', { n: x.hole, name: nameOf(x.playerId), gross: x.gross }))]);
+        void roundLatest(v.id).then((res) => { if (res.ok) setView(res.data); }).catch(() => {});
+      }
+      return r;
+    }, { code: `round_${view.id}`, onChange: setQs });
     queue.current = q;
     const g = merge(view, q, recent.current);
     setGrid(g);
@@ -174,7 +204,9 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
   }
 
   function send(e: { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats }) {
-    if (queue.current) queue.current.enqueue(e);
+    // The revision this phone saw (0 = no score yet); left out when the server has no revisions yet (before 0097).
+    const baseRevision = view.revisions ? (revs.current.get(`${e.playerId}:${e.hole}`) ?? 0) : undefined;
+    if (queue.current) queue.current.enqueue({ ...e, baseRevision });
     else void saveRoundScores(view.id, [e]);
   }
 
@@ -240,6 +272,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">{tr("Played in")} <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
         {unsent > 0 && (slow || qs?.error) && !qs?.notOnPhone && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
         <div className="mt-2 space-y-2">
+          <CorrectionNotices code={`round_${view.id}`} corrections={[]} others={notices} onDismissOthers={() => setNotices([])} names={{}} />
           <QueueWarnings state={qs} failed={qs && qs.dropped >= 0 ? (queue.current?.failed() ?? []) : []}
             names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))} onDismiss={() => queue.current?.dismissFailed()} />
         </div>

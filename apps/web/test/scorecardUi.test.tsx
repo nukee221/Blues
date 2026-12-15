@@ -124,6 +124,43 @@ describe('Scorecard', () => {
     }
   });
 
+  it('sends the revision this phone saw with each edit (0097)', async () => {
+    const v = view({ scores: { a: [4, ...empty().slice(1)], b: empty() }, revisions: { a: [3, ...empty().slice(1)], b: empty() } });
+    h.openGroup.mockResolvedValue(live(v));
+    h.saveScores.mockResolvedValue({ ok: true, data: { accepted: 1, rejected: [], applied: [{ playerId: 'a', hole: 1, gross: 5, revision: 4 }], superseded: [] } });
+    render(<Scorecard code="ABC234" initial={v} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Alex Turner plus one' }));
+    await waitFor(() => expect(h.saveScores).toHaveBeenCalledWith('ABC234', [expect.objectContaining({ playerId: 'a', hole: 1, gross: 5, baseRevision: 3 })]));
+    fireEvent.click(screen.getByRole('button', { name: 'Blake Morgan plus one' }));
+    await waitFor(() => expect(h.saveScores).toHaveBeenCalledWith('ABC234', [expect.objectContaining({ playerId: 'b', hole: 1, baseRevision: 0 })]));
+    // The answer taught it revision 4 for Alex's hole 1.
+    fireEvent.click(screen.getByRole('button', { name: 'Alex Turner plus one' }));
+    await waitFor(() => expect(h.saveScores).toHaveBeenLastCalledWith('ABC234', [expect.objectContaining({ playerId: 'a', gross: 6, baseRevision: 4 })]));
+  });
+
+  it('shows the commissioner\'s correction on the card until OK', async () => {
+    const v = view({ scores: { a: [6, ...empty().slice(1)], b: empty() }, corrections: [{ playerId: 'a', hole: 1, gross: 6, revision: 5 }] });
+    h.openGroup.mockResolvedValue(live(v));
+    render(<Scorecard code="ABC234" initial={v} />);
+    expect((await screen.findByTestId('corrections')).textContent).toMatch(/Hole 1 for Alex Turner corrected to 6 by the commissioner/);
+    fireEvent.click(screen.getByRole('button', { name: 'OK, got it' }));
+    await waitFor(() => expect(screen.queryByTestId('corrections')).toBeNull());
+    cleanup();
+    render(<Scorecard code="ABC234" initial={v} />); // seen on this phone: not again
+    await waitFor(() => expect(h.openGroup).toHaveBeenCalled());
+    expect(screen.queryByTestId('corrections')).toBeNull();
+  });
+
+  it('a score the server kept instead of ours re-reads the card', async () => {
+    const v = view({ revisions: { a: empty(), b: empty() } });
+    h.openGroup.mockResolvedValue(live(v));
+    h.saveScores.mockResolvedValue({ ok: true, data: { accepted: 0, rejected: [], applied: [], superseded: [{ playerId: 'a', hole: 1, gross: 3, revision: 2, by: 'commissioner' }] } });
+    render(<Scorecard code="ABC234" initial={v} />);
+    await waitFor(() => expect(h.openGroup).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Alex Turner plus one' }));
+    await waitFor(() => expect(h.openGroup).toHaveBeenCalledTimes(2));
+  });
+
   it('a scorer whose card gets locked re-reads the group and turns read-only (by code, not text)', async () => {
     h.openGroup.mockResolvedValueOnce(live(view()));
     h.saveScores.mockResolvedValue({ ok: false, code: 'locked', error: 'anything' });

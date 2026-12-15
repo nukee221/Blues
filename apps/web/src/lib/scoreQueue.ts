@@ -5,8 +5,9 @@
  */
 import type { HoleStats } from '@/lib/golfStats';
 
-/** `stats`: everyday rounds only, the player's own hole stats (0063). */
-export type ScoreEntry = { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats };
+/** `stats`: everyday rounds only, the player's own hole stats (0063). `baseRevision`: the server revision the phone
+ *  saw for this hole when the score was entered (0097; 0 = none yet). */
+export type ScoreEntry = { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats; baseRevision?: number };
 export type FailedScore = { entry: ScoreEntry; reason: string };
 export type QueueState = {
   pending: number;

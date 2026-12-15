@@ -79,7 +79,7 @@
 - **New columns:**
   - `scores.revision` (server-set: 1 on insert, +1 on every change, by trigger).
   - `scores.writer` (`device:<hash>`, `commissioner:<player id>`, `import`).
-  - The same on `casual_scores`, plus `stats_revision` for the player's own hole statistics.
+  - The same on `casual_scores` (a stats-only save does not raise the score's revision).
 - **New table `score_history`** (league cards), written by trigger on every change:
   - Before and after values.
   - Revision.
@@ -97,7 +97,7 @@
    - If the values differ, it shows a notice ("Hole 7 for Kyle was corrected to 5 by the commissioner"); no notice when they're the same.
 5. **Old pages without `baseRevision`** (cached before a deploy): the old rule still applies, except that they can never replace a commissioner's value.
 6. **Unchanged:** signed cards, suspended rounds and finished everyday rounds refuse writes as today. Queued entries for them stay visible ("Not sent"), never dropped.
-7. **Statistics** (everyday rounds) are decided separately, by `stats_revision`. Another phone's score never wipes a player's statistics, and a statistics edit never overwrites a newer score.
+7. **Statistics** (everyday rounds) are written only by their owner, and separately from the score. Another phone's score never wipes a player's statistics, and a statistics edit never overwrites a newer score. *(Ruling while building: a separate `stats_revision` was dropped. Only the owner writes stats, so there is nothing for it to decide.)*
 
 **Scorer's card:** shows the commissioner's corrections of this card from `score_history` until each one is dismissed.
 

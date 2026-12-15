@@ -425,7 +425,7 @@ describe('reopenCard', () => {
       expect.objectContaining({ actor_player_id: COMMISH, entity: 'group', entity_id: GROUP, after: expect.objectContaining({ locked: false, reason: 'Wrong score on 7' }) }),
     );
     h.jar.set('hgt_dev', DEV);
-    expect(data(await saveScores(CODE, [{ playerId: A, hole: 7, gross: 5, clientTs: new Date().toISOString() }]))).toEqual({ accepted: 1, rejected: [] });
+    expect(data(await saveScores(CODE, [{ playerId: A, hole: 7, gross: 5, clientTs: new Date().toISOString() }]))).toMatchObject({ accepted: 1, rejected: [] });
   });
 
   it('requires a reason of at least 3 characters', async () => {

@@ -247,7 +247,7 @@ describe('saveScores', () => {
   const one = (over: Record<string, unknown> = {}) => ({ playerId: P[0]!, hole: 1, gross: 5, clientTs: ts(1), ...over });
 
   it('writes scores from the scorer device', async () => {
-    expect(data(await saveScores(CODE, [one(), one({ playerId: P[1]!, gross: 4 })]))).toEqual({ accepted: 2, rejected: [] });
+    expect(data(await saveScores(CODE, [one(), one({ playerId: P[1]!, gross: 4 })]))).toMatchObject({ accepted: 2, rejected: [] });
     expect(scores()).toHaveLength(2);
     expect(scores()[0]).toMatchObject({ group_id: GROUP, player_id: P[0], hole: 1, gross: 5, client_ts: ts(1) });
   });
@@ -262,7 +262,7 @@ describe('saveScores', () => {
 
   it('older client_ts does not overwrite newer score', async () => {
     data(await saveScores(CODE, [one({ hole: 3, clientTs: ts(10) })]));
-    expect(data(await saveScores(CODE, [one({ hole: 3, gross: 7, clientTs: ts(5) })]))).toEqual({ accepted: 0, rejected: [] });
+    expect(data(await saveScores(CODE, [one({ hole: 3, gross: 7, clientTs: ts(5) })]))).toMatchObject({ accepted: 0, rejected: [] });
     expect(scores()).toHaveLength(1);
     expect(scores()[0]).toMatchObject({ gross: 5, client_ts: ts(10) });
     data(await saveScores(CODE, [one({ hole: 3, gross: 6, clientTs: ts(12) })]));
@@ -304,7 +304,7 @@ describe('saveScores', () => {
 
   it('rejects, per entry, a player outside the group, a hole the tee does not have, and garbage', async () => {
     const r1 = data(await saveScores(CODE, [one({ playerId: OUTSIDER }), one({ hole: 2 })]));
-    expect(r1).toEqual({ accepted: 1, rejected: [{ playerId: OUTSIDER, hole: 1, reason: REJECT.notInGroup }] });
+    expect(r1).toMatchObject({ accepted: 1, rejected: [{ playerId: OUTSIDER, hole: 1, reason: REJECT.notInGroup }] });
     h.getTeeInfo.mockResolvedValue({ rating: 35, slope: 120, par: 36, holes: holes18.slice(0, 9) });
     const r2 = data(await saveScores(CODE, [one({ hole: 10 }), { nonsense: true } as never]));
     expect(r2.accepted).toBe(0);
@@ -318,7 +318,7 @@ describe('saveScores', () => {
     ]);
     expect(scores()).toHaveLength(0);
     seed(scorer(), { kind: 'match' });
-    expect(data(await saveScores(CODE, [one({ hole: 19 }), one({ hole: 36 })]))).toEqual({ accepted: 2, rejected: [] });
+    expect(data(await saveScores(CODE, [one({ hole: 19 }), one({ hole: 36 })]))).toMatchObject({ accepted: 2, rejected: [] });
     expect(data(await saveScores(CODE, [one({ hole: 37 })])).rejected[0]!.reason).toBe(REJECT.invalid);
     expect(scores().map((s) => s.hole)).toEqual([19, 36]);
   });
@@ -335,5 +335,123 @@ describe('saveScores', () => {
     const spy = vi.spyOn(h.db, 'from');
     expect(codeOf(await saveScores('nope', [one()]))).toBe(SC.invalidCode);
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe('saveScores revisions (0097: the server decides, not phone clocks)', () => {
+  beforeEach(() => {
+    seed(scorer());
+    h.jar.set('hgt_dev', { value: DEV_A });
+  });
+  const one = (over: Record<string, unknown> = {}) => ({ playerId: P[0]!, hole: 1, gross: 5, clientTs: ts(1), baseRevision: 0, ...over });
+  /** The commissioner's correction as admin_edit_score leaves it (the database raises the revision). */
+  const correct = (gross: number) => {
+    const row = scores().find((r) => r.player_id === P[0] && r.hole === 1)!;
+    Object.assign(row, { gross, writer: 'commissioner:boss', revision: (row.revision as number) + 1, client_ts: ts(20) });
+    return row.revision as number;
+  };
+
+  it('a new score is stored as revision 1 by this phone and the phone is told', async () => {
+    const r = data(await saveScores(CODE, [one()]));
+    expect(r.applied).toEqual([{ playerId: P[0], hole: 1, gross: 5, revision: 1 }]);
+    expect(scores()[0]).toMatchObject({ writer: expect.stringMatching(/^device:[0-9a-f]{16}$/), revision: 1 });
+    expect(JSON.stringify(scores()[0])).not.toContain(DEV_A); // the device token itself is never stored
+  });
+
+  it('an edit on the revision the phone saw is applied, even with the phone clock behind', async () => {
+    data(await saveScores(CODE, [one({ clientTs: ts(10) })]));
+    const r = data(await saveScores(CODE, [one({ gross: 4, clientTs: ts(-60), baseRevision: 1 })]));
+    expect(r.applied).toEqual([{ playerId: P[0], hole: 1, gross: 4, revision: 2 }]);
+    expect(scores()[0]).toMatchObject({ gross: 4, revision: 2 });
+  });
+
+  it('a delayed offline upload with the clock far ahead does not undo the commissioner correction', async () => {
+    data(await saveScores(CODE, [one()]));
+    const rev = correct(6);
+    const r = data(await saveScores(CODE, [one({ gross: 9, clientTs: ts(10), baseRevision: 1 })]));
+    expect(r.superseded).toEqual([{ playerId: P[0], hole: 1, gross: 6, revision: rev, by: 'commissioner' }]);
+    expect(r.accepted).toBe(0);
+    expect(scores()[0]).toMatchObject({ gross: 6, writer: 'commissioner:boss' });
+  });
+
+  it('the scorer can change the corrected hole once the phone has received the correction', async () => {
+    data(await saveScores(CODE, [one()]));
+    const rev = correct(6);
+    const r = data(await saveScores(CODE, [one({ gross: 7, clientTs: ts(30), baseRevision: rev })]));
+    expect(r.applied).toEqual([{ playerId: P[0], hole: 1, gross: 7, revision: rev + 1 }]);
+    expect(scores()[0]!.writer).toMatch(/^device:/);
+  });
+
+  it('a page cached before revisions (no base) still cannot beat the commissioner', async () => {
+    data(await saveScores(CODE, [one()]));
+    correct(6);
+    const { baseRevision: _b, ...legacy } = one({ gross: 9, clientTs: ts(59) });
+    const r = data(await saveScores(CODE, [legacy]));
+    expect(r.superseded?.[0]).toMatchObject({ gross: 6, by: 'commissioner' });
+    expect(scores()[0]).toMatchObject({ gross: 6 });
+  });
+
+  it('a duplicate submission (the answer was lost, the queue resends) changes nothing', async () => {
+    data(await saveScores(CODE, [one({ clientTs: ts(5) })]));
+    const writes = h.db.writes.length;
+    const r = data(await saveScores(CODE, [one({ clientTs: ts(5) })]));
+    expect(r.applied).toEqual([{ playerId: P[0], hole: 1, gross: 5, revision: 1 }]);
+    expect(r.accepted).toBe(0);
+    expect(h.db.writes.length).toBe(writes);
+  });
+
+  it('this phone\'s own later edit wins even if it never heard back about the first', async () => {
+    data(await saveScores(CODE, [one({ clientTs: ts(5) })]));
+    const r = data(await saveScores(CODE, [one({ gross: 3, clientTs: ts(6), baseRevision: 0 })]));
+    expect(r.applied).toEqual([{ playerId: P[0], hole: 1, gross: 3, revision: 2 }]);
+  });
+
+  it('two writers on the same revision: the second gets a conflict and retries, never overwriting blindly', async () => {
+    data(await saveScores(CODE, [one()]));
+    // Another write lands between this save reading the row and writing it.
+    const from = h.db.from;
+    let n = 0;
+    h.db.from = (t: string) => {
+      if (t === 'scores' && ++n === 2) Object.assign(scores()[0]!, { gross: 8, revision: 2, writer: 'commissioner:boss' });
+      return from(t);
+    };
+    expect(codeOf(await saveScores(CODE, [one({ gross: 4, baseRevision: 1 })]))).toBe(SC.conflict);
+    h.db.from = from;
+    expect(scores()[0]).toMatchObject({ gross: 8 });
+    // The queue retries: now the stored score is newer than what the phone saw.
+    expect(data(await saveScores(CODE, [one({ gross: 4, baseRevision: 1 })])).superseded?.[0]).toMatchObject({ gross: 8, by: 'commissioner' });
+  });
+
+  it('the card shows each score\'s revision and the commissioner corrections still standing', async () => {
+    data(await saveScores(CODE, [one(), one({ playerId: P[1]!, hole: 2, gross: 4 })]));
+    const rev = correct(6);
+    const v = data(await openGroup(CODE));
+    expect(v.revisions?.[P[0]!]?.[0]).toBe(rev);
+    expect(v.revisions?.[P[1]!]?.[1]).toBe(1);
+    expect(v.corrections).toEqual([{ playerId: P[0], hole: 1, gross: 6, revision: rev }]);
+  });
+});
+
+describe('saveScores before 0097 is on the database', () => {
+  it('falls back to the old newest-wins rule so scoring never stops', async () => {
+    seed(scorer());
+    h.jar.set('hgt_dev', { value: DEV_A });
+    const from = h.db.from;
+    h.db.from = (t: string) => {
+      const b = from(t) as unknown as Record<string, (...a: unknown[]) => unknown>;
+      if (t !== 'scores') return b as never;
+      const sel = b.select!;
+      b.select = (cols?: unknown) => (typeof cols === 'string' && cols.includes('revision')
+        ? { eq: async () => ({ data: null, error: { message: 'column scores.revision does not exist' } }) }
+        : sel(cols));
+      return b as never;
+    };
+    const r = data(await saveScores(CODE, [{ playerId: P[0]!, hole: 1, gross: 5, clientTs: ts(1), baseRevision: 0 }]));
+    expect(r.accepted).toBe(1);
+    data(await saveScores(CODE, [{ playerId: P[0]!, hole: 1, gross: 4, clientTs: ts(2), baseRevision: 0 }]));
+    expect(scores()[0]).toMatchObject({ gross: 4 });
+    const v = data(await openGroup(CODE));
+    expect(v.revisions).toBeUndefined();
+    h.db.from = from;
   });
 });

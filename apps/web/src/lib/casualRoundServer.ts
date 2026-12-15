@@ -50,7 +50,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   const courseId = t?.course_id ?? null;
 
   // Everything below is asked at the same time, not one after another (Stephen, Dec 2026: "everything lags").
-  const [pplRows, sc, gamesRes, myStats, pr, se, bgRes, played, edit, ck, times, weather] = await Promise.all([
+  const [pplRows, sc, gamesRes, myStats, pr, se, bgRes, played, edit, ck, times, weather, revRows] = await Promise.all([
     // Venmo / Cash App names for Settle up (0091); none before that update is on the database.
     (async () => {
       if (!ids.length) return [];
@@ -118,6 +118,8 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     admin.from('casual_rounds').select('clock_started_at, pace_minutes, nudged_at, nudged_by').eq('id', r.id).maybeSingle().then((x) => ({ data: x.data, error: x.error })),
     list.length ? admin.from('casual_scores').select('round_player_id, hole, client_ts, created_at').in('round_player_id', rowIds).then((x) => x.data) : Promise.resolve([]),
     r.finished_at ? Promise.resolve(null) : weatherNowAtTee(admin, r.tee_id),
+    // 0097: each score's server revision, sent back with an edit; none before that update is on the database.
+    list.length ? admin.from('casual_scores').select('round_player_id, hole, revision').in('round_player_id', rowIds).then((x) => (x.error ? null : x.data)) : Promise.resolve([]),
   ]);
 
   const nameOf = new Map(pplRows.map((p) => [p.id, p.name]));
@@ -126,6 +128,11 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   for (const s of (sc ?? []) as { round_player_id: string; hole: number; gross: number }[]) {
     const i = holes.findIndex((h) => h.number === s.hole);
     if (i >= 0 && scores[s.round_player_id]) scores[s.round_player_id]![i] = s.gross;
+  }
+  const revisions: Record<string, (number | null)[]> | undefined = revRows ? Object.fromEntries(list.map((x) => [x.id, holes.map(() => null)])) : undefined;
+  for (const s of (revRows ?? []) as { round_player_id: string; hole: number; revision: number }[]) {
+    const i = holes.findIndex((h) => h.number === s.hole);
+    if (i >= 0 && revisions?.[s.round_player_id]) revisions[s.round_player_id]![i] = s.revision;
   }
   const { games, gmErr } = gamesRes;
   const sf = games.find((g) => g.kind === 'stableford');
@@ -173,6 +180,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     courseName: t?.courses?.name ?? 'Course',
     teeName: t?.name ?? '',
     holes,
+    revisions,
     players: list.map((x): CasualPlayer => ({ id: x.id, playerId: x.player_id, name: x.player_id ? (nameOf.get(x.player_id) ?? 'Player') : (x.guest_name ?? 'Guest'), courseHandicap: x.course_handicap, teeId: x.tee_id ?? null, teeName: x.tee_id ? (edit.tees.find((t) => t.id === x.tee_id)?.name ?? null) : null, ...(x.player_id ? payOf.get(x.player_id) : {}) })),
     teeId: r.tee_id,
     edit,
