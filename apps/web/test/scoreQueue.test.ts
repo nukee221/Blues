@@ -184,3 +184,103 @@ describe('createScoreQueue', () => {
     expect(createScoreQueue(storage, failing(), { code: CODE }).pending()).toBe(0);
   });
 });
+
+/** Storage that refuses every write (full, private mode, blocked), as the reviewer reproduced (2026-12-15). */
+function brokenStorage(): Storage & { fixed: boolean } {
+  const inner = memoryStorage();
+  const s = {
+    fixed: false,
+    get length() {
+      return inner.length;
+    },
+    clear: () => inner.clear(),
+    getItem: (k: string) => inner.getItem(k),
+    key: (i: number) => inner.key(i),
+    removeItem: (k: string) => inner.removeItem(k),
+    setItem: (k: string, v: string) => {
+      if (!s.fixed) throw new DOMException('QuotaExceededError', 'QuotaExceededError');
+      inner.setItem(k, v);
+    },
+  };
+  return s;
+}
+
+describe('createScoreQueue when the phone cannot save (storage write fails)', () => {
+  it('keeps the score in memory: it is still pending, never silently lost', async () => {
+    const q = createScoreQueue(brokenStorage(), failing(), { code: CODE });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    await settle();
+    expect(q.pending()).toBe(1);
+    expect(q.entries()).toEqual([entry(P1, 1, 4, '00:00')]);
+  });
+
+  it('still uploads it', async () => {
+    const send = vi.fn(async (es: ScoreEntry[]) => ({ accepted: es.length }));
+    const q = createScoreQueue(brokenStorage(), send, { code: CODE });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    await settle();
+    expect(send).toHaveBeenCalledWith([entry(P1, 1, 4, '00:00')]);
+    expect(q.pending()).toBe(0);
+  });
+
+  it('reports the scores that are only in memory, so the golfer can be warned', async () => {
+    const onChange = vi.fn();
+    const q = createScoreQueue(brokenStorage(), failing(), { code: CODE, onChange });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    q.enqueue(entry(P1, 2, 5, '00:01'));
+    await settle();
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ pending: 2, notOnPhone: 2, error: 'offline' }));
+  });
+
+  it('retries saving on the next flush and clears the warning once storage works', async () => {
+    const storage = brokenStorage();
+    const onChange = vi.fn();
+    const q = createScoreQueue(storage, failing(), { code: CODE, onChange });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    await settle();
+    storage.fixed = true;
+    await q.flush().catch(() => {});
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ pending: 1, notOnPhone: 0 }));
+    // now on the phone: a reload finds it
+    expect(createScoreQueue(storage, failing(), { code: CODE }).entries()).toEqual([entry(P1, 1, 4, '00:00')]);
+  });
+
+  it('works when storage cannot even be read (blocked)', async () => {
+    const storage = brokenStorage();
+    storage.getItem = () => {
+      throw new DOMException('SecurityError', 'SecurityError');
+    };
+    const send = vi.fn(async (es: ScoreEntry[]) => ({ accepted: es.length }));
+    const q = createScoreQueue(storage, send, { code: CODE });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    await settle();
+    expect(send).toHaveBeenCalledWith([entry(P1, 1, 4, '00:00')]);
+  });
+});
+
+describe('createScoreQueue score states', () => {
+  it('counts scores the server confirmed (synced)', async () => {
+    const onChange = vi.fn();
+    const send = vi.fn(async (es: ScoreEntry[]) => ({ accepted: es.length }));
+    const q = createScoreQueue(memoryStorage(), send, { code: CODE, onChange });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    await settle();
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ pending: 0, synced: 1, notOnPhone: 0 }));
+  });
+
+  it('keeps refused scores listed with the reason (also after a reload) until dismissed', async () => {
+    const storage = memoryStorage();
+    const send = vi.fn(async () => ({ accepted: 0, rejected: [{ playerId: P2, hole: 1, reason: 'not_in_group' }] }));
+    const q = createScoreQueue(storage, send, { code: CODE });
+    q.enqueue(entry(P2, 1, 5, '00:00'));
+    await settle();
+    expect(q.failed()).toEqual([{ entry: entry(P2, 1, 5, '00:00'), reason: 'not_in_group' }]);
+    const again = createScoreQueue(storage, failing(), { code: CODE });
+    expect(again.failed()).toHaveLength(1);
+    expect(again.dropped()).toBe(1);
+    again.dismissFailed();
+    expect(again.failed()).toEqual([]);
+    expect(createScoreQueue(storage, failing(), { code: CODE }).failed()).toEqual([]);
+  });
+});
+
