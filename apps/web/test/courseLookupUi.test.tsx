@@ -39,6 +39,8 @@ async function searchAndPick() {
   fireEvent.click(screen.getByText('Search'));
   fireEvent.click(await screen.findByText('Cherokee Ridge Country Club', {}, { timeout: 8000 }));
   await screen.findByText('Tap a tee to add it. It is saved with the course right away.', {}, { timeout: 8000 });
+  // The tee buttons stay disabled until the pick finishes (disabled={pending}); a click before then does nothing.
+  await waitFor(() => expect((screen.getByText('Search') as HTMLButtonElement).disabled).toBe(false), { timeout: 8000 });
 }
 
 describe('course lookup', () => {

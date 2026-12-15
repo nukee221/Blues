@@ -1,4 +1,5 @@
 /** Hole map geometry (Batch 7 step 7). Pure (tested): no network, no React. */
+import { osmTiles, usgsCovers } from '@/lib/mapImagery';
 import { yardsBetween, type LatLon } from '@/lib/geo';
 
 export type Ring = [number, number][]; // [lat, lon] pairs
@@ -279,6 +280,8 @@ const TILE_Z = 16; // the deepest zoom USGS serves its quick, ready-made picture
 
 /** The quick, rougher USGS picture tiles that cover a lat/lon box: they show at once while the sharp one loads. */
 export function roughTiles(sw: LatLon, ne: LatLon, z = TILE_Z): MapPic[] {
+  // Outside the US (Panama) USGS has no photos: the OpenStreetMap drawing instead.
+  if (!usgsCovers({ lat: (sw.lat + ne.lat) / 2, lon: (sw.lon + ne.lon) / 2 })) return osmTiles(sw, ne);
   const n = 2 ** z;
   const tx = (lon: number) => Math.floor(((lon + 180) / 360) * n);
   const ty = (lat: number) => Math.floor(((1 - Math.asinh(Math.tan((lat * Math.PI) / 180)) / Math.PI) / 2) * n);

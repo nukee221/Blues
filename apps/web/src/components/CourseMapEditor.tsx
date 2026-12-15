@@ -7,6 +7,7 @@ import { fillElevations, setCourseCenter, setCoursePoint } from '@/actions/cours
 import { deleteTracedFeature, importCourseFeatures, saveOsmHolePoints, saveTracedFeature, setFeatureHole, type HolePreview } from '@/actions/holeMap';
 import { playsLike, yardsBetween } from '@/lib/geo';
 import { holePictures, naipUrl } from '@/lib/holeMap';
+import { OSM_CREDIT, OSM_TILE, usgsCovers } from '@/lib/mapImagery';
 
 export type PointKind = 'tee' | 'green' | 'front' | 'back';
 export type MapFeature = { id?: number; kind: 'green' | 'bunker' | 'water'; ring: [number, number][]; hole?: number | null; source?: 'osm' | 'admin' };
@@ -28,6 +29,9 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
   // "Start next to" only opens the map there; the course's own spot is set by its first tee or green (recentreCourse).
   const [lookAt, setLookAt] = useState<{ lat: number; lon: number } | null>(null);
   const center = savedCenter ?? lookAt;
+  // USGS photos stop at the US border (black outside it): there the map is the OpenStreetMap drawing, with no photos
+  // (Stephen, Tucán, Panama, 2026-12-14).
+  const us = !center || usgsCovers(center);
   const [points, setPoints] = useState(() => new Map(initial.map((p) => [key(p.hole, p.kind), p])));
   const [hole, setHole] = useState(() => (Array.from({ length: 18 }, (_, i) => i + 1).find((h) => !initial.some((p) => p.hole === h && p.kind === 'green')) ?? 1));
   const [kind, setKind] = useState<PointKind>(() => (initial.some((p) => p.hole === hole && p.kind === 'tee') ? 'green' : 'tee'));
@@ -86,7 +90,8 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
       L.current = Lf;
       const m = Lf.map(box.current, { zoomControl: true, attributionControl: false }).setView([center.lat, center.lon], 16);
       // The USGS tile cache is sharp only to zoom 16 (about 2.4 m a pixel); zoomed in it is a blur.
-      Lf.tileLayer(IMAGERY, { maxZoom: 20, maxNativeZoom: 16 }).addTo(m);
+      if (us) Lf.tileLayer(IMAGERY, { maxZoom: 20, maxNativeZoom: 16 }).addTo(m);
+      else Lf.tileLayer(OSM_TILE, { maxZoom: 20, maxNativeZoom: 19 }).addTo(m);
       // Photo layers above the tiles (200) and under the outlines (400): view photo, whole-hole photo, green close-up.
       for (const [pane, z] of [['viewPhoto', 340], ['holePhoto', 350], ['greenPhoto', 360]] as const) m.createPane(pane).style.zIndex = String(z);
       // One NAIP photo of the view plus a margin (each USGS request takes seconds, so not tile by tile), swapped in when
@@ -96,6 +101,7 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
       let photoBox: { b: Leaflet.LatLngBounds; z: number } | null = null;
       let asked = 0;
       const sharpen = () => {
+        if (!us) return;
         if (m.getZoom() < 16) { asked++; photo?.remove(); photo = null; photoBox = null; setSharpening(false); return; }
         const view = m.getBounds();
         if (pinned.current.some((b) => b.contains(view)) || (photoBox && photoBox.b.contains(view) && m.getZoom() <= photoBox.z)) {
@@ -193,7 +199,7 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
   const holeSpots = (h: number) => {
     const t = points.get(key(h, 'tee'));
     const g = points.get(key(h, 'green'));
-    if (!g) return [];
+    if (!g || !us) return [];
     const pics = holePictures(t ?? g, g);
     return t ? [pics.hole, pics.green] : [pics.green];
   };
@@ -356,7 +362,9 @@ export default function CourseMapEditor({ courseId, center: savedCenter, nearby 
         <div ref={box} aria-label="Course map" className="h-[60vh] min-h-[320px] w-full overflow-hidden rounded border bg-slate-800" />
         {sharpening && <p className="pointer-events-none absolute bottom-2 left-2 z-[1000] rounded bg-black/70 px-2 py-1 text-sm font-semibold text-white" aria-hidden="true" data-testid="map-sharpening">Sharpening the picture…</p>}
       </div>
-      <p className="text-xs text-gray-600">Imagery: USGS The National Map. Elevation: USGS 3DEP. Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI.</p>
+      {!us && <p className="text-sm text-gray-700" data-testid="no-photos">Outside the US there are no aerial photos, so this is a street-map drawing. If OpenStreetMap has this course’s holes, “Bring in outlines from OpenStreetMap” below can place them for you. Elevation and “plays like” are US only.</p>}
+      {us ? <p className="text-xs text-gray-600">Imagery: USGS The National Map. Elevation: USGS 3DEP. Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI.</p>
+        : <p className="text-xs text-gray-600">Map {OSM_CREDIT}. Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI.</p>}
       <p role="status" className="min-h-[1.5rem] text-sm font-semibold">{pending ? 'Saving…' : msg}</p>
       <section aria-label="Outlines" className="space-y-2 rounded border p-3">
         <p className="text-sm">{features.length ? `${features.filter((f) => f.kind === 'green').length} greens, ${features.filter((f) => f.kind === 'bunker').length} bunkers and ${features.filter((f) => f.kind === 'water').length} water outlines` : 'No green, bunker or water outlines yet'} for the hole map (front and back of the green, reach and carry).</p>

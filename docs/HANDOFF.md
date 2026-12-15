@@ -1641,3 +1641,10 @@ No migration.
 
 ## Admin › Courses sorted three ways (2026-12-14)
 - Stephen: "an easier way to see courses that need holes marked, are complete, or still need information". Admin › Courses now has three buttons with counts: **Needs information** (no tees, a tee missing holes, no rating or slope, repeated stroke index, no map location), **Needs holes marked** (scorecard fine; holes without both a tee and a green on the map, "Holes marked: 7 of 18"), **Complete**. Each row lists exactly what is missing; a Needs-holes row opens the course map. Courses used in a league round or an everyday round come first ("Played"), then area by area in the library's order, then courses not in the library. Closed courses are left out (a count shows). Rules: lib/courseChecklist.ts; data: lib/courseChecklistServer.ts. No migration.
+
+## Course maps outside the US: OpenStreetMap drawing (2026-12-14)
+- Stephen, Tucán (Panama): the course map was black. USGS photos and tiles stop at the US border. lib/mapImagery.ts `usgsCovers` (lower 48, Alaska, Hawaii, Puerto Rico); outside it the admin course map (components/CourseMapEditor.tsx) and the players' hole map (components/HoleMap.tsx, lib/holeMap.ts `roughTiles`) use OpenStreetMap tiles (`tile.openstreetmap.org`, credit "© OpenStreetMap contributors") and ask USGS for no photos. Inside the US nothing changed. Elevation and "plays like" stay US only (USGS 3DEP). Still no aerial imagery outside the US (USGS-only photo rule kept; no Esri). Privacy page already says maps come from USGS and OpenStreetMap. No migration.
+- Test fix: test/courseLookupUi.test.tsx waits until the lookup has finished before tapping a tee (tee buttons are disabled while it runs; it failed about half the time).
+
+## For Builder: Apple Team ID (after Stephen renews)
+- Stephen's Apple Developer membership (Individual, Team ID **552HM4K6MT**) has lapsed. Once he renews, set Vercel env **`APPLE_TEAM_ID = 552HM4K6MT`** so `/.well-known/apple-app-site-association` stops being a 404.

@@ -100,3 +100,29 @@ test('course map: start next to a same-name course; a spot far from the holes mo
     await admin.from('courses').delete().eq('id', id);
   }
 });
+
+test('course map outside the US (Panama): the OpenStreetMap drawing, not black USGS photos', async ({ browser }) => {
+  const c = await (await phoneAs(browser, baseURL, 'player01@example.test')).newPage();
+  const asked: string[] = [];
+  c.on('request', (r) => asked.push(r.url()));
+  const { data: course } = await admin.from('courses').insert({ name: 'Tucán Map Test' }).select('id').single();
+  await c.goto(`/admin/courses/${course!.id}/map`);
+  await c.getByLabel('Latitude, longitude').fill('8.9525, -79.6370');
+  await c.getByRole('button', { name: 'Go', exact: true }).click();
+  const map = c.getByLabel('Course map');
+  await expect(map.locator('img.leaflet-tile').first()).toBeAttached();
+  await expect(map.locator('img.leaflet-tile[src^="https://tile.openstreetmap.org/"]').first()).toBeAttached();
+  await expect(map.locator('img.leaflet-tile[src*="nationalmap.gov"]')).toHaveCount(0);
+  await expect(c.getByTestId('no-photos')).toContainText('Outside the US there are no aerial photos');
+  await expect(c.getByText('Map © OpenStreetMap contributors.')).toBeVisible();
+  await expect(c.getByTestId('map-sharpening')).toHaveCount(0);
+  expect(asked.filter((u) => u.includes('USGSNAIPPlus'))).toEqual([]);
+  // Tapping still places holes.
+  await map.click({ position: { x: 60, y: 260 } });
+  await expect(c.getByRole('status')).toContainText('Hole 1 tee saved', { timeout: SAVE_MS });
+  if (shots) {
+    await c.addStyleTag({ content: flow });
+    await c.waitForTimeout(3000); // tiles
+    await c.screenshot({ path: `${shots}/course-map-panama.png`, fullPage: true });
+  }
+});

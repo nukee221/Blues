@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { HoleGeo, LatLon } from '@/lib/geo';
+import { OSM_CREDIT, usgsCovers } from '@/lib/mapImagery';
 import { bearing, centroid, frame, greenDepth, hazardYards, holePictures, ringYards, roughTiles, USGS_CREDIT, yds, type MapPic } from '@/lib/holeMap';
 import { myHoleNotes, saveHoleNote } from '@/actions/holeMap';
 import { EASE, SPRING, lerp, reduceMotion, runSpring, runTween } from '@/lib/motion';
@@ -197,6 +198,8 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
     return { href: m.url, x: ex0 - pad, y: -ny1 - pad, w: ex1 - ex0 + 2 * pad, h: ny1 - ny0 + 2 * pad };
   };
   const rough = roughTiles(sw, ne).map((t) => place(t, 0.3)); // a hair of overlap so no seams show between tiles
+  // Outside the US there are no USGS photos: the rough tiles are the OpenStreetMap drawing and nothing sharper comes.
+  const us = usgsCovers(tee);
   const sharp = useMemo(() => holePictures(tee, green), [tee.lat, tee.lon, green.lat, green.lon]); // eslint-disable-line react-hooks/exhaustive-deps
   const img = (view === 'green' ? sharp.green : sharp.hole).url;
   // 8. Each new sharp photo loads out of sight, then fades in (180ms) over the one before, which stays until it has;
@@ -205,6 +208,7 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
   const [loaded, setLoaded] = useState<string | null>(null);
   useEffect(() => {
     setImgOk(true);
+    if (!us) return;
     let live = true;
     const pic = place(view === 'green' ? sharp.green : sharp.hole);
     const im = new Image();
@@ -326,7 +330,7 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
           })()}
         </svg>
         {!imgOk ? <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-sm text-silver-300">{t("Sharp picture didn’t load. Distances still work.")}</p>
-          : loaded !== img && <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-xs text-white/80 [text-shadow:0_1px_2px_#000]" data-testid="sharp-loading">Sharper picture loading…</p>}
+          : us && loaded !== img && <p className="pointer-events-none absolute inset-x-0 top-2 text-center text-xs text-white/80 [text-shadow:0_1px_2px_#000]" data-testid="sharp-loading">Sharper picture loading…</p>}
       </div>
 
       <div className="space-y-2 px-3 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2">
@@ -345,7 +349,7 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
         </p>
         {hazards.length > 0 && <p className="text-xs text-silver-400">{t("Bunker and water numbers: yards to reach / to carry.")}</p>}
         {geo.courseId && <HoleNote courseId={geo.courseId} hole={hole} />}
-        <p className="text-[10px] leading-tight text-silver-400">{USGS_CREDIT} Outlines © OpenStreetMap contributors.</p>
+        <p className="text-[10px] leading-tight text-silver-400">{us ? <>{USGS_CREDIT} Outlines © OpenStreetMap contributors.</> : <>Map {OSM_CREDIT}. No aerial photos outside the US.</>}</p>
       </div>
     </div>,
     document.body,
