@@ -1,4 +1,5 @@
 'use server';
+import { requireRevisionsOnStaging } from '@/lib/appEnv';
 import type { HoleGeo } from '@/lib/geo';
 import { weatherNowAtTee } from '@/lib/weatherServer';
 import type { WeatherNow } from '@/lib/weather';
@@ -550,6 +551,7 @@ export async function saveScores(code: string, entries: ScoreInput[]): Promise<A
     if (error) {
       // Before 0097 is on the database: the old newest-wins rule, so scoring never stops.
       if (!/revision|writer/.test(error.message)) throw new Error(error.message);
+      requireRevisionsOnStaging();
       return { ...(await legacySave(admin, group.id, newest)), rejected };
     }
     type Row = StoredScore & { id: string; player_id: string; hole: number };

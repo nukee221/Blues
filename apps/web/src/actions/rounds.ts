@@ -1,4 +1,5 @@
 'use server';
+import { requireRevisionsOnStaging } from '@/lib/appEnv';
 import { cleanCashApp, cleanVenmo } from '@/lib/settleUp';
 import { z } from 'zod';
 import { after } from 'next/server';
@@ -156,6 +157,7 @@ export async function saveRoundScores(roundId: string, entries: unknown[], devic
     if (curErr) {
       // Before 0097 is on the database: the old rule (each upload replaces the hole), so scoring never stops.
       if (!/revision|writer/.test(curErr.message)) throw new Error(curErr.message);
+      requireRevisionsOnStaging();
       for (const x of rows) {
         const { error } = await withStats(x, (cols) => admin.from('casual_scores')
           .upsert({ round_player_id: x.round_player_id, hole: x.hole, gross: x.gross, client_ts: x.client_ts, ...cols }, { onConflict: 'round_player_id,hole' }));

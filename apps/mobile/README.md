@@ -1,7 +1,8 @@
 # Phone app trial (Capacitor 9.2.0)
 
-**Test-site build only.** It opens the staging site (`GFC_TRIAL_URL`), never the live league. The build refuses
-any `golfformatclub.com` address and any non-https address (`scripts/trial-url.mjs`). App id `com.golfformatclub.app.dev`,
+**Test-site build only.** It opens the staging site (`GFC_TRIAL_URL`), never the live league. The address must be
+in `APPROVED_TRIAL_ORIGINS` (`scripts/trial-url.mjs`, a reviewed change; empty until the test site exists); the live
+addresses (golfformatclub.com, blues-web.vercel.app) and non-https are refused even if listed. App id `com.golfformatclub.app.dev`,
 name "GFC Test", so it installs beside the real app and is never mistaken for it.
 
 Not part of the website: `pnpm-workspace.yaml` leaves this folder out, so the website's install and build don't change.

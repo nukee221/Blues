@@ -14,3 +14,12 @@ export function assertNotProductionData(): void {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? '';
   if (url.includes(ref)) throw new Error('Test site is pointed at the production database: refusing to run');
 }
+
+/**
+ * Reviewer finding 5 (2026-12-16): the test site must run revision-based scoring (migration 0097). Production keeps
+ * the quiet fallback so scoring never stops if code ships before the migration; the test site stops loudly instead,
+ * so a test can never pass on the old rule by mistake.
+ */
+export function requireRevisionsOnStaging(): void {
+  if (isStaging()) throw new Error('Test site database is missing migration 0097 (score revisions). Apply it before testing scoring.');
+}

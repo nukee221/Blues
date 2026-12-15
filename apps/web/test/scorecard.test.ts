@@ -455,3 +455,28 @@ describe('saveScores before 0097 is on the database', () => {
     h.db.from = from;
   });
 });
+
+describe('saveScores on the test site without 0097 (reviewer finding 5)', () => {
+  it('stops with a clear error instead of quietly using the old rule', async () => {
+    seed(scorer());
+    h.jar.set('hgt_dev', { value: DEV_A });
+    const from = h.db.from;
+    h.db.from = (t: string) => {
+      const b = from(t) as unknown as Record<string, (...a: unknown[]) => unknown>;
+      if (t !== 'scores') return b as never;
+      const sel = b.select!;
+      b.select = (cols?: unknown) => (typeof cols === 'string' && cols.includes('revision')
+        ? { eq: async () => ({ data: null, error: { message: 'column scores.revision does not exist' } }) }
+        : sel(cols));
+      return b as never;
+    };
+    process.env.APP_ENV = 'staging';
+    try {
+      await expect(saveScores(CODE, [{ playerId: P[0]!, hole: 1, gross: 5, clientTs: ts(1), baseRevision: 0 }])).rejects.toThrow(/0097/);
+      expect(scores()).toHaveLength(0);
+    } finally {
+      delete process.env.APP_ENV;
+      h.db.from = from;
+    }
+  });
+});

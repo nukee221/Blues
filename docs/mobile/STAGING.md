@@ -34,3 +34,16 @@
 
 ## 4. Score revisions migration (step 4)
 The new migration is applied here first. Production gets it only after the reviewer and Stephen say yes.
+
+**Check before testing scoring (reviewer finding 5).** Run on the TEST project; all four rows must say `true`:
+
+```sql
+select 'scores.revision' as item, exists (select 1 from information_schema.columns where table_schema='public' and table_name='scores' and column_name='revision') as ok
+union all select 'casual_scores.revision', exists (select 1 from information_schema.columns where table_schema='public' and table_name='casual_scores' and column_name='revision')
+union all select 'score_history table', to_regclass('public.score_history') is not null
+union all select 'revision trigger', exists (select 1 from pg_trigger where tgname='scores_zz_revision');
+```
+
+The code backs this up: with `APP_ENV=staging`, saving a score without 0097 stops with "missing migration 0097"
+instead of quietly using the old rule (production keeps the quiet fallback).
+

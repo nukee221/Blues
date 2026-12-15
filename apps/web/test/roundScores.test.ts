@@ -184,3 +184,26 @@ describe('saveRoundScores when the player list lookup fails', () => {
     expect(rows()).toHaveLength(0);
   });
 });
+
+describe('saveRoundScores on the test site without 0097 (reviewer finding 5)', () => {
+  it('stops with a clear error instead of quietly using the old rule', async () => {
+    const from = h.db.from;
+    h.db.from = (t: string) => {
+      const b = from(t) as unknown as Record<string, (...a: unknown[]) => unknown>;
+      if (t !== 'casual_scores') return b as never;
+      const sel = b.select!;
+      b.select = (cols?: unknown) => (typeof cols === 'string' && cols.includes('writer')
+        ? { in: async () => ({ data: null, error: { message: 'column casual_scores.writer does not exist' } }) }
+        : sel(cols));
+      return b as never;
+    };
+    process.env.APP_ENV = 'staging';
+    try {
+      await expect(saveRoundScores(ROUND, [e({ gross: 6 })])).rejects.toThrow(/0097/);
+      expect(rows()).toHaveLength(0);
+    } finally {
+      delete process.env.APP_ENV;
+      h.db.from = from;
+    }
+  });
+});
