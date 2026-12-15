@@ -1,4 +1,5 @@
 import { createSign } from 'node:crypto';
+import { isStaging } from './appEnv';
 
 /**
  * Phone notifications (store apps, 2026-12-14): sent with Firebase Cloud Messaging HTTP v1 for both iPhone and Android.
@@ -105,7 +106,8 @@ export function resetFakePusher(): void {
 
 /** PUSHER=fake gives the shared fake; no FCM_SERVICE_ACCOUNT gives null (nothing is sent, nothing else changes). */
 export function getPusher(): Pusher | null {
-  if (process.env.PUSHER === 'fake') return (g.__gfcFakePusher ??= createFakePusher());
+  // The test site never sends to real phones, whatever keys it has.
+  if (process.env.PUSHER === 'fake' || isStaging()) return (g.__gfcFakePusher ??= createFakePusher());
   const json = process.env.FCM_SERVICE_ACCOUNT;
   if (!json) return null;
   return createFcmPusher(json);

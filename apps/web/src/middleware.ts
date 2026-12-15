@@ -2,8 +2,11 @@ import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 import { isPublicPath } from '@/lib/publicPaths';
 import { browserOriginOf as publicOrigin } from '@/lib/publicOrigin';
+import { assertNotProductionData } from '@/lib/appEnv';
 
 export async function middleware(request: NextRequest) {
+  // The test site stops here if it was pointed at the production database.
+  assertNotProductionData();
   // Tell the root layout which path this is (it cannot see the URL); always overwritten, so a client cannot set it.
   // Built per use, so refreshed session cookies set on `request` below are forwarded too.
   const forwarded = () => {

@@ -1,4 +1,5 @@
 import 'server-only';
+import { isStaging } from './appEnv';
 
 export type MailMessage = { to: string; subject: string; html: string };
 export interface Mailer {
@@ -75,7 +76,8 @@ export function skipNoAddress(m: Mailer): Mailer {
 }
 
 function pickMailer(): Mailer {
-  if (process.env.MAILER === 'fake') return createFakeMailer();
+  // The test site never emails anyone, whatever keys it has.
+  if (process.env.MAILER === 'fake' || isStaging()) return createFakeMailer();
   const key = process.env.RESEND_API_KEY;
   if (!key || key === 'replace-me') {
     if (process.env.NODE_ENV === 'production') {

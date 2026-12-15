@@ -13,13 +13,16 @@ const SECURITY_HEADERS = [
   { key: 'Content-Security-Policy', value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" },
 ];
 
+/** The test site (APP_ENV=staging) is never listed by search engines. */
+const STAGING_HEADERS = process.env.APP_ENV === 'staging' ? [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }] : [];
+
 const nextConfig: NextConfig = {
   transpilePackages: ['@hgt/scoring'],
   // The tab bar loads its pages in the background (prefetch); a copy is used for 30 seconds, then fetched fresh.
   experimental: { staleTimes: { static: 30 } },
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/:path*', headers: SECURITY_HEADERS }];
+    return [{ source: '/:path*', headers: [...SECURITY_HEADERS, ...STAGING_HEADERS] }];
   },
 };
 

@@ -19,6 +19,7 @@ import NavProgress from '@/components/NavProgress';
 import { Suspense } from 'react';
 import { LangProvider } from '@/components/LangProvider';
 import { getLang } from '@/lib/i18nServer';
+import { isStaging } from '@/lib/appEnv';
 import '@fontsource-variable/inter';
 import '@fontsource/anton/400.css';
 import '@fontsource/oswald/500.css';
@@ -72,6 +73,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="edge-slashes">
         <LangProvider lang={lang}>
         <Suspense fallback={null}><NavProgress /></Suspense>
+        {isStaging() && (
+          <div data-testid="test-site-banner" role="note" className="relative z-20 bg-yellow-300 px-4 py-1 pt-[max(0.25rem,env(safe-area-inset-top))] text-center text-sm font-bold text-black">
+            TEST SITE: made-up league. Nothing here is real.
+          </div>
+        )}
         <header className="app-header relative z-10 border-b-2 border-gold-400/70 bg-navy-950/90 backdrop-blur">
           <div className="mx-auto flex max-w-xl items-center justify-between px-4 pt-[env(safe-area-inset-top)]">
             <div className="flex min-w-0 items-center gap-1">
