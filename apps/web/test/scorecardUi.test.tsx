@@ -97,6 +97,33 @@ describe('Scorecard', () => {
     await waitFor(() => expect(screen.getByRole('status').textContent).toBe('Saved'));
   });
 
+  it('lists the refused score and keeps it until the scorer taps OK', async () => {
+    h.openGroup.mockResolvedValue(live(view()));
+    h.saveScores.mockResolvedValue({ ok: true, data: { accepted: 0, rejected: [{ playerId: 'a', hole: 1, reason: 'bad_hole' }] } });
+    render(<Scorecard code="ABC234" initial={view()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Alex Turner plus one' }));
+    const box = await screen.findByTestId('refused-scores');
+    expect(box.textContent).toMatch(/Hole 1 · Alex Turner: 5/);
+    fireEvent.click(screen.getByRole('button', { name: 'OK, I checked' }));
+    await waitFor(() => expect(screen.queryByTestId('refused-scores')).toBeNull());
+  });
+
+  it('warns when the phone cannot save scores, and still sends them', async () => {
+    h.openGroup.mockResolvedValue(live(view()));
+    h.saveScores.mockImplementation(() => new Promise(() => {})); // no signal
+    const spy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    try {
+      render(<Scorecard code="ABC234" initial={view()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Alex Turner plus one' }));
+      expect((await screen.findByTestId('not-on-phone')).textContent).toMatch(/could not save 1 score/);
+      await waitFor(() => expect(h.saveScores).toHaveBeenCalledWith('ABC234', [expect.objectContaining({ playerId: 'a', hole: 1, gross: 5 })]));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('a scorer whose card gets locked re-reads the group and turns read-only (by code, not text)', async () => {
     h.openGroup.mockResolvedValueOnce(live(view()));
     h.saveScores.mockResolvedValue({ ok: false, code: 'locked', error: 'anything' });
