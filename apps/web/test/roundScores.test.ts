@@ -129,3 +129,58 @@ describe('saveRoundScores before 0097 is on the database', () => {
     h.db.from = from;
   });
 });
+
+/** Two phones signed in to the same account (reviewer 2026-12-16, finding 2). */
+describe('saveRoundScores: two phones on the same account', () => {
+  const PHONE_A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const PHONE_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+  it('a second phone with an old revision cannot replace the first phone\'s newer score by its clock', async () => {
+    ok(await saveRoundScores(ROUND, [e({ gross: 5, clientTs: ts(1) })], PHONE_A)); // revision 1
+    ok(await saveRoundScores(ROUND, [e({ gross: 4, clientTs: ts(5), baseRevision: 1 })], PHONE_A)); // revision 2
+    // Phone B saw revision 1 and its clock is ahead.
+    const r = ok<Res>(await saveRoundScores(ROUND, [e({ gross: 7, clientTs: ts(50), baseRevision: 1 })], PHONE_B));
+    expect(r.superseded?.[0]).toMatchObject({ gross: 4, revision: 2 });
+    expect(row(PAL_ROW)).toMatchObject({ gross: 4, revision: 2 });
+  });
+
+  it('the same phone can still change its own score straight after (consecutive edits)', async () => {
+    ok(await saveRoundScores(ROUND, [e({ gross: 5, clientTs: ts(1) })], PHONE_A)); // revision 1
+    // The answer with revision 1 was lost, so the phone still sends base 0; its own newer edit counts.
+    const r = ok<Res>(await saveRoundScores(ROUND, [e({ gross: 6, clientTs: ts(2), baseRevision: 0 })], PHONE_A));
+    expect(r.applied).toEqual([{ playerId: PAL_ROW, hole: 1, gross: 6, revision: 2 }]);
+  });
+
+  it('each phone writes as its own writer, without the raw phone id', async () => {
+    ok(await saveRoundScores(ROUND, [e()], PHONE_A));
+    const w = String(row(PAL_ROW)!.writer);
+    expect(w.startsWith(`player:${ME}:`)).toBe(true);
+    expect(w).not.toContain(PHONE_A);
+  });
+
+  it('an unusable phone id is ignored (old pages): the player writes as before', async () => {
+    ok(await saveRoundScores(ROUND, [e()], 'x'.repeat(500)));
+    expect(row(PAL_ROW)).toMatchObject({ writer: `player:${ME}` });
+  });
+});
+
+/** The round's player list could not be read (reviewer 2026-12-16, finding 4). */
+describe('saveRoundScores when the player list lookup fails', () => {
+  it('fails so the phone retries, instead of refusing every score as invalid', async () => {
+    const real = h.db.from.bind(h.db);
+    h.db.from = ((t: string) => {
+      const q = real(t) as unknown as { select: (cols: string) => unknown };
+      if (t !== 'casual_round_players') return q;
+      const select = q.select.bind(q);
+      q.select = ((cols: string) => {
+        if (cols !== 'id, player_id') return select(cols);
+        const failing = { eq: () => failing, then: (res: (v: unknown) => unknown) => Promise.resolve(res({ data: null, error: { code: '57014', message: 'canceling statement due to statement timeout' } })) };
+        return failing;
+      });
+      return q;
+    }) as typeof h.db.from;
+    // Like any database failure here, it is thrown: the phone's queue keeps the scores and retries.
+    await expect(saveRoundScores(ROUND, [e()])).rejects.toThrow(/retrying/);
+    expect(rows()).toHaveLength(0);
+  });
+});

@@ -1,4 +1,5 @@
 'use client';
+import { deviceId } from '@/lib/deviceId';
 import { roundHoleKey } from '@/lib/roundHole';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
@@ -131,7 +132,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     const s = pageStorage();
     const vault = vaultFor(queueKey(`round_${view.id}`));
     const q = createScoreQueue(s, async (entries) => {
-      const r = unwrap(await saveRoundScores(view.id, entries));
+      const r = unwrap(await saveRoundScores(view.id, entries, deviceId()));
       for (const a of [...(r.applied ?? []), ...(r.superseded ?? [])]) revs.current.set(`${a.playerId}:${a.hole}`, a.revision);
       // Another phone's score was kept instead of ours: show it now, and say so.
       const changed = (r.superseded ?? []).filter((x) => entries.some((e) => e.playerId === x.playerId && e.hole === x.hole && e.gross !== x.gross));
@@ -210,7 +211,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     // The revision this phone saw (0 = no score yet); left out when the server has no revisions yet (before 0097).
     const baseRevision = view.revisions ? (revs.current.get(`${e.playerId}:${e.hole}`) ?? 0) : undefined;
     if (queue.current) queue.current.enqueue({ ...e, baseRevision });
-    else void saveRoundScores(view.id, [e]);
+    else void saveRoundScores(view.id, [e], deviceId());
   }
 
   /** My own stats for this hole; saved with the score (the club off the tee can come first: it goes with the score). */

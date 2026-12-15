@@ -16,7 +16,7 @@ import { getTeeInfo } from '@/lib/courses';
 import { casualCourseHandicap, roundHoles } from '@/lib/casualRound';
 import { casualRoundView, roundForMe, type CasualRoundView } from '@/lib/casualRoundServer';
 import { statsToRow, type HoleStats } from '@/lib/golfStats';
-import { decideScore, type StoredScore } from '@/lib/scoreRevision';
+import { decideScore, playerWriter, type StoredScore } from '@/lib/scoreRevision';
 import { CLUBS, MAX_CLUBS, NEW_92, bagOf, cleanYards, isClub } from '@/lib/bag';
 
 const startSchema = z.object({
@@ -106,7 +106,7 @@ type RoundSaveResult = {
  * never by comparing phones' clocks. A player's own stats go only on their own row and are written separately from
  * the score, so another phone's score and a stats edit never undo each other.
  */
-export async function saveRoundScores(roundId: string, entries: unknown[]): Promise<ActionResult<RoundSaveResult>> {
+export async function saveRoundScores(roundId: string, entries: unknown[], device?: unknown): Promise<ActionResult<RoundSaveResult>> {
   const { player } = await requireUser();
   return toResult(async () => {
     const admin = createAdminClient();
@@ -114,7 +114,9 @@ export async function saveRoundScores(roundId: string, entries: unknown[]): Prom
     if (!r) throw new ActionError(ACT.notFound, 'Round not found');
     if (r.finished_at) throw new ActionError(ACT.invalid, 'This round is finished');
     if (!Array.isArray(entries) || entries.length > 200) throw new ActionError(ACT.invalid, 'Too many scores');
-    const { data: rps } = await admin.from('casual_round_players').select('id, player_id').eq('round_id', roundId);
+    const { data: rps, error: rpsErr } = await admin.from('casual_round_players').select('id, player_id').eq('round_id', roundId);
+    // Reviewer finding 4 (2026-12-16): a failed lookup is not an empty round. Fail, and the phone's queue retries.
+    if (rpsErr) throw new Error('Could not read the round; retrying');
     const rpList = (rps ?? []) as { id: string; player_id: string | null }[];
     const members = new Set(rpList.map((x) => x.id));
     const myRow = rpList.find((x) => x.player_id === player.id)?.id;
@@ -162,7 +164,7 @@ export async function saveRoundScores(roundId: string, entries: unknown[]): Prom
       return { accepted: rows.length, rejected };
     }
     const stored = new Map(((cur ?? []) as (StoredScore & { round_player_id: string; hole: number })[]).map((x) => [`${x.round_player_id}:${x.hole}`, x]));
-    const writer = `player:${player.id}`;
+    const writer = playerWriter(player.id, device);
     const conflict = () => new Error('Scores changed while saving; retrying'); // the queue keeps the batch and retries
     const applied: RoundScore[] = [];
     const superseded: (RoundScore & { by: 'other' })[] = [];

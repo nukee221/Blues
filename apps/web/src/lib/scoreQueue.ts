@@ -62,28 +62,86 @@ export function createScoreQueue(
   let errorCode: string | null = null;
   let synced = 0;
 
-  function load<T>(k: string, ok: (x: unknown) => x is T): T[] {
+  /**
+   * A saved list. `readable` false: the phone refused the read (reviewer 2026-12-16, finding 1), so what is saved is
+   * unknown and must not be overwritten until it has been read and merged. `damaged`: it was read but is not a list;
+   * the raw text is kept aside (`<key>_unreadable`) before anything replaces it.
+   */
+  function load<T>(k: string, ok: (x: unknown) => x is T): { items: T[]; readable: boolean; damaged: string | null } {
+    let raw: string | null;
     try {
-      const raw = storage.getItem(k);
-      const parsed: unknown = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed.filter(ok) : [];
+      raw = storage.getItem(k);
     } catch {
-      return [];
+      return { items: [], readable: false, damaged: null };
     }
+    if (!raw) return { items: [], readable: true, damaged: null };
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) return { items: parsed.filter(ok), readable: true, damaged: null };
+    } catch {
+      /* falls through: damaged */
+    }
+    return { items: [], readable: true, damaged: raw };
   }
   // Memory is the working copy and storage the backup (reviewer, 2026-12-15): when the phone refuses to save,
   // nothing is lost while the page is open, the golfer is warned, and every flush tries to save again.
-  let list: ScoreEntry[] = load(key, isEntry);
-  let failed: FailedScore[] = load(failedKey, isFailed);
-  let onPhone = true;
+  const first = load(key, isEntry);
+  const firstFailed = load(failedKey, isFailed);
+  let list: ScoreEntry[] = first.items;
+  let failed: FailedScore[] = firstFailed.items;
+  let listUnread = !first.readable;
+  let failedUnread = !firstFailed.readable;
+  const damaged: [string, string][] = [];
+  if (first.damaged) damaged.push([key, first.damaged]);
+  if (firstFailed.damaged) damaged.push([failedKey, firstFailed.damaged]);
+  let onPhone = !listUnread && !failedUnread;
+
+  const newer = (a: ScoreEntry, b: ScoreEntry) => Date.parse(a.clientTs) > Date.parse(b.clientTs);
+  /** Read again what could not be read at start, and merge it in: newest score per hole wins. */
+  function reconcile(): boolean {
+    if (listUnread) {
+      const l = load(key, isEntry);
+      if (l.readable) {
+        for (const e of l.items) {
+          const have = list.find((x) => sameSlot(x, e));
+          if (!have || newer(e, have)) list = [...list.filter((x) => !sameSlot(x, e)), e];
+        }
+        if (l.damaged) damaged.push([key, l.damaged]);
+        listUnread = false;
+      }
+    }
+    if (failedUnread) {
+      const f = load(failedKey, isFailed);
+      if (f.readable) {
+        for (const r of f.items) {
+          if (failed.some((x) => sameSlot(x.entry, r.entry))) continue;
+          const queued = list.find((x) => sameSlot(x, r.entry));
+          if (queued && !newer(r.entry, queued)) continue; // re-entered since it was refused
+          failed = [...failed, r];
+        }
+        if (f.damaged) damaged.push([failedKey, f.damaged]);
+        failedUnread = false;
+      }
+    }
+    return !listUnread && !failedUnread;
+  }
 
   function persist() {
+    if (!reconcile()) {
+      onPhone = false; // what is saved can't be read yet: write nothing over it; kept in memory and retried
+      return;
+    }
     try {
       opts.mirror?.(key, JSON.stringify(list));
     } catch {
       /* the app copy is extra; the web copy below still counts */
     }
     try {
+      while (damaged.length) {
+        const [k, raw] = damaged[0]!;
+        if (storage.getItem(`${k}_unreadable`) === null) storage.setItem(`${k}_unreadable`, raw);
+        damaged.shift();
+      }
       if (list.length) storage.setItem(key, JSON.stringify(list));
       else storage.removeItem(key);
       if (failed.length) storage.setItem(failedKey, JSON.stringify(failed));

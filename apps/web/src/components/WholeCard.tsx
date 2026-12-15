@@ -1,4 +1,5 @@
 'use client';
+import { deviceId } from '@/lib/deviceId';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { finishRound, saveRoundScores } from '@/actions/rounds';
@@ -36,7 +37,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
       const pt = putts[i] === '' ? null : Math.max(0, Math.min(10, Math.round(Number(putts[i]) || 0)));
       return [{ playerId: p.id, hole: h.number, gross: g, clientTs: ts, ...(mine ? { stats: { ...(view.myStats[i] ?? EMPTY_STATS), putts: pt } } : {}) }];
     }));
-    const r = await saveRoundScores(view.id, entries);
+    const r = await saveRoundScores(view.id, entries, deviceId());
     if (!r.ok) return setMsg(r.error);
     if (finish) {
       const f = await finishRound(view.id, true);

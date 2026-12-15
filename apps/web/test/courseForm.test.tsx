@@ -80,8 +80,10 @@ describe('CourseForm', () => {
     render(<CourseForm initial={initial} />);
     fireEvent.click(screen.getByText('Save course'));
     await screen.findByRole('alertdialog');
+    // The dialog can show before the save finishes; Cancel works once it is enabled (busy full runs).
+    await waitFor(() => expect(screen.getByText('Cancel').closest('button')!.disabled).toBe(false));
     fireEvent.click(screen.getByText('Cancel'));
-    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(saveCourse).toHaveBeenCalledTimes(1);
   });
 });

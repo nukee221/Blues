@@ -33,3 +33,13 @@ export function decideScore(row: StoredScore | null, e: IncomingScore, writer: s
 export function deviceWriter(token: string): string {
   return `device:${createHash('sha256').update(token).digest('hex').slice(0, 16)}`;
 }
+
+/**
+ * Everyday rounds (reviewer 2026-12-16, finding 2): the writer is the player on one phone, so two phones signed in
+ * to the same account are two writers and the revision rule applies between them. The phone id is a random id the
+ * page keeps (lib/deviceId.ts); only a short hash of it is stored. Old pages send none: `player:<id>` as before.
+ */
+export function playerWriter(playerId: string, device: unknown): string {
+  if (typeof device !== 'string' || !/^[A-Za-z0-9-]{16,64}$/.test(device)) return `player:${playerId}`;
+  return `player:${playerId}:${createHash('sha256').update(device).digest('hex').slice(0, 12)}`;
+}
