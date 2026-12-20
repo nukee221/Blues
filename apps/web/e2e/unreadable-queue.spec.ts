@@ -50,7 +50,8 @@ test('everyday card: unreadable earlier scores are kept and sent with the new on
     await expect(p.getByLabel(`${me.name} score`)).toBeVisible();
     await context.setOffline(true);
     await p.getByRole('button', { name: `${me.name} plus one` }).click();
-    await expect(p.getByTestId('not-on-phone')).toContainText('This phone could not save 1 score.');
+    // HQ #26: while the earlier scores can't be read, that is the warning (it replaces "could not save").
+    await expect(p.getByTestId('unread-scores')).toContainText('could not read scores it saved earlier');
     if (shots) await p.screenshot({ path: `${shots}/unreadable-everyday.png` });
 
     await readable(p);
@@ -60,6 +61,7 @@ test('everyday card: unreadable earlier scores are kept and sent with the new on
     await expect.poll(() => gross(1), { timeout: 60_000 }).not.toBeUndefined();
     expect(await gross(1)).not.toBe(9); // the newer score, not the earlier one
     await expect(p.getByTestId('not-on-phone')).toHaveCount(0, { timeout: 30_000 });
+    await expect(p.getByTestId('unread-scores')).toHaveCount(0);
     await context.close();
   } finally {
     await removePlayer(me);
@@ -100,7 +102,7 @@ test('league scorecard: unreadable earlier scores are kept and sent with the new
     await expect(card.getByRole('button', { name: `${p1.name} plus one` })).toBeVisible();
     await context.setOffline(true);
     await card.getByRole('button', { name: `${p1.name} plus one` }).click();
-    await expect(card.getByTestId('not-on-phone')).toContainText('This phone could not save 1 score.');
+    await expect(card.getByTestId('unread-scores')).toContainText('could not read scores it saved earlier');
     if (shots) await card.screenshot({ path: `${shots}/unreadable-league.png` });
 
     await readable(card);
@@ -110,6 +112,7 @@ test('league scorecard: unreadable earlier scores are kept and sent with the new
     await expect.poll(() => gross(1), { timeout: 60_000 }).not.toBeUndefined();
     expect(await gross(1)).not.toBe(9); // the newer score, not the earlier one
     await expect(card.getByTestId('not-on-phone')).toHaveCount(0, { timeout: 30_000 });
+    await expect(card.getByTestId('unread-scores')).toHaveCount(0);
     await context.close();
   } finally {
     if (groupId) await admin.from('audit_log').delete().eq('entity_id', groupId);

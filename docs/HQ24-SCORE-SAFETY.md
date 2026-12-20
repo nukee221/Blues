@@ -54,3 +54,15 @@ database step.
   the everyday card then sends directly without retry; the league card does not record it. Buttons are not usable
   before the page is ready, so this window is very small; not changed.
 - Whole card and other score paths are outside this repair.
+
+## HQ #26 follow-up (on top of fdb906d)
+
+- The queue reports `unread` as soon as it is created: the phone could not read scores it saved earlier. Both cards
+  show a pinned warning at once (`unread-scores`), even with no new score, and never show "Saved" meanwhile.
+- Everyday Finish and league Sign wait while saved scores are unread or unsent: the buttons are disabled, and the
+  Finish handler and the Sign submit check again (Finish flushes first). Nothing is cleared.
+- Recovery is automatic: the card's 15 s / reconnect flush re-reads, merges (newest per hole) and sends; the warning
+  clears and completion is allowed once nothing is unsent.
+- Until a card's queue is ready, score inputs are disabled (everyday) or not shown/disabled (league); the everyday
+  card no longer sends directly without retry. A changed card ignores updates from the previous card's queue.
+- Rollback to fdb906d or 7161609: as above; queue keys unchanged.

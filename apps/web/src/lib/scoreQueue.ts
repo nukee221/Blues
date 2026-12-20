@@ -20,6 +20,11 @@ export type QueueState = {
   notOnPhone: number;
   /** Scores the server confirmed since this page opened. */
   synced: number;
+  /**
+   * The phone refused to read the scores it saved earlier (HQ #26): how many there are is unknown. Warn at once, and
+   * finishing or signing waits until a later flush has read them, merged them and sent them.
+   */
+  unread: boolean;
 };
 /**
  * Sends a batch. Resolving means the server handled every entry: written, skipped as
@@ -154,6 +159,7 @@ export function createScoreQueue(
       dropped: failed.length,
       notOnPhone: onPhone ? 0 : list.length,
       synced,
+      unread: listUnread || failedUnread,
     });
 
   async function run(): Promise<void> {
@@ -227,6 +233,9 @@ export function createScoreQueue(
     notify();
   }
 
+  // Tell the card what is known straight away, so an unread saved list is warned about before any new score.
+  notify();
+
   return {
     enqueue,
     flush,
@@ -237,6 +246,8 @@ export function createScoreQueue(
     failed: () => failed.slice(),
     dropped: () => failed.length,
     notOnPhone: () => (onPhone ? 0 : list.length),
+    /** True while the scores saved earlier could not be read (see QueueState.unread). */
+    unread: () => listUnread || failedUnread,
   };
 }
 

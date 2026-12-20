@@ -486,3 +486,61 @@ describe('HQ #24: scores reach the server, none lost, none written twice', () =>
     expect(q.pending()).toBe(0);
   });
 });
+
+describe('HQ #26: unread earlier scores with no new entry', () => {
+  it('says at once that saved scores are unknown, before any new score', () => {
+    const storage = unreadableStorage();
+    storage.inner.setItem(queueKey(CODE), JSON.stringify([entry(P1, 1, 4, '00:00')]));
+    const states: { pending: number; unread: boolean }[] = [];
+    const q = createScoreQueue(storage, vi.fn(), { code: CODE, onChange: (s) => states.push(s) });
+    expect(states.at(-1)).toMatchObject({ pending: 0, unread: true, notOnPhone: 0 });
+    expect(q.unread()).toBe(true);
+    expect(storage.inner.getItem(queueKey(CODE))).toContain('"gross":4'); // nothing cleared
+  });
+
+  it('a flush while still unreadable sends nothing and stays unknown', async () => {
+    const srv = fakeServer();
+    srv.setOnline(true);
+    const storage = unreadableStorage();
+    storage.inner.setItem(queueKey(CODE), JSON.stringify([entry(P1, 1, 4, '00:00')]));
+    const q = createScoreQueue(storage, srv.send, { code: CODE });
+    await q.flush();
+    expect(srv.send).not.toHaveBeenCalled();
+    expect(q.unread()).toBe(true);
+  });
+
+  it('recovers by itself once the phone can read: the earlier hole is sent once and the warning clears', async () => {
+    const srv = fakeServer();
+    srv.setOnline(true);
+    const storage = unreadableStorage();
+    storage.inner.setItem(queueKey(CODE), JSON.stringify([entry(P1, 1, 4, '00:00')]));
+    const states: { pending: number; unread: boolean; synced: number }[] = [];
+    const q = createScoreQueue(storage, srv.send, { code: CODE, onChange: (s) => states.push(s) });
+    storage.readable = true;
+    await q.flush(); // the card's 15 s / reconnect flush, no new tap
+    await q.flush();
+    expect(srv.result()).toEqual({ [`${P1}:1`]: 4 });
+    expect(srv.changes()).toBe(1);
+    expect(q.unread()).toBe(false);
+    expect(q.pending()).toBe(0);
+    expect(states.at(-1)).toMatchObject({ pending: 0, unread: false, synced: 1 });
+    expect(storage.inner.getItem(queueKey(CODE))).toBeNull();
+  });
+
+  it('a new edit made while unreadable is kept, merged with the earlier hole, and both are sent once', async () => {
+    const srv = fakeServer();
+    const storage = unreadableStorage();
+    storage.inner.setItem(queueKey(CODE), JSON.stringify([entry(P1, 1, 9, '00:00'), entry(P1, 2, 5, '00:00')]));
+    const q = createScoreQueue(storage, srv.send, { code: CODE });
+    q.enqueue(entry(P1, 1, 4, '00:05')); // newer than the saved 9
+    await settle();
+    expect(q.unread()).toBe(true);
+    storage.readable = true;
+    srv.setOnline(true);
+    await q.flush();
+    await q.flush();
+    expect(srv.result()).toEqual({ [`${P1}:1`]: 4, [`${P1}:2`]: 5 });
+    expect(srv.changes()).toBe(2);
+    expect(q.unread()).toBe(false);
+  });
+});

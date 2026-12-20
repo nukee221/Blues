@@ -15,9 +15,17 @@ export function QueueWarnings({ state, failed, names, onDismiss }: {
 }) {
   const tr = useT();
   const notOnPhone = state?.notOnPhone ?? 0;
+  const unread = state?.unread ?? false;
   return (
     <>
-      {notOnPhone > 0 && typeof document !== 'undefined' && createPortal(
+      {unread && typeof document !== 'undefined' && createPortal(
+        // HQ #26: shown at once, even with no new score. Nothing is cleared; it retries by itself.
+        <p role="alert" data-testid="unread-scores" className="fixed inset-x-2 top-[calc(env(safe-area-inset-top)+0.5rem)] z-50 mx-auto max-w-xl rounded-lg border-2 border-white bg-brandred-700 p-3 text-base font-bold text-white shadow-lg">
+          ⚠ {tr('This phone could not read scores it saved earlier. Keep this page open: it keeps trying, and finishing or signing waits until they are sent.')}
+        </p>,
+        document.body,
+      )}
+      {!unread && notOnPhone > 0 && typeof document !== 'undefined' && createPortal(
         // Pinned to the top of the screen: the card scrolls to the hole, and this must not scroll out of sight.
         <p role="alert" data-testid="not-on-phone" className="fixed inset-x-2 top-[calc(env(safe-area-inset-top)+0.5rem)] z-50 mx-auto max-w-xl rounded-lg border-2 border-white bg-brandred-700 p-3 text-base font-bold text-white shadow-lg">
           ⚠ {notOnPhone === 1

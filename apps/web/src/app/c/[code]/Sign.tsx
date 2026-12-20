@@ -44,11 +44,14 @@ export default function Sign({
   code,
   view,
   pending,
+  blocked = false,
   onSigned,
 }: {
   code: string;
   view: GroupView;
   pending: number;
+  /** HQ #26: this phone's queue is not ready, or scores it saved earlier can't be read yet: signing waits. */
+  blocked?: boolean;
   onSigned: () => void | Promise<void>;
 }) {
   const t = useT();
@@ -78,6 +81,7 @@ export default function Sign({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!who || !/^\d{4}$/.test(pin) || !validInk(ink)) return;
+    if (pending > 0 || blocked) return setError(t('Scores on this phone are not sent yet. Wait for them to send, then try again.'));
     setBusy(true);
     setError(null);
     try {
@@ -121,7 +125,9 @@ export default function Sign({
         })}
       </ul>
 
-      {pending > 0 ? (
+      {blocked ? (
+        <p className="text-base font-semibold" data-testid="sign-blocked">⚠ {t('Scores on this phone are not sent yet. Wait for them to send, then try again.')}</p>
+      ) : pending > 0 ? (
         <p className="text-base font-semibold">Waiting to send {pending} score{pending === 1 ? '' : 's'} from this phone before signing.</p>
       ) : !who ? (
         choices.length > 0 && (

@@ -120,7 +120,9 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
 
   useEffect(() => {
     const s = pageStorage();
-    const q = createScoreQueue(s, async (entries) => unwrap(await saveRoundScores(view.id, entries)), { code: `round_${view.id}`, onChange: setQs });
+    // Only this round's queue may update the card: an old round's late reply must not (HQ #26, card changes).
+    let live = true;
+    const q = createScoreQueue(s, async (entries) => unwrap(await saveRoundScores(view.id, entries)), { code: `round_${view.id}`, onChange: (st) => { if (live) setQs(st); } });
     queue.current = q;
     const g = merge(view, q, recent.current);
     setGrid(g);
@@ -133,7 +135,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     flush();
     const t = window.setInterval(flush, 15000);
     window.addEventListener('online', flush);
-    return () => { window.clearInterval(t); window.removeEventListener('online', flush); queue.current = null; };
+    return () => { live = false; setQs(null); window.clearInterval(t); window.removeEventListener('online', flush); queue.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one queue per round
   }, [view.id]);
 
@@ -166,6 +168,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
   }
 
   function setScore(pid: string, gross: number) {
+    if (!queue.current) return; // HQ #26: inputs stay disabled until this round's queue is ready, so this is not reached
     recent.current.set(`${pid}:${hole.number}`, { gross, at: Date.now() });
     if (pid === view.myRow) writeDraft(view.id, hole.number, null); // the stats go with the score now
     setGrid((g) => ({ ...g, [pid]: (g[pid] ?? []).map((v, k) => (k === idx ? gross : v)) }));
@@ -174,8 +177,8 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
   }
 
   function send(e: { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats }) {
-    if (queue.current) queue.current.enqueue(e);
-    else void saveRoundScores(view.id, [e]);
+    // HQ #26: never a direct send without retry. Until the queue is ready the inputs are disabled.
+    queue.current?.enqueue(e);
   }
 
   /** My own stats for this hole; saved with the score (the club off the tee can come first: it goes with the score). */
@@ -184,7 +187,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     const gross = grid[view.myRow]?.[idx];
     const next = { ...(stats[idx] ?? EMPTY_STATS), ...patch };
     setStats((st) => st.map((v, k) => (k === idx ? next : v)));
-    if (gross == null) return writeDraft(view.id, hole.number, next);
+    if (gross == null || !queue.current) return writeDraft(view.id, hole.number, next);
     send({ playerId: view.myRow, hole: hole.number, gross, clientTs: new Date().toISOString(), stats: next });
   }
 
@@ -195,6 +198,9 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
   const scrambleIn = !!view.scramble && view.scramble.settings.teams.every((_, t) => (view.scramble!.scores[t]?.score ?? []).every((g) => g != null));
   const allIn = view.players.every((p) => (grid[p.id] ?? []).every((g) => g != null)) || scrambleIn;
   const unsent = qs?.pending ?? 0;
+  // HQ #26: the queue for this round is ready (its saved scores looked at), and none of them is unknown.
+  const ready = qs !== null;
+  const unknown = !ready || qs.unread;
   // Only say scores are waiting when they really are (no signal): a normal save takes a second, and a banner that
   // came and went on every tap made the page jump (Dave, Dec 10).
   const [slow, setSlow] = useState(false);
@@ -272,14 +278,14 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
                   </p>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <button type="button" disabled={view.finished} onClick={() => bump(p.id, -1)} aria-label={tr('{name} minus one', { name: p.name })} className={`${btn} border-2 border-white/50 text-white disabled:opacity-30`}>−</button>
-                  <ScoreBox value={g} label={`${p.name} score`} disabled={view.finished} onCommit={(v) => setScore(p.id, v)} />
-                  <button type="button" disabled={view.finished} onClick={() => bump(p.id, 1)} aria-label={tr('{name} plus one', { name: p.name })} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
+                  <button type="button" disabled={view.finished || !ready} onClick={() => bump(p.id, -1)} aria-label={tr('{name} minus one', { name: p.name })} className={`${btn} border-2 border-white/50 text-white disabled:opacity-30`}>−</button>
+                  <ScoreBox value={g} label={`${p.name} score`} disabled={view.finished || !ready} onCommit={(v) => setScore(p.id, v)} />
+                  <button type="button" disabled={view.finished || !ready} onClick={() => bump(p.id, 1)} aria-label={tr('{name} plus one', { name: p.name })} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
                 </div>
                 {p.id === view.myRow && penaltyText(stats[idx]) && (
                   <p data-testid="hole-penalty" className="rounded-lg border-2 border-brandred-500 bg-brandred-600/20 px-3 py-1 text-center font-semibold text-red-200">⚠ {penaltyText(stats[idx])}</p>
                 )}
-                {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null} locked={view.finished} onChange={setStat} mode={view.scoreEntry} bag={view.bag} bagSet={view.bagSet} />}
+                {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null || !ready} locked={view.finished} onChange={setStat} mode={view.scoreEntry} bag={view.bag} bagSet={view.bagSet} />}
               </li>
             );
           })}
@@ -363,11 +369,16 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
           router.refresh();
         })}>{tr("Reopen to fix a score")}</button>
       ) : (
-        <button type="button" disabled={pending || !allIn || unsent > 0} className="btn-gold min-h-[56px] w-full disabled:opacity-50" onClick={() => start(async () => {
+        <button type="button" disabled={pending || !allIn || unsent > 0 || unknown} className="btn-gold min-h-[56px] w-full disabled:opacity-50" onClick={() => start(async () => {
+          // HQ #26: send and check this phone's scores first; never finish over scores that are unsent or unknown.
+          const q = queue.current;
+          if (!q) return setMsg(tr('Getting the card ready…'));
+          if (q.pending() > 0 || q.unread()) await q.flush().catch(() => {});
+          if (q.pending() > 0 || q.unread()) return setMsg(tr('Scores on this phone are not sent yet. Wait for them to send, then try again.'));
           const r = await finishRound(view.id, true);
           if (!r.ok) return setMsg(tr(r.error));
           router.refresh();
-        })}>{allIn ? tr("Finish round") : tr("Finish round (every hole needs a score)")}</button>
+        })}>{!ready ? tr('Getting the card ready…') : allIn ? tr("Finish round") : tr("Finish round (every hole needs a score)")}</button>
       )}
       {view.createdBy === me && (
         <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {

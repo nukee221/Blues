@@ -59,7 +59,9 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   const [grid, setGrid] = useState<Grid>(() => copyGrid(initial.scores));
   const [idx, setIdx] = useState(() => firstOpenHole(initial, initial.scores));
   const [extrasShown, setExtrasShown] = useState(0);
-  const [queueState, setQueueState] = useState<QueueState>({ pending: 0, sending: false, error: null, errorCode: null, dropped: 0, notOnPhone: 0, synced: 0 });
+  const [queueState, setQueueState] = useState<QueueState>({ pending: 0, sending: false, error: null, errorCode: null, dropped: 0, notOnPhone: 0, synced: 0, unread: false });
+  // HQ #26: false until this card's queue exists (and its saved scores were looked at). Score entry waits for it.
+  const [queueReady, setQueueReady] = useState(false);
   const [offline, setOffline] = useState(false);
   const [gone, setGone] = useState(false);
   const [claimFor, setClaimFor] = useState(initial.scorerPlayerId ?? '');
@@ -116,12 +118,14 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   useEffect(() => {
     const storage = pageStorage();
     storageRef.current = storage;
+    let live = true; // an old card's late reply must not update this one (HQ #26, card changes)
     const q = createScoreQueue(storage, async (entries) => unwrap(await saveScores(code, entries)), {
       code,
-      onChange: setQueueState,
+      onChange: (st) => { if (live) setQueueState(st); },
     });
     queueRef.current = q;
-    setQueueState((s) => ({ ...s, pending: q.pending() }));
+    setQueueState((s) => ({ ...s, pending: q.pending(), unread: q.unread() }));
+    setQueueReady(true);
     // Offline, `initial` is the stale render inside the service worker's cached HTML: start
     // from whichever of it and the cached view is newer, filling gaps from the other, with
     // this phone's unsent scores on top. The cache is only written if `initial` is newer.
@@ -143,15 +147,18 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     // The server render could not set the device cookie; this call does, and folds in unsent entries.
     void refresh();
     return () => {
+      live = false;
       queueRef.current = null;
+      setQueueReady(false);
     };
     // `initial` is deliberately not a dependency: it is the server render for this code,
     // and later views come from refresh().
   }, [code, refresh]);
 
   // Scorer: flush on reconnect and every 15 s.
+  // HQ #26: also while saved scores can't be read, so they are read again (and sent) without waiting for a tap.
   useEffect(() => {
-    if (!canEdit) return;
+    if (!canEdit && !queueState.unread) return;
     const flush = () => void queueRef.current?.flush().catch(() => {});
     flush();
     const timer = window.setInterval(flush, FLUSH_MS);
@@ -160,7 +167,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
       window.clearInterval(timer);
       window.removeEventListener('online', flush);
     };
-  }, [canEdit]);
+  }, [canEdit, queueState.unread]);
 
   // Everyone polls (anonymous code holders cannot use realtime under RLS): read-only
   // phones every 10 s, the scorer every 30 s; and on focus.
@@ -183,7 +190,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
   }, [queueState.errorCode, refresh]);
 
   function bump(playerId: string, delta: 1 | -1) {
-    if (!canEdit) return;
+    if (!canEdit || !queueReady) return;
     const current = grid[playerId]?.[idx] ?? null;
     // The event's maximum score per hole (0046): the + button stops there.
     const pl = view.players.find((x) => x.id === playerId);
@@ -193,7 +200,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
 
   /** Set a score (from +/− or typed), never over the event's maximum for the hole. */
   function put(playerId: string, wanted: number) {
-    if (!canEdit) return;
+    if (!canEdit || !queueReady || !queueRef.current) return; // HQ #26: inputs are disabled until then
     const current = grid[playerId]?.[idx] ?? null;
     const pl = view.players.find((x) => x.id === playerId);
     const cap = Math.min(15, maxOnHole(view.maxScore ?? null, hole.par, hole.strokeIndex, pl?.playingHandicap ?? null, view.holes.length) ?? 15);
@@ -280,6 +287,8 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
 
   let status: string;
   if (view.locked) status = tr("Card is signed");
+  else if (queueState.unread) status = tr('Not saved:') + ' ' + tr('scores saved earlier on this phone could not be read');
+  else if (view.isScorerDevice && !queueReady) status = tr('Getting the card ready…');
   else if (!view.isScorerDevice && queueState.pending > 0) status = tr('Not sent ({n})', { n: queueState.pending }) + (scorerName ? ` · ${tr('scoring moved to {name}', { name: scorerName })}` : '');
   else if (!view.isScorerDevice) status = offline ? tr("Offline · view only") : tr("View only · updates every 10 s");
   else if (queueState.pending > 0 && queueState.errorCode) status = `${tr('Not saved:')} ${tr(queueState.error ?? '')} (${queueState.pending})`;
@@ -321,7 +330,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
 
       {view.locked && <SignedBanner view={view} />}
       {!view.locked && completion.complete && (
-        <Sign code={code} view={view} pending={view.isScorerDevice ? queueState.pending : 0} onSigned={refresh} />
+        <Sign code={code} view={view} pending={view.isScorerDevice ? queueState.pending : 0} blocked={!queueReady || queueState.unread} onSigned={refresh} />
       )}
 
       {!view.isScorerDevice && !view.locked && (
@@ -447,6 +456,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                     {canEdit && (
                       <button
                         type="button"
+                        disabled={!queueReady}
                         onClick={() => bump(p.id, -1)}
                         aria-label={tr('{name} minus one', { name: p.name })}
                         className={`${btn} border-2 border-white/50 bg-transparent text-white`}
@@ -456,7 +466,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                     )}
                     <div className="w-16 text-center">
                       {canEdit ? (
-                        <ScoreBox value={gross ?? null} label={`${p.name} gross`} onCommit={(v) => put(p.id, v)} className="font-black" />
+                        <ScoreBox value={gross ?? null} label={`${p.name} gross`} disabled={!queueReady} onCommit={(v) => put(p.id, v)} className="font-black" />
                       ) : (
                         <span aria-label={`${p.name} gross`} className="block text-5xl font-black tabular-nums">
                           {gross ?? '–'}
@@ -476,6 +486,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                     {canEdit && (
                       <button
                         type="button"
+                        disabled={!queueReady}
                         onClick={() => bump(p.id, 1)}
                         aria-label={tr('{name} plus one', { name: p.name })}
                         className={`${btn} bg-gold-400 text-navy-950`}
