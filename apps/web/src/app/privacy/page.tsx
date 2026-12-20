@@ -31,6 +31,9 @@ export default async function PrivacyPage() {
       <H>{t('Your location')}</H>
       <p>{t('When you turn on GPS or ask for courses near you, your phone’s location is used on your phone to show distances. We don’t store it or send it anywhere.')}</p>
 
+      <H>{t('Scores on your phone')}</H>
+      <p>{t('Scores you enter are kept on your phone until they reach us, so none are lost without signal. A score we could not accept stays listed on your phone until you tap OK. The card also keeps its last copy, the hole you were on and your unsent hole stats there, so it opens without signal.')}</p>
+
       <H>{t('Phone notifications')}</H>
       <p>{t('If you use the Golf Format Club app on your phone and turn on notifications, the app keeps a notification code for each phone, so it knows where to send them. The code is deleted when you log out in the app or delete your account.')}</p>
       <p>{t('Notification text (names, tee times) passes through Apple’s and Google’s notification services on its way to your phone. They deliver it; we don’t give them anything else.')}</p>

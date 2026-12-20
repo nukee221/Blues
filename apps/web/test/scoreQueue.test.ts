@@ -284,3 +284,205 @@ describe('createScoreQueue score states', () => {
   });
 });
 
+
+/** Storage whose reads fail for a while (reviewer 2026-12-16, finding 1); writes work. */
+function unreadableStorage(): Storage & { readable: boolean; inner: Storage } {
+  const inner = memoryStorage();
+  const s = {
+    readable: false,
+    inner,
+    get length() {
+      return inner.length;
+    },
+    clear: () => inner.clear(),
+    getItem: (k: string) => {
+      if (!s.readable) throw new DOMException('The operation is insecure.', 'SecurityError');
+      return inner.getItem(k);
+    },
+    key: (i: number) => inner.key(i),
+    removeItem: (k: string) => inner.removeItem(k),
+    setItem: (k: string, v: string) => inner.setItem(k, v),
+  };
+  return s;
+}
+
+describe('createScoreQueue when the saved scores cannot be read at start (reviewer finding 1)', () => {
+  it('a new score does not overwrite offline scores it could not read; both are kept once reading works', async () => {
+    const storage = unreadableStorage();
+    storage.inner.setItem(queueKey(CODE), JSON.stringify([entry(P1, 1, 4, '00:00')]));
+    const q = createScoreQueue(storage, failing(), { code: CODE });
+    q.enqueue(entry(P1, 2, 5, '01:00'));
+    await settle();
+    // Still unreadable: the old copy is untouched.
+    expect(JSON.parse(storage.inner.getItem(queueKey(CODE))!)).toEqual([entry(P1, 1, 4, '00:00')]);
+    storage.readable = true;
+    await settle(); // the send started by enqueue finishes
+    await q.flush().catch(() => {});
+    const saved = JSON.parse(storage.inner.getItem(queueKey(CODE))!) as ScoreEntry[];
+    expect(saved).toHaveLength(2);
+    expect(q.entries()).toHaveLength(2);
+    expect(saved).toContainEqual(entry(P1, 1, 4, '00:00'));
+    expect(saved).toContainEqual(entry(P1, 2, 5, '01:00'));
+  });
+
+  it('when both have the same hole, the newer score wins', async () => {
+    const storage = unreadableStorage();
+    storage.inner.setItem(queueKey(CODE), JSON.stringify([entry(P1, 1, 4, '05:00')]));
+    const q = createScoreQueue(storage, failing(), { code: CODE });
+    q.enqueue(entry(P1, 1, 6, '01:00'));
+    storage.readable = true;
+    await settle(); // the send started by enqueue finishes
+    await q.flush().catch(() => {});
+    expect(q.entries()).toEqual([entry(P1, 1, 4, '05:00')]);
+  });
+
+  it('the golfer is warned while the saved scores cannot be read', () => {
+    const onChange = vi.fn();
+    const q = createScoreQueue(unreadableStorage(), failing(), { code: CODE, onChange });
+    q.enqueue(entry(P1, 2, 5, '01:00'));
+    expect(onChange.mock.calls.at(-1)![0].notOnPhone).toBe(1);
+  });
+
+  it('a damaged saved copy is kept aside, not overwritten', async () => {
+    const storage = memoryStorage();
+    storage.setItem(queueKey(CODE), '[{"playerId":');
+    const q = createScoreQueue(storage, failing(), { code: CODE });
+    q.enqueue(entry(P1, 2, 5, '01:00'));
+    await settle();
+    expect(storage.getItem(`${queueKey(CODE)}_unreadable`)).toBe('[{"playerId":');
+    expect(JSON.parse(storage.getItem(queueKey(CODE))!)).toEqual([entry(P1, 2, 5, '01:00')]);
+  });
+
+  it('refused scores it could not read are kept too', async () => {
+    const storage = unreadableStorage();
+    const refused = [{ entry: entry(P2, 3, 9, '00:00'), reason: 'locked' }];
+    storage.inner.setItem(`${queueKey(CODE)}_failed`, JSON.stringify(refused));
+    const q = createScoreQueue(storage, failing(), { code: CODE });
+    q.enqueue(entry(P1, 2, 5, '01:00'));
+    storage.readable = true;
+    await settle(); // the send started by enqueue finishes
+    await q.flush().catch(() => {});
+    expect(q.failed()).toEqual(refused);
+    expect(JSON.parse(storage.inner.getItem(`${queueKey(CODE)}_failed`)!)).toEqual(refused);
+  });
+});
+
+/**
+ * HQ #24 (round before Monday): what the golfer and the server end up with. A fake server keeps one value per
+ * player and hole, skips a value older than or equal to what it has (the existing contract), and counts changes.
+ */
+function fakeServer() {
+  const stored = new Map<string, { gross: number; clientTs: string }>();
+  let changes = 0;
+  let online = false;
+  const refuse = new Set<string>();
+  const send = vi.fn(async (es: ScoreEntry[]) => {
+    if (!online) throw new Error('offline');
+    const rejected: { playerId: string; hole: number; reason: string }[] = [];
+    for (const e of es) {
+      const k = `${e.playerId}:${e.hole}`;
+      if (refuse.has(`${k}:${e.gross}`)) { rejected.push({ playerId: e.playerId, hole: e.hole, reason: 'invalid' }); continue; }
+      const have = stored.get(k);
+      if (have && Date.parse(have.clientTs) >= Date.parse(e.clientTs)) continue;
+      stored.set(k, { gross: e.gross, clientTs: e.clientTs });
+      changes++;
+    }
+    return { accepted: es.length - rejected.length, rejected };
+  });
+  const result = () => Object.fromEntries([...stored].map(([k, v]) => [k, v.gross]));
+  return { send, result, changes: () => changes, setOnline: (v: boolean) => (online = v), refuse: (p: string, h: number, g: number) => refuse.add(`${p}:${h}:${g}`) };
+}
+
+describe('HQ #24: scores reach the server, none lost, none written twice', () => {
+  it('offline holes, then reconnect with a new edit: every earlier hole and the new one arrive, each written once', async () => {
+    const srv = fakeServer();
+    const storage = memoryStorage();
+    const q = createScoreQueue(storage, srv.send, { code: CODE });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    q.enqueue(entry(P2, 1, 5, '00:01'));
+    q.enqueue(entry(P1, 2, 3, '00:02'));
+    await settle();
+    expect(q.pending()).toBe(3);
+    srv.setOnline(true);
+    q.enqueue(entry(P2, 2, 6, '00:03')); // the edit made as signal returns
+    await settle();
+    await q.flush();
+    expect(q.pending()).toBe(0);
+    expect(srv.result()).toEqual({ [`${P1}:1`]: 4, [`${P2}:1`]: 5, [`${P1}:2`]: 3, [`${P2}:2`]: 6 });
+    expect(srv.changes()).toBe(4);
+    expect(storage.getItem(queueKey(CODE))).toBeNull();
+  });
+
+  it('phone storage full the whole time: warned, still sent on reconnect, results match, warning clears', async () => {
+    const srv = fakeServer();
+    const storage = brokenStorage();
+    const onChange = vi.fn();
+    const q = createScoreQueue(storage, srv.send, { code: CODE, onChange });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    q.enqueue(entry(P1, 2, 5, '00:01'));
+    await settle();
+    expect(onChange.mock.calls.at(-1)![0].notOnPhone).toBe(2);
+    srv.setOnline(true);
+    await q.flush();
+    expect(srv.result()).toEqual({ [`${P1}:1`]: 4, [`${P1}:2`]: 5 });
+    expect(onChange.mock.calls.at(-1)![0]).toMatchObject({ pending: 0, notOnPhone: 0, synced: 2 });
+  });
+
+  it('a lost reply after the server saved: the retry sends again, the server keeps one value per hole', async () => {
+    const srv = fakeServer();
+    srv.setOnline(true);
+    let lose = true;
+    const send = vi.fn(async (es: ScoreEntry[]) => {
+      const r = await srv.send(es);
+      if (lose) { lose = false; throw new Error('connection lost'); }
+      return r;
+    });
+    const q = createScoreQueue(memoryStorage(), send, { code: CODE });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    await settle();
+    expect(q.pending()).toBe(1); // not marked saved: the reply never came
+    await q.flush();
+    expect(q.pending()).toBe(0);
+    expect(srv.result()).toEqual({ [`${P1}:1`]: 4 });
+    expect(srv.changes()).toBe(1);
+  });
+
+  it('a refused score is listed (not shown as saved), the others save; re-entered, it saves and the warning goes', async () => {
+    const srv = fakeServer();
+    srv.setOnline(true);
+    srv.refuse(P1, 2, 99);
+    const storage = memoryStorage();
+    const onChange = vi.fn();
+    const q = createScoreQueue(storage, srv.send, { code: CODE, onChange });
+    q.enqueue(entry(P1, 1, 4, '00:00'));
+    q.enqueue(entry(P1, 2, 99, '00:01'));
+    await settle();
+    await q.flush();
+    expect(q.failed().map((f) => f.entry)).toEqual([entry(P1, 2, 99, '00:01')]);
+    expect(onChange.mock.calls.at(-1)![0].dropped).toBe(1);
+    expect(srv.result()).toEqual({ [`${P1}:1`]: 4 });
+    // After a reload the refusal is still listed.
+    expect(createScoreQueue(storage, srv.send, { code: CODE }).failed()).toHaveLength(1);
+    q.enqueue(entry(P1, 2, 5, '00:02'));
+    await settle();
+    await q.flush();
+    expect(q.failed()).toEqual([]);
+    expect(srv.result()).toEqual({ [`${P1}:1`]: 4, [`${P1}:2`]: 5 });
+  });
+
+  it('unreadable saved scores from before a reload: kept, merged with new edits, all sent on reconnect', async () => {
+    const srv = fakeServer();
+    const storage = unreadableStorage();
+    storage.inner.setItem(queueKey(CODE), JSON.stringify([entry(P1, 1, 4, '00:00'), entry(P1, 2, 5, '00:01')]));
+    const q = createScoreQueue(storage, srv.send, { code: CODE });
+    q.enqueue(entry(P1, 3, 3, '00:02'));
+    await settle();
+    storage.readable = true;
+    srv.setOnline(true);
+    await q.flush();
+    await settle();
+    if (q.pending()) await q.flush();
+    expect(srv.result()).toEqual({ [`${P1}:1`]: 4, [`${P1}:2`]: 5, [`${P1}:3`]: 3 });
+    expect(q.pending()).toBe(0);
+  });
+});
