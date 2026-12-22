@@ -32,3 +32,33 @@ Read this before using either skill. Where it disagrees with the skill, this win
   show in production. Logic prototypes are one HTML file in the scratchpad, sent
   to Stephen to click through, not committed to the main branch. Database
   changes are never prototyped on live.
+
+# Database and screen guides (added December 2026)
+
+| Folder | Copied from | Use it for |
+|---|---|---|
+| `supabase-postgres-best-practices/` | https://github.com/supabase/agent-skills (commit c9be0e9), MIT, `LICENSE-supabase-agent-skills` | Tables, migrations, queries, saves that collide |
+| `react-best-practices/` | https://github.com/vercel-labs/agent-skills (commit 18e8440), marked MIT by its authors (no licence file there) | Writing or reviewing React and Next.js code |
+| `web-design-guidelines/` | Same repository; its rules come from https://github.com/vercel-labs/web-interface-guidelines (commit 434b7f9), MIT, `LICENSE-vercel-web-interface-guidelines` | Checking a screen for layout and accessibility |
+
+They are plain instructions: no scripts, nothing runs on its own. The files are unchanged. Left out: the
+contributor files and the React guide's `REFERENCE.md`, which only repeats `rules/`.
+
+## How they fit this app
+
+Where these disagree with a guide, these win.
+
+- **They are advice for the task in hand.** Don't rewrite working code just to match a rule.
+- **Approval:** no push, deploy, live database change or spending without Stephen's yes. SQL in the guides is for the
+  local database only. Server settings (`alter system`, connection limits, new extensions) are never changed from here.
+- **Database changes** are new numbered files in `supabase/migrations`. Keep the id style of the table's neighbours; don't
+  convert existing `uuid` keys.
+- **Saved scores on the phone:** never rename, version, cache, delay or clear the score queue (`hgt_queue_*`) because of a
+  storage or idle-time rule. Scores are written at once and stay until the server has them.
+- **No analytics, ads or tracking.** Ignore the guides' analytics examples.
+- **No new packages** (`swr`, `better-all`, `lru-cache`, `nuqs`, `virtua`...) just because a guide uses one. Don't keep
+  players' data in a cache shared between requests.
+- **Never colour alone.** Stephen is colorblind: every state also needs words, a shape or an icon. The web guide does not
+  check this, so check it yourself.
+- **Wording:** keep the app's own plain sentence-case text and its Spanish text. Skip the guide's Title Case, `&` and
+  curly-quote rules.
