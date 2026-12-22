@@ -2,10 +2,10 @@
 import { roundHoleKey } from '@/lib/roundHole';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { unwrap } from '@/lib/actionResult';
-import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
+import { createScoreQueue, type QueueState, type ScoreEntry, type ScoreQueue } from '@/lib/scoreQueue';
+import { sendEverydayScores, timeAfter } from '@/lib/everydaySave';
 import Link from 'next/link';
-import { deleteRound, finishRound, roundLatest, saveRoundScores, setPractice } from '@/actions/rounds';
+import { deleteRound, finishRound, roundLatest, setPractice } from '@/actions/rounds';
 import { nines, openingHole, rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
 import { formatRoundDate } from '@/lib/time';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
@@ -27,7 +27,7 @@ import RoundGroupEditor from '@/components/RoundGroupEditor';
 import ScoreBox from '@/components/ScoreBox';
 import { MoneyProvider, SettleUp } from '@/components/SettleUp';
 import HoleStatsPanel from '@/components/HoleStatsPanel';
-import { EMPTY_STATS, penaltyText, type HoleStats } from '@/lib/golfStats';
+import { changedStats, EMPTY_STATS, overlayStats, penaltyText, type HoleStats, type StatKey } from '@/lib/golfStats';
 import { useT } from '@/components/LangProvider';
 import { QueueWarnings } from '@/components/QueueWarnings';
 import { pageStorage } from '@/lib/pageStorage';
@@ -90,7 +90,7 @@ function mergeStats(view: CasualRoundView, q: ScoreQueue | null, drafts: Record<
   view.holes.forEach((h, i) => { if (st[i] == null && drafts[h.number]) st[i] = drafts[h.number]!; });
   for (const e of q?.entries() ?? []) {
     const i = view.holes.findIndex((h) => h.number === e.hole);
-    if (i >= 0 && e.playerId === view.myRow && e.stats) st[i] = e.stats;
+    if (i >= 0 && e.playerId === view.myRow && e.stats) st[i] = overlayStats(st[i], e.stats, e.fields);
   }
   return st;
 }
@@ -122,7 +122,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     const s = pageStorage();
     // Only this round's queue may update the card: an old round's late reply must not (HQ #26, card changes).
     let live = true;
-    const q = createScoreQueue(s, async (entries) => unwrap(await saveRoundScores(view.id, entries)), { code: `round_${view.id}`, onChange: (st) => { if (live) setQs(st); } });
+    const q = createScoreQueue(s, (entries) => sendEverydayScores(view.id, entries), { code: `round_${view.id}`, onChange: (st) => { if (live) setQs(st); } });
     queue.current = q;
     const g = merge(view, q, recent.current);
     setGrid(g);
@@ -144,6 +144,15 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     setGrid(merge(view, queue.current, recent.current));
     setStats(mergeStats(view, queue.current, readDrafts(view.id)));
   }, [view]);
+  // HQ #38: a change of mine lost to a newer one from another phone. Show what is saved, not my refused number.
+  const refusals = (queue.current?.failed() ?? []).filter((f) => f.reason === 'stale').map((f) => `${f.entry.playerId}:${f.entry.hole}:${f.current?.at}`).join();
+  useEffect(() => {
+    if (!refusals) return;
+    const stale = (queue.current?.failed() ?? []).filter((f) => f.reason === 'stale' && f.current);
+    for (const f of stale) recent.current.delete(`${f.entry.playerId}:${f.entry.hole}`);
+    setView((v) => ({ ...v, scores: Object.fromEntries(Object.entries(v.scores).map(([pid, xs]) => [pid, xs.map((g, i) => stale.find((f) => f.entry.playerId === pid && f.entry.hole === v.holes[i]!.number)?.current!.gross ?? g)])) }));
+    roundLatest(view.id).then((r) => { if (r.ok) setView(r.data); }).catch(() => {}); // the stats too
+  }, [refusals, view.id]);
   // Only when there is signal and the card is on screen, and never router.refresh(): with no signal a failed refresh
   // made Next reload the whole page, which is Android's offline dinosaur (Terry, Dec 2026).
   useEffect(() => {
@@ -173,10 +182,17 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     if (pid === view.myRow) writeDraft(view.id, hole.number, null); // the stats go with the score now
     setGrid((g) => ({ ...g, [pid]: (g[pid] ?? []).map((v, k) => (k === idx ? gross : v)) }));
     void haptic('light'); // a small tap in the store apps; nothing on the website
-    send({ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString(), ...(pid === view.myRow ? { stats: stats[idx] ?? EMPTY_STATS } : {}) });
+    send({ playerId: pid, hole: hole.number, gross, clientTs: new Date().toISOString(), ...(pid === view.myRow ? myEdits() : {}) });
   }
 
-  function send(e: { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats }) {
+  /** With my score go only the stats I changed here (HQ #38): the rest may be newer on the server than on this card. */
+  function myEdits(): { stats?: HoleStats; fields?: StatKey[] } {
+    const now = stats[idx] ?? EMPTY_STATS;
+    const fields = changedStats(view.myStats[idx], now);
+    return fields.length ? { stats: now, fields } : {};
+  }
+
+  function send(e: ScoreEntry) {
     // HQ #26: never a direct send without retry. Until the queue is ready the inputs are disabled.
     queue.current?.enqueue(e);
   }
@@ -188,7 +204,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     const next = { ...(stats[idx] ?? EMPTY_STATS), ...patch };
     setStats((st) => st.map((v, k) => (k === idx ? next : v)));
     if (gross == null || !queue.current) return writeDraft(view.id, hole.number, next);
-    send({ playerId: view.myRow, hole: hole.number, gross, clientTs: new Date().toISOString(), stats: next });
+    send({ playerId: view.myRow, hole: hole.number, gross, clientTs: new Date().toISOString(), stats: next, fields: [...new Set([...changedStats(view.myStats[idx], next), ...(Object.keys(patch) as StatKey[])])], statsOnly: true });
   }
 
   const bothNines = view.holes.some((h) => h.number <= 9) && view.holes.some((h) => h.number >= 10);
@@ -247,7 +263,13 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         {unsent > 0 && (slow || qs?.error) && !qs?.notOnPhone && <p role="status" className="mt-1 rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">{unsent} score{unsent === 1 ? '' : 's'} saved on this phone, sending when there’s signal</p>}
         <div className="mt-2 space-y-2">
           <QueueWarnings state={qs} failed={qs && qs.dropped >= 0 ? (queue.current?.failed() ?? []) : []}
-            names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))} onDismiss={() => queue.current?.dismissFailed()} />
+            names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))} onDismiss={() => queue.current?.dismissFailed()}
+            onUseMine={(f) => {
+              if (!f.entry.statsOnly) recent.current.set(`${f.entry.playerId}:${f.entry.hole}`, { gross: f.entry.gross, at: Date.now() });
+              queue.current?.useMine(f.entry.playerId, f.entry.hole, timeAfter(f.current?.at));
+              setGrid(merge(view, queue.current, recent.current));
+              setStats(mergeStats(view, queue.current, readDrafts(view.id)));
+            }} />
         </div>
       </div>
 

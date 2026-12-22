@@ -38,6 +38,19 @@ export const statsToRow = (s: HoleStats, level: 88 | 77 | 63 = 88) => ({
   ...(level >= 77 ? { green: s.green, penalty_types: s.penaltyTypes, fairway_bunker: s.fairwayBunker, first_putt: s.firstPutt, made_putt: s.madePutt } : {}),
   ...(level >= 88 ? { tee_club: s.teeClub ?? null } : {}),
 });
+export type StatKey = keyof HoleStats;
+/** Which casual_scores column holds each stat. */
+export const STAT_COLUMN: Record<StatKey, string> = {
+  putts: 'putts', fairway: 'fairway', penalties: 'penalties', sand: 'sand', upDown: 'up_down', green: 'green',
+  penaltyTypes: 'penalty_types', fairwayBunker: 'fairway_bunker', firstPutt: 'first_putt', madePutt: 'made_putt', teeClub: 'tee_club',
+};
+/** `was` with the changed stats (all of them when `fields` is not given) from `now` on top. */
+export const overlayStats = (was: HoleStats | null | undefined, now: HoleStats, fields?: StatKey[]): HoleStats =>
+  fields ? ({ ...(was ?? EMPTY_STATS), ...Object.fromEntries(fields.map((f) => [f, now[f]])) } as HoleStats) : now;
+export const STAT_KEYS = Object.keys(STAT_COLUMN) as StatKey[];
+/** The stats that differ from the copy the card was showing: only these are sent (HQ #38). */
+export const changedStats = (was: HoleStats | null | undefined, now: HoleStats): StatKey[] =>
+  STAT_KEYS.filter((k) => JSON.stringify((was ?? EMPTY_STATS)[k] ?? null) !== JSON.stringify(now[k] ?? null));
 export const hasStats = (s: HoleStats) => Object.values(s).some((v) => v !== null);
 
 export type StatRound = {

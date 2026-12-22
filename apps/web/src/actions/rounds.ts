@@ -15,7 +15,9 @@ import { ACT } from '@/lib/actionCodes';
 import { getTeeInfo } from '@/lib/courses';
 import { casualCourseHandicap, roundHoles } from '@/lib/casualRound';
 import { casualRoundView, roundForMe, type CasualRoundView } from '@/lib/casualRoundServer';
-import { statsToRow, type HoleStats } from '@/lib/golfStats';
+import { STAT_KEYS, type StatKey } from '@/lib/golfStats';
+import { casualScoreWriter, type ScoreWrite, type WriteResult } from '@/lib/casualScoreWrites';
+import type { RejectedScore } from '@/lib/scoreQueue';
 import { CLUBS, MAX_CLUBS, NEW_92, bagOf, cleanYards, isClub } from '@/lib/bag';
 
 const startSchema = z.object({
@@ -73,8 +75,18 @@ const statsSchema = z.object({
   madePutt: z.number().int().min(0).max(300).nullable().default(null),
   teeClub: z.string().refine(isClub).nullable().default(null), // 0088
 });
-/** `stats` (0063) only from the player's own phone; without it the hole's stats are left as they are. */
-const entry = z.object({ playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string(), stats: statsSchema.optional() });
+/**
+ * `stats` (0063) only from the player's own phone; without it the hole's stats are left as they are.
+ * HQ #38 (older pages don't send these): `fields`, the stats that were changed (without it, all of them);
+ * `statsOnly`, the score was not edited; `statsTs`, when the stats were edited, if later than the score.
+ */
+const entry = z.object({
+  playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string(), stats: statsSchema.optional(),
+  fields: z.array(z.enum(STAT_KEYS as [StatKey, ...StatKey[]])).max(STAT_KEYS.length).optional(), statsOnly: z.boolean().optional(), statsTs: z.string().optional(),
+});
+/** A phone clock this far ahead of (or behind) the server's is corrected before its scores are saved. Behind is wider: a slow signal looks the same. */
+const CLOCK_AHEAD_MS = 5_000;
+const CLOCK_BEHIND_MS = 30_000;
 
 /**
  * The card's latest copy, for its 30-second check on the other phones' scores. A server action, not router.refresh():
@@ -91,8 +103,14 @@ export async function roundLatest(roundId: string): Promise<ActionResult<CasualR
   });
 }
 
-/** Score queue send: `playerId` is the round player's row. Newest client time wins per hole. */
-export async function saveRoundScores(roundId: string, entries: unknown[]): Promise<ActionResult<{ accepted: number; rejected: { playerId: string; hole: number; reason: string }[] }>> {
+/**
+ * Saves edits from a phone; `playerId` is the round player's row. The newest edit of a hole stands, whatever order
+ * edits arrive in (HQ #38, lib/casualScoreWrites). An edit that lost to a newer one comes back in `rejected` as
+ * `stale` with the score that is there, so the phone can show it: it is never dropped silently.
+ * `sentAt`: the phone's own time. When it is wrong nothing is saved and `clock` (the server's time) comes back; the
+ * phone corrects its times and sends again (lib/everydaySave).
+ */
+export async function saveRoundScores(roundId: string, entries: unknown[], sentAt?: number): Promise<ActionResult<{ accepted: number; rejected: RejectedScore[]; clock?: number }>> {
   const { player } = await requireUser();
   return toResult(async () => {
     const admin = createAdminClient();
@@ -100,41 +118,56 @@ export async function saveRoundScores(roundId: string, entries: unknown[]): Prom
     if (!r) throw new ActionError(ACT.notFound, 'Round not found');
     if (r.finished_at) throw new ActionError(ACT.invalid, 'This round is finished');
     if (!Array.isArray(entries) || entries.length > 200) throw new ActionError(ACT.invalid, 'Too many scores');
-    const { data: rps } = await admin.from('casual_round_players').select('id').eq('round_id', roundId);
-    const members = new Set(((rps ?? []) as { id: string }[]).map((x) => x.id));
-    const played = new Set(roundHoles((await getTeeInfo(r.tee_id, admin)).holes, r.holes, r.start_hole).map((h) => h.number));
-    const rejected: { playerId: string; hole: number; reason: string }[] = [];
-    type Row = { round_player_id: string; hole: number; gross: number; client_ts: string; stats?: z.infer<typeof statsSchema> };
-    const newest = new Map<string, Row>();
     const now = Date.now();
+    if (typeof sentAt === 'number' && (sentAt > now + CLOCK_AHEAD_MS || sentAt < now - CLOCK_BEHIND_MS)) return { accepted: 0, rejected: [], clock: now };
+    const { data: rps } = await admin.from('casual_round_players').select('id, player_id').eq('round_id', roundId);
+    const members = (rps ?? []) as { id: string; player_id: string | null }[];
+    const myRow = members.find((x) => x.player_id === player.id)?.id;
+    const played = new Set(roundHoles((await getTeeInfo(r.tee_id, admin)).holes, r.holes, r.start_hole).map((h) => h.number));
+    const rejected: RejectedScore[] = [];
+    // A time slightly ahead is kept as it is, so sending the same edit again is the same edit; far ahead counts as now.
+    const time = (iso: string | undefined) => { const t = Date.parse(iso ?? '') || now; return t > now + CLOCK_AHEAD_MS ? now : t; };
+    type Edit = z.infer<typeof entry> & { t: number };
+    const newest = new Map<string, Edit>();
     for (const raw of entries) {
       const e = entry.safeParse(raw);
       const x = raw as { playerId?: string; hole?: number };
-      if (!e.success || !members.has(e.data.playerId) || !played.has(e.data.hole)) {
+      // Stats only for the signed-in player's own row; a score from another phone keeps the stats already saved.
+      if (!e.success || !members.some((m) => m.id === e.data.playerId) || !played.has(e.data.hole) || (e.data.statsOnly && (!e.data.stats || e.data.playerId !== myRow))) {
         rejected.push({ playerId: String(x?.playerId ?? ''), hole: Number(x?.hole ?? 0), reason: 'invalid' });
         continue;
       }
-      const t = Math.min(now, Date.parse(e.data.clientTs) || now);
+      const t = time(e.data.clientTs);
       const k = `${e.data.playerId}:${e.data.hole}`;
       const prev = newest.get(k);
-      if (!prev || Date.parse(prev.client_ts) <= t) newest.set(k, { round_player_id: e.data.playerId, hole: e.data.hole, gross: e.data.gross, client_ts: new Date(t).toISOString(), stats: e.data.stats });
+      if (!prev || prev.t <= t) newest.set(k, { ...e.data, t });
     }
-    const rows = [...newest.values()];
-    // Stats only for the signed-in player's own row; a score from another phone keeps the stats already saved.
-    const { data: mine } = await admin.from('casual_round_players').select('id').eq('round_id', roundId).eq('player_id', player.id).maybeSingle();
-    const myRow = (mine as { id: string } | null)?.id;
-    const plain = rows.filter((x) => !x.stats || x.round_player_id !== myRow).map(({ stats: _s, ...x }) => x);
-    const mineWith = rows.filter((x) => x.stats && x.round_player_id === myRow);
-    const full = (level: 88 | 77 | 63) => mineWith.map(({ stats, ...x }) => ({ ...x, ...statsToRow(stats as HoleStats, level) }));
-    for (const batch of [plain, full(88)]) {
-      if (!batch.length) continue;
-      let { error } = await admin.from('casual_scores').upsert(batch, { onConflict: 'round_player_id,hole' });
-      // Before 0088 / 0077 are on the database: save what it can hold.
-      if (error && batch !== plain && /tee_club/.test(error.message)) ({ error } = await admin.from('casual_scores').upsert(full(77), { onConflict: 'round_player_id,hole' }));
-      if (error && batch !== plain && /green|penalty_types|fairway_bunker|first_putt|made_putt/.test(error.message)) ({ error } = await admin.from('casual_scores').upsert(full(63), { onConflict: 'round_player_id,hole' }));
-      if (error) throw new Error(error.message);
+    // One write per edit; a score and stats edited at different times are two, oldest first.
+    const first: ScoreWrite[] = [];
+    const second: (ScoreWrite | null)[] = [];
+    const edits = [...newest.values()];
+    for (const e of edits) {
+      const mine = e.playerId === myRow && !!e.stats;
+      const base = { row: e.playerId, hole: e.hole, shownGross: e.gross };
+      const withStats = mine ? { stats: e.stats, fields: e.fields } : {};
+      const st = mine && e.statsTs ? Math.max(e.t, time(e.statsTs)) : e.t;
+      if (e.statsOnly) { first.push({ ...base, at: st, gross: null, ...withStats }); second.push(null); }
+      else if (st > e.t) { first.push({ ...base, at: e.t, gross: e.gross }); second.push({ ...base, at: st, gross: null, ...withStats }); }
+      else { first.push({ ...base, at: e.t, gross: e.gross, ...withStats }); second.push(null); }
     }
-    return { accepted: rows.length, rejected };
+    const write = casualScoreWriter(admin);
+    const one = await write(first);
+    const later = second.filter((w): w is ScoreWrite => w !== null);
+    const two = await write(later);
+    let accepted = 0;
+    edits.forEach((e, i) => {
+      const b: WriteResult = second[i] ? two[later.indexOf(second[i]!)]! : { saved: true };
+      const bad = [one[i]!, b].filter((x): x is Extract<WriteResult, { saved: false }> => !x.saved);
+      if (!bad.length) { accepted++; return; }
+      const part = bad.length === 2 ? 'all' : bad[0]!.part;
+      rejected.push({ playerId: e.playerId, hole: e.hole, reason: 'stale', part, current: bad.at(-1)!.current });
+    });
+    return { accepted, rejected };
   });
 }
 

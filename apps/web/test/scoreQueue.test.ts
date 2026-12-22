@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createScoreQueue, queueKey, type ScoreEntry } from '@/lib/scoreQueue';
+import { createScoreQueue, queueKey, type RejectedScore, type ScoreEntry } from '@/lib/scoreQueue';
+import { EMPTY_STATS, type HoleStats } from '@/lib/golfStats';
 
 function memoryStorage(): Storage {
   const m = new Map<string, string>();
@@ -542,5 +543,93 @@ describe('HQ #26: unread earlier scores with no new entry', () => {
     expect(srv.result()).toEqual({ [`${P1}:1`]: 4, [`${P1}:2`]: 5 });
     expect(srv.changes()).toBe(2);
     expect(q.unread()).toBe(false);
+  });
+});
+
+describe('edits that lost to a newer one (HQ #38)', () => {
+  const now = Date.parse('2026-12-22T18:00:00Z');
+  const at = (s: number) => new Date(now + s * 1000).toISOString();
+  const store = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) } as unknown as Storage; };
+  const st = (p: Partial<HoleStats>) => ({ ...EMPTY_STATS, ...p });
+  const e = (gross: number, s: number, more: Partial<ScoreEntry> = {}): ScoreEntry => ({ playerId: 'a', hole: 1, gross, clientTs: at(s), ...more });
+  const stale = { playerId: 'a', hole: 1, reason: 'stale', part: 'score' as const, current: { gross: 6, at: at(50) } };
+
+  it('is kept on the phone with the score that beat it, through a reload, until the golfer answers', async () => {
+    const s = store();
+    const q = createScoreQueue(s, async () => ({ accepted: 0, rejected: [stale] }), { code: 'x' });
+    q.enqueue(e(4, 1));
+    await vi.waitFor(() => expect(q.pending()).toBe(0));
+    expect(createScoreQueue(s, async () => ({ accepted: 0 }), { code: 'x' }).failed()).toEqual([{ entry: e(4, 1), reason: 'stale', part: 'score', current: { gross: 6, at: at(50) } }]);
+  });
+
+  it('is settled by a score entered here while it was being sent', async () => {
+    let answer!: (r: { accepted: number; rejected: (typeof stale)[] }) => void;
+    const sent: ScoreEntry[][] = [];
+    const q = createScoreQueue(store(), (b) => { sent.push(b); return sent.length === 1 ? new Promise((r) => (answer = r)) : Promise.resolve({ accepted: 1 }); }, { code: 'x' });
+    q.enqueue(e(4, 1));
+    q.enqueue(e(5, 60));
+    answer({ accepted: 0, rejected: [stale] });
+    await vi.waitFor(() => expect(q.pending()).toBe(0));
+    expect(sent[1]).toEqual([e(5, 60)]);
+    expect(q.failed()).toEqual([]);
+  });
+
+  it('a putts edit leaves a refused score listed; a new score replaces it', async () => {
+    let first = true;
+    const q = createScoreQueue(store(), async () => (first ? ((first = false), { accepted: 0, rejected: [stale] }) : { accepted: 1 }), { code: 'x' });
+    q.enqueue(e(4, 1));
+    await vi.waitFor(() => expect(q.dropped()).toBe(1));
+    q.enqueue(e(6, 60, { stats: st({ putts: 2 }), fields: ['putts'], statsOnly: true }));
+    expect(q.dropped()).toBe(1);
+    q.enqueue(e(5, 70));
+    expect(q.dropped()).toBe(0);
+  });
+
+  it('stats edited while the score is on its way are sent on their own afterwards', async () => {
+    let answer!: (r: { accepted: number }) => void;
+    const sent: ScoreEntry[][] = [];
+    const q = createScoreQueue(store(), (b) => { sent.push(b); return sent.length === 1 ? new Promise((r) => (answer = r)) : Promise.resolve({ accepted: 1 }); }, { code: 'x' });
+    q.enqueue(e(4, 1));
+    q.enqueue(e(4, 5, { stats: st({ putts: 2 }), fields: ['putts'], statsOnly: true }));
+    answer({ accepted: 1 });
+    await vi.waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]).toEqual([e(4, 5, { stats: st({ putts: 2 }), fields: ['putts'], statsOnly: true })]);
+  });
+
+  /** Answers each send in turn; the last answer repeats; 'offline' fails. */
+  const scripted = (...answers: (RejectedScore[] | 'offline')[]) => {
+    let k = 0;
+    return createScoreQueue(store(), async () => { const a = answers[Math.min(k++, answers.length - 1)]!; if (a === 'offline') throw new Error('offline'); return { accepted: 0, rejected: a }; }, { code: 'x' });
+  };
+  const putts = (n: number, s: number) => e(6, s, { stats: st({ putts: n }), fields: ['putts'], statsOnly: true });
+  const settled = (q: ReturnType<typeof scripted>, n: number) => vi.waitFor(() => { expect(q.pending()).toBe(0); expect(q.dropped()).toBe(n); });
+
+  it('"Use mine" still goes in when a putts change of the same hole is waiting', async () => {
+    const q = scripted([stale], 'offline');
+    q.enqueue(e(4, 1));
+    await settled(q, 1);
+    q.enqueue(putts(2, 60));
+    q.useMine('a', 1, at(70));
+    expect(q.entries()).toEqual([e(4, 70, { stats: st({ putts: 2 }), fields: ['putts'] })]);
+    expect(q.dropped()).toBe(0);
+  });
+
+  it('a new score does not hide that the putts were refused', async () => {
+    const q = scripted([{ ...stale, part: 'all' }], []);
+    q.enqueue(e(4, 1, { stats: st({ putts: 2 }), fields: ['putts'] }));
+    await settled(q, 1);
+    q.enqueue(e(5, 60));
+    await settled(q, 1);
+    expect(q.failed()[0]!.entry).toMatchObject({ statsOnly: true, stats: { putts: 2 }, fields: ['putts'] });
+  });
+
+  it('refused putts and then a refused score on one hole are both listed', async () => {
+    const q = scripted([{ ...stale, part: 'stats' }], [stale]);
+    q.enqueue(putts(2, 1));
+    await settled(q, 1);
+    q.enqueue(e(5, 40));
+    await settled(q, 1);
+    expect(q.failed()[0]!.entry).toMatchObject({ gross: 5, stats: { putts: 2 }, fields: ['putts'] });
+    expect(q.failed()[0]!.entry.statsOnly).toBeUndefined();
   });
 });

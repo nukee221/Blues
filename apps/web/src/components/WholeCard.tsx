@@ -1,7 +1,12 @@
 'use client';
-import { useState, useTransition } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { finishRound, saveRoundScores } from '@/actions/rounds';
+import { finishRound } from '@/actions/rounds';
+import { createScoreQueue, type QueueState, type ScoreEntry, type ScoreQueue } from '@/lib/scoreQueue';
+import { sendEverydayScores, timeAfter } from '@/lib/everydaySave';
+import { pageStorage } from '@/lib/pageStorage';
+import { useT } from '@/components/LangProvider';
+import { QueueWarnings } from '@/components/QueueWarnings';
 import { toParText } from '@/lib/casualRound';
 import { formatRoundDate } from '@/lib/time';
 import { EMPTY_STATS } from '@/lib/golfStats';
@@ -10,15 +15,72 @@ import type { CasualRoundView } from '@/lib/casualRoundServer';
 const cell = 'h-11 w-11 rounded-md border-2 border-white/20 bg-navy-800/80 text-center text-lg font-bold text-white focus:border-gold-400 focus:outline-none disabled:opacity-40';
 const first = (name: string) => name.split(' ')[0]!.slice(0, 7);
 
-/** Every hole for every player at once, plus my putts if I want them. Saves on Save; Finish locks the card. */
+/** Every hole for every player at once, plus my putts if I want them. Save sends only the boxes typed here (HQ #38); Finish locks the card. */
 export default function WholeCard({ view }: { view: CasualRoundView }) {
   const router = useRouter();
-  const [grid, setGrid] = useState<Record<string, string[]>>(() => Object.fromEntries(view.players.map((p) => [p.id, view.holes.map((_, i) => String(view.scores[p.id]?.[i] ?? ''))])));
-  const [putts, setPutts] = useState<string[]>(() => view.holes.map((_, i) => String(view.myStats[i]?.putts ?? '')));
+  const tr = useT();
+  const queue = useRef<ScoreQueue | null>(null);
+  const [qs, setQs] = useState<QueueState | null>(null);
+  type Base = { scores: Record<string, string[]>; putts: string[] };
+  /** The server's copy of the card. */
+  const fromServer = useCallback((): Base => ({
+    scores: Object.fromEntries(view.players.map((p) => [p.id, view.holes.map((_, i) => String(view.scores[p.id]?.[i] ?? ''))])),
+    putts: view.holes.map((_, i) => String(view.myStats[i]?.putts ?? '')),
+  }), [view]);
+  /** `b` with this phone's unsent changes on top. A change that was sent stays shown. */
+  const withQueue = useCallback((b: Base): Base => {
+    const scores = Object.fromEntries(Object.entries(b.scores).map(([k, v]) => [k, [...v]]));
+    const mine = [...b.putts];
+    const at = (hole: number) => view.holes.findIndex((h) => h.number === hole);
+    for (const e of queue.current?.entries() ?? []) {
+      const i = at(e.hole);
+      if (i < 0 || !scores[e.playerId]) continue;
+      if (!e.statsOnly) scores[e.playerId]![i] = String(e.gross);
+      if (e.playerId === view.myRow && e.stats && (!e.fields || e.fields.includes('putts'))) mine[i] = String(e.stats.putts ?? '');
+    }
+    return { scores, putts: mine };
+  }, [view]);
+  const [base, setBase] = useState(fromServer);
+  /**
+   * HQ #38: only what was typed here, each box with the time it was typed. Save sends these and nothing else, so a card
+   * opened before another phone's correction can't put its old copy back; a retry keeps the same times.
+   */
+  type Typed = { value: string; at: string };
+  const [scoreEdits, setScoreEdits] = useState<Record<string, Typed>>({});
+  const [puttEdits, setPuttEdits] = useState<Record<number, Typed>>({});
+  const grid: Record<string, string[]> = Object.fromEntries(view.players.map((p) => [p.id, view.holes.map((_, i) => scoreEdits[`${p.id}:${i}`]?.value ?? base.scores[p.id]?.[i] ?? '')]));
+  const putts = view.holes.map((_, i) => puttEdits[i]?.value ?? base.putts[i] ?? '');
+  const typedNow = useRef({ scoreEdits, puttEdits });
+  typedNow.current = { scoreEdits, puttEdits };
   const [withPutts, setWithPutts] = useState(view.myStats.some((s) => s?.putts != null));
   const [msg, setMsg] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const [pending, start] = useTransition();
+  const [pending, setPending] = useState(false);
+  // The same queue as the hole-by-hole card: a change that can't be sent stays on this phone and goes when there is signal.
+  useEffect(() => {
+    if (view.finished) return;
+    let live = true;
+    const q = createScoreQueue(pageStorage(), (entries) => sendEverydayScores(view.id, entries), { code: `round_${view.id}`, onChange: (st) => { if (live) setQs(st); } });
+    queue.current = q;
+    const flush = () => void q.flush().catch(() => {});
+    flush();
+    const t = window.setInterval(flush, 15000);
+    window.addEventListener('online', flush);
+    return () => { live = false; setQs(null); window.clearInterval(t); window.removeEventListener('online', flush); queue.current = null; };
+  }, [view.id, view.finished]);
+  useEffect(() => { setBase(fromServer()); }, [fromServer]);
+  useEffect(() => { setBase(withQueue); }, [withQueue, qs?.pending]);
+  // Just refused: show the score that beat mine (the refresh below brings the rest).
+  const refusals = (queue.current?.failed() ?? []).filter((f) => f.reason === 'stale').map((f) => `${f.entry.playerId}:${f.entry.hole}:${f.current?.at}`).join();
+  useEffect(() => {
+    if (!refusals) return;
+    const beat = (queue.current?.failed() ?? []).filter((f) => f.reason === 'stale' && f.current);
+    setBase((b) => ({ ...b, scores: Object.fromEntries(Object.entries(b.scores).map(([pid, xs]) => [pid, xs.map((v, i) => String(beat.find((f) => f.entry.playerId === pid && f.entry.hole === view.holes[i]!.number)?.current!.gross ?? v))])) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a refusal arrives
+  }, [refusals]);
+  // Something reached the server, or was refused: get its copy (there was signal a moment ago).
+  const answered = (qs?.synced ?? 0) + (qs?.dropped ?? 0);
+  useEffect(() => { if (answered) router.refresh(); }, [answered, router]);
   const num = (v: string | undefined) => (v && /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 20 ? Number(v) : null);
   const allIn = view.players.every((p) => grid[p.id]!.every((v) => num(v) !== null));
   const total = (pid: string) => {
@@ -26,28 +88,66 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
     const done = xs.map((g, i) => (g === null ? null : g - view.holes[i]!.par)).filter((x): x is number => x !== null);
     return { gross: xs.reduce<number>((t, g) => t + (g ?? 0), 0), toPar: done.reduce((t, x) => t + x, 0), thru: done.length };
   };
-  const save = (finish: boolean) => start(async () => {
+  /** The typed boxes as queue entries. Putts on a hole with no score wait for the score. */
+  const typed = () => view.players.flatMap((p) => view.holes.flatMap((h, i): ScoreEntry[] => {
+    const s = scoreEdits[`${p.id}:${i}`];
+    const pt = p.id === view.myRow && withPutts ? puttEdits[i] : undefined;
+    const gross = num(grid[p.id]![i]);
+    if (gross === null || (!s && !pt)) return [];
+    const stats = pt && { stats: { ...(view.myStats[i] ?? EMPTY_STATS), putts: pt.value === '' ? null : Number(pt.value) }, fields: ['putts' as const] };
+    if (!s) return [{ playerId: p.id, hole: h.number, gross, clientTs: pt!.at, ...stats, statsOnly: true }];
+    return [{ playerId: p.id, hole: h.number, gross, clientTs: s.at, ...stats, ...(pt && pt.at > s.at ? { statsTs: pt.at } : {}) }];
+  }));
+  // Not a transition: that would hold back what is typed or saved here until the whole save is over.
+  const save = async (finish: boolean) => {
+    setPending(true);
+    try { await saveNow(finish); } catch { setMsg(tr('Something went wrong. Check the card, then try again.')); } finally { setPending(false); }
+  };
+  const saveNow = async (finish: boolean) => {
+    const q = queue.current;
+    if (!q) return;
     setMsg(null);
-    const ts = new Date().toISOString();
-    const entries = view.players.flatMap((p) => view.holes.flatMap((h, i) => {
-      const g = num(grid[p.id]![i]);
-      if (g === null) return [];
-      const mine = p.id === view.myRow && withPutts;
-      const pt = putts[i] === '' ? null : Math.max(0, Math.min(10, Math.round(Number(putts[i]) || 0)));
-      return [{ playerId: p.id, hole: h.number, gross: g, clientTs: ts, ...(mine ? { stats: { ...(view.myStats[i] ?? EMPTY_STATS), putts: pt } } : {}) }];
-    }));
-    const r = await saveRoundScores(view.id, entries);
-    if (!r.ok) return setMsg(r.error);
+    const entries = typed();
+    const sentScores = scoreEdits;
+    const sentPutts = withPutts ? puttEdits : {};
+    for (const e of entries) q.enqueue(e);
+    // In the queue now (kept on the phone). A box changed again meanwhile stays typed.
+    const inQueue = (pid: string, i: number) => entries.some((e) => e.playerId === pid && e.hole === view.holes[i]?.number);
+    setBase(withQueue);
+    setScoreEdits((m) => Object.fromEntries(Object.entries(m).filter(([k, v]) => { const [pid, i] = k.split(':'); return v !== sentScores[k] || !inQueue(pid!, Number(i)); })));
+    setPuttEdits((m) => Object.fromEntries(Object.entries(m).filter(([i, v]) => v !== sentPutts[Number(i)] || !inQueue(view.myRow ?? '', Number(i)))));
+    try {
+      while (q.pending()) await q.flush();
+      if (q.unread()) return;
+    } catch (e) {
+      // No signal: the queue line says so. A reason from the server (the round is finished, say) is shown.
+      if ((e as { code?: unknown } | null)?.code) setMsg(tr((e as Error).message));
+      else if (finish) setMsg(tr('Not finished: some scores have not been sent yet. They are saved on this phone.'));
+      return;
+    }
+    if (q.dropped()) return finish ? setMsg(tr('Not finished: check the scores listed above first.')) : undefined;
+    const left = Object.entries(typedNow.current.scoreEdits).filter(([, v]) => num(v.value) !== null).length;
+    const lonePutts = withPutts && Object.keys(typedNow.current.puttEdits).length > 0;
     if (finish) {
+      if (left || lonePutts) return setMsg(tr('A box changed while saving, so the round was not finished. Check it, then tap Save and finish again.'));
       const f = await finishRound(view.id, true);
       if (!f.ok) return setMsg(f.error);
       router.push(`/rounds/${view.id}`);
       return;
     }
-    setSaved(true);
-    router.refresh();
-  });
-  const set = (pid: string, i: number, v: string) => { setSaved(false); setGrid((g) => ({ ...g, [pid]: g[pid]!.map((x, k) => (k === i ? v.replace(/\D/g, '').slice(0, 2) : x)) })); };
+    if (lonePutts && !left) return setMsg(tr('Putts on a hole with no score are not saved yet. Add the score too.'));
+    setSaved(!left);
+  };
+  const stamp = () => new Date().toISOString();
+  /** Typed back to what was there: not a change. */
+  const put = <K extends string | number>(m: Record<K, Typed>, k: K, value: string, was: string) => {
+    const next = { ...m };
+    if (value === was) delete next[k]; else next[k] = { value, at: stamp() };
+    return next;
+  };
+  const set = (pid: string, i: number, v: string) => { setSaved(false); setScoreEdits((m) => put(m, `${pid}:${i}`, v.replace(/\D/g, '').slice(0, 2), base.scores[pid]?.[i] ?? '')); };
+  const setPutt = (i: number, v: string) => { setSaved(false); setPuttEdits((m) => put(m, i, v.replace(/\D/g, '').slice(0, 1), base.putts[i] ?? '')); };
+  const unsent = qs?.pending ?? 0;
   return (
     <div className="space-y-4">
       <div>
@@ -87,7 +187,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
                     ))}
                     {withPutts && (
                       <td className="px-0.5">
-                        <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`My putts hole ${h.number}`} value={putts[i]} onChange={(e) => { setSaved(false); setPutts(putts.map((x, k) => (k === i ? e.target.value.replace(/\D/g, '').slice(0, 1) : x))); }} className={`${cell} border-gold-400/40`} />
+                        <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`My putts hole ${h.number}`} value={putts[i]} onChange={(e) => setPutt(i, e.target.value)} className={`${cell} border-gold-400/40`} />
                       </td>
                     )}
                   </tr>
@@ -106,9 +206,17 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
             </table>
           </div>
           <p className="text-sm text-silver-300">More stats (fairways, greens, penalties and the rest) go in hole by hole.</p>
+          {unsent > 0 && qs?.error && !qs.notOnPhone && (
+            <p role="status" data-testid="whole-unsent" className="rounded bg-amber-400/20 px-2 py-1 text-sm font-semibold text-amber-200">
+              ⏳ {unsent === 1 ? tr('1 change saved on this phone, sending when there’s signal') : tr('{n} changes saved on this phone, sending when there’s signal', { n: unsent })}
+            </p>
+          )}
+          <QueueWarnings state={qs} failed={queue.current?.failed() ?? []} names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))}
+            onDismiss={() => queue.current?.dismissFailed()}
+            onUseMine={(f) => { queue.current?.useMine(f.entry.playerId, f.entry.hole, timeAfter(f.current?.at)); setBase(withQueue); }} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" disabled={pending} onClick={() => save(false)} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">{saved ? 'Saved ✓' : 'Save'}</button>
-            <button type="button" disabled={pending || !allIn} onClick={() => save(true)} className="btn-gold min-h-[56px] disabled:opacity-50">Save and finish</button>
+            <button type="button" disabled={pending || !qs} onClick={() => void save(false)} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">{saved ? 'Saved ✓' : 'Save'}</button>
+            <button type="button" disabled={pending || !qs || !allIn} onClick={() => void save(true)} className="btn-gold min-h-[56px] disabled:opacity-50">Save and finish</button>
           </div>
         </>
       )}

@@ -3,11 +3,17 @@
  * (localStorage in the browser) under `hgt_queue_<code>`, so a reload or a dead
  * signal loses nothing. If the phone refuses to save, entries stay in memory and are still sent. One entry per (playerId, hole): the newest clientTs wins.
  */
-import type { HoleStats } from '@/lib/golfStats';
+import { overlayStats, type HoleStats, type StatKey } from '@/lib/golfStats';
 
-/** `stats`: everyday rounds only, the player's own hole stats (0063). */
-export type ScoreEntry = { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats };
-export type FailedScore = { entry: ScoreEntry; reason: string };
+/**
+ * `stats`: everyday rounds only, the player's own hole stats (0063). HQ #38: `fields` are the stats that were changed
+ * (none listed: all of them); `statsOnly`, only stats were edited, so `gross` is just what the card showed and must
+ * not be saved over another phone's score; `statsTs`, when the stats were edited, if after the score (`clientTs`).
+ */
+export type ScoreEntry = { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats; fields?: StatKey[]; statsOnly?: boolean; statsTs?: string };
+/** `stale`: a newer edit of the hole was already saved (`current`); `part` says what of ours was not used. */
+export type RejectedScore = { playerId: string; hole: number; reason: string; part?: 'score' | 'stats' | 'all'; current?: { gross: number; at: string | null } };
+export type FailedScore = { entry: ScoreEntry; reason: string; part?: RejectedScore['part']; current?: RejectedScore['current'] };
 export type QueueState = {
   pending: number;
   sending: boolean;
@@ -33,12 +39,13 @@ export type QueueState = {
  */
 export type SendScores = (
   entries: ScoreEntry[],
-) => Promise<{ accepted: number; rejected?: { playerId: string; hole: number; reason: string }[] }>;
+) => Promise<{ accepted: number; rejected?: RejectedScore[] }>;
 
 export const queueKey = (code: string) => `hgt_queue_${code}`;
 
 const sameSlot = (a: ScoreEntry, b: ScoreEntry) => a.playerId === b.playerId && a.hole === b.hole;
-const sameEntry = (a: ScoreEntry, b: ScoreEntry) => sameSlot(a, b) && a.gross === b.gross && a.clientTs === b.clientTs;
+const sameEntry = (a: ScoreEntry, b: ScoreEntry) => sameSlot(a, b) && a.gross === b.gross && a.clientTs === b.clientTs && a.statsTs === b.statsTs && !a.statsOnly === !b.statsOnly;
+const editedAt = (e: ScoreEntry) => Math.max(Date.parse(e.clientTs), e.statsTs ? Date.parse(e.statsTs) : 0);
 const isEntry = (e: unknown): e is ScoreEntry => {
   const x = e as ScoreEntry;
   return !!x && typeof x.playerId === 'string' && typeof x.hole === 'number' && typeof x.gross === 'number' && typeof x.clientTs === 'string';
@@ -47,6 +54,39 @@ const isFailed = (f: unknown): f is FailedScore => {
   const x = f as FailedScore;
   return !!x && isEntry(x.entry) && typeof x.reason === 'string';
 };
+
+/** Stats of an unsent entry with later ones on top; the changed fields of both (undefined: all of them). */
+function mergeStatEdits(was: ScoreEntry, now: ScoreEntry): Pick<ScoreEntry, 'stats' | 'fields'> {
+  if (!was.stats) return { stats: now.stats, fields: now.fields };
+  if (!now.stats) return { stats: was.stats, fields: was.fields };
+  if (!now.fields) return { stats: now.stats, fields: undefined };
+  return { stats: overlayStats(was.stats, now.stats, now.fields), fields: was.fields ? [...new Set([...was.fields, ...now.fields])] : undefined };
+}
+/** Without undefined keys, so an entry looks the same before and after it is saved on the phone. */
+const tidy = (e: ScoreEntry): ScoreEntry => Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined)) as ScoreEntry;
+
+const tidyFailed = (f: FailedScore): FailedScore => Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined)) as FailedScore;
+
+/** What of a refused entry was not saved. */
+function refusedEntry(e: ScoreEntry, part: RejectedScore['part']): ScoreEntry {
+  if (part === 'score') return tidy({ ...e, stats: undefined, fields: undefined, statsTs: undefined });
+  if (part === 'stats') return tidy({ ...e, statsOnly: true, clientTs: e.statsTs ?? e.clientTs, statsTs: undefined });
+  return e;
+}
+
+/** Two refusals of one hole as one, so neither is lost: the later score, and the stats of both. */
+function joinRefused(was: FailedScore | undefined, now: FailedScore): FailedScore {
+  if (!was) return now;
+  const entry = now.entry.statsOnly && !was.entry.statsOnly ? was.entry : now.entry;
+  return tidyFailed({ ...now, entry: tidy({ ...entry, ...mergeStatEdits(was.entry, now.entry) }) });
+}
+
+/** What is left of a refusal once `entry` was entered for the same hole. */
+function stillRefused(f: FailedScore, entry: ScoreEntry): FailedScore[] {
+  const statsRedone = !f.entry.stats || (!!entry.stats && (!entry.fields || !!f.entry.fields?.every((k) => entry.fields!.includes(k))));
+  if (entry.statsOnly && !f.entry.statsOnly) return [f];
+  return statsRedone ? [] : [{ ...f, entry: tidy({ ...f.entry, statsOnly: true }) }];
+}
 
 export function createScoreQueue(
   storage: Storage,
@@ -95,7 +135,7 @@ export function createScoreQueue(
   if (firstFailed.damaged) damaged.push([failedKey, firstFailed.damaged]);
   let onPhone = !listUnread && !failedUnread;
 
-  const newer = (a: ScoreEntry, b: ScoreEntry) => Date.parse(a.clientTs) > Date.parse(b.clientTs);
+  const newer = (a: ScoreEntry, b: ScoreEntry) => editedAt(a) > editedAt(b);
   /** Read again what could not be read at start, and merge it in: newest score per hole wins. */
   function reconcile(): boolean {
     if (listUnread) {
@@ -181,12 +221,19 @@ export function createScoreQueue(
     // Refused entries cannot be fixed by resending: they move to the failed list (kept until dismissed).
     const refused = (res?.rejected ?? []).flatMap((r) => {
       const e = batch.find((b) => b.playerId === r.playerId && b.hole === r.hole);
-      return e ? [{ entry: e, reason: r.reason }] : [];
+      if (!e) return [];
+      // Re-scored here meanwhile: the new score is on its way and settles it.
+      if (r.reason === 'stale' && list.some((x) => sameSlot(x, e) && !x.statsOnly && x.clientTs !== e.clientTs)) return [];
+      return [tidyFailed({ entry: refusedEntry(e, r.part), reason: r.reason, part: r.part, current: r.current })];
     });
-    failed = [...failed.filter((f) => !refused.some((r) => sameSlot(r.entry, f.entry))), ...refused];
+    failed = [...failed.filter((f) => !refused.some((r) => sameSlot(r.entry, f.entry))), ...refused.map((r) => joinRefused(failed.find((f) => sameSlot(f.entry, r.entry)), r))];
     synced += batch.length - refused.length;
     // Remove exactly what was sent; anything enqueued (or re-scored) meanwhile stays.
-    write(read().filter((e) => !batch.some((b) => sameEntry(b, e))));
+    // Stats added to a score while it was being sent: the score itself is settled, only the stats are left to send.
+    write(read().filter((e) => !batch.some((b) => sameEntry(b, e))).map((e) => {
+      const sent = batch.find((b) => sameSlot(b, e) && b.clientTs === e.clientTs && !e.statsOnly);
+      return sent && e.statsTs ? tidy({ ...e, statsOnly: true, clientTs: e.statsTs, statsTs: undefined }) : e;
+    }));
   }
 
   function flush(): Promise<void> {
@@ -208,12 +255,19 @@ export function createScoreQueue(
   }
 
   function enqueue(entry: ScoreEntry) {
-    const t = Date.parse(entry.clientTs);
     const existing = list.find((e) => sameSlot(e, entry));
-    if (existing && Date.parse(existing.clientTs) > t) return; // a newer value is already queued
-    // A new value for a refused slot replaces the refusal.
-    failed = failed.filter((f) => !sameSlot(f.entry, entry));
-    write([...list.filter((e) => !sameSlot(e, entry)), entry]);
+    if (existing && editedAt(existing) > editedAt(entry)) return; // a newer value is already queued
+    let next = entry;
+    if (existing && (existing.stats || entry.stats)) {
+      const st = mergeStatEdits(existing, entry);
+      // Only stats were edited: an unsent score keeps its own time, so it can't pass a newer score from another phone.
+      if (entry.statsOnly && !existing.statsOnly) next = { ...existing, ...st, statsTs: entry.clientTs };
+      else next = { ...entry, ...st };
+    }
+    next = tidy(next);
+    // A new value for a refused slot replaces the refusal; what was not entered again stays listed.
+    failed = failed.flatMap((f) => (sameSlot(f.entry, entry) ? stillRefused(f, entry) : [f]));
+    write([...list.filter((e) => !sameSlot(e, entry)), next]);
     notify();
     void flush().catch(() => {}); // errors surface through onChange / the next explicit flush
   }
@@ -224,6 +278,21 @@ export function createScoreQueue(
     error = null;
     errorCode = null;
     notify();
+  }
+
+  /** The golfer wants their own edit after all: send it again as a new one, later than the score that beat it. */
+  function useMine(playerId: string, hole: number, clientTs: string) {
+    const f = failed.find((x) => x.entry.playerId === playerId && x.entry.hole === hole);
+    if (!f) return;
+    failed = failed.filter((x) => x !== f);
+    const entry = tidy({ ...f.entry, clientTs, statsTs: undefined });
+    // What was entered since then is newer still, and stays.
+    const waiting = list.find((e) => sameSlot(e, entry));
+    if (waiting) {
+      Object.assign(entry, mergeStatEdits(entry, waiting));
+      if (!waiting.statsOnly) entry.gross = waiting.gross;
+    }
+    enqueue(tidy(entry));
   }
 
   /** The golfer has seen the refused scores. */
@@ -241,6 +310,7 @@ export function createScoreQueue(
     flush,
     clear,
     dismissFailed,
+    useMine,
     pending: () => list.length,
     entries: read,
     failed: () => failed.slice(),

@@ -31,7 +31,8 @@ no hostname or routing change.
    score stays listed until the golfer taps OK; the card's last copy, the hole and unsent hole stats are kept there.
    All of this was already true of the baseline except the refused list.
 
-The server contract is unchanged (same actions, same entries; the server keeps the newest value per hole).
+The server contract is unchanged (same actions, same entries). **Correction (HQ #38):** this file said the server keeps the
+newest value per hole. That was true for league cards only. Everyday rounds did not: see HQ38-EVERYDAY-SAVES.md.
 
 ## Rollback (outstanding phone queues)
 
