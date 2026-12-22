@@ -1,4 +1,5 @@
 import 'server-only';
+import { UNKNOWN_TIME } from '@/lib/scoreQueue';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getTeeInfo } from '@/lib/courses';
@@ -159,7 +160,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     for (const h of holes) {
       const at = tsRows.filter((x) => x.hole === h.number);
       if (at.length < list.length) continue;
-      doneAt[h.number] = at.map((x) => x.client_ts ?? x.created_at).sort().at(-1)!;
+      doneAt[h.number] = at.map((x) => (x.client_ts && Date.parse(x.client_ts) > Date.parse(UNKNOWN_TIME) ? x.client_ts : x.created_at)).sort().at(-1)!;
     }
     const by = c.nudged_by ? (nameOf.get(c.nudged_by) ?? (await admin.from('players').select('name').eq('id', c.nudged_by).maybeSingle()).data?.name ?? 'Someone') : null;
     clock = { startedAt: c.clock_started_at, paceMinutes: c.pace_minutes, nudgedAt: c.nudged_at, nudgedBy: by, nudgedByMe: !!playerId && c.nudged_by === playerId, doneAt };

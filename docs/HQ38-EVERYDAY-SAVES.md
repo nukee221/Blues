@@ -21,13 +21,9 @@
 - Stats: only the ones changed are sent. A putts-only change never touches the score.
 
 ## Wrong phone clock
-- The phone sends its own time. More than 5 s ahead or 30 s behind the server: nothing is saved, the server answers with
-  its time, the phone corrects every change by the same amount and sends again (`lib/everydaySave.ts`).
+- Replaced by HQ #48: see `HQ48-RETRY-TIMES.md`.
 
 ## Limits
-- A clock wrong by less than that is trusted, so two changes seconds apart can be ordered wrongly. The one that lost is shown.
 - One saved time covers a hole's score and its stats (released columns). A score that arrives late after a newer
   putts-only change is refused, and shown. Separate times would need a database change (the tournament branch has one).
 - A page left open from before the release keeps its old behaviour until it is reloaded.
-- If the phone's clock is wrong, the answer to a save is lost and the page is reloaded, the clock is measured again and
-  the retry can differ by the signal delay. A correction made inside that moment could lose.

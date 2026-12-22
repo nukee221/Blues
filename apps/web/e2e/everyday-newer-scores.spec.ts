@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { adminClient } from './support/env';
 import { phoneAs } from './support/auth';
 import { freshPlayer, removePlayer, type FreshPlayer } from './support/players';
@@ -44,6 +44,8 @@ const phone = async (browser: Parameters<typeof phoneAs>[0], who: FreshPlayer, p
   await p.goto(`/rounds/${round}${path}`);
   return { context, p };
 };
+/** A call that saves something (not only the question what time it is). */
+const saves = (r: Request) => r.method() === 'POST' && !!r.postData()?.includes('clientTs');
 /** Type a score on the hole-by-hole card. */
 const score = async (p: Page, hole: number, name: string, gross: number) => {
   await p.getByRole('button', { name: new RegExp(`^Hole ${hole}(,|$)`) }).click();
@@ -88,7 +90,7 @@ test('Whole card: the answer is lost, the other phone corrects the hole, then th
   await b.p.getByLabel('Ann Newer hole 4', { exact: true }).fill('5');
   // The save reaches the server; its answer never reaches the phone.
   await b.p.route(`**/rounds/${round}/card`, async (route) => {
-    if (route.request().method() !== 'POST') return route.fallback();
+    if (!saves(route.request())) return route.fallback();
     await route.fetch().catch(() => {});
     await route.abort();
   });
@@ -171,4 +173,79 @@ test('scores waiting from the hole-by-hole card are shown and sent by the Whole 
   await expect(b.p.getByLabel('Ben Newer hole 7', { exact: true })).toHaveValue('6');
   await expect.poll(async () => (await stored(B, 7))?.gross).toBe(6);
   await b.context.close();
+});
+
+/** The phone's clock is off by `ms` and its calls that only ask the time are slow to get there. */
+const slowClock = async (p: Page, ms: number, outMs: number) => {
+  await p.addInitScript((off) => { const real = Date.now.bind(Date); const D = Date; const now = () => real() + off;
+    window.Date = new Proxy(D, { construct: (t, a) => Reflect.construct(t, a.length ? a : [now()]), get: (t, k) => (k === 'now' ? now : Reflect.get(t, k)) }); }, ms);
+  await p.route(`**/rounds/${round}`, async (route) => {
+    if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, slowClock.out));
+    await route.fallback();
+  });
+  slowClock.out = outMs;
+};
+slowClock.out = 0;
+
+for (const who of ['the same player', 'another player'] as const) {
+  test(`hole by hole, ${who}: the answer is lost, the page is reloaded on a slow signal, and the correction stays (HQ #48)`, async ({ browser }) => {
+    const context = await phoneAs(browser, baseURL, ann.email);
+    const p = await context.newPage();
+    await slowClock(p, 60_000, 0);
+    await p.goto(`/rounds/${round}`);
+    await score(p, 1, 'Ann Newer', 5); // an ordinary save first
+    await expect.poll(async () => (await stored(A, 1))?.gross).toBe(5);
+    let lose = true;
+    await p.route(`**/rounds/${round}`, async (route) => {
+      if (!saves(route.request()) || !lose) return route.fallback();
+      await route.fetch().catch(() => {});
+      await route.abort();
+    });
+    await score(p, 5, 'Ann Newer', 4);
+    await expect.poll(async () => (await stored(A, 5))?.gross).toBe(4);
+
+    const b = await phone(browser, who === 'the same player' ? ann : ben);
+    await score(b.p, 5, 'Ann Newer', 6);
+    if (who === 'the same player') await b.p.getByRole('button', { name: '3 putts' }).click();
+    await expect.poll(() => stored(A, 5)).toMatchObject(who === 'the same player' ? { gross: 6, putts: 3 } : { gross: 6 });
+    const newer = await stored(A, 5);
+
+    lose = false;
+    slowClock.out = 6000;
+    await p.reload();
+    await expect(p.getByTestId('stale-scores')).toContainText('Saved: 6 · Yours: 4', { timeout: 40_000 });
+    expect(await stored(A, 5)).toEqual(newer);
+    if (shots) { await p.getByTestId('stale-scores').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/hq48-after-reload-${who === 'another player' ? 'another' : 'same'}.png` }); }
+    slowClock.out = 0;
+    await p.reload(); // the note is still there
+    await expect(p.getByTestId('stale-scores')).toContainText('Saved: 6 · Yours: 4');
+    await p.getByRole('button', { name: 'Use mine: 4' }).click();
+    await expect.poll(async () => (await stored(A, 5))?.gross).toBe(4);
+    await context.close(); await b.context.close();
+  });
+}
+
+test('hole by hole: a stat tapped while putts wait does not send those putts again as new (HQ #48)', async ({ browser }) => {
+  const a = await phone(browser, ann);
+  await score(a.p, 4, 'Ann Newer', 4);
+  await expect.poll(async () => (await stored(A, 4))?.gross).toBe(4);
+  let lose = true;
+  await a.p.route(`**/rounds/${round}`, async (route) => {
+    if (!saves(route.request()) || !lose) return route.fallback();
+    await route.fetch().catch(() => {});
+    await route.abort();
+  });
+  await a.p.getByRole('button', { name: '1 putts' }).click();
+  await expect.poll(async () => (await stored(A, 4))?.putts).toBe(1);
+  const b = await phone(browser, ann);
+  await b.p.getByRole('button', { name: /^Hole 4(,|$)/ }).click();
+  await b.p.getByRole('button', { name: '3 putts' }).click();
+  await expect.poll(async () => (await stored(A, 4))?.putts).toBe(3);
+  await a.p.getByRole('button', { name: 'Fairway hit' }).click();
+  lose = false;
+  await a.p.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect.poll(async () => (await stored(A, 4))?.fairway).toBe('hit');
+  expect(await stored(A, 4)).toEqual({ gross: 4, putts: 3, fairway: 'hit' });
+  await expect(a.p.getByTestId('stale-scores')).toBeVisible();
+  await a.context.close(); await b.context.close();
 });

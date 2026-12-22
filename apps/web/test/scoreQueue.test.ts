@@ -220,7 +220,7 @@ describe('createScoreQueue when the phone cannot save (storage write fails)', ()
     const q = createScoreQueue(brokenStorage(), send, { code: CODE });
     q.enqueue(entry(P1, 1, 4, '00:00'));
     await settle();
-    expect(send).toHaveBeenCalledWith([entry(P1, 1, 4, '00:00')]);
+    expect(send).toHaveBeenCalledWith([entry(P1, 1, 4, '00:00')], expect.any(Function));
     expect(q.pending()).toBe(0);
   });
 
@@ -255,7 +255,7 @@ describe('createScoreQueue when the phone cannot save (storage write fails)', ()
     const q = createScoreQueue(storage, send, { code: CODE });
     q.enqueue(entry(P1, 1, 4, '00:00'));
     await settle();
-    expect(send).toHaveBeenCalledWith([entry(P1, 1, 4, '00:00')]);
+    expect(send).toHaveBeenCalledWith([entry(P1, 1, 4, '00:00')], expect.any(Function));
   });
 });
 

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { finishRound } from '@/actions/rounds';
 import { createScoreQueue, type QueueState, type ScoreEntry, type ScoreQueue } from '@/lib/scoreQueue';
-import { sendEverydayScores, timeAfter } from '@/lib/everydaySave';
+import { sendEverydayScores } from '@/lib/everydaySave';
 import { pageStorage } from '@/lib/pageStorage';
 import { useT } from '@/components/LangProvider';
 import { QueueWarnings } from '@/components/QueueWarnings';
@@ -60,7 +60,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
   useEffect(() => {
     if (view.finished) return;
     let live = true;
-    const q = createScoreQueue(pageStorage(), (entries) => sendEverydayScores(view.id, entries), { code: `round_${view.id}`, onChange: (st) => { if (live) setQs(st); } });
+    const q = createScoreQueue(pageStorage(), (entries, keep) => sendEverydayScores(view.id, entries, keep), { code: `round_${view.id}`, onChange: (st) => { if (live) setQs(st); } });
     queue.current = q;
     const flush = () => void q.flush().catch(() => {});
     flush();
@@ -213,7 +213,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
           )}
           <QueueWarnings state={qs} failed={queue.current?.failed() ?? []} names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))}
             onDismiss={() => queue.current?.dismissFailed()}
-            onUseMine={(f) => { queue.current?.useMine(f.entry.playerId, f.entry.hole, timeAfter(f.current?.at)); setBase(withQueue); }} />
+            onUseMine={(f) => { queue.current?.useMine(f.entry.playerId, f.entry.hole, new Date().toISOString(), f.current?.at); setBase(withQueue); }} />
           <div className="grid grid-cols-2 gap-2">
             <button type="button" disabled={pending || !qs} onClick={() => void save(false)} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">{saved ? 'Saved ✓' : 'Save'}</button>
             <button type="button" disabled={pending || !qs || !allIn} onClick={() => void save(true)} className="btn-gold min-h-[56px] disabled:opacity-50">Save and finish</button>

@@ -84,9 +84,8 @@ const entry = z.object({
   playerId: z.string().uuid(), hole: z.number().int().min(1).max(18), gross: z.number().int().min(1).max(20), clientTs: z.string(), stats: statsSchema.optional(),
   fields: z.array(z.enum(STAT_KEYS as [StatKey, ...StatKey[]])).max(STAT_KEYS.length).optional(), statsOnly: z.boolean().optional(), statsTs: z.string().optional(),
 });
-/** A phone clock this far ahead of (or behind) the server's is corrected before its scores are saved. Behind is wider: a slow signal looks the same. */
+/** An edit's time further ahead of the server's than this counts as now. */
 const CLOCK_AHEAD_MS = 5_000;
-const CLOCK_BEHIND_MS = 30_000;
 
 /**
  * The card's latest copy, for its 30-second check on the other phones' scores. A server action, not router.refresh():
@@ -107,8 +106,8 @@ export async function roundLatest(roundId: string): Promise<ActionResult<CasualR
  * Saves edits from a phone; `playerId` is the round player's row. The newest edit of a hole stands, whatever order
  * edits arrive in (HQ #38, lib/casualScoreWrites). An edit that lost to a newer one comes back in `rejected` as
  * `stale` with the score that is there, so the phone can show it: it is never dropped silently.
- * `sentAt`: the phone's own time. When it is wrong nothing is saved and `clock` (the server's time) comes back; the
- * phone corrects its times and sends again (lib/everydaySave).
+ * `sentAt`: the phone's own time, only to ask the server's: nothing is saved and `clock` comes back. The phone works
+ * out each edit's time from it once, before sending (HQ #48, lib/everydaySave).
  */
 export async function saveRoundScores(roundId: string, entries: unknown[], sentAt?: number): Promise<ActionResult<{ accepted: number; rejected: RejectedScore[]; clock?: number }>> {
   const { player } = await requireUser();
@@ -119,7 +118,7 @@ export async function saveRoundScores(roundId: string, entries: unknown[], sentA
     if (r.finished_at) throw new ActionError(ACT.invalid, 'This round is finished');
     if (!Array.isArray(entries) || entries.length > 200) throw new ActionError(ACT.invalid, 'Too many scores');
     const now = Date.now();
-    if (typeof sentAt === 'number' && (sentAt > now + CLOCK_AHEAD_MS || sentAt < now - CLOCK_BEHIND_MS)) return { accepted: 0, rejected: [], clock: now };
+    if (typeof sentAt === 'number') return { accepted: 0, rejected: [], clock: now };
     const { data: rps } = await admin.from('casual_round_players').select('id, player_id').eq('round_id', roundId);
     const members = (rps ?? []) as { id: string; player_id: string | null }[];
     const myRow = members.find((x) => x.player_id === player.id)?.id;

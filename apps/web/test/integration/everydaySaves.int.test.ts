@@ -27,7 +27,7 @@ vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin }));
 
 import { saveRoundScores } from '@/actions/rounds';
 import { createScoreQueue } from '@/lib/scoreQueue';
-import { sendEverydayScores, timeAfter } from '@/lib/everydaySave';
+import { sendEverydayScores } from '@/lib/everydaySave';
 import { EMPTY_STATS } from '@/lib/golfStats';
 
 const env = localSupabase();
@@ -231,7 +231,7 @@ describe('the phone side: score queue and clock correction, sending to the real 
     const m = new Map<string, string>();
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k), clear: () => m.clear(), key: () => null, length: 0 } as Storage;
   };
-  const phone = (who: 0 | 1) => createScoreQueue(memory(), (e) => { h.me = { id: people[who]!, on_tour: true }; return sendEverydayScores(round, e); }, { code: `round_${round}` });
+  const phone = (who: 0 | 1) => createScoreQueue(memory(), (e, keep) => { h.me = { id: people[who]!, on_tour: true }; return sendEverydayScores(round, e, keep); }, { code: `round_${round}` });
   const drain = async (q: ReturnType<typeof phone>) => { while (q.pending()) await q.flush(); };
 
   it.each([['fast', 10], ['slow', -10]])('a phone 10 minutes %s: its older edit still loses, its newer edit still wins', async (_, min) => {
@@ -262,20 +262,22 @@ describe('the phone side: score queue and clock correction, sending to the real 
     q.enqueue({ playerId: A, hole: 1, gross: 4, clientTs: ago(5) });
     await drain(q);
     expect((await one(A, 1)).gross).toBe(6);
-    q.useMine(A, 1, timeAfter(q.failed()[0]!.current!.at));
+    q.useMine(A, 1, new Date().toISOString(), q.failed()[0]!.current!.at);
     await drain(q);
     expect((await one(A, 1)).gross).toBe(4);
     expect(q.failed()).toEqual([]);
   });
 
   it('putts added to an unsent score do not carry that old score past a newer one', async () => {
-    const q = createScoreQueue(memory(), async () => { throw new Error('offline'); }, { code: `round_${round}` });
+    let online = false;
+    const q = createScoreQueue(memory(), async (e, keep) => { if (!online) throw new Error('offline'); h.me = { id: people[0]!, on_tour: true }; return sendEverydayScores(round, e, keep); }, { code: `round_${round}` });
     q.enqueue({ playerId: A, hole: 1, gross: 4, clientTs: ago(10) });
     await q.flush().catch(() => {});
     q.enqueue({ playerId: A, hole: 1, gross: 4, clientTs: ago(1), stats: { ...EMPTY_STATS, putts: 1 }, fields: ['putts'], statsOnly: true });
     await ok(save(1, [{ playerId: A, hole: 1, gross: 6, clientTs: ago(5) }]));
-    const r = await ok(save(0, q.entries()));
+    online = true;
+    await drain(q);
     expect(await one(A, 1)).toMatchObject({ gross: 6, putts: 1 });
-    expect(r.rejected).toMatchObject([{ hole: 1, part: 'score', current: { gross: 6 } }]);
+    expect(q.failed()).toMatchObject([{ entry: { hole: 1, gross: 4 }, part: 'score', current: { gross: 6 } }]);
   });
 });
