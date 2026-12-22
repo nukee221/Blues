@@ -633,3 +633,16 @@ describe('edits that lost to a newer one (HQ #38)', () => {
     expect(q.failed()[0]!.entry.statsOnly).toBeUndefined();
   });
 });
+
+describe('the league card queue (no clockBase) is as before', () => {
+  it('an edit older than the waiting one is ignored, and nothing about clocks is stored', async () => {
+    const storage = memoryStorage();
+    const q = createScoreQueue(storage, failing(), { code: CODE });
+    const ahead = { ...entry(P1, 1, 4, '00:00'), clientTs: new Date(Date.now() + 60_000).toISOString() };
+    q.enqueue(ahead);
+    q.enqueue({ ...ahead, gross: 5, clientTs: new Date().toISOString() });
+    await settle();
+    expect(q.entries()).toEqual([ahead]);
+    expect(JSON.parse(storage.getItem(queueKey(CODE))!)).toEqual([ahead]);
+  });
+});

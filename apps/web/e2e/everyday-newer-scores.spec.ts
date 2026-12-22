@@ -249,3 +249,44 @@ test('hole by hole: a stat tapped while putts wait does not send those putts aga
   await expect(a.p.getByTestId('stale-scores')).toBeVisible();
   await a.context.close(); await b.context.close();
 });
+
+/** The phone's clock is `ms` fast until `setClock(p, 0)`. */
+const fastClock = (p: Page, ms: number) => p.addInitScript((off) => {
+  const real = Date.now.bind(Date); const D = Date; const w = window as unknown as { clockOff: number }; w.clockOff = off;
+  const now = () => real() + w.clockOff;
+  window.Date = new Proxy(D, { construct: (c, a) => Reflect.construct(c, a.length ? a : [now()]), get: (c, k) => (k === 'now' ? now : Reflect.get(c, k)) });
+}, ms);
+const setClock = (p: Page, ms: number) => p.evaluate((off) => { (window as unknown as { clockOff: number }).clockOff = off; }, ms);
+
+for (const card of ['hole by hole', 'Whole card'] as const) {
+  test(`${card}: the phone's clock is put right while scores wait: a newer score from another phone stays, and my own newer one is saved`, async ({ browser }) => {
+    const FAST = 12_000;
+    const context = await phoneAs(browser, baseURL, ann.email);
+    const p = await context.newPage();
+    await fastClock(p, FAST);
+    await p.goto(`/rounds/${round}${card === 'Whole card' ? '/card' : ''}`);
+    const enter = async (hole: number, gross: number) => {
+      if (card === 'hole by hole') return score(p, hole, 'Ann Newer', gross);
+      await p.getByLabel(`Ann Newer hole ${hole}`, { exact: true }).fill(String(gross));
+      await p.getByRole('button', { name: 'Save', exact: true }).click();
+    };
+    await expect(card === 'Whole card' ? p.getByLabel('Ann Newer hole 5', { exact: true }) : p.getByLabel('Ann Newer score')).toBeEnabled();
+    await context.setOffline(true);
+    await enter(5, 4);
+    await enter(6, 4);
+    const made = Date.now();
+    await setClock(p, 0);
+    await enter(6, 5); // the golfer's own newer score
+    const b = await phone(browser, ben);
+    await score(b.p, 5, 'Ann Newer', 6);
+    await expect.poll(async () => (await stored(A, 5))?.gross).toBe(6);
+    await p.waitForTimeout(Math.max(0, made + FAST + 1500 - Date.now())); // the wrong time no longer lies ahead
+    await context.setOffline(false);
+    await p.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect(p.getByTestId('stale-scores')).toContainText('Saved: 6 · Yours: 4', { timeout: 30_000 });
+    await expect.poll(async () => (await stored(A, 6))?.gross).toBe(5);
+    expect((await stored(A, 5))!.gross).toBe(6);
+    if (shots) { await p.getByTestId('stale-scores').scrollIntoViewIfNeeded(); await p.screenshot({ path: `${shots}/clock-${card === 'Whole card' ? 'whole' : 'hole'}.png` }); }
+    await context.close(); await b.context.close();
+  });
+}

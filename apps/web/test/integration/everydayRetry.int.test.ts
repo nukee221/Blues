@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   admin: null as unknown,
   me: { id: '', on_tour: true },
   T: 0,
+  loadedAt: 0,
   skew: 0,
   wire: [] as { out?: number; back?: number; lose?: boolean | 'save' }[],
   calls: [] as { sentAt?: number; entries: { clientTs: string }[]; answer?: unknown }[],
@@ -55,14 +56,15 @@ let A = '';
 let B = '';
 let T0 = 0;
 
-type Phone = { who: 0 | 1; skew: number; store: Map<string, string>; storage: Storage; q: ScoreQueue; refuseWrites: boolean };
+type Phone = { who: 0 | 1; skew: number; store: Map<string, string>; storage: Storage; q: ScoreQueue; refuseWrites: boolean; loadedAt: number };
 /** Load (or reload) a phone's page: fresh code, the same storage. */
 async function load(p: Phone) {
   vi.resetModules();
   const { createScoreQueue } = await import('@/lib/scoreQueue');
-  const { sendEverydayScores } = await import('@/lib/everydaySave');
+  const { sendEverydayScores, phoneClockBase } = (await import('@/lib/everydaySave'));
+  p.loadedAt = h.T;
   const send = sendEverydayScores as (r: string, ...a: unknown[]) => ReturnType<typeof sendEverydayScores>;
-  p.q = createScoreQueue(p.storage, (...a: unknown[]) => { h.me = { id: people[p.who]!, on_tour: true }; h.skew = p.skew; return send(round, ...a); }, { code: `round_${round}` });
+  p.q = createScoreQueue(p.storage, (...a: unknown[]) => { h.me = { id: people[p.who]!, on_tour: true }; h.skew = p.skew; h.loadedAt = p.loadedAt; return send(round, ...a); }, { code: `round_${round}`, clockBase: phoneClockBase });
 }
 async function phone(who: 0 | 1, skew = 0): Promise<Phone> {
   const store = new Map<string, string>();
@@ -75,7 +77,7 @@ async function phone(who: 0 | 1, skew = 0): Promise<Phone> {
   await load(p);
   return p;
 }
-const clock = (p: Phone) => { h.skew = p.skew; vi.setSystemTime(h.T + p.skew); };
+const clock = (p: Phone) => { h.skew = p.skew; h.loadedAt = p.loadedAt; vi.setSystemTime(h.T + p.skew); };
 const at = (s: number) => { h.T = Math.max(h.T, T0 + s * 1000); };
 const stats = (s: Partial<HoleStats>) => ({ stats: { ...EMPTY_STATS, ...s }, fields: Object.keys(s) as StatKey[] });
 /** An edit on that phone now, sent at once. `wire`: one item per call this makes. */
@@ -117,9 +119,12 @@ beforeEach(async () => {
   T0 = Date.now();
   h.T = T0;
   h.calls = [];
+  h.loadedAt = T0;
   vi.useFakeTimers({ toFake: ['Date'], now: T0 });
+  // Time since the page loaded: unlike the clock, nobody can set it.
+  vi.spyOn(performance, 'now').mockImplementation(() => h.T - h.loadedAt);
 });
-afterEach(() => { vi.useRealTimers(); });
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
 afterAll(async () => { await admin.from('players').delete().in('id', people); });
 
 const OLD = stats({ putts: 1, fairway: 'hit', green: 'hit' });
@@ -325,6 +330,119 @@ describe('a waiting edit and a later one on the same hole', () => {
     expect(await row(A)).toMatchObject({ gross: 5, putts: 1, fairway: 'hit' });
     expect(a.q.failed()).toEqual([]);
     expect(B).toBeTruthy();
+  });
+});
+
+describe('the phone clock is put right while an edit waits (Builder, HQ #47: 3A-ii and 3B-iii)', () => {
+  const OFF = { lose: true };
+  /** Offline, 60 s fast: 4 on the hole. B saves 6 at T+3. Then A's clock is right again. */
+  async function fastThenRight() {
+    const a = await phone(0, 60_000);
+    await edit(a, { playerId: A, hole: HOLE, gross: 4, ...OLD }, OFF);
+    at(3);
+    await edit(await phone(0), { playerId: A, hole: HOLE, gross: 6, ...NEW });
+    at(10);
+    a.skew = 0;
+    return a;
+  }
+  const keepsSix = async (a: Phone) => {
+    expect(await row(A)).toMatchObject({ gross: 6, putts: 3 });
+    expect(a.q.pending()).toBe(0);
+    expect(a.q.failed()).toMatchObject([{ reason: 'stale', entry: { gross: 4, stats: { putts: 1 } }, current: { gross: 6 } }]);
+  };
+
+  it('first send only after the error has passed: the newer score stays and the phone says so', async () => {
+    const a = await fastThenRight();
+    at(70);
+    await flush(a);
+    await keepsSix(a);
+  });
+  it('the same with a try without signal in between and then a reload', async () => {
+    const a = await fastThenRight();
+    at(15);
+    await flush(a, OFF);
+    at(70);
+    await load(a);
+    await flush(a);
+    await keepsSix(a);
+    await load(a); // still listed after another reload
+    expect(a.q.failed()).toHaveLength(1);
+  });
+  it('the clock is put right while the first call is on its way', async () => {
+    const a = await phone(0, 60_000);
+    at(3);
+    await edit(await phone(0), { playerId: A, hole: HOLE, gross: 6, ...NEW });
+    h.T = T0;
+    clock(a);
+    h.wire = [{ out: 5, back: 70_000 }];
+    a.q.enqueue({ playerId: A, hole: HOLE, gross: 4, clientTs: new Date().toISOString(), ...OLD });
+    h.skew = 0; // read when the call goes out, used when its answer arrives
+    await sent(a);
+    await keepsSix(a);
+  });
+  it('the phone slept before its clock was put right', async () => {
+    const a = await phone(0, 60_000);
+    await edit(a, { playerId: A, hole: HOLE, gross: 4, ...OLD }, OFF);
+    at(3);
+    await edit(await phone(0), { playerId: A, hole: HOLE, gross: 6, ...NEW });
+    at(300);
+    a.loadedAt += 290_000; // the page's own time stood still meanwhile
+    await flush(a, OFF);
+    a.skew = 0;
+    at(400);
+    await flush(a);
+    await keepsSix(a);
+  });
+  it('nothing saved by anyone else: the waiting score still goes in', async () => {
+    const a = await phone(0, 60_000);
+    await edit(a, { playerId: A, hole: HOLE, gross: 4, ...OLD }, OFF);
+    a.skew = 0;
+    at(70);
+    await flush(a);
+    expect(await row(A)).toMatchObject({ gross: 4, putts: 1 });
+    expect(a.q.failed()).toEqual([]);
+  });
+  it.each([5, 70])('the golfer enters a newer score at T+%i s: that one is saved', async (s) => {
+    const a = await phone(0, 60_000);
+    await edit(a, { playerId: A, hole: HOLE, gross: 4 }, OFF);
+    a.skew = 0;
+    at(s);
+    await edit(a, { playerId: A, hole: HOLE, gross: 5 });
+    expect((await row(A))!.gross).toBe(5);
+    expect(a.q.pending()).toBe(0);
+    expect(a.q.failed()).toEqual([]);
+  });
+  it('the golfer adds putts instead: the waiting score and the putts are both saved', async () => {
+    const a = await phone(0, 60_000);
+    await edit(a, { playerId: A, hole: HOLE, gross: 4, ...stats({ fairway: 'hit' }) }, OFF);
+    a.skew = 0;
+    at(5);
+    await edit(a, { playerId: A, hole: HOLE, gross: 4, ...stats({ putts: 2 }), statsOnly: true });
+    expect(await row(A)).toMatchObject({ gross: 4, putts: 2, fairway: 'hit' });
+    expect(a.q.failed()).toEqual([]);
+  });
+  it('an answer lost before the clock was put right, then a newer score: saved', async () => {
+    const a = await phone(0, 60_000);
+    await edit(a, { playerId: A, hole: HOLE, gross: 4 }, {}, LOST);
+    a.skew = 0;
+    at(5);
+    await edit(a, { playerId: A, hole: HOLE, gross: 5 });
+    expect((await row(A))!.gross).toBe(5);
+    expect(a.q.failed()).toEqual([]);
+  });
+  it('a newer score does not pass one another phone saved after it', async () => {
+    const a = await phone(0, 60_000);
+    await edit(a, { playerId: A, hole: HOLE, gross: 4 }, OFF);
+    a.skew = 0;
+    at(5);
+    await edit(a, { playerId: A, hole: HOLE, gross: 5 }, OFF);
+    at(8);
+    await edit(await phone(1), { playerId: A, hole: HOLE, gross: 6 });
+    at(90);
+    await load(a);
+    await flush(a);
+    expect((await row(A))!.gross).toBe(6);
+    expect(a.q.failed()).toMatchObject([{ entry: { gross: 5 }, current: { gross: 6 } }]);
   });
 });
 

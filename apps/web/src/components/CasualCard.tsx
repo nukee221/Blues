@@ -3,7 +3,7 @@ import { roundHoleKey } from '@/lib/roundHole';
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createScoreQueue, type QueueState, type ScoreEntry, type ScoreQueue } from '@/lib/scoreQueue';
-import { sendEverydayScores } from '@/lib/everydaySave';
+import { phoneClockBase, sendEverydayScores } from '@/lib/everydaySave';
 import Link from 'next/link';
 import { deleteRound, finishRound, roundLatest, setPractice } from '@/actions/rounds';
 import { nines, openingHole, rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
@@ -124,7 +124,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     const s = pageStorage();
     // Only this round's queue may update the card: an old round's late reply must not (HQ #26, card changes).
     let live = true;
-    const q = createScoreQueue(s, (entries, keep) => sendEverydayScores(view.id, entries, keep), { code: `round_${view.id}`, onChange: (st) => { if (live) setQs(st); } });
+    const q = createScoreQueue(s, (entries, keep) => sendEverydayScores(view.id, entries, keep), { code: `round_${view.id}`, clockBase: phoneClockBase, onChange: (st) => { if (live) setQs(st); } });
     queue.current = q;
     const g = merge(view, q, recent.current);
     setGrid(g);

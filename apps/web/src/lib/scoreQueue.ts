@@ -11,9 +11,10 @@ import { overlayStats, STAT_KEYS, type HoleStats, type StatKey } from '@/lib/gol
  * (none listed: all of them); `statsOnly`, only stats were edited, so `gross` is just what the card showed and must
  * not be saved over another phone's score; `statsTs`, when the stats were edited, if after the score (`clientTs`).
  * HQ #48: `sentTs` / `sentStatsTs` are those times on the server's clock, fixed before the first try and never worked
- * out again; `afterTs`, a server time this edit is known to be later than.
+ * out again; `afterTs`, a server time this edit is known to be later than; `clockBase`, how the phone's clock stood when
+ * the edit was made (QueueOptions.clockBase).
  */
-export type ScoreEntry = { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats; fields?: StatKey[]; statsOnly?: boolean; statsTs?: string; sentTs?: string; sentStatsTs?: string; afterTs?: string };
+export type ScoreEntry = { playerId: string; hole: number; gross: number; clientTs: string; stats?: HoleStats; fields?: StatKey[]; statsOnly?: boolean; statsTs?: string; sentTs?: string; sentStatsTs?: string; afterTs?: string; clockBase?: number };
 /** `stale`: a newer edit of the hole was already saved (`current`); `part` says what of ours was not used. */
 export type RejectedScore = { playerId: string; hole: number; reason: string; part?: 'score' | 'stats' | 'all'; current?: { gross: number; at: string | null } };
 export type FailedScore = { entry: ScoreEntry; reason: string; part?: RejectedScore['part']; current?: RejectedScore['current'] };
@@ -49,6 +50,18 @@ export type SendScores = (
 /** Saved with an edit whose real time is unknown (the phone's clock was put back after it): older than any other edit. */
 export const UNKNOWN_TIME = '2000-01-01T00:00:00.000Z';
 
+export type QueueOptions = {
+  code?: string;
+  onChange?: (s: QueueState) => void;
+  /**
+   * Everyday rounds: a number that drops when the phone's clock is put back. With it, an edit made before that has an
+   * unknown time (it can't replace a score another phone saved), and never hides one made after it.
+   */
+  clockBase?: () => number;
+};
+/** A smaller step of the phone's clock than this is not a change. */
+const CLOCK_STEP_MS = 1000;
+
 export const queueKey = (code: string) => `hgt_queue_${code}`;
 
 const sameSlot = (a: ScoreEntry, b: ScoreEntry) => a.playerId === b.playerId && a.hole === b.hole;
@@ -75,7 +88,7 @@ const tidy = (e: ScoreEntry): ScoreEntry => Object.fromEntries(Object.entries(e)
 
 /** Refused: the times it was sent with are used up. "Use mine" is a new edit. */
 const tidyFailed = (f: FailedScore): FailedScore =>
-  Object.fromEntries(Object.entries({ ...f, entry: tidy({ ...f.entry, sentTs: undefined, sentStatsTs: undefined, afterTs: undefined }) }).filter(([, v]) => v !== undefined)) as FailedScore;
+  Object.fromEntries(Object.entries({ ...f, entry: tidy({ ...f.entry, sentTs: undefined, sentStatsTs: undefined, afterTs: undefined, clockBase: undefined }) }).filter(([, v]) => v !== undefined)) as FailedScore;
 
 /** What of a waiting edit a newer one of the same hole does not replace. It keeps its own time (HQ #48). */
 function leftOf(was: ScoreEntry, now: ScoreEntry): ScoreEntry[] {
@@ -95,6 +108,12 @@ function place(list: ScoreEntry[], entry: ScoreEntry): ScoreEntry[] {
   const last = Math.max(0, ...left.map(editedAt));
   const clientTs = left.length && Date.parse(entry.clientTs) <= last ? new Date(last + 1).toISOString() : entry.clientTs;
   return [...list.filter((e) => !sameSlot(e, entry)), ...left, tidy({ ...entry, clientTs, afterTs })];
+}
+
+/** Made before the phone's clock was put back: its real time is unknown, only that it is later than `afterTs`. */
+function timeUnknown(e: ScoreEntry): ScoreEntry {
+  const sentTs = e.sentTs ?? new Date(Math.max(Date.parse(UNKNOWN_TIME), e.afterTs ? Date.parse(e.afterTs) + 1 : 0)).toISOString();
+  return { ...e, sentTs, ...(e.statsTs ? { sentStatsTs: e.sentStatsTs ?? new Date(Date.parse(sentTs) + 1).toISOString() } : {}) };
 }
 
 /** What of a refused entry was not saved. */
@@ -121,7 +140,7 @@ function stillRefused(f: FailedScore, entry: ScoreEntry): FailedScore[] {
 export function createScoreQueue(
   storage: Storage,
   send: SendScores,
-  opts: { code?: string; onChange?: (s: QueueState) => void } = {},
+  opts: QueueOptions = {},
 ) {
   const key = opts.code ? queueKey(opts.code) : 'hgt_queue';
   const failedKey = `${key}_failed`;
@@ -231,8 +250,28 @@ export function createScoreQueue(
       unread: listUnread || failedUnread,
     });
 
+  /**
+   * Notice, on every try (also without signal), that the phone's clock was put back since a waiting edit was made, and
+   * keep that on the phone: once enough time has passed, or after a reload, it no longer shows.
+   */
+  function checkClock() {
+    if (!opts.clockBase) return;
+    const base = opts.clockBase();
+    let changed = false;
+    const next = list.map((e) => {
+      if (e.sentTs && (!e.statsTs || e.sentStatsTs)) return e;
+      const back = editedAt(e) > Date.now() + CLOCK_STEP_MS || (e.clockBase !== undefined && base < e.clockBase - CLOCK_STEP_MS);
+      // The base also rises while the phone sleeps: follow it, so a later step back still shows.
+      if (!back && !(e.clockBase !== undefined && base > e.clockBase + CLOCK_STEP_MS)) return e;
+      changed = true;
+      return back ? timeUnknown(e) : { ...e, clockBase: base };
+    });
+    if (changed) write(next);
+  }
+
   async function run(): Promise<void> {
     if (!onPhone) persist();
+    checkClock();
     const waiting = read();
     // One edit per hole at a time, oldest first: each is decided by its own time.
     while (waiting.some((e) => list.some((x) => sameEntry(x, e)))) await sendOldest();
@@ -288,7 +327,14 @@ export function createScoreQueue(
     return p;
   }
 
-  function enqueue(entry: ScoreEntry) {
+  function enqueue(made: ScoreEntry) {
+    const entry = opts.clockBase ? { ...made, clockBase: made.clockBase ?? opts.clockBase() } : made;
+    checkClock();
+    // The clock was put back while an edit of this hole waits: that one only looks newer. Put it just before this one.
+    if (opts.clockBase && Date.parse(entry.clientTs) <= Date.now()) {
+      const before = new Date(Date.parse(entry.clientTs) - 1).toISOString();
+      list = list.map((e) => (sameSlot(e, entry) && newer(e, entry) && editedAt(e) > Date.now() ? tidy({ ...timeUnknown(e), clientTs: before, statsTs: e.statsTs && before }) : e));
+    }
     if (list.some((e) => sameSlot(e, entry) && newer(e, entry))) return; // a newer value is already queued
     // A new value for a refused slot replaces the refusal; what was not entered again stays listed.
     failed = failed.flatMap((f) => (sameSlot(f.entry, entry) ? stillRefused(f, entry) : [f]));

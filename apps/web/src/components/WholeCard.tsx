@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { finishRound } from '@/actions/rounds';
 import { createScoreQueue, type QueueState, type ScoreEntry, type ScoreQueue } from '@/lib/scoreQueue';
-import { sendEverydayScores } from '@/lib/everydaySave';
+import { phoneClockBase, sendEverydayScores } from '@/lib/everydaySave';
 import { pageStorage } from '@/lib/pageStorage';
 import { useT } from '@/components/LangProvider';
 import { QueueWarnings } from '@/components/QueueWarnings';
@@ -45,7 +45,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
    * HQ #38: only what was typed here, each box with the time it was typed. Save sends these and nothing else, so a card
    * opened before another phone's correction can't put its old copy back; a retry keeps the same times.
    */
-  type Typed = { value: string; at: string };
+  type Typed = { value: string; at: string; clockBase: number };
   const [scoreEdits, setScoreEdits] = useState<Record<string, Typed>>({});
   const [puttEdits, setPuttEdits] = useState<Record<number, Typed>>({});
   const grid: Record<string, string[]> = Object.fromEntries(view.players.map((p) => [p.id, view.holes.map((_, i) => scoreEdits[`${p.id}:${i}`]?.value ?? base.scores[p.id]?.[i] ?? '')]));
@@ -60,7 +60,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
   useEffect(() => {
     if (view.finished) return;
     let live = true;
-    const q = createScoreQueue(pageStorage(), (entries, keep) => sendEverydayScores(view.id, entries, keep), { code: `round_${view.id}`, onChange: (st) => { if (live) setQs(st); } });
+    const q = createScoreQueue(pageStorage(), (entries, keep) => sendEverydayScores(view.id, entries, keep), { code: `round_${view.id}`, clockBase: phoneClockBase, onChange: (st) => { if (live) setQs(st); } });
     queue.current = q;
     const flush = () => void q.flush().catch(() => {});
     flush();
@@ -95,8 +95,8 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
     const gross = num(grid[p.id]![i]);
     if (gross === null || (!s && !pt)) return [];
     const stats = pt && { stats: { ...(view.myStats[i] ?? EMPTY_STATS), putts: pt.value === '' ? null : Number(pt.value) }, fields: ['putts' as const] };
-    if (!s) return [{ playerId: p.id, hole: h.number, gross, clientTs: pt!.at, ...stats, statsOnly: true }];
-    return [{ playerId: p.id, hole: h.number, gross, clientTs: s.at, ...stats, ...(pt && pt.at > s.at ? { statsTs: pt.at } : {}) }];
+    if (!s) return [{ playerId: p.id, hole: h.number, gross, clientTs: pt!.at, clockBase: pt!.clockBase, ...stats, statsOnly: true }];
+    return [{ playerId: p.id, hole: h.number, gross, clientTs: s.at, clockBase: Math.max(s.clockBase, pt?.clockBase ?? 0), ...stats, ...(pt && pt.at > s.at ? { statsTs: pt.at } : {}) }];
   }));
   // Not a transition: that would hold back what is typed or saved here until the whole save is over.
   const save = async (finish: boolean) => {
@@ -142,7 +142,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
   /** Typed back to what was there: not a change. */
   const put = <K extends string | number>(m: Record<K, Typed>, k: K, value: string, was: string) => {
     const next = { ...m };
-    if (value === was) delete next[k]; else next[k] = { value, at: stamp() };
+    if (value === was) delete next[k]; else next[k] = { value, at: stamp(), clockBase: phoneClockBase() };
     return next;
   };
   const set = (pid: string, i: number, v: string) => { setSaved(false); setScoreEdits((m) => put(m, `${pid}:${i}`, v.replace(/\D/g, '').slice(0, 2), base.scores[pid]?.[i] ?? '')); };
