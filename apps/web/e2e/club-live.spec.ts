@@ -129,7 +129,7 @@ test('G5: a mile away, or before the first fix, the advice says it is from the m
   await expect(none.gps).toContainText('Finding you…');
   await expect(none.club).toHaveText(`From the mapped tee (194 yds): ${want}${guess}`);
   const es = await card(browser, 16, { ...inFront(H16, 34), accuracy: 25 }, { lang: 'es' });
-  await expect(es.none).toHaveText('El GPS tiene un margen de 27 yds: aún no alcanza para sugerir un palo');
+  await expect(es.none).toHaveText('GPS con margen de 27 yds: aún sin palo');
   if (shots) await es.p.screenshot({ path: `${shots}/club-live-es.png` });
   await es.ctx.setGeolocation(away);
   await expect(es.club).toContainText('Desde el tee del mapa (194 yds): ');

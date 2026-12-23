@@ -80,6 +80,8 @@ describe('CourseForm', () => {
     render(<CourseForm initial={initial} />);
     fireEvent.click(screen.getByText('Save course'));
     await screen.findByRole('alertdialog');
+    // The buttons are off until the save has finished.
+    await waitFor(() => expect((screen.getByText('Cancel') as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByText('Cancel'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(saveCourse).toHaveBeenCalledTimes(1);

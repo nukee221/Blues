@@ -424,7 +424,7 @@ export const ES: Record<string, string> = {
   'OK': 'OK',
   'Off the tee': 'Desde el tee',
   'From the mapped tee ({n} yds)': 'Desde el tee del mapa ({n} yds)',
-  'GPS is within {n} yds: too rough for a club yet': 'El GPS tiene un margen de {n} yds: aún no alcanza para sugerir un palo',
+  'GPS is within {n} yds: too rough for a club yet': 'GPS con margen de {n} yds: aún sin palo',
   'Your phone didn’t say how exact GPS is: no club yet': 'El teléfono no indicó la precisión del GPS: aún sin palo',
   'Offline · view only': 'Sin conexión · solo ver',
   'One hole at a time as you play.': 'Un hoyo a la vez mientras juegas.',

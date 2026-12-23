@@ -23,7 +23,8 @@ test('in the iPhone app: no web tab bar, Apple style until the player picks one;
   await expect(app.locator('html')).toHaveAttribute('data-in-app', 'ios');
   await expect(app.locator('html')).toHaveAttribute('data-theme', 'apple');
   await expect(app.getByRole('navigation', { name: 'Primary' })).toHaveCount(0);
-  await expect(app.getByRole('link', { name: 'Play' })).toHaveCount(0);
+  // Exactly "Play": Home's next event may say "Stroke play".
+  await expect(app.getByRole('link', { name: 'Play', exact: true })).toHaveCount(0);
   if (shots) await app.screenshot({ path: `${shots}/in-app-home.png` });
 
   const web = await phone(browser, PHONE.userAgent, me.email);
@@ -31,6 +32,7 @@ test('in the iPhone app: no web tab bar, Apple style until the player picks one;
   await expect(web.locator('html')).not.toHaveAttribute('data-in-app', /.+/);
   await expect(web.locator('html')).toHaveAttribute('data-theme', 'retro');
   await expect(web.getByRole('navigation', { name: 'Primary' })).toBeVisible();
+  await expect(web.getByRole('link', { name: 'Play', exact: true })).toBeVisible();
 
   // Picking a style in the app keeps it, even Retro.
   await app.goto('/me');
