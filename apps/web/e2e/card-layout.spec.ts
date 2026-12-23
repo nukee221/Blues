@@ -329,6 +329,10 @@ test('large text and Spanish: nothing cut off or wider than the screen', async (
       return out;
     }, SIZES[1]!.width);
     expect(bad, `${lang} ${big ? 'large text' : ''}`).toEqual([]);
+    // The export buttons at the bottom of the page wrap too (Builder's note on HQ #48).
+    const ex = p.locator('details', { has: p.getByRole('radiogroup', { name: 'Format', includeHidden: true }) });
+    await ex.locator('summary').click();
+    for (const b of await ex.getByRole('radio').all()) { const x = (await b.boundingBox())!; expect(x.x + x.width, 'export button').toBeLessThanOrEqual(SIZES[1]!.width); }
     if (lang === 'es') await expect(p.getByText('Menú de ronda')).toBeVisible();
     await p.context().close();
   }

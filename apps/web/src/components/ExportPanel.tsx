@@ -47,12 +47,12 @@ export default function ExportPanel({ href, title, group, testId = 'export' }: {
       <summary className="min-h-[44px] cursor-pointer py-2 font-semibold text-gold-400">{title}</summary>
       <div className="space-y-3 pt-2">
         <p className="text-sm text-silver-300">Share with a coach, or paste into Claude (or any AI) for a breakdown of your game.</p>
-        <div role="radiogroup" aria-label="Format" className="flex gap-2">
+        <div role="radiogroup" aria-label="Format" className="flex flex-wrap gap-2">
           <button type="button" role="radio" aria-checked={format === 'text'} className={pill(format === 'text')} onClick={() => setFormat('text')}>{format === 'text' ? '✓ ' : ''}Text for AI or coach</button>
           <button type="button" role="radio" aria-checked={format === 'csv'} className={pill(format === 'csv')} onClick={() => setFormat('csv')}>{format === 'csv' ? '✓ ' : ''}Spreadsheet (CSV)</button>
         </div>
         {group && (
-          <div role="radiogroup" aria-label="Players" className="flex gap-2">
+          <div role="radiogroup" aria-label="Players" className="flex flex-wrap gap-2">
             <button type="button" role="radio" aria-checked={who === 'me'} className={pill(who === 'me')} onClick={() => setWho('me')}>{who === 'me' ? '✓ ' : ''}Just me</button>
             <button type="button" role="radio" aria-checked={who === 'group'} className={pill(who === 'group')} onClick={() => setWho('group')}>{who === 'group' ? '✓ ' : ''}Whole group</button>
           </div>
