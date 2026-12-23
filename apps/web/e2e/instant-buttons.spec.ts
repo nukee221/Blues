@@ -72,6 +72,7 @@ test('buttons change the screen at once, before the save answers', async ({ brow
     await expect.poll(async () => (await admin.from('casual_rounds').select('clock_started_at, nudged_by').eq('id', live!.id).single()).data?.nudged_by).toBe(me.id);
 
     // Practice round flips at once; starting and stopping a game closes the setup at once with words.
+    await p.getByRole('button', { name: 'Round menu' }).click();
     await p.getByRole('button', { name: 'Practice round' }).click();
     await expect(p.getByRole('button', { name: 'Practice round ✓' })).toHaveAttribute('aria-pressed', 'true', AT_ONCE);
     await expect.poll(async () => (await admin.from('casual_rounds').select('practice').eq('id', live!.id).single()).data?.practice).toBe(true);

@@ -18,6 +18,8 @@ export const ES: Record<string, string> = {
   'New messages': 'Mensajes nuevos',
   'Home': 'Inicio',
   'My stats': 'Mis estadísticas',
+  'My stats · Hole {n}': 'Mis estadísticas · Hoyo {n}',
+  'Round menu': 'Menú de ronda',
   'Goals': 'Metas',
   'Trophy room': 'Sala de trofeos',
   'My rounds': 'Mis rondas',

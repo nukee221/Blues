@@ -21,9 +21,10 @@ export const puttRange = (ft: number) => PUTT_RANGES.findIndex((r) => ft <= r.ma
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   const t = useT();
   return (
-    <div role="group" aria-label={label} className="flex items-start gap-2">
+    <div role="group" aria-label={label} className="flex flex-wrap items-start gap-x-2">
       <span className="w-20 shrink-0 pt-3 text-sm font-semibold text-silver-300">{label}</span>
-      <div className="flex flex-wrap gap-1.5">{children}</div>
+      {/* Beside the label; under it when the phone's text is set large. */}
+      <div className="flex min-w-[min(11rem,100%)] flex-1 flex-wrap gap-1.5">{children}</div>
     </div>
   );
 }
@@ -36,12 +37,14 @@ const short = (t: PenaltyType) => (t === 'ob' ? 'OB' : PENALTY_TYPES.find((p) =>
 
 /** My stats for one hole on the everyday card. Simple: putts. Full: putts and lengths, fairway, green, penalties by type,
  * bunkers, up and down. Each player picks Simple or Full; it's saved for them (Batch 7 step 6). */
-export default function HoleStatsPanel({ par, gross, stats, disabled, locked = disabled, onChange, mode: initial, bag = DEFAULT_BAG, bagSet = true }: {
+export default function HoleStatsPanel({ par, gross, stats, disabled, locked = disabled, onChange, mode: initial, bag = DEFAULT_BAG, bagSet = true, title }: {
   par: number; gross: number | null; stats: HoleStats; disabled: boolean; onChange: (p: Partial<HoleStats>) => void; mode: 'simple' | 'full';
   /** My bag (0088): the clubs to offer off the tee; bagSet false shows a "Set up My bag" link. */
   bag?: Club[]; bagSet?: boolean;
   /** Finished round: nothing can change. The club off the tee can be tapped before the score (it's hit first). */
   locked?: boolean;
+  /** Instead of "My stats": says which hole, now that the panel is away from the hole bar. */
+  title?: string;
 }) {
   const t = useT();
   const [mode, setMode] = useState(initial);
@@ -76,13 +79,13 @@ export default function HoleStatsPanel({ par, gross, stats, disabled, locked = d
   return (
     <details className="rounded-lg bg-navy-950/50 px-2" open={!locked} data-testid="hole-stats">
       <summary className="min-h-[44px] cursor-pointer py-2 text-sm font-semibold text-gold-400">
-        {t('My stats')}{stats.teeClub ? ` · ${clubLabel(stats.teeClub)}` : ''}{stats.putts !== null ? ` · ${t(stats.putts === 1 ? '{n} putt' : '{n} putts', { n: stats.putts })}` : ''}{green ? ` · ${t('green in regulation')}` : ''}
+        {title ?? t('My stats')}{stats.teeClub ? ` · ${clubLabel(stats.teeClub)}` : ''}{stats.putts !== null ? ` · ${t(stats.putts === 1 ? '{n} putt' : '{n} putts', { n: stats.putts })}` : ''}{green ? ` · ${t('green in regulation')}` : ''}
         {!locked && gross === null ? t(" (score first for the rest)") : ''}
       </summary>
       <div className="space-y-2 pb-3">
-        <div role="group" aria-label={t("How much to enter")} className="grid grid-cols-2 gap-1.5">
+        <div role="group" aria-label={t("How much to enter")} className="flex flex-wrap gap-1.5">
           {(['simple', 'full'] as const).map((m) => (
-            <button key={m} type="button" aria-pressed={mode === m} onClick={() => pick(m)} className={`min-h-[40px] rounded-lg text-sm font-bold ${mode === m ? on : off}`}>
+            <button key={m} type="button" aria-pressed={mode === m} onClick={() => pick(m)} className={`min-h-[44px] min-w-[7rem] flex-1 rounded-lg px-2 text-sm font-bold ${mode === m ? on : off}`}>
               {m === 'simple' ? 'Simple' : t("Full stats")}
             </button>
           ))}

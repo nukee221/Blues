@@ -1660,3 +1660,6 @@ No migration.
 
 ## Left early on everyday rounds (2026-12-22, HQ #34)
 - **Not released.** Needs migration `0120_left_early.sql` on live first. What it does, what changed about Finish, and rollback: docs/HQ34-LEFT-EARLY.md.
+
+## Everyday card on a phone (2026-12-22, HQ #48)
+- **Not released.** Sits on top of Left early. New order, Round menu, scroll rule and measurements: docs/HQ48-PHONE-LAYOUT.md. App only, no migration.

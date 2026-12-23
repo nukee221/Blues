@@ -240,3 +240,6 @@ input[type='time']::-webkit-date-and-time-value {
 
 /* The "Round in play · Back to it" bar sits above the tabs; give pages room so it never covers the end of one. */
 body[data-in-play] main { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
+
+/* The everyday card: moving to a box or button never leaves it under the bottom bar. */
+html:has([data-hgt-round]) { scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }

@@ -56,6 +56,7 @@ const open = async (browser: Parameters<typeof phoneAs>[0], who: FreshPlayer, pa
   return p;
 };
 const editor = async (p: Page) => {
+  await p.getByRole('button', { name: 'Round menu' }).click();
   await p.getByRole('button', { name: 'Edit group' }).click();
   return p.getByRole('region', { name: 'Edit group' });
 };
@@ -202,6 +203,7 @@ test('in a side game: refused in words; Spanish reads right', async ({ browser }
   await admin.from('casual_round_games').delete().eq('round_id', round);
   await p.context().addCookies([{ name: 'gfc-lang', value: 'es', url: baseURL }]);
   await p.reload();
+  await p.getByRole('button', { name: 'Menú de ronda' }).click();
   await p.getByRole('button', { name: 'Editar grupo' }).click();
   await p.getByRole('button', { name: 'Se fue antes: Pat Early' }).click();
   await expect(p.getByTestId('left-summary')).toHaveText('Pat Early se fue después del hoyo 12. Sus 11 scores se conservan. Los hoyos 13–18 quedan en blanco. No contará como ronda completa.');

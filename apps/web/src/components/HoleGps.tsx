@@ -24,8 +24,17 @@ const KEY = 'hgt_gps';
 const read = () => { try { return window.localStorage.getItem(KEY) === 'on'; } catch { return false; } };
 const write = (on: boolean) => { try { window.localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private mode */ } };
 
+/** Where the course data comes from (its licence asks for this wherever it is used). */
+export function GpsCredit() {
+  return <p className="mt-1 text-[11px] text-silver-400">Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI · heights USGS</p>;
+}
+
 /** Scorecard: yards from the phone to the middle of this hole's green, and "plays like" with the height change. */
-export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: HoleGeo | undefined; par?: number | null }) {
+export default function HoleGps({ hole, geo, par = null, compact = false }: {
+  hole: number; geo: HoleGeo | undefined; par?: number | null;
+  /** Everyday card: the same numbers and buttons in less height; the card shows <GpsCredit /> lower down. */
+  compact?: boolean;
+}) {
   const tr = useT();
   const [on, setOn] = useState(false);
   const [pos, setPos] = useState<{ lat: number; lon: number; acc: number } | null>(null);
@@ -112,7 +121,7 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
   const guessNote = cy?.guessed ? <> · <a href="/me/bag" className="underline">{tr("a guess: set my yards")}</a></> : null;
   const weak = on && !err && now > 0 && weakSignal(last.current, onAt.current, now);
   const tile = (label: string, n: number | null, id: string, big = false) => (
-    <div className={`flex-1 rounded-lg border-2 px-2 py-1 text-center ${big ? 'border-gold-400 bg-gold-400/10' : 'border-white/25'}`} aria-label={`${label} ${n ?? 'not known'} yards`}>
+    <div className={`rounded-lg border-2 ${compact ? `flex-auto ${big ? 'px-2' : 'px-1'}` : 'flex-1 px-2'} py-1 text-center ${big ? 'border-gold-400 bg-gold-400/10' : 'border-white/25'}`} aria-label={`${label} ${n ?? 'not known'} yards`}>
       <span className="block font-label text-xs font-semibold uppercase tracking-wider text-silver-300">{label}</span>
       <span className={`display block tabular-nums ${big ? 'text-5xl text-gold-grad' : 'text-3xl text-white'}`} data-testid={id}>{n ?? '—'}</span>
     </div>
@@ -122,6 +131,58 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
       🗺 {tr('Hole map')}
     </button>
   ) : null;
+  const holeMap = map ? <HoleMap hole={hole} geo={geo} me={pos} clubs={cy} onClose={closeMap} origin={origin} onGps={on ? null : () => toggle(true)} /> : null;
+  /** Words on every number, not colour alone (Stephen is colourblind). */
+  const tiles = r && !far ? (
+    <div className={`flex items-stretch ${compact ? 'flex-wrap gap-1' : 'gap-2'}`} data-testid="gps-tiles">
+      {fb && (fb.front !== null || fb.back !== null) ? (
+        <>
+          {tile('Front', fb.front, 'gps-front')}
+          {tile('Middle', r.toGreen, 'gps-yards', true)}
+          {tile('Back', fb.back, 'gps-back')}
+        </>
+      ) : tile(tr("Middle of the green"), r.toGreen, 'gps-yards', true)}
+    </div>
+  ) : null;
+  const plays = r ? <>{r.playsLike !== null && r.playsLike !== r.toGreen ? <>Plays like <strong className="text-white">{r.playsLike}</strong> · </> : null}±{Math.max(1, Math.round((pos?.acc ?? 0) / 0.9144))} yds</> : null;
+  const clubText = club ? <>{onTee ? tr("Off the tee") : 'Club'}: {suggestionText(club)}<span className="font-normal text-silver-300">{guessNote}</span></> : null;
+  const teeText = teeClub ? <>Off the tee: {suggestionText(teeClub)}<span className="font-normal text-silver-300">{guessNote}</span></> : null;
+  const weakNote = weak ? <p className="mt-1 font-semibold text-amber-200" role="status" data-testid="gps-weak">{tr("GPS signal weak: numbers may be out of date")}</p> : null;
+
+  if (compact) {
+    const small = 'flex min-h-[44px] items-center justify-center rounded-lg px-2 text-sm font-semibold';
+    const mapSmall = geo.tee && <button type="button" onClick={() => setMap(true)} className={`${small} border-2 border-gold-400/60 text-gold-400`}>🗺 {tr('Hole map')}</button>;
+    return (
+      <section ref={box} aria-label={tr("GPS")} className="rounded-xl border border-white/15 bg-navy-800 p-2 text-white">
+        {!on ? (
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => toggle(true)} className={`${small} flex-1 text-base text-gold-400`}>📍 {tr('GPS distance to the green')}</button>
+            {mapSmall}
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-stretch gap-2">
+              <div className="min-w-[min(12rem,100%)] flex-1" aria-live="polite">
+                {tiles ?? (
+                  <>
+                    <p className="text-silver-300">{r && far ? <>Not on hole {hole} yet. Tee to green {r.teeToGreen ?? '—'} yds.</> : (err ?? tr("Finding you…"))}</p>
+                    {r && far && teeText && <p className="mt-1 text-sm font-semibold text-white" data-testid="gps-club">{teeText}</p>}
+                  </>
+                )}
+              </div>
+              <div className="flex max-w-[6.5rem] flex-col gap-1">
+                {mapSmall}
+                <button type="button" onClick={() => toggle(false)} className={`${small} border border-white/25`}>{tr("GPS off")}</button>
+              </div>
+            </div>
+            {tiles && <p className="mt-1 text-sm leading-tight text-silver-300">{plays}{clubText && <> · <span className="font-semibold text-white" data-testid="gps-club">{clubText}</span></>}</p>}
+            {weakNote}
+          </>
+        )}
+        {holeMap}
+      </section>
+    );
+  }
 
   return (
     <section ref={box} aria-label={tr("GPS")} className="rounded-xl border border-white/15 bg-navy-800 px-4 py-3 text-white">
@@ -134,38 +195,28 @@ export default function HoleGps({ hole, geo, par = null }: { hole: number; geo: 
           <div className="min-w-0 flex-1" aria-live="polite">
             {r && !far ? (
               <>
-                {/* Words on every number, not colour alone (Stephen is colourblind). */}
-                <div className="flex items-stretch gap-2" data-testid="gps-tiles">
-                  {fb && (fb.front !== null || fb.back !== null) ? (
-                    <>
-                      {tile('Front', fb.front, 'gps-front')}
-                      {tile('Middle', r.toGreen, 'gps-yards', true)}
-                      {tile('Back', fb.back, 'gps-back')}
-                    </>
-                  ) : tile(tr("Middle of the green"), r.toGreen, 'gps-yards', true)}
-                </div>
+                {tiles}
                 <p className="mt-1 text-silver-300">
-                  {r.playsLike !== null && r.playsLike !== r.toGreen ? <>Plays like <strong className="text-white">{r.playsLike}</strong> · </> : null}
-                  ±{Math.max(1, Math.round((pos?.acc ?? 0) / 0.9144))} yds
+                  {plays}
                 </p>
-                {club && <p className="mt-1 font-semibold text-white" data-testid="gps-club">{onTee ? tr("Off the tee") : 'Club'}: {suggestionText(club)}<span className="font-normal text-silver-300">{guessNote}</span></p>}
+                {club && <p className="mt-1 font-semibold text-white" data-testid="gps-club">{clubText}</p>}
               </>
             ) : r && far ? (
               <>
                 <p className="text-silver-300">Not on hole {hole} yet. Tee to green {r.teeToGreen ?? '—'} yds.</p>
-                {teeClub && <p className="mt-1 font-semibold text-white" data-testid="gps-club">Off the tee: {suggestionText(teeClub)}<span className="font-normal text-silver-300">{guessNote}</span></p>}
+                {teeClub && <p className="mt-1 font-semibold text-white" data-testid="gps-club">{teeText}</p>}
               </>
             ) : (
               <p className="text-silver-300">{err ?? tr("Finding you…")}</p>
             )}
-            {weak && <p className="mt-1 font-semibold text-amber-200" role="status" data-testid="gps-weak">{tr("GPS signal weak: numbers may be out of date")}</p>}
+            {weakNote}
           </div>
           <button type="button" onClick={() => toggle(false)} className="min-h-[44px] shrink-0 rounded-lg border border-white/25 px-3 text-sm font-semibold">{tr("GPS off")}</button>
         </div>
       )}
       {mapButton && <div className="mt-2">{mapButton}</div>}
-      {map && <HoleMap hole={hole} geo={geo} me={pos} clubs={cy} onClose={closeMap} origin={origin} onGps={on ? null : () => toggle(true)} />}
-      <p className="mt-1 text-[11px] text-silver-400">Course data © OpenStreetMap contributors (ODbL 1.0) via OpenGolfAPI · heights USGS</p>
+      {holeMap}
+      <GpsCredit />
     </section>
   );
 }

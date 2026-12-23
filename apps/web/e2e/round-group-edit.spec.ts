@@ -23,6 +23,7 @@ test('edit the group: add a tour player on other tees, change tees, add and remo
   const p = await (await phoneAs(browser, baseURL, steve.email)).newPage();
   p.on('dialog', (d) => void d.accept());
   await p.goto(`/rounds/${r!.id}`);
+  await p.getByRole('button', { name: 'Round menu' }).click();
   await p.getByRole('button', { name: 'Edit group' }).click();
   const ed = p.getByRole('region', { name: 'Edit group' });
   // Terry joins on the White tees.
@@ -55,6 +56,7 @@ test('edit the group: add a tour player on other tees, change tees, add and remo
   // Terry has scores: the page asks first, and his scores go with him.
   await admin.from('casual_scores').insert({ round_player_id: t1!.id, hole: 1, gross: 5 });
   await p.reload();
+  await p.getByRole('button', { name: 'Round menu' }).click();
   await p.getByRole('button', { name: 'Edit group' }).click();
   let asked = '';
   p.removeAllListeners('dialog');
