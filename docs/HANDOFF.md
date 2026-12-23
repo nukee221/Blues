@@ -1663,3 +1663,6 @@ No migration.
 
 ## Everyday card on a phone (2026-12-22, HQ #48)
 - **Not released.** Sits on top of Left early. New order, Round menu, scroll rule and measurements: docs/HQ48-PHONE-LAYOUT.md. App only, no migration.
+
+## GPS club advice on everyday rounds (2026-12-23, HQ #48)
+- **Not released.** Sits on top of the phone layout. Club from the live distance, only when GPS is sure to 15 m: docs/HQ48-GPS-CLUB.md. App only, no migration.

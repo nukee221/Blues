@@ -43,7 +43,7 @@ export function greenYards(from: LatLon, geo: HoleGeo): { front: number | null; 
  * the top bar closes it; the target glides to a tapped spot and stays under a dragging finger; Hole ↔ Green zooms;
  * the photo fades in; the blue dot glides. Numbers never move. Reduce motion: none of it.
  */
-export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs = null }: { hole: number; geo: HoleGeo; me: LatLon | null; onClose: () => void; onGps: (() => void) | null; origin?: () => DOMRect | null; clubs?: ClubYards | null }) {
+export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs = null, clubFromMe = true }: { hole: number; geo: HoleGeo; me: LatLon | null; onClose: () => void; onGps: (() => void) | null; origin?: () => DOMRect | null; clubs?: ClubYards | null; /** false: the phone is not sure of its place, so no club from there. */ clubFromMe?: boolean }) {
   const t = useT();
   const tee = geo.tee!;
   const green = geo.green!;
@@ -277,7 +277,7 @@ export default function HoleMap({ hole, geo, me, onClose, onGps, origin, clubs =
   const toGreen = gy3.middle;
   // Club suggestions for the tapped spot (0094): to it (a tee shot when measured from the tee) and for what's left.
   const fromTee = yds(from, tee) <= 40;
-  const clubTo = clubs && toTarget ? suggestionText(suggestClub(toTarget, clubs, fromTee)) : '';
+  const clubTo = clubs && toTarget && (!onHole || clubFromMe) ? suggestionText(suggestClub(toTarget, clubs, fromTee)) : '';
   const clubThen = clubs && targetToGreen ? suggestionText(suggestClub(targetToGreen, clubs)) : '';
   const fromPt = P(from);
   const hazards = (geo.hazards ?? [])

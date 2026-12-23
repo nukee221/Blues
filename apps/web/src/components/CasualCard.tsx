@@ -375,7 +375,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
           </p>
           {paceOn && <PaceLine clock={clock} shown={hole.number} />}
         </div>
-        {!view.finished && <HoleGps compact hole={hole.number} par={hole.par} geo={view.gps[hole.number]} />}
+        {!view.finished && <HoleGps compact liveClub hole={hole.number} par={hole.par} geo={view.gps[hole.number]} />}
         <ul data-testid="player-rows" className="space-y-2">
           {view.players.map((p) => {
             const g = card[p.id]?.[idx] ?? null;
