@@ -1665,4 +1665,6 @@ No migration.
 - **Not released.** Sits on top of Left early. New order, Round menu, scroll rule and measurements: docs/HQ48-PHONE-LAYOUT.md. App only, no migration.
 
 ## GPS club advice on everyday rounds (2026-12-23, HQ #48)
+- **Open cards keep saving through a release (practice release, 2026-12-23; not released):** `saveRoundScores` and
+  `finishRound` keep live's two inputs; `serverClock` and `endRoundHere` are new actions beside them. `docs/HQ48-OPEN-CARDS.md`.
 - **Not released.** Sits on top of the phone layout. Club from the live distance, only when GPS is sure to 15 m: docs/HQ48-GPS-CLUB.md. App only, no migration.

@@ -12,12 +12,13 @@ const clock = vi.hoisted(() => ({ now: null as null | (() => number) }));
 /** Phone and server share this process: while the action runs, Date.now() is the server's clock, not the phone's. */
 vi.mock('@/actions/rounds', async (load) => {
   const real = await load<typeof import('@/actions/rounds')>();
-  return { ...real, saveRoundScores: async (...a: Parameters<typeof real.saveRoundScores>) => {
-    if (!clock.now) return real.saveRoundScores(...a);
+  const onServerTime = <A extends unknown[], R>(action: (...a: A) => Promise<R>) => async (...a: A) => {
+    if (!clock.now) return action(...a);
     const phone = Date.now();
     vi.setSystemTime(clock.now());
-    try { return await real.saveRoundScores(...a); } finally { vi.setSystemTime(phone); }
-  } };
+    try { return await action(...a); } finally { vi.setSystemTime(phone); }
+  };
+  return { ...real, saveRoundScores: onServerTime(real.saveRoundScores), serverClock: onServerTime(real.serverClock) };
 });
 const h = vi.hoisted(() => ({ admin: null as unknown, me: { id: '', on_tour: true } }));
 vi.mock('next/server', () => ({ after: () => {} }));
@@ -25,7 +26,7 @@ vi.mock('@/lib/notify', () => ({ afterReply: () => {} }));
 vi.mock('@/lib/auth', () => ({ requireUser: async () => ({ userId: 'u', player: { ...h.me } }) }));
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin }));
 
-import { saveRoundScores } from '@/actions/rounds';
+import { saveRoundScores, serverClock } from '@/actions/rounds';
 import { createScoreQueue } from '@/lib/scoreQueue';
 import { sendEverydayScores } from '@/lib/everydaySave';
 import { EMPTY_STATS } from '@/lib/golfStats';
@@ -45,14 +46,14 @@ let B = ''; // Ben's row
 const ago = (min: number, ms = 0) => new Date(Date.now() - min * 60_000 + ms).toISOString();
 type Entry = Record<string, unknown>;
 /** One phone's save: signed in as that player. The signed-in player is read before anything waits. */
-const save = (who: 0 | 1, entries: Entry[], sentAt?: number) => {
+const save = (who: 0 | 1, entries: Entry[]) => {
   h.me = { id: people[who]!, on_tour: true };
-  return (saveRoundScores as (r: string, e: unknown[], s?: number) => ReturnType<typeof saveRoundScores>)(round, entries, sentAt);
+  return saveRoundScores(round, entries);
 };
 const ok = async (p: ReturnType<typeof save>) => {
   const r = await p;
   if (!r.ok) throw new Error(`${r.code}: ${r.error}`);
-  return r.data as { accepted: number; rejected: { playerId: string; hole: number; reason: string; part?: string; current?: { gross: number } }[]; clock?: number };
+  return r.data as { accepted: number; rejected: { playerId: string; hole: number; reason: string; part?: string; current?: { gross: number } }[]};
 };
 const rows = async (rp: string, hole: number) =>
   (await admin.from('casual_scores').select('gross, client_ts, putts, fairway, green').eq('round_player_id', rp).eq('hole', hole)).data as { gross: number; client_ts: string; putts: number | null; fairway: string | null; green: string | null }[];
@@ -210,18 +211,18 @@ describe("a player's own hole stats", () => {
   });
 });
 
-describe('a phone with the wrong time', () => {
-  it('a clock 10 minutes fast: nothing is written; the server says its time so the phone can correct itself', async () => {
-    await ok(save(1, [{ playerId: A, hole: 1, gross: 5, clientTs: ago(1) }]));
-    const r = await ok(save(0, [{ playerId: A, hole: 1, gross: 4, clientTs: ago(-5) }], Date.now() + 10 * 60_000));
-    expect(typeof r.clock).toBe('number');
-    expect((await one(A, 1)).gross).toBe(5);
-  });
-
-  it('a clock 10 minutes slow: also told, not silently treated as old', async () => {
-    const r = await ok(save(0, [{ playerId: A, hole: 1, gross: 4, clientTs: ago(10) }], Date.now() - 10 * 60_000));
-    expect(typeof r.clock).toBe('number');
+describe('asking the server its time', () => {
+  it('answers with the time and saves nothing; not for a finished round or someone else', async () => {
+    h.me = { id: people[0]!, on_tour: true };
+    const before = Date.now();
+    const r = await serverClock(round);
+    expect(r.ok && r.data.clock >= before && r.data.clock <= Date.now()).toBe(true);
     expect(await rows(A, 1)).toEqual([]);
+    h.me = { id: '00000000-0000-4000-8000-000000000000', on_tour: true };
+    expect((await serverClock(round)).ok).toBe(false);
+    h.me = { id: people[0]!, on_tour: true };
+    await admin.from('casual_rounds').update({ finished_at: new Date().toISOString() }).eq('id', round);
+    try { expect((await serverClock(round)).ok).toBe(false); } finally { await admin.from('casual_rounds').update({ finished_at: null }).eq('id', round); }
   });
 });
 

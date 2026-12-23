@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { finishRound } from '@/actions/rounds';
+import { endRoundHere, finishRound } from '@/actions/rounds';
 import { createScoreQueue, type QueueState, type ScoreEntry, type ScoreQueue } from '@/lib/scoreQueue';
 import { phoneClockBase, sendEverydayScores } from '@/lib/everydaySave';
 import { pageStorage } from '@/lib/pageStorage';
@@ -139,7 +139,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
     const lonePutts = withPutts && Object.keys(typedNow.current.puttEdits).length > 0;
     if (finish) {
       if (left || lonePutts) return setMsg(tr('A box changed while saving, so the round was not finished. Check it, then tap Save and finish again.'));
-      const f = await finishRound(view.id, true, finish === 'partial');
+      const f = await (finish === 'partial' ? endRoundHere(view.id) : finishRound(view.id, true));
       if (!f.ok) { setMsg(leftEarlyError(tr, f)); router.refresh(); return; } // another phone may have changed something
       router.push(`/rounds/${view.id}`);
       return;

@@ -1,4 +1,4 @@
-import { saveRoundScores } from '@/actions/rounds';
+import { saveRoundScores, serverClock } from '@/actions/rounds';
 import { unwrap } from '@/lib/actionResult';
 import { UNKNOWN_TIME, type SendScores, type ScoreEntry } from '@/lib/scoreQueue';
 
@@ -15,8 +15,7 @@ export const phoneClockBase = () => Date.now() - performance.now();
 
 async function checkClock(roundId: string) {
   if (clock && Math.abs(phoneClockBase() - clock.base) < 2000) return;
-  const { clock: server } = unwrap(await saveRoundScores(roundId, [], Date.now()));
-  if (server === undefined) return;
+  const { clock: server } = unwrap(await serverClock(roundId));
   // The answer was written at some moment before now, so this can make an edit look older than it was (by the time the
   // answer took), never newer. Half the round trip would be closer on average, and too late on an uneven signal.
   clock = { offset: server - Date.now(), base: phoneClockBase() };

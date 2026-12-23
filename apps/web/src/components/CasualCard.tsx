@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { createScoreQueue, type QueueState, type ScoreEntry, type ScoreQueue } from '@/lib/scoreQueue';
 import { phoneClockBase, sendEverydayScores } from '@/lib/everydaySave';
 import Link from 'next/link';
-import { deleteRound, finishRound, roundLatest, setPractice } from '@/actions/rounds';
+import { deleteRound, endRoundHere, finishRound, roundLatest, setPractice } from '@/actions/rounds';
 import { nines, openingHole, rankIn, strokesOn, toParText, totals } from '@/lib/casualRound';
 import { formatRoundDate } from '@/lib/time';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
@@ -254,7 +254,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     setMsg(null);
     if (q.pending() > 0 || q.unread()) await q.flush().catch(() => {});
     if (q.pending() > 0 || q.unread()) return setMsg(tr('Scores on this phone are not sent yet. Wait for them to send, then try again.'));
-    const r = await finishRound(view.id, true, partial).catch(() => null);
+    const r = await (partial ? endRoundHere(view.id) : finishRound(view.id, true)).catch(() => null);
     if (!r) return setMsg(tr('Couldn’t save: check your signal and try again.'));
     if (!r.ok) {
       setMsg(leftEarlyError(tr, r));

@@ -105,13 +105,26 @@ export async function roundLatest(roundId: string): Promise<ActionResult<CasualR
 }
 
 /**
+ * The server's time, asked before a phone sends an edit. The phone works out each edit's time from it once
+ * (HQ #48, lib/everydaySave). Saves nothing.
+ */
+export async function serverClock(roundId: string): Promise<ActionResult<{ clock: number }>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const r = await roundForMe(createAdminClient(), roundId, player.id);
+    if (!r) throw new ActionError(ACT.notFound, 'Round not found');
+    if (r.finished_at) throw new ActionError(ACT.invalid, 'This round is finished');
+    return { clock: Date.now() };
+  });
+}
+
+/**
  * Saves edits from a phone; `playerId` is the round player's row. The newest edit of a hole stands, whatever order
  * edits arrive in (HQ #38, lib/casualScoreWrites). An edit that lost to a newer one comes back in `rejected` as
  * `stale` with the score that is there, so the phone can show it: it is never dropped silently.
- * `sentAt`: the phone's own time, only to ask the server's: nothing is saved and `clock` comes back. The phone works
- * out each edit's time from it once, before sending (HQ #48, lib/everydaySave).
+ * Keep its two inputs: cards left open through a release still call it that way (test/openCardActions).
  */
-export async function saveRoundScores(roundId: string, entries: unknown[], sentAt?: number): Promise<ActionResult<{ accepted: number; rejected: RejectedScore[]; clock?: number }>> {
+export async function saveRoundScores(roundId: string, entries: unknown[]): Promise<ActionResult<{ accepted: number; rejected: RejectedScore[] }>> {
   const { player } = await requireUser();
   return toResult(async () => {
     const admin = createAdminClient();
@@ -120,7 +133,6 @@ export async function saveRoundScores(roundId: string, entries: unknown[], sentA
     if (r.finished_at) throw new ActionError(ACT.invalid, 'This round is finished');
     if (!Array.isArray(entries) || entries.length > 200) throw new ActionError(ACT.invalid, 'Too many scores');
     const now = Date.now();
-    if (typeof sentAt === 'number') return { accepted: 0, rejected: [], clock: now };
     const { data: rps } = await admin.from('casual_round_players').select('id, player_id').eq('round_id', roundId);
     const members = (rps ?? []) as { id: string; player_id: string | null }[];
     const myRow = members.find((x) => x.player_id === player.id)?.id;
@@ -172,8 +184,18 @@ export async function saveRoundScores(roundId: string, entries: unknown[], sentA
   });
 }
 
-/** Finish (locks the card; everyone still playing needs every score) or reopen it. `endPartial`: close a round everyone left early. */
-export async function finishRound(roundId: string, finished = true, endPartial = false): Promise<ActionResult<null>> {
+/** Finish (locks the card; everyone still playing needs every score) or reopen it. Keep its two inputs, as for saveRoundScores. */
+export async function finishRound(roundId: string, finished = true): Promise<ActionResult<null>> {
+  return closeRound(roundId, finished, false);
+}
+
+/** End a round everyone left early, on purpose (HQ #34). Its own action, so finishRound keeps its two inputs. */
+export async function endRoundHere(roundId: string): Promise<ActionResult<null>> {
+  return closeRound(roundId, true, true);
+}
+
+/** `endPartial`: close a round everyone left early. */
+async function closeRound(roundId: string, finished: boolean, endPartial: boolean): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
     const admin = createAdminClient();

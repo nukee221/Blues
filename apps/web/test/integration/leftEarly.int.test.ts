@@ -13,7 +13,7 @@ vi.mock('@/lib/auth', () => ({ requireUser: async () => ({ userId: 'u', player: 
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin }));
 
 import { saveBestBall, saveNassau, saveScramble, saveScrambleScore, saveShamble, saveSkins, saveStableford, saveVegas, saveWolf } from '@/actions/games';
-import { finishRound, saveRoundScores, startClock } from '@/actions/rounds';
+import { endRoundHere, finishRound, saveRoundScores, startClock } from '@/actions/rounds';
 import { markLeftEarly, undoLeftEarly } from '@/actions/roundPlayers';
 import { casualRoundView, roundForMe } from '@/lib/casualRoundServer';
 import { roundsInPlay } from '@/lib/inPlayServer';
@@ -180,7 +180,7 @@ describe('finishing', () => {
     expect(said(await finishRound(round, true))).toBe('Not finished. Still needed: Pat Early: 13–18 · Sam Plays: 16');
     await markLeftEarly(round, P, 12);
     expect(said(await finishRound(round, true))).toBe('Not finished. Still needed: Sam Plays: 16');
-    expect(said(await finishRound(round, true, true))).toBe('Not finished. Still needed: Sam Plays: 16'); // ending partial is only for a round everyone left
+    expect(said(await endRoundHere(round))).toBe('Not finished. Still needed: Sam Plays: 16'); // ending partial is only for a round everyone left
     expect(await finishedAt()).toBeNull();
     await fill(S, 16, 16);
     expect(said(await finishRound(round, true))).toBe('ok');
@@ -192,7 +192,7 @@ describe('finishing', () => {
     for (const rp of all()) expect(said(await markLeftEarly(round, rp, 12))).toBe('ok');
     expect(said(await finishRound(round, true))).toMatch(/Nobody is still playing/);
     expect(await finishedAt()).toBeNull();
-    expect(said(await finishRound(round, true, true))).toBe('ok');
+    expect(said(await endRoundHere(round))).toBe('ok');
     expect(await finishedAt()).not.toBeNull();
     expect(h.jobs).toHaveLength(0);
   });

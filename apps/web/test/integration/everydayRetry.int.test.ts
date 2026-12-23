@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
   loadedAt: 0,
   skew: 0,
   wire: [] as { out?: number; back?: number; lose?: boolean | 'save' }[],
-  calls: [] as { sentAt?: number; entries: { clientTs: string }[]; answer?: unknown }[],
+  calls: [] as { asksTime: boolean; entries: { clientTs: string }[]; answer?: unknown }[],
 }));
 vi.mock('next/server', () => ({ after: () => {} }));
 vi.mock('@/lib/notify', () => ({ afterReply: () => {} }));
@@ -25,22 +25,24 @@ vi.mock('@/lib/auth', () => ({ requireUser: async () => ({ userId: 'u', player: 
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin }));
 vi.mock('@/actions/rounds', async (load) => {
   const real = await load<typeof import('@/actions/rounds')>();
-  return { ...real, saveRoundScores: async (r: string, e: unknown[], sentAt?: number) => {
+  /** `entries` null: only asks the server its time. */
+  const wired = async (r: string, entries: unknown[] | null) => {
     const w = h.wire.shift() ?? {};
     const skew = h.skew;
     h.T += w.out ?? 5;
     vi.setSystemTime(h.T); // the server's clock is right
-    const call = { sentAt, entries: e as { clientTs: string }[], answer: undefined as unknown };
+    const call = { asksTime: entries === null, entries: (entries ?? []) as { clientTs: string }[], answer: undefined as unknown };
     h.calls.push(call);
-    const answer = await real.saveRoundScores(r, e, sentAt);
+    const answer = entries === null ? await real.serverClock(r) : await real.saveRoundScores(r, entries);
     call.answer = answer;
-    const saves = answer.ok && answer.data.clock === undefined;
+    const saves = answer.ok && entries !== null;
     if (w.lose === 'save' && !saves) h.wire.unshift(w); // only asked the time
     h.T += w.back ?? 5;
     vi.setSystemTime(h.T + skew);
     if (w.lose === true || (w.lose === 'save' && saves)) throw new Error('answer lost');
     return call.answer;
-  } };
+  };
+  return { ...real, saveRoundScores: (r: string, e: unknown[]) => wired(r, e), serverClock: (r: string) => wired(r, null) };
 });
 
 import { EMPTY_STATS, type HoleStats, type StatKey } from '@/lib/golfStats';
@@ -193,7 +195,7 @@ describe('the time an edit is saved with', () => {
     expect(Date.parse(kept.sentTs)).toBe(Date.parse(first));
     h.calls = [];
     for (const w of [{ out: 9000, back: 0 }, { out: 0, back: 9000 }, { out: 40_000, back: 40_000 }]) { await load(a); await flush(a, { ...w, ...LOST }); await load(a); await flush(a, { ...w, ...LOST }); }
-    const wrote = h.calls.filter((c) => (c.answer as { data: { clock?: number } }).data.clock === undefined);
+    const wrote = h.calls.filter((c) => !c.asksTime);
     expect(wrote.length).toBeGreaterThanOrEqual(3);
     for (const c of wrote) expect(Date.parse(c.entries[0]!.clientTs)).toBe(Date.parse(first));
     expect((await row(A))!.client_ts).toBe(first);
