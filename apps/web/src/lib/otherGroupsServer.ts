@@ -2,6 +2,8 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getTeeInfo } from '@/lib/courses';
 import { roundHoles } from '@/lib/casualRound';
+import { withLeft } from '@/lib/leftEarlyServer';
+import { pastLeft, playOrder } from '@/lib/roundCompletion';
 import { loadCard } from '@/lib/cardData';
 import { groupLabel, groupsLinked } from '@/lib/groupReactions';
 import { gameLines, lastHoleBest, scoreLine } from '@/lib/groupGames';
@@ -14,7 +16,7 @@ import type { ScrambleScores, ScrambleSettings } from '@/lib/games/scramble';
  */
 type Admin = SupabaseClient;
 type RoundRow = { id: string; tee_id: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; finished_at: string | null; created_by: string };
-type RP = { id: string; round_id: string; player_id: string | null; guest_name: string | null; position: number };
+type RP = { id: string; round_id: string; player_id: string | null; guest_name: string | null; position: number; left_after_hole?: number | null };
 
 /** A group as another group sees it. `id` is the everyday round or the tour group. */
 export type OtherGroup = { id: string; label: string; finished: boolean; thru: number | null; lines: string[]; last: string | null };
@@ -72,7 +74,7 @@ export async function otherGroups(admin: Admin, roundId: string): Promise<OtherG
   if (!rounds.length) return [];
   const ids = rounds.map((r) => r.id);
   const [{ data: rpsData }, { data: gm }] = await Promise.all([
-    admin.from('casual_round_players').select('id, round_id, player_id, guest_name, position').in('round_id', ids).order('position'),
+    withLeft((x) => admin.from('casual_round_players').select(`id, round_id, player_id, guest_name, position${x}` as string).in('round_id', ids).order('position')),
     admin.from('casual_round_games').select('id, round_id, kind, settings').in('round_id', ids),
   ]);
   const rps = (rpsData ?? []) as RP[];
@@ -91,11 +93,13 @@ export async function otherGroups(admin: Admin, roundId: string): Promise<OtherG
   for (const r of rounds) {
     const tee = await getTeeInfo(r.tee_id, admin);
     const holes = roundHoles(tee.holes, r.holes, r.start_hole);
+    const order = playOrder(holes, r.start_hole);
+    const leftAfter = new Map(rps.filter((x) => x.round_id === r.id).map((x) => [x.id, x.left_after_hole ?? null]));
     const players = rps.filter((x) => x.round_id === r.id).map((x) => ({ id: x.id, name: x.player_id ? nameOfPlayer.get(x.player_id) ?? 'Player' : x.guest_name ?? 'Guest' }));
     const scores: Record<string, (number | null)[]> = Object.fromEntries(players.map((x) => [x.id, holes.map(() => null)]));
     for (const s of scoreRows) {
       const i = holes.findIndex((h) => h.number === s.hole);
-      if (i >= 0 && scores[s.round_player_id]) scores[s.round_player_id]![i] = s.gross;
+      if (i >= 0 && scores[s.round_player_id] && !pastLeft(order, leftAfter.get(s.round_player_id), s.hole)) scores[s.round_player_id]![i] = s.gross;
     }
     const mine = games.filter((g) => g.round_id === r.id);
     const scr = mine.find((g) => g.kind === 'scramble');
@@ -108,20 +112,20 @@ export async function otherGroups(admin: Admin, roundId: string): Promise<OtherG
         if (i >= 0 && scramble[x.team]) { scramble[x.team]!.score[i] = x.score; scramble[x.team]!.drive[i] = x.drive; }
       }
     }
-    const best = lastHoleBest(holes, players, scores);
+    const best = lastHoleBest(holes, players, scores, new Set(players.filter((p) => leftAfter.get(p.id) != null).map((p) => p.id)));
     out.push({ id: r.id, label: groupLabel(players.map((p) => p.name)), finished: !!r.finished_at, thru: best.thru, lines: gameLines(mine, holes, players, scores, scramble), last: best.text });
   }
   return out;
 }
 
-/** The latest hole an everyday group has finished (every player scored), for "on hole 7". */
+/** The latest hole an everyday group has finished (everyone still playing has scored), for "on hole 7". */
 export async function latestHole(admin: Admin, roundId: string): Promise<number | null> {
   const { data: r } = await admin.from('casual_rounds').select('tee_id, holes, start_hole').eq('id', roundId).maybeSingle();
   if (!r) return null;
   const row = r as { tee_id: string; holes: 9 | 18; start_hole: 1 | 10 };
   const holes = roundHoles((await getTeeInfo(row.tee_id, admin)).holes, row.holes, row.start_hole);
-  const { data: rps } = await admin.from('casual_round_players').select('id').eq('round_id', roundId);
-  const ids = ((rps ?? []) as { id: string }[]).map((x) => x.id);
+  const { data: rps } = await withLeft((x) => admin.from('casual_round_players').select(`id${x}` as string).eq('round_id', roundId));
+  const ids = ((rps ?? []) as { id: string; left_after_hole?: number | null }[]).filter((x) => x.left_after_hole == null).map((x) => x.id);
   if (!ids.length) return null;
   const { data: sc } = await admin.from('casual_scores').select('round_player_id, hole').in('round_player_id', ids);
   const have = (sc ?? []) as { round_player_id: string; hole: number }[];

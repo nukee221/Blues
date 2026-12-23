@@ -15,6 +15,8 @@ import { ACT } from '@/lib/actionCodes';
 import { getTeeInfo } from '@/lib/courses';
 import { casualCourseHandicap, roundHoles } from '@/lib/casualRound';
 import { casualRoundView, roundForMe, type CasualRoundView } from '@/lib/casualRoundServer';
+import { storedRound } from '@/lib/leftEarlyServer';
+import { byPlayer } from '@/lib/roundCompletion';
 import { STAT_KEYS, type StatKey } from '@/lib/golfStats';
 import { casualScoreWriter, type ScoreWrite, type WriteResult } from '@/lib/casualScoreWrites';
 import type { RejectedScore } from '@/lib/scoreQueue';
@@ -170,12 +172,25 @@ export async function saveRoundScores(roundId: string, entries: unknown[], sentA
   });
 }
 
-/** Finish (locks the card) or reopen it. */
-export async function finishRound(roundId: string, finished = true): Promise<ActionResult<null>> {
+/** Finish (locks the card; everyone still playing needs every score) or reopen it. `endPartial`: close a round everyone left early. */
+export async function finishRound(roundId: string, finished = true, endPartial = false): Promise<ActionResult<null>> {
   const { player } = await requireUser();
   return toResult(async () => {
     const admin = createAdminClient();
-    if (!(await roundForMe(admin, roundId, player.id))) throw new ActionError(ACT.notFound, 'Round not found');
+    const r = await roundForMe(admin, roundId, player.id);
+    if (!r) throw new ActionError(ACT.notFound, 'Round not found');
+    // HQ #34: decided from what is stored, never from the phone's copy. Reopening is always allowed.
+    let partial = false;
+    if (finished) {
+      const { completion: c, order } = await storedRound(admin, r);
+      if (c.allLeft) {
+        if (!endPartial) throw new ActionError(ACT.allLeft, 'Nobody is still playing. Use “End the round here” to close it');
+        partial = true;
+      } else if (!c.canFinish) {
+        const list = byPlayer(order, c.missing).map((x) => `${x.name}: ${x.text}`);
+        throw new ActionError(ACT.holesMissing, `Not finished. Still needed: ${list.join(' · ')}`, list);
+      }
+    }
     const { data: before } = await admin.from('casual_rounds').select('finished_at').eq('id', roundId).maybeSingle();
     const wasFinished = !!before?.finished_at;
     const finishedAt = finished ? new Date().toISOString() : null;
@@ -184,7 +199,8 @@ export async function finishRound(roundId: string, finished = true): Promise<Act
     // Save the weather it was played in (Batch 6 step 5) after replying, so finishing stays quick.
     if (finished && row) after(() => saveCasualRoundWeather(createAdminClient(), row as { id: string; tee_id: string; created_at: string; finished_at: string | null; play_date: string }));
     // Followers hear about it (store apps, 2026-12-14). Only the first time it's marked finished.
-    if (finished && row && !wasFinished) afterReply(() => notifyRoundFinished(createAdminClient(), getPusher(), roundId));
+    // A round everyone left is closed quietly (Stephen, Dec 22).
+    if (finished && row && !wasFinished && !partial) afterReply(() => notifyRoundFinished(createAdminClient(), getPusher(), roundId));
     return null;
   });
 }

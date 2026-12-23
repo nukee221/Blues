@@ -1657,3 +1657,6 @@ No migration.
 - Privacy page: says Google Maps provides the photos outside the US and sees the phone's internet address and the area shown (English and Spanish), updated Dec 15.
 - Logo: text "Google Maps" for now (Google allows text where space is short); the official logo file can replace it later.
 - Tests: test/pasteSpot.test.ts, test/mapImagery.test.ts (Google tiles), e2e course-map (paste) and hole-map (Panama; Google faked in the test, `NEXT_PUBLIC_GOOGLE_MAPS_KEY=TEST_BROWSER_KEY` in playwright.config.ts). No migration.
+
+## Left early on everyday rounds (2026-12-22, HQ #34)
+- **Not released.** Needs migration `0120_left_early.sql` on live first. What it does, what changed about Finish, and rollback: docs/HQ34-LEFT-EARLY.md.

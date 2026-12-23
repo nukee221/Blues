@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Pusher } from '@/lib/push';
+import { withLeft } from '@/lib/leftEarlyServer';
 import { followersOf, notifyPlayers } from '@/lib/notify';
 import { chatText, followRoundText } from '@/lib/notifyText';
 
@@ -19,8 +20,8 @@ export async function notifyRoundFinished(admin: SupabaseClient, pusher: Pusher 
   if (!pusher) return;
   const { data: round } = await admin.from('casual_rounds').select('id, tee_id, practice, finished_at').eq('id', roundId).maybeSingle();
   if (!round || round.practice || !round.finished_at) return;
-  const { data: rows } = await admin.from('casual_round_players').select('id, player_id').eq('round_id', roundId);
-  const mine = ((rows ?? []) as { id: string; player_id: string | null }[]).filter((r) => r.player_id);
+  const { data: rows } = await withLeft((x) => admin.from('casual_round_players').select(`id, player_id${x}` as string).eq('round_id', roundId));
+  const mine = ((rows ?? []) as { id: string; player_id: string | null; left_after_hole?: number | null }[]).filter((r) => r.player_id);
   if (mine.length === 0) return;
   const { data: scores } = await admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', mine.map((r) => r.id));
   const { data: tee } = await admin.from('tees').select('course_id').eq('id', round.tee_id).maybeSingle();
@@ -29,6 +30,7 @@ export async function notifyRoundFinished(admin: SupabaseClient, pusher: Pusher 
   const nameOf = new Map(((people ?? []) as { id: string; name: string }[]).map((p) => [p.id, p.name]));
   const totals = new Map<string, number>();
   for (const r of mine) {
+    if (r.left_after_hole != null) continue; // left early: not a finished round
     const card = ((scores ?? []) as { round_player_id: string; gross: number | null }[]).filter((s) => s.round_player_id === r.id && s.gross != null);
     if (card.length >= MIN_HOLES) totals.set(r.player_id!, card.reduce((sum, s) => sum + Number(s.gross), 0));
   }

@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { roundForMe } from '@/lib/casualRoundServer';
+import { checkGameGroup } from '@/lib/leftEarlyServer';
 import { STABLEFORD_ROWS } from '@/lib/games/stableford';
 import { playStrokes } from '@/lib/handicapAllowance';
 
@@ -131,6 +132,7 @@ export async function saveScramble(roundId: string, settings: unknown, stakeCent
   return toResult(async () => {
     const { admin, r } = await myRound(roundId, player.id);
     const s = scrambleSchema.parse(settings);
+    await checkGameGroup(admin, r.id, 'scramble', s);
     const keys = s.teams.flatMap((t) => t.members.map((m) => m.key));
     if (new Set(keys).size !== keys.length) throw new ActionError(ACT.invalid, 'A player can only be on one team');
     const settingsOut = { ...s, format: s.teams.length === 2 ? s.format : 'total', strokes: {} };
@@ -173,6 +175,7 @@ export async function saveWolf(roundId: string, settings: unknown, stakeCents: n
   return toResult(async () => {
     const { admin, r } = await myRound(roundId, player.id);
     const s = wolfSchema.parse(settings);
+    await checkGameGroup(admin, r.id, 'wolf');
     const { data: rps } = await admin.from('casual_round_players').select('id').eq('round_id', r.id);
     const ids = ((rps ?? []) as { id: string }[]).map((x) => x.id);
     if (ids.length < 3 || ids.length > 5) throw new ActionError(ACT.invalid, 'Wolf needs 3 to 5 players');
@@ -194,6 +197,7 @@ export async function saveShamble(roundId: string, settings: unknown, stakeCents
   return toResult(async () => {
     const { admin, r } = await myRound(roundId, player.id);
     const s = shambleSchema.parse(settings);
+    await checkGameGroup(admin, r.id, 'shamble');
     const { data: rps } = await admin.from('casual_round_players').select('id').eq('round_id', r.id);
     const ids = ((rps ?? []) as { id: string }[]).map((x) => x.id);
     if (ids.length < 2) throw new ActionError(ACT.invalid, 'Shamble needs 2 or more players');
@@ -262,6 +266,7 @@ async function saveGame(roundId: string, kind: (typeof KINDS)[number], parse: ()
   return toResult(async () => {
     const { admin, r } = await myRound(roundId, player.id);
     const s = parse();
+    await checkGameGroup(admin, r.id, kind);
     const { data: rps } = await admin.from('casual_round_players').select('id').eq('round_id', r.id);
     const ids = new Set(((rps ?? []) as { id: string }[]).map((x) => x.id));
     check?.(s, ids);

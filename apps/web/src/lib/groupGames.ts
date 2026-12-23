@@ -87,14 +87,16 @@ export function gameLines(games: { kind: string; settings: unknown }[], holes: H
 
 const WORD: Record<number, string> = { [-3]: 'albatross', [-2]: 'eagle', [-1]: 'birdie', 0: 'par', 1: 'bogey', 2: 'double' };
 
-/** The latest hole everyone has a score on, and who did best there: "Hole 7: Sam birdie 3". */
-export function lastHoleBest(holes: HoleInfo[], players: P[], scores: Record<string, (number | null)[]>): { thru: number | null; text: string | null } {
+/** The latest hole everyone still playing has a score on, and who did best there: "Hole 7: Sam birdie 3". `left`: players who left early (everyday rounds). */
+export function lastHoleBest(holes: HoleInfo[], players: P[], scores: Record<string, (number | null)[]>, left: ReadonlySet<string> = new Set()): { thru: number | null; text: string | null } {
+  const playing = players.filter((p) => !left.has(p.id));
   let i = -1;
-  holes.forEach((_, k) => { if (players.length && players.every((p) => scores[p.id]?.[k] != null)) i = k; });
+  holes.forEach((_, k) => { if (playing.length && playing.every((p) => scores[p.id]?.[k] != null)) i = k; });
   if (i < 0) return { thru: null, text: null };
   const h = holes[i]!;
-  const low = Math.min(...players.map((p) => scores[p.id]![i]!));
-  const who = players.filter((p) => scores[p.id]![i] === low).map((p) => p.name);
+  const there = players.filter((p) => scores[p.id]?.[i] != null);
+  const low = Math.min(...there.map((p) => scores[p.id]![i]!));
+  const who = there.filter((p) => scores[p.id]![i] === low).map((p) => p.name);
   const word = WORD[low - h.par] ?? `${signed(low - h.par)}`;
   return { thru: h.number, text: `Hole ${h.number}: ${who.length > 2 ? `${who.length} players` : both(who)} ${word} ${low}` };
 }

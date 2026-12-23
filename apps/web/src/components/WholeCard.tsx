@@ -8,6 +8,9 @@ import { pageStorage } from '@/lib/pageStorage';
 import { useT } from '@/components/LangProvider';
 import { QueueWarnings } from '@/components/QueueWarnings';
 import { toParText } from '@/lib/casualRound';
+import EndRound from '@/components/EndRound';
+import { leftEarlyError } from '@/lib/leftEarlyText';
+import { byPlayer, pastLeft, roundCompletion, scrambleComplete } from '@/lib/roundCompletion';
 import { formatRoundDate } from '@/lib/time';
 import { EMPTY_STATS } from '@/lib/golfStats';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
@@ -82,9 +85,15 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
   const answered = (qs?.synced ?? 0) + (qs?.dropped ?? 0);
   useEffect(() => { if (answered) router.refresh(); }, [answered, router]);
   const num = (v: string | undefined) => (v && /^\d+$/.test(v) && Number(v) >= 1 && Number(v) <= 20 ? Number(v) : null);
-  const allIn = view.players.every((p) => grid[p.id]!.every((v) => num(v) !== null));
-  const total = (pid: string) => {
-    const xs = grid[pid]!.map(num);
+  /** A hole after someone left early: blank, and not for typing (HQ #34). */
+  const gone = (p: { leftAfter: number | null }, i: number) => pastLeft(view.order, p.leftAfter, view.holes[i]!.number);
+  // The same rule as the server's Finish.
+  const state = roundCompletion({
+    holes: view.holes.map((h) => h.number), order: view.order, players: view.players, scores: Object.fromEntries(view.players.map((p) => [p.id, grid[p.id]!.map(num)])),
+    scrambleDone: !!view.scramble && scrambleComplete(view.scramble.settings.teams.length, view.holes.length, view.scramble.scores),
+  });
+  const total = (p: { id: string; leftAfter: number | null }) => {
+    const xs = grid[p.id]!.map((v, i) => (gone(p, i) ? null : num(v)));
     const done = xs.map((g, i) => (g === null ? null : g - view.holes[i]!.par)).filter((x): x is number => x !== null);
     return { gross: xs.reduce<number>((t, g) => t + (g ?? 0), 0), toPar: done.reduce((t, x) => t + x, 0), thru: done.length };
   };
@@ -99,11 +108,11 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
     return [{ playerId: p.id, hole: h.number, gross, clientTs: s.at, clockBase: Math.max(s.clockBase, pt?.clockBase ?? 0), ...stats, ...(pt && pt.at > s.at ? { statsTs: pt.at } : {}) }];
   }));
   // Not a transition: that would hold back what is typed or saved here until the whole save is over.
-  const save = async (finish: boolean) => {
+  const save = async (finish: false | 'full' | 'partial') => {
     setPending(true);
     try { await saveNow(finish); } catch { setMsg(tr('Something went wrong. Check the card, then try again.')); } finally { setPending(false); }
   };
-  const saveNow = async (finish: boolean) => {
+  const saveNow = async (finish: false | 'full' | 'partial') => {
     const q = queue.current;
     if (!q) return;
     setMsg(null);
@@ -130,8 +139,8 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
     const lonePutts = withPutts && Object.keys(typedNow.current.puttEdits).length > 0;
     if (finish) {
       if (left || lonePutts) return setMsg(tr('A box changed while saving, so the round was not finished. Check it, then tap Save and finish again.'));
-      const f = await finishRound(view.id, true);
-      if (!f.ok) return setMsg(f.error);
+      const f = await finishRound(view.id, true, finish === 'partial');
+      if (!f.ok) { setMsg(leftEarlyError(tr, f)); router.refresh(); return; } // another phone may have changed something
       router.push(`/rounds/${view.id}`);
       return;
     }
@@ -171,7 +180,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
                 <tr className="text-xs uppercase tracking-wider text-silver-400">
                   <th className="px-1 font-semibold">Hole</th>
                   <th className="px-1 font-semibold">Par</th>
-                  {view.players.map((p) => <th key={p.id} className="px-1 font-semibold text-white">{first(p.name)}</th>)}
+                  {view.players.map((p) => <th key={p.id} className="px-1 align-bottom font-semibold text-white">{first(p.name)}{p.leftAfter !== null && <span data-testid="whole-left" className="mx-auto block w-12 text-[11px] leading-tight normal-case tracking-normal text-gold-400">{tr('Left after {n}', { n: p.leftAfter })}</span>}</th>)}
                   {withPutts && <th className="px-1 font-semibold text-gold-400">Putts</th>}
                 </tr>
               </thead>
@@ -182,7 +191,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
                     <td className="px-1 text-silver-300">{h.par}</td>
                     {view.players.map((p) => (
                       <td key={p.id} className="px-0.5">
-                        <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`${p.name} hole ${h.number}`} value={grid[p.id]![i]} onChange={(e) => set(p.id, i, e.target.value)} className={cell} />
+                        <input type="text" inputMode="numeric" pattern="[0-9]*" aria-label={`${p.name} hole ${h.number}`} value={gone(p, i) ? '' : grid[p.id]![i]} disabled={gone(p, i)} onChange={(e) => set(p.id, i, e.target.value)} className={cell} />
                       </td>
                     ))}
                     {withPutts && (
@@ -197,7 +206,7 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
                 <tr className="font-bold">
                   <th scope="row" colSpan={2} className="px-1 text-left text-sm text-silver-300">Total</th>
                   {view.players.map((p) => {
-                    const t = total(p.id);
+                    const t = total(p);
                     return <td key={p.id} className="px-0.5" data-testid={`whole-total-${first(p.name)}`}><span className="block text-lg">{t.thru ? t.gross : '—'}</span><span className="block text-xs text-gold-400">{t.thru ? toParText(t.toPar) : ''}</span></td>;
                   })}
                   {withPutts && <td className="px-0.5 text-lg">{putts.reduce((t, v) => t + (Number(v) || 0), 0) || '—'}</td>}
@@ -214,10 +223,12 @@ export default function WholeCard({ view }: { view: CasualRoundView }) {
           <QueueWarnings state={qs} failed={queue.current?.failed() ?? []} names={Object.fromEntries(view.players.map((p) => [p.id, p.name]))}
             onDismiss={() => queue.current?.dismissFailed()}
             onUseMine={(f) => { queue.current?.useMine(f.entry.playerId, f.entry.hole, new Date().toISOString(), f.current?.at); setBase(withQueue); }} />
-          <div className="grid grid-cols-2 gap-2">
+          <div className={`grid gap-2 ${state.allLeft ? '' : 'grid-cols-2'}`}>
             <button type="button" disabled={pending || !qs} onClick={() => void save(false)} className="min-h-[56px] rounded-lg border-2 border-white/30 font-semibold">{saved ? 'Saved ✓' : 'Save'}</button>
-            <button type="button" disabled={pending || !qs || !allIn} onClick={() => void save(true)} className="btn-gold min-h-[56px] disabled:opacity-50">Save and finish</button>
+            {!state.allLeft && <button type="button" disabled={pending || !qs || !state.canFinish} onClick={() => void save('full')} className="btn-gold min-h-[56px] disabled:opacity-50">Save and finish</button>}
           </div>
+          {state.allLeft ? <EndRound disabled={pending || !qs} onEnd={() => void save('partial')} />
+            : !state.canFinish && <p data-testid="still-needed" className="text-sm text-silver-300">{tr('Still needed: {list}', { list: byPlayer(view.order, state.missing).map((x) => `${x.name}: ${x.text}`).join(' · ') })}</p>}
         </>
       )}
       {msg && <p role="alert" className="font-semibold text-red-400">{msg}</p>}

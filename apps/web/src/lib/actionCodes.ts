@@ -6,6 +6,17 @@
 export const ACT = {
   invalid: 'invalid',
   notFound: 'not_found',
+  // everyday rounds: Left early and Finish (0120)
+  /** finishRound: a player still playing has blanks; fields = "Sam: 16" for each. */
+  holesMissing: 'holes_missing',
+  /** finishRound: everyone left early; end it as a partial round on purpose. */
+  allLeft: 'all_left',
+  /** markLeftEarly: a score is stored after that hole; fields = [name, hole]. */
+  laterScore: 'later_score',
+  /** markLeftEarly: the player is in a side game; fields = [name, game]. */
+  inGame: 'in_game',
+  /** markLeftEarly: no scores yet; fields = [name]. */
+  noScores: 'no_scores',
   // courses
   teeNotInCourse: 'tee_not_in_course',
   // course lookup (GolfCourseAPI)

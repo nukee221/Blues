@@ -70,6 +70,14 @@ describe('weekly results', () => {
     expect(none.placesPot).toBe(3000);
     expect(none.winnings).toEqual({ a: 1500, b: 1500, c: 0 });
   });
+  it('left early: no place money even with every score, skins on the holes they played stay, and the week can still be done (HQ #34)', () => {
+    const gone = { ...entry('b', 0, () => 3), left: true };
+    const r = weeklyResults([entry('a', 0, () => 4), gone], { ...base, payout: 'places', places: [100] });
+    expect(r.winnings.b).toBe(0);
+    expect(r.lines.find((x) => x.id === 'a')).toMatchObject({ position: 1 });
+    expect(r.done).toBe(true);
+    expect(weeklyResults([entry('a', 0, () => 4), gone], base).lines.find((x) => x.id === 'b')).toMatchObject({ skins: 18, position: null });
+  });
   it('skins only with no skins won gives the money back', () => {
     const r = weeklyResults([entry('a', 0, () => 4), entry('b', 0, () => 4)], base);
     expect(r.winnings).toEqual({ a: 1000, b: 1000 });

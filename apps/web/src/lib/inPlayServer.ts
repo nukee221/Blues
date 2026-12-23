@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { centralToday } from '@/lib/home';
+import { withLeft } from '@/lib/leftEarlyServer';
 
 /** addedBy: who started an everyday round I'm in (not me), so Home says "Terry added you to a round · Join". */
 export type InPlay = { href: string; course: string; detail: string; addedBy?: string };
@@ -16,8 +17,9 @@ export async function roundsInPlay(admin: SupabaseClient, playerId: string): Pro
   // Everyday rounds and today's tour card are looked up at the same time (speed, Dec 2026).
   const everyday = async (): Promise<InPlay[]> => {
   const out: InPlay[] = [];
-  const { data: mine } = await admin.from('casual_round_players').select('round_id').eq('player_id', playerId);
-  const ids = ((mine ?? []) as { round_id: string }[]).map((r) => r.round_id);
+  const { data: mine } = await withLeft((x) => admin.from('casual_round_players').select(`round_id${x}` as string).eq('player_id', playerId));
+  // Left early (0120): the round goes on without me.
+  const ids = ((mine ?? []) as { round_id: string; left_after_hole?: number | null }[]).filter((r) => r.left_after_hole == null).map((r) => r.round_id);
   if (ids.length) {
     const { data } = await admin.from('casual_rounds').select('id, play_date, holes, created_by, tees(name, courses(name))')
       .in('id', ids).is('finished_at', null).gte('play_date', dayBefore(today)).order('created_at', { ascending: false }).limit(3);

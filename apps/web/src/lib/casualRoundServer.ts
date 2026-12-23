@@ -1,5 +1,6 @@
 import 'server-only';
 import { UNKNOWN_TIME } from '@/lib/scoreQueue';
+import { holeDoneAt, playOrder } from '@/lib/roundCompletion';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getTeeInfo } from '@/lib/courses';
@@ -31,20 +32,25 @@ export async function roundForMe(admin: Admin, roundId: string, playerId: string
 }
 
 
-export type CasualPlayer = { id: string; playerId: string | null; name: string; courseHandicap: number | null; teeId?: string | null; teeName?: string | null; venmo?: string | null; cashapp?: string | null };
+export type CasualPlayer = { id: string; playerId: string | null; name: string; courseHandicap: number | null; /** Left early (0120): the last hole they finished; null while playing. */ leftAfter: number | null; teeId?: string | null; teeName?: string | null; venmo?: string | null; cashapp?: string | null };
 
 /** Everything the everyday-round card shows (service role; call after roundForMe). */
 export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<ReturnType<typeof roundForMe>>>, playerId?: string) {
   const [tee, { data: teeRow }, { data: rps }, gps] = await Promise.all([
     getTeeInfo(r.tee_id, admin),
     admin.from('tees').select('name, course_id, courses(name)').eq('id', r.tee_id).maybeSingle(),
-    admin.from('casual_round_players').select('id, player_id, guest_name, course_handicap, position, tee_id').eq('round_id', r.id).order('position')
-      .then((res) => (res.error ? admin.from('casual_round_players').select('id, player_id, guest_name, course_handicap, position').eq('round_id', r.id).order('position') : res)), // tee_id: 0090
+    (async () => {
+      const ask = (extra: string) => admin.from('casual_round_players').select(`id, player_id, guest_name, course_handicap, position${extra}` as string).eq('round_id', r.id).order('position');
+      let res = await ask(', tee_id, left_after_hole');
+      if (res.error) res = await ask(', tee_id'); // before 0120
+      return res.error ? ask('') : res; // before 0090
+    })(),
     courseGeoForTee(admin, r.tee_id),
   ]);
-  const list = (rps ?? []) as { id: string; player_id: string | null; guest_name: string | null; course_handicap: number | null; tee_id?: string | null }[];
+  const list = (rps ?? []) as unknown as { id: string; player_id: string | null; guest_name: string | null; course_handicap: number | null; tee_id?: string | null; left_after_hole?: number | null }[];
   const ids = list.map((x) => x.player_id).filter((x): x is string => !!x);
   const holes = roundHoles(tee.holes, r.holes, r.start_hole);
+  const order = playOrder(holes, r.start_hole);
   const rowIds = list.map((x) => x.id);
   const myRow = playerId ? list.find((x) => x.player_id === playerId)?.id ?? null : null;
   const t = teeRow as unknown as { name: string; course_id: string | null; courses: { name: string } | null } | null;
@@ -155,13 +161,11 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   let clock: RoundClockView | null = null;
   if (!ck.error && ck.data) {
     const c = ck.data as { clock_started_at: string | null; pace_minutes: number; nudged_at: string | null; nudged_by: string | null };
-    const doneAt: Record<number, string> = {};
-    const tsRows = (times ?? []) as { round_player_id: string; hole: number; client_ts: string | null; created_at: string }[];
-    for (const h of holes) {
-      const at = tsRows.filter((x) => x.hole === h.number);
-      if (at.length < list.length) continue;
-      doneAt[h.number] = at.map((x) => (x.client_ts && Date.parse(x.client_ts) > Date.parse(UNKNOWN_TIME) ? x.client_ts : x.created_at)).sort().at(-1)!;
+    const at: Record<string, Record<number, string>> = {};
+    for (const x of (times ?? []) as { round_player_id: string; hole: number; client_ts: string | null; created_at: string }[]) {
+      (at[x.round_player_id] ??= {})[x.hole] = x.client_ts && Date.parse(x.client_ts) > Date.parse(UNKNOWN_TIME) ? x.client_ts : x.created_at;
     }
+    const doneAt = holeDoneAt({ order, players: list.map((x) => ({ id: x.id, name: '', leftAfter: x.left_after_hole ?? null })), at });
     const by = c.nudged_by ? (nameOf.get(c.nudged_by) ?? (await admin.from('players').select('name').eq('id', c.nudged_by).maybeSingle()).data?.name ?? 'Someone') : null;
     clock = { startedAt: c.clock_started_at, paceMinutes: c.pace_minutes, nudgedAt: c.nudged_at, nudgedBy: by, nudgedByMe: !!playerId && c.nudged_by === playerId, doneAt };
   }
@@ -174,7 +178,11 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     courseName: t?.courses?.name ?? 'Course',
     teeName: t?.name ?? '',
     holes,
-    players: list.map((x): CasualPlayer => ({ id: x.id, playerId: x.player_id, name: x.player_id ? (nameOf.get(x.player_id) ?? 'Player') : (x.guest_name ?? 'Guest'), courseHandicap: x.course_handicap, teeId: x.tee_id ?? null, teeName: x.tee_id ? (edit.tees.find((t) => t.id === x.tee_id)?.name ?? null) : null, ...(x.player_id ? payOf.get(x.player_id) : {}) })),
+    /** Hole numbers in the order they are played. */
+    order,
+    /** Left early can be marked (0120 is on the database). */
+    leftEarlyReady: !!list.length && 'left_after_hole' in list[0]!,
+    players: list.map((x): CasualPlayer => ({ id: x.id, playerId: x.player_id, name: x.player_id ? (nameOf.get(x.player_id) ?? 'Player') : (x.guest_name ?? 'Guest'), courseHandicap: x.course_handicap, leftAfter: x.left_after_hole ?? null, teeId: x.tee_id ?? null, teeName: x.tee_id ? (edit.tees.find((t) => t.id === x.tee_id)?.name ?? null) : null, ...(x.player_id ? payOf.get(x.player_id) : {}) })),
     teeId: r.tee_id,
     edit,
     scores,

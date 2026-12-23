@@ -96,9 +96,12 @@ export async function handicapRounds(admin: Admin, playerId: string, opts: { pra
   const out: HcpRound[] = [];
   // Everyday rounds.
   // My own tee in each round (0090; null = the round's tee).
-  const withTee = await admin.from('casual_round_players').select('id, round_id, tee_id').eq('player_id', playerId);
-  const mine = withTee.error ? (await admin.from('casual_round_players').select('id, round_id').eq('player_id', playerId)).data : withTee.data;
-  const rows = (mine ?? []) as { id: string; round_id: string; tee_id?: string | null }[];
+  const ask = (extra: string) => admin.from('casual_round_players').select(`id, round_id${extra}` as string).eq('player_id', playerId);
+  let mine = await ask(', tee_id, left_after_hole');
+  if (mine.error) mine = await ask(', tee_id'); // before 0120
+  if (mine.error) mine = await ask('');
+  // Left early (0120): not a full round, even if late scores fill the card.
+  const rows = ((mine.data ?? []) as unknown as { id: string; round_id: string; tee_id?: string | null; left_after_hole?: number | null }[]).filter((x) => x.left_after_hole == null);
   const myTee = new Map(rows.map((r) => [r.round_id, r.tee_id ?? null]));
   type C = { id: string; created_at: string; play_date: string; holes: 9 | 18; start_hole: 1 | 10; tee_id: string; practice?: boolean; tees: { courses: { name: string } | null } | null };
   const cols: string = 'id, created_at, play_date, holes, start_hole, tee_id, tees(courses(name))';

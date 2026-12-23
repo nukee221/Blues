@@ -1,23 +1,36 @@
 'use client';
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
-import { addRoundPlayer, removeRoundPlayer, setRoundPlayerTee } from '@/actions/roundPlayers';
+import { addRoundPlayer, markLeftEarly, removeRoundPlayer, setRoundPlayerTee, undoLeftEarly } from '@/actions/roundPlayers';
+import type { ActionResult } from '@/lib/actionResult';
+import LeftEarly from '@/components/LeftEarly';
+import { leftEarlyError } from '@/lib/leftEarlyText';
 import type { CasualRoundView } from '@/lib/casualRoundServer';
 import { useT } from '@/components/LangProvider';
 
 const field = 'min-h-[48px] rounded-lg border-2 border-white/25 bg-navy-900 px-2 text-white';
 
-/** Who's in the group and which tee each plays from (0090). Anyone in the round can change it while it's being played. */
-export default function RoundGroupEditor({ view, me, scored }: { view: CasualRoundView; me: string; scored: Record<string, number> }) {
+/** Who's in the group and which tee each plays from (0090). Anyone in the round can change it while it's being played; only its owner marks Left early (0120). */
+export default function RoundGroupEditor({ view, me, scores }: { view: CasualRoundView; me: string; scores: Record<string, (number | null)[]> }) {
   const t = useT();
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; /** Shown on this player's row, not under the whole panel (off the screen on a phone). */ on?: string } | null>(null);
   const [who, setWho] = useState('');
   const [guest, setGuest] = useState('');
   const [newTee, setNewTee] = useState(view.teeId);
   const { tees, people, perPlayerTees } = view.edit;
   const full = view.players.length >= 5;
+  const owner = view.createdBy === me;
+  /** The player whose Left early question is open. */
+  const [asking, setAsking] = useState<string | null>(null);
+  const said = msg && <p role={msg.ok ? 'status' : 'alert'} data-testid="group-msg" className={`text-sm font-semibold ${msg.ok ? 'text-gold-400' : 'text-red-300'}`}>{msg.text}</p>;
+  const left = (on: string, f: () => Promise<ActionResult<null>>, done: string) => start(async () => {
+    const r = await f().catch(() => null);
+    setMsg(!r ? { on, ok: false, text: t('Not saved: check your connection, then try again') } : r.ok ? { on, ok: true, text: done } : { on, ok: false, text: leftEarlyError(t, r) });
+    if (r?.ok) setAsking(null);
+    if (r) router.refresh();
+  });
   const teeName = (id: string) => tees.find((t) => t.id === id)?.name ?? 'Tee';
   const run = (f: () => Promise<{ ok: true } | { ok: false; error: string }>, done: string) => start(async () => {
     const r = await f();
@@ -31,11 +44,16 @@ export default function RoundGroupEditor({ view, me, scored }: { view: CasualRou
       <ul className="divide-y divide-white/10">
         {view.players.map((p) => {
           const mine = p.playerId === me;
-          const n = scored[p.id] ?? 0;
+          const holesIn = new Set(view.holes.filter((_, i) => scores[p.id]?.[i] != null).map((h) => h.number));
+          const n = holesIn.size;
           return (
             <li key={p.id} className="space-y-2 py-2" aria-label={p.name}>
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-semibold">{p.name}{mine ? ` (${t('you')})` : ''}{p.playerId ? '' : ` (${t('guest')})`}</span>
+                <span className="min-w-0 break-words font-semibold">{p.name}{mine ? ` (${t('you')})` : ''}{p.playerId ? '' : ` (${t('guest')})`}</span>
+                {owner && view.leftEarlyReady && p.leftAfter === null && n > 0 && !holesIn.has(view.order.at(-1)!) && (
+                  <button type="button" disabled={pending} aria-expanded={asking === p.id} aria-label={t('Left early: {name}', { name: p.name })} className="ml-auto min-h-[44px] shrink-0 rounded-lg border-2 border-white/30 px-3 text-sm font-semibold"
+                    onClick={() => { setMsg(null); setAsking(asking === p.id ? null : p.id); }}>{t('Left early')}</button>
+                )}
                 {view.players.length > 1 && (
                   <button type="button" disabled={pending} className="min-h-[44px] shrink-0 rounded-lg border-2 border-brandred-500/70 px-3 text-sm font-semibold text-red-200" onClick={() => {
                     const ask = mine
@@ -49,9 +67,13 @@ export default function RoundGroupEditor({ view, me, scored }: { view: CasualRou
                       setMsg({ ok: true, text: `${p.name} removed` });
                       router.refresh();
                     });
-                  }}>{mine ? 'Leave' : 'Remove'}</button>
+                  }}>{mine ? t('Leave') : t('Remove')}</button>
                 )}
               </div>
+              <LeftEarly player={p} order={view.order} scored={holesIn} owner={owner} pending={pending} open={asking === p.id} setOpen={(o) => { setMsg(null); setAsking(o ? p.id : null); }}
+                onMark={(hole) => left(p.id, () => markLeftEarly(view.id, p.id, hole), t('{name}: left after hole {n}', { name: p.name, n: hole }))}
+                onUndo={() => left(p.id, () => undoLeftEarly(view.id, p.id), t('{name} is back in the round', { name: p.name }))} />
+              {msg?.on === p.id && said}
               {perPlayerTees && tees.length > 1 && (
                 <label className="flex items-center gap-2 text-sm text-silver-300">
                   {t("Tees")}
@@ -104,7 +126,7 @@ export default function RoundGroupEditor({ view, me, scored }: { view: CasualRou
         </div>
       )}
       <p className="text-xs text-silver-400">{t("A player on other tees gets their handicap from their own tee, adjusted for the difference in par, so net scores compare fairly.")}</p>
-      {msg && <p role={msg.ok ? 'status' : 'alert'} data-testid="group-msg" className={`text-sm font-semibold ${msg.ok ? 'text-gold-400' : 'text-red-300'}`}>{msg.text}</p>}
+      {msg && !msg.on && said}
     </section>
   );
 }

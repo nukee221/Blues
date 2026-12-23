@@ -7,12 +7,14 @@ import { ACT } from '@/lib/actionCodes';
 import { getTeeInfo } from '@/lib/courses';
 import { mixedTeeHandicap, roundHoles } from '@/lib/casualRound';
 import { roundForMe } from '@/lib/casualRoundServer';
+import { storedRound } from '@/lib/leftEarlyServer';
+import { GAME_NAMES, gameWith } from '@/lib/roundCompletion';
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Round = NonNullable<Awaited<ReturnType<typeof roundForMe>>>;
 
-const GAME_NAMES: Record<string, string> = { stableford: 'Stableford', skins: 'Skins', nassau: 'Nassau', best_ball: 'Best ball', wolf: 'Wolf', vegas: 'Vegas', shamble: 'Shamble', scramble: 'Scramble' };
 const NOT_ON = 'Editing the group isn’t switched on yet (database update 0090)';
+const LEFT_NOT_ON = 'Left early isn’t switched on yet (database update 0120)';
 
 /** The round, for anyone in it, while it's being played. */
 async function openRound(admin: Admin, roundId: string, playerId: string): Promise<Round> {
@@ -116,5 +118,60 @@ export async function setRoundPlayerTee(roundId: string, roundPlayerId: string, 
     const { error } = await admin.from('casual_round_players').update({ tee_id: own, course_handicap: ch }).eq('id', rpId);
     if (error) throw new Error(/tee_id/.test(error.message) ? NOT_ON : error.message);
     return { courseHandicap: ch };
+  });
+}
+
+/** Left early (0120, HQ #34): only the player who started the round, while it's being played. */
+async function ownRound(admin: Admin, roundId: string, playerId: string): Promise<Round> {
+  const r = await openRound(admin, roundId, playerId);
+  if (r.created_by !== playerId) throw new ActionError(ACT.invalid, 'Only the person who started the round can do this');
+  return r;
+}
+
+async function setLeft(admin: Admin, roundId: string, rpId: string, left: { left_after_hole: number; left_at: string; left_by: string } | null): Promise<void> {
+  const { data, error } = await admin.from('casual_round_players').update(left ?? { left_after_hole: null, left_at: null, left_by: null })
+    .eq('id', rpId).eq('round_id', roundId).select('id');
+  if (error) {
+    if (/left_a(fter_hole|t)|left_by/.test(error.message)) throw new ActionError(ACT.invalid, LEFT_NOT_ON);
+    throw new Error(error.message);
+  }
+  if (!data?.length) throw new ActionError(ACT.notFound, 'Not in this group');
+}
+
+/**
+ * Mark a player as gone after a hole, so the others can finish and the pace moves on. Changes no score. Marking again
+ * changes the hole. Not while they are in a side game (Stephen, Dec 22: money rules later).
+ */
+export async function markLeftEarly(roundId: string, roundPlayerId: string, lastHole: number): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    const r = await ownRound(admin, roundId, player.id);
+    const rpId = z.string().uuid().parse(roundPlayerId);
+    const st = await storedRound(admin, r);
+    const p = st.players.find((x) => x.id === rpId);
+    if (!p) throw new ActionError(ACT.notFound, 'Not in this group');
+    const at = st.order.indexOf(lastHole);
+    if (at < 0) throw new ActionError(ACT.invalid, 'That hole isn’t in this round');
+    const scored = st.order.filter((h) => st.scores[rpId]![st.holes.indexOf(h)] !== null);
+    const last = scored.at(-1);
+    if (last === undefined) throw new ActionError(ACT.noScores, `${p.name} has no scores yet. Use Remove instead`, [p.name]);
+    if (at === st.order.length - 1) throw new ActionError(ACT.invalid, 'After the last hole, the round is over. Choose an earlier hole');
+    if (st.order.indexOf(last) > at) throw new ActionError(ACT.laterScore, `${p.name} has a score on ${last}. Choose ${last} or later`, [p.name, String(last)]);
+    const game = gameWith(st.games, rpId);
+    if (game) throw new ActionError(ACT.inGame, `${p.name} is in the ${game} game. Change or end that game first`, [p.name, game]);
+    await setLeft(admin, roundId, rpId, { left_after_hole: lastHole, left_at: new Date().toISOString(), left_by: player.id });
+    return null;
+  });
+}
+
+/** Back in the round: the mark goes, every score stays. */
+export async function undoLeftEarly(roundId: string, roundPlayerId: string): Promise<ActionResult<null>> {
+  const { player } = await requireUser();
+  return toResult(async () => {
+    const admin = createAdminClient();
+    await ownRound(admin, roundId, player.id);
+    await setLeft(admin, roundId, z.string().uuid().parse(roundPlayerId), null);
+    return null;
   });
 }

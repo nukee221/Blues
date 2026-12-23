@@ -23,6 +23,9 @@ import HoleGps from '@/components/HoleGps';
 import WeatherNowLine from '@/components/WeatherNowLine';
 import { playedText } from '@/lib/weather';
 import RoundClock from '@/components/RoundClock';
+import EndRound from '@/components/EndRound';
+import { leftEarlyError } from '@/lib/leftEarlyText';
+import { byPlayer, pastLeft, roundCompletion, scrambleComplete } from '@/lib/roundCompletion';
 import RoundGroupEditor from '@/components/RoundGroupEditor';
 import ScoreBox from '@/components/ScoreBox';
 import { MoneyProvider, SettleUp } from '@/components/SettleUp';
@@ -84,6 +87,12 @@ function merge(view: CasualRoundView, q: ScoreQueue | null, recent?: Recent): Gr
   return g;
 }
 
+/** Players still playing; everyone if nobody is. */
+const playing = (view: CasualRoundView) => {
+  const on = view.players.filter((p) => p.leftAfter === null);
+  return (on.length ? on : view.players).map((p) => p.id);
+};
+
 /** My own hole stats with this phone's unsent ones, and its stats for holes not scored yet, on top. */
 function mergeStats(view: CasualRoundView, q: ScoreQueue | null, drafts: Record<string, HoleStats> = {}): (HoleStats | null)[] {
   const st = [...view.myStats];
@@ -109,7 +118,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
   const [editing, setEditing] = useState(false);
   const [stats, setStats] = useState<(HoleStats | null)[]>(() => mergeStats(view, null));
   const [qs, setQs] = useState<QueueState | null>(null);
-  const [idx, setIdx] = useState(() => openingHole(view.holes, view.scores, view.players.map((p) => p.id), null));
+  const [idx, setIdx] = useState(() => openingHole(view.holes, view.scores, playing(view), null));
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
   const [practice, setPracticeOn] = useState(view.practice);
@@ -132,7 +141,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
     setStats(mergeStats(view, q, drafts.current));
     let last: number | null = null;
     try { last = Number(s.getItem(holeKey(view.id))) || null; } catch { /* none */ }
-    setIdx(openingHole(view.holes, g, view.players.map((p) => p.id), last));
+    setIdx(openingHole(view.holes, g, playing(view), last));
     restored.current = true;
     const flush = () => void q.flush().catch(() => {});
     flush();
@@ -220,10 +229,35 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
 
   const bothNines = view.holes.some((h) => h.number <= 9) && view.holes.some((h) => h.number >= 10);
   const anyNet = view.players.some((p) => p.courseHandicap !== null);
-  const sums = useMemo(() => Object.fromEntries(view.players.map((p) => [p.id, totals(view.holes, grid[p.id] ?? [], p.courseHandicap)])), [grid, view]);
-  // A scramble-only round finishes once every team has a score on every hole.
-  const scrambleIn = !!view.scramble && view.scramble.settings.teams.every((_, t) => (view.scramble!.scores[t]?.score ?? []).every((g) => g != null));
-  const allIn = view.players.every((p) => (grid[p.id] ?? []).every((g) => g != null)) || scrambleIn;
+  /** The card as shown and counted: a hole after someone left early is blank, whatever came in late (HQ #34). */
+  const card = useMemo((): Grid => Object.fromEntries(view.players.map((p) => [p.id, (grid[p.id] ?? []).map((g, i) => (pastLeft(view.order, p.leftAfter, view.holes[i]!.number) ? null : g))])), [grid, view]);
+  const sums = useMemo(() => Object.fromEntries(view.players.map((p) => [p.id, totals(view.holes, card[p.id] ?? [], p.courseHandicap)])), [card, view]);
+  // Who is still playing and what is missing: the same rule as the server's Finish. A scramble-only round finishes once
+  // every team has a score on every hole.
+  const state = useMemo(() => roundCompletion({
+    holes: view.holes.map((h) => h.number), order: view.order, players: view.players, scores: grid,
+    scrambleDone: !!view.scramble && scrambleComplete(view.scramble.settings.teams.length, view.holes.length, view.scramble.scores),
+  }), [grid, view]);
+  const allIn = state.canFinish;
+  /** Everyone still playing has a score on hole i. */
+  const holeIn = (i: number) => state.active.length > 0 && state.active.every((id) => card[id]?.[i] != null);
+  /** Send this phone's scores, then finish; `partial` ends a round everyone left. */
+  const finish = (partial: boolean) => start(async () => {
+    // HQ #26: send and check this phone's scores first; never finish over scores that are unsent or unknown.
+    const q = queue.current;
+    if (!q) return setMsg(tr('Getting the card ready…'));
+    setMsg(null);
+    if (q.pending() > 0 || q.unread()) await q.flush().catch(() => {});
+    if (q.pending() > 0 || q.unread()) return setMsg(tr('Scores on this phone are not sent yet. Wait for them to send, then try again.'));
+    const r = await finishRound(view.id, true, partial).catch(() => null);
+    if (!r) return setMsg(tr('Couldn’t save: check your signal and try again.'));
+    if (!r.ok) {
+      setMsg(leftEarlyError(tr, r));
+      roundLatest(view.id).then((x) => { if (x.ok) setView(x.data); }).catch(() => {}); // another phone changed something: show it
+      return;
+    }
+    router.refresh();
+  });
   const unsent = qs?.pending ?? 0;
   // HQ #26: the queue for this round is ready (its saved scores looked at), and none of them is unknown.
   const ready = qs !== null;
@@ -266,7 +300,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         </div>
         {editing && !view.finished && (
           <div className="mt-3">
-            <RoundGroupEditor view={view} me={me} scored={Object.fromEntries(view.players.map((p) => [p.id, (grid[p.id] ?? []).filter((g) => g != null).length]))} />
+            <RoundGroupEditor view={view} me={me} scores={grid} />
           </div>
         )}
         {practice && <p className="mt-1 text-sm text-silver-300" data-testid="practice-note">{tr("Practice: counts for your stats only, not your handicap, trophies or the feed.")}</p>}
@@ -284,9 +318,8 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         </div>
       </div>
 
-      {!view.finished && view.clock && (
-        <RoundClock roundId={view.id} clock={view.clock} order={view.holes.map((h) => h.number)}
-          done={view.holes.filter((_, i) => view.players.every((p) => grid[p.id]?.[i] != null)).map((h) => h.number)} />
+      {!view.finished && view.clock && !state.allLeft && (
+        <RoundClock roundId={view.id} clock={view.clock} order={view.order} done={view.holes.filter((_, i) => holeIn(i)).map((h) => h.number)} />
       )}
 
       <section aria-label={tr('Hole {n}', { n: hole.number })} className="space-y-3">
@@ -298,27 +331,29 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         {!view.finished && <WeatherNowLine w={view.weather} />}
         <ul className="space-y-3">
           {view.players.map((p) => {
-            const g = grid[p.id]?.[idx] ?? null;
+            const g = card[p.id]?.[idx] ?? null;
+            const gone = pastLeft(view.order, p.leftAfter, hole.number);
             const t = sums[p.id]!;
             const st = p.courseHandicap === null ? 0 : strokesOn(p.courseHandicap, rankIn(view.holes, hole.strokeIndex), n);
             return (
               <li key={p.id} className="row-card space-y-2 p-3">
                 <div className="min-w-0">
                   <p className="truncate text-xl font-bold">{p.name}{p.playerId === me ? ' (you)' : ''}{p.teeName ? <span className="ml-2 align-middle text-sm font-semibold text-gold-400" data-testid="player-tee">{p.teeName} tees</span> : null}</p>
+                  {p.leftAfter !== null && <p data-testid="card-left" className="font-semibold text-gold-400">{tr('Left after hole {n}', { n: p.leftAfter })}</p>}
                   <p className="text-sm font-semibold text-silver-300">
                     {p.courseHandicap !== null ? `${tr('HCP')} ${p.courseHandicap}${st ? ` · ${tr('{n} here', { n: `${st > 0 ? '+' : ''}${st}` })}` : ''} · ` : ''}
                     {t.thru ? `${t.gross} (${toParText(t.toPar)})${p.courseHandicap !== null ? ` · ${tr('net')} ${toParText(t.netToPar)}` : ''} ${tr('thru')} ${t.thru}` : tr("No scores yet")}
                   </p>
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <button type="button" disabled={view.finished || !ready} onClick={() => bump(p.id, -1)} aria-label={tr('{name} minus one', { name: p.name })} className={`${btn} border-2 border-white/50 text-white disabled:opacity-30`}>−</button>
-                  <ScoreBox value={g} label={`${p.name} score`} disabled={view.finished || !ready} onCommit={(v) => setScore(p.id, v)} />
-                  <button type="button" disabled={view.finished || !ready} onClick={() => bump(p.id, 1)} aria-label={tr('{name} plus one', { name: p.name })} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
+                  <button type="button" disabled={view.finished || !ready || gone} onClick={() => bump(p.id, -1)} aria-label={tr('{name} minus one', { name: p.name })} className={`${btn} border-2 border-white/50 text-white disabled:opacity-30`}>−</button>
+                  <ScoreBox value={g} label={`${p.name} score`} disabled={view.finished || !ready || gone} onCommit={(v) => setScore(p.id, v)} />
+                  <button type="button" disabled={view.finished || !ready || gone} onClick={() => bump(p.id, 1)} aria-label={tr('{name} plus one', { name: p.name })} className={`${btn} bg-gold-400 text-navy-950 disabled:opacity-30`}>+</button>
                 </div>
                 {p.id === view.myRow && penaltyText(stats[idx]) && (
                   <p data-testid="hole-penalty" className="rounded-lg border-2 border-brandred-500 bg-brandred-600/20 px-3 py-1 text-center font-semibold text-red-200">⚠ {penaltyText(stats[idx])}</p>
                 )}
-                {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null || !ready} locked={view.finished} onChange={setStat} mode={view.scoreEntry} bag={view.bag} bagSet={view.bagSet} />}
+                {p.id === view.myRow && <HoleStatsPanel par={hole.par} gross={g} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || g == null || !ready} locked={view.finished || gone} onChange={setStat} mode={view.scoreEntry} bag={view.bag} bagSet={view.bagSet} />}
               </li>
             );
           })}
@@ -332,7 +367,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
         </div>
         <div className="grid grid-cols-6 gap-2">
           {view.holes.map((h, i) => {
-            const done = view.players.every((p) => grid[p.id]?.[i] != null);
+            const done = state.allLeft ? view.players.some((p) => card[p.id]?.[i] != null) : holeIn(i);
             const pen = penaltyText(stats[i]);
             return (
               <button key={h.number} type="button" onClick={() => setIdx(i)} aria-current={i === idx ? 'true' : undefined} aria-label={`${tr('Hole {n}', { n: h.number })}${done ? `, ${tr('scored')}` : ''}${pen ? `, ${pen}` : ''}`}
@@ -360,7 +395,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
           <tbody className="divide-y divide-white/10">
             {view.players.map((p) => {
               const t = sums[p.id]!;
-              const nn = nines(view.holes, grid[p.id] ?? []);
+              const nn = nines(view.holes, card[p.id] ?? []);
               return (
                 <tr key={p.id} className="h-[48px]" data-testid="totals-row">
                   <th scope="row" className="truncate text-left font-semibold">
@@ -381,13 +416,13 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
       {view.gamesReady && (
         <section aria-label={tr("Games")} className="space-y-3">
           <MoneyProvider>
-          <StablefordGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.stableford} finished={view.finished} />
-          <SkinsGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.skins} finished={view.finished} />
-          <NassauGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.nassau} finished={view.finished} />
-          <BestBallGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.bestBall} finished={view.finished} />
-          <WolfGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.wolf} finished={view.finished} holeIdx={idx} />
-          <VegasGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.vegas} finished={view.finished} />
-          <ShambleGame roundId={view.id} holes={view.holes} players={view.players} scores={grid} game={view.shamble} finished={view.finished} holeIdx={idx} />
+          <StablefordGame roundId={view.id} holes={view.holes} players={view.players} scores={card} game={view.stableford} finished={view.finished} />
+          <SkinsGame roundId={view.id} holes={view.holes} players={view.players} scores={card} game={view.skins} finished={view.finished} />
+          <NassauGame roundId={view.id} holes={view.holes} players={view.players} scores={card} game={view.nassau} finished={view.finished} />
+          <BestBallGame roundId={view.id} holes={view.holes} players={view.players} scores={card} game={view.bestBall} finished={view.finished} />
+          <WolfGame roundId={view.id} holes={view.holes} players={view.players} scores={card} game={view.wolf} finished={view.finished} holeIdx={idx} />
+          <VegasGame roundId={view.id} holes={view.holes} players={view.players} scores={card} game={view.vegas} finished={view.finished} />
+          <ShambleGame roundId={view.id} holes={view.holes} players={view.players} scores={card} game={view.shamble} finished={view.finished} holeIdx={idx} />
           <ScrambleGame roundId={view.id} holes={view.holes} players={view.players} game={view.scramble} finished={view.finished} holeIdx={idx} />
           <SettleUp players={view.players} me={me} course={view.courseName} finished={view.finished} />
           </MoneyProvider>
@@ -401,17 +436,15 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
           if (!r.ok) return setMsg(tr(r.error));
           router.refresh();
         })}>{tr("Reopen to fix a score")}</button>
+      ) : state.allLeft ? (
+        <EndRound disabled={pending || unsent > 0 || unknown} onEnd={() => finish(true)} />
       ) : (
-        <button type="button" disabled={pending || !allIn || unsent > 0 || unknown} className="btn-gold min-h-[56px] w-full disabled:opacity-50" onClick={() => start(async () => {
-          // HQ #26: send and check this phone's scores first; never finish over scores that are unsent or unknown.
-          const q = queue.current;
-          if (!q) return setMsg(tr('Getting the card ready…'));
-          if (q.pending() > 0 || q.unread()) await q.flush().catch(() => {});
-          if (q.pending() > 0 || q.unread()) return setMsg(tr('Scores on this phone are not sent yet. Wait for them to send, then try again.'));
-          const r = await finishRound(view.id, true);
-          if (!r.ok) return setMsg(tr(r.error));
-          router.refresh();
-        })}>{!ready ? tr('Getting the card ready…') : allIn ? tr("Finish round") : tr("Finish round (every hole needs a score)")}</button>
+        <>
+          <button type="button" disabled={pending || !allIn || unsent > 0 || unknown} className="btn-gold min-h-[56px] w-full disabled:opacity-50" onClick={() => finish(false)}>
+            {!ready ? tr('Getting the card ready…') : allIn ? tr("Finish round") : tr("Finish round (every hole needs a score)")}
+          </button>
+          {!allIn && <p data-testid="still-needed" className="text-sm text-silver-300">{tr('Still needed: {list}', { list: byPlayer(view.order, state.missing).map((x) => `${x.name}: ${x.text}`).join(' · ') })}</p>}
+        </>
       )}
       {view.createdBy === me && (
         <button type="button" disabled={pending} className="min-h-[44px] w-full text-sm text-silver-300 underline" onClick={() => {

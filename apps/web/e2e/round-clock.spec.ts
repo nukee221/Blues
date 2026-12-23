@@ -40,10 +40,19 @@ test('hole timer: start the clock, time on the hole against the target, red when
   }
 
   await s.getByRole('button', { name: 'Nudge the group ⏱' }).click();
-  await expect(s.getByRole('status')).toHaveText('Nudge sent to the group');
+  await expect(s.getByRole('status')).toHaveText('Nudge saved. Phones with the round open show it within about 30 seconds.');
   await expect(s.getByTestId('nudge')).toHaveCount(0); // not on the phone that sent it
   await s.getByRole('button', { name: 'Nudge the group ⏱' }).click();
   await expect(s.getByRole('status')).toHaveText('The group was nudged a moment ago');
+
+  // No signal: it says so, and never that it was sent (HQ #34).
+  await admin.from('casual_rounds').update({ nudged_at: new Date(Date.now() - 10 * 60000).toISOString() }).eq('id', r!.id);
+  await s.context().setOffline(true);
+  await s.getByRole('button', { name: 'Nudge the group ⏱' }).click();
+  await expect(s.getByRole('status')).toHaveText('Nudge not sent: check your connection');
+  await s.context().setOffline(false);
+  await s.getByRole('button', { name: 'Nudge the group ⏱' }).click();
+  await expect(s.getByRole('status')).toHaveText(/^Nudge saved/);
 
   const t = await (await phoneAs(browser, baseURL, terry.email)).newPage();
   await t.goto(`/rounds/${r!.id}`);

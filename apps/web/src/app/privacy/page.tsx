@@ -14,13 +14,13 @@ export default async function PrivacyPage() {
     <article className="space-y-3 pb-10 leading-relaxed" data-testid="privacy">
       <p className="eyebrow">{APP_NAME}</p>
       <h1 className="display text-4xl">{t('Privacy')}</h1>
-      <p>{t('Updated December 15, 2026.')}</p>
+      <p>{t('Updated December 22, 2026.')}</p>
       <p>{t('Golf Format Club runs golf leagues and keeps your scores. We only keep what the app needs to do that. We don’t sell your information or show ads.')}</p>
 
       <H>{t('What we keep')}</H>
       <ul className="list-disc space-y-1 pl-6">
         <li>{t('Your name and email, so you can sign in and your club can find you.')}</li>
-        <li>{t('Your scores, rounds, handicap and stats.')}</li>
+        <li>{t('Your scores, rounds, handicap and stats. If someone leaves an everyday round early: the last hole they finished, and when and by whom it was marked.')}</li>
         <li>{t('Things you choose to add: a photo, home club, Venmo or Cash App name, your bag and club yardages, goals, chat messages, comments and likes.')}</li>
         <li>{t('Who you follow and who follows you.')}</li>
       </ul>

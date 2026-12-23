@@ -87,10 +87,12 @@ export default function RoundClock({ roundId, clock, order, done }: { roundId: s
             {t('Round')} {st.pace.elapsed !== null ? hm(Math.max(0, st.pace.elapsed)) : '0:00'} · {st.pace.status === 'on_pace' ? t('on pace') : t('{n} min behind', { n: st.pace.behind })} ({t('{time} for 18', { time: hm(paceMinutes) })})
           </p>
           <button type="button" disabled={pending} className="mt-2 min-h-[44px] w-full rounded-lg border-2 border-white/40 font-semibold text-white" onClick={() => {
-            setMsg(t("Nudge sent to the group"));
+            setMsg(t("Sending…"));
             start(async () => {
               const r = await nudgeGroup(roundId).catch(() => null);
-              if (!r?.ok) return setMsg(r && !r.ok ? r.error : t("Nudge not sent: check your connection"));
+              if (!r?.ok) return setMsg(r && !r.ok ? t(r.error) : t("Nudge not sent: check your connection"));
+              // Saved is all this phone can know: the others look for it every 30 seconds while the round is open.
+              setMsg(t("Nudge saved. Phones with the round open show it within about 30 seconds."));
               router.refresh();
             });
           }}>Nudge the group ⏱</button>

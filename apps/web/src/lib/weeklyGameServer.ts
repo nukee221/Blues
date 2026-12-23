@@ -2,6 +2,8 @@ import 'server-only';
 import type { createAdminClient } from '@/lib/supabase/admin';
 import { getTeeInfo } from '@/lib/courses';
 import { TOUR_TZ } from '@/lib/time';
+import { withLeft } from '@/lib/leftEarlyServer';
+import { pastLeft, playOrder } from '@/lib/roundCompletion';
 import type { TeeInfo } from '@hgt/scoring';
 import { weeklyResults, type WeeklyEntry, type WeeklyResult, type WeeklySettings } from '@/lib/weeklyGame';
 
@@ -44,7 +46,7 @@ export async function weekView(admin: Admin, g: WeeklyGame, date: string, tees =
   const { data: su } = await admin.from('club_weekly_signups').select('player_id, players(name)').eq('game_id', g.id).eq('play_date', date).order('created_at');
   const signups = ((su ?? []) as unknown as { player_id: string; players: { name: string } | null }[]).map((x) => ({ playerId: x.player_id, name: x.players?.name ?? 'Player' }));
   const teedOff = new Set<string>();
-  const byPlayer = new Map<string, { rp: string; handicap: number | null; teeId: string }>();
+  const byPlayer = new Map<string, { rp: string; handicap: number | null; teeId: string; leftAfter: number | null }>();
   if (signups.length) {
     const { data: teeRows } = await admin.from('tees').select('id').eq('course_id', g.courseId);
     const teeIds = ((teeRows ?? []) as { id: string }[]).map((t) => t.id);
@@ -53,9 +55,9 @@ export async function weekView(admin: Admin, g: WeeklyGame, date: string, tees =
       : { data: [] };
     const rs = (rounds ?? []) as { id: string; tee_id: string; holes: number }[];
     if (rs.length) {
-      const { data: rps } = await admin.from('casual_round_players').select('id, round_id, player_id, course_handicap')
-        .in('round_id', rs.map((r) => r.id)).in('player_id', signups.map((s) => s.playerId));
-      const list = (rps ?? []) as { id: string; round_id: string; player_id: string; course_handicap: number | null }[];
+      const { data: rps } = await withLeft((x) => admin.from('casual_round_players').select(`id, round_id, player_id, course_handicap${x}` as string)
+        .in('round_id', rs.map((r) => r.id)).in('player_id', signups.map((s) => s.playerId)));
+      const list = (rps ?? []) as { id: string; round_id: string; player_id: string; course_handicap: number | null; left_after_hole?: number | null }[];
       const { data: sc } = list.length ? await admin.from('casual_scores').select('round_player_id').in('round_player_id', list.map((x) => x.id)) : { data: [] };
       const count = new Map<string, number>();
       for (const x of (sc ?? []) as { round_player_id: string }[]) count.set(x.round_player_id, (count.get(x.round_player_id) ?? 0) + 1);
@@ -66,7 +68,7 @@ export async function weekView(admin: Admin, g: WeeklyGame, date: string, tees =
         if (r.holes !== 18) continue;
         const have = byPlayer.get(x.player_id);
         // Two rounds there that day: the one with the most holes scored counts.
-        if (!have || (count.get(x.id) ?? 0) > (count.get(have.rp) ?? 0)) byPlayer.set(x.player_id, { rp: x.id, handicap: x.course_handicap, teeId: r.tee_id });
+        if (!have || (count.get(x.id) ?? 0) > (count.get(have.rp) ?? 0)) byPlayer.set(x.player_id, { rp: x.id, handicap: x.course_handicap, teeId: r.tee_id, leftAfter: x.left_after_hole ?? null });
       }
     }
   }
@@ -82,7 +84,9 @@ export async function weekView(admin: Admin, g: WeeklyGame, date: string, tees =
     const v = byPlayer.get(s.playerId);
     if (!v) return { id: s.playerId, name: s.name, handicap: null, holes: [], scores: [] };
     const holes = tees.get(v.teeId)!.holes;
-    return { id: s.playerId, name: s.name, handicap: v.handicap, holes, scores: holes.map((h) => gross.get(v.rp)?.get(h.number) ?? null) };
+    // Left early: skins on the holes they played; a late score past their last hole isn't counted. 18-hole rounds start on 1.
+    const order = playOrder(holes, 1);
+    return { id: s.playerId, name: s.name, handicap: v.handicap, holes, scores: holes.map((h) => (pastLeft(order, v.leftAfter, h.number) ? null : gross.get(v.rp)?.get(h.number) ?? null)), left: v.leftAfter !== null };
   });
   return { date, signups, teedOff, result: weeklyResults(entries, g) };
 }

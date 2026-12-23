@@ -16,7 +16,7 @@ export type WeeklySettings = {
 };
 
 /** Everyone signed up is in the pot; one with no round yet has no holes. */
-export type WeeklyEntry = { id: string; name: string; handicap: number | null; holes: HoleInfo[]; scores: (number | null)[] };
+export type WeeklyEntry = { id: string; name: string; handicap: number | null; holes: HoleInfo[]; scores: (number | null)[]; /** Left early (0120): skins on the holes they played, no place money. */ left?: boolean };
 
 const DAY = 86400000;
 const toDate = (d: string) => new Date(`${d}T12:00:00Z`);
@@ -100,7 +100,7 @@ export function weeklyResults(entries: WeeklyEntry[], s: WeeklySettings): Weekly
   const totals = entries.map((e) => {
     let total = 0, par = 0, thru = 0;
     e.holes.forEach((h) => { const v = scoreAt(e, h.number); if (v !== null) { total += v; par += h.par; thru++; } });
-    return { e, total, toPar: total - par, thru, done: thru === e.holes.length && thru > 0 };
+    return { e, total, toPar: total - par, thru, done: thru === e.holes.length && thru > 0 && !e.left };
   });
   const finishers = totals.filter((t) => t.done).sort((a, b) => a.total - b.total);
   const pos = new Map<string, { position: number; tied: boolean }>();
@@ -126,7 +126,7 @@ export function weeklyResults(entries: WeeklyEntry[], s: WeeklySettings): Weekly
     skins: won[t.e.id]!, cents: winnings[t.e.id]!,
   })).sort((a, b) => (a.position ?? 999) - (b.position ?? 999) || b.thru - a.thru || a.toPar - b.toPar || a.name.localeCompare(b.name));
 
-  return { pot, skinsPot, placesPot, skinValue, totalSkins, skins, lines, winnings, done: entries.length > 0 && totals.every((t) => t.done) };
+  return { pot, skinsPot, placesPot, skinValue, totalSkins, skins, lines, winnings, done: entries.length > 0 && totals.every((t) => t.done || t.e.left) };
 }
 
 export type MoneyRow = { id: string; name: string; played: number; won: number; net: number };

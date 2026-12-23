@@ -48,4 +48,9 @@ describe('other groups: a line per game', () => {
     expect(lastHoleBest(holes, players, scores)).toEqual({ thru: 2, text: 'Hole 2: Sam & Lee par 4' });
     expect(lastHoleBest(holes, players, { a: [3], b: [4], c: [4] })).toEqual({ thru: 1, text: 'Hole 1: Sam birdie 3' });
   });
+  it('a player who left early doesn’t hold the group back, and counts on the holes they played (HQ #34)', () => {
+    expect(lastHoleBest(holes, players, { a: [3, 4], b: [4, 4], c: [4] }, new Set(['c'])).thru).toBe(2);
+    expect(lastHoleBest(holes, players, { a: [4], b: [4], c: [3] }, new Set(['c'])).text).toBe('Hole 1: Pat birdie 3');
+    expect(lastHoleBest(holes, players, { a: [4], b: [4], c: [3] }, new Set(['a', 'b', 'c'])).thru).toBeNull();
+  });
 });

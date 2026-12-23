@@ -68,7 +68,7 @@ test('buttons change the screen at once, before the save answers', async ({ brow
     await p.getByRole('button', { name: 'Tee off: start the clock' }).click();
     await expect(p.getByTestId('hole-timer')).toBeVisible(AT_ONCE);
     await p.getByRole('button', { name: /Nudge the group/ }).click();
-    await expect(p.getByText('Nudge sent to the group')).toBeVisible(AT_ONCE);
+    await expect(p.getByText(/^(Sending…|Nudge saved)/)).toBeVisible(AT_ONCE);
     await expect.poll(async () => (await admin.from('casual_rounds').select('clock_started_at, nudged_by').eq('id', live!.id).single()).data?.nudged_by).toBe(me.id);
 
     // Practice round flips at once; starting and stopping a game closes the setup at once with words.
