@@ -12,7 +12,7 @@ test('commissioner override: lock a card without signatures, then end the event 
   const { data: season } = await admin.from('seasons').select('id').eq('year', 2027).single();
   const { data: tee } = await admin.from('tees').select('id, holes(number, par)').eq('name', 'Blue').eq('rating', 71.8).limit(1).single();
   const holes = (tee!.holes as { number: number; par: number }[]).sort((a, b) => a.number - b.number);
-  const ps = [];
+  const ps: Awaited<ReturnType<typeof freshPlayer>>[] = [];
   for (const [i, n] of ['Ann Lock', 'Ben Lock', 'Cal Lock', 'Dee Lock', 'Eli Lock', 'Fay Lock'].entries()) ps.push(await freshPlayer(`fl${i}`, n));
   const { data: ev } = await admin.from('events').insert({ season_id: season!.id, name: 'Override Open', event_type: 'regular', format: 'stroke', status: 'in_progress', handicap_mode: 'gross' }).select('id').single();
   const { data: rd } = await admin.from('rounds').insert({ event_id: ev!.id, round_number: 1, tee_id: tee!.id, play_date: '2027-05-15', kind: 'stroke' }).select('id').single();
