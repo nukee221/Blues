@@ -86,10 +86,11 @@ test('commissioner override: lock a card without signatures, then end the event 
   const { data: wd } = await admin.from('group_players').select('player_id, withdrawn').in('player_id', [ps[3]!.id, ps[5]!.id]);
   expect(Object.fromEntries(wd!.map((x) => [x.player_id, x.withdrawn]))).toEqual({ [ps[3]!.id]: false, [ps[5]!.id]: true });
   // Ann won; the players who finished got points; Dee and Fay did not.
-  const { data: awards } = await admin.from('points_awards').select('player_id, points').eq('event_id', ev!.id);
-  const got = new Set(awards!.filter((a) => Number(a.points) > 0).map((a) => a.player_id));
-  expect(got.has(ps[0]!.id)).toBe(true);
-  expect(got.has(ps[3]!.id) || got.has(ps[5]!.id)).toBe(false);
+  // The points are saved just after the event is marked final.
+  const got = async () => new Set((await admin.from('points_awards').select('player_id, points').eq('event_id', ev!.id)).data!.filter((a) => Number(a.points) > 0).map((a) => a.player_id));
+  await expect.poll(async () => (await got()).has(ps[0]!.id)).toBe(true);
+  const paid = await got();
+  expect(paid.has(ps[3]!.id) || paid.has(ps[5]!.id)).toBe(false);
   const { data: log } = await admin.from('audit_log').select('after').eq('entity_id', g3!.id).eq('after->>action', 'force_lock').single();
   expect(log!.after).toMatchObject({ reason: 'Rain, players went home', withdrawn: [ps[5]!.id] });
 
