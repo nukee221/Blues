@@ -48,12 +48,12 @@ export async function startRound(input: z.input<typeof startSchema>): Promise<Ac
     const idx = new Map(rowsFound.map((x) => [x.id, x.handicap_index === null ? null : Number(x.handicap_index)]));
     if (others.some((id) => !rowsFound.some((x) => x.id === id && x.on_tour))) throw new ActionError(ACT.notFound, 'Player not found');
     const count = tee.holes.length <= 9 ? 9 : p.holes;
-    const row: Record<string, unknown> = { created_by: player.id, tee_id: p.teeId, play_date: p.playDate, holes: count, start_hole: count === 9 ? p.startHole : 1 };
+    const row: Record<string, unknown> = { created_by: player.id, tee_id: p.teeId, play_date: p.playDate, holes: count, start_hole: tee.holes.length > 9 ? p.startHole : 1 };
     if (p.practice) row.practice = true;
     const { data: r, error } = await admin.from('casual_rounds').insert(row).select('id').single();
     if (error || !r) throw new Error(error?.message ?? 'Could not start the round');
     const rows = [
-      ...[player.id, ...others].map((id) => ({ player_id: id, guest_name: null, course_handicap: casualCourseHandicap(idx.get(id) ?? null, tee, count) })),
+      ...[player.id, ...others].map((id) => ({ player_id: id, guest_name: null, course_handicap: casualCourseHandicap(idx.get(id) ?? null, { ...tee, holeCount: tee.holes.length }, count) })),
       ...p.guests.map((g) => ({ player_id: null, guest_name: g, course_handicap: null })),
     ].map((x, i) => ({ ...x, round_id: r.id, position: i }));
     const { error: e2 } = await admin.from('casual_round_players').insert(rows);

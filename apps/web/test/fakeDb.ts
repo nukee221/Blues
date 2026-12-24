@@ -42,11 +42,12 @@ export function createFakeDb(
     let payload: unknown;
     let conflictCols: string[] = [];
     let returning = false;
+    let page: [number, number] | null = null;
 
     function run(): { data: Row[] | null; error: { code: string; message: string } | null } {
       const rows = tables[table]!;
       const match = (r: Row) => filters.every((f) => f(r));
-      if (op === 'select') return { data: rows.filter(match).map((r) => ({ ...r })), error: null };
+      if (op === 'select') return { data: rows.filter(match).slice(page?.[0] ?? 0, page ? page[1] + 1 : undefined).map((r) => ({ ...r })), error: null };
       if (op === 'insert') {
         const list = (Array.isArray(payload) ? payload : [payload]) as Row[];
         const made = list.map((r) => ({ id: newId(), ...r }));
@@ -107,6 +108,7 @@ export function createFakeDb(
       lt: (c: string, v: unknown) => (filters.push((r) => r[c] != null && cmp(r[c], v) < 0), b),
       order: () => b,
       limit: () => b,
+      range: (from: number, to: number) => ((page = [from, to]), b),
       single: async () => {
         const { data, error } = run();
         if (error) return { data: null, error };

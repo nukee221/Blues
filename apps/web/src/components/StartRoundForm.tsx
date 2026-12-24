@@ -19,6 +19,8 @@ export default function StartRoundForm({ courses, people, today, handicap }: { c
   const tee = course?.tees.find((t) => t.id === teeId) ?? course?.tees.find((t) => t.id === recId) ?? course?.tees[0];
   const [date, setDate] = useState(today);
   const [which, setWhich] = useState<Which>('18');
+  const [first, setFirst] = useState<1 | 10>(1);
+  const full18 = which === '18' && (tee?.holes.length ?? 0) > 9;
   const [ids, setIds] = useState<string[]>([]);
   const [guests, setGuests] = useState<string[]>([]);
   const [pick, setPick] = useState('');
@@ -42,6 +44,18 @@ export default function StartRoundForm({ courses, people, today, handicap }: { c
     <div className="space-y-4">
       <CourseFinder courses={courses} handicap={handicap} courseId={courseId} teeId={tee?.id ?? ''} which={which}
         onChange={(v) => { setCourseId(v.courseId); setTeeId(v.teeId); setWhich(v.which); }} />
+      {full18 && (
+        <fieldset className="min-w-0 space-y-2">
+          <legend className="eyebrow text-silver-300">{t("First hole")}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {([1, 10] as const).map((h) => (
+              <button key={h} type="button" aria-pressed={first === h} onClick={() => setFirst(h)}
+                className={`min-h-[48px] rounded-lg border-2 font-semibold ${first === h ? 'border-gold-400 bg-gold-400 text-navy-950' : 'border-white/30 text-white'}`}>{first === h ? '✓ ' : ''}{t('Hole {n}', { n: h })}</button>
+            ))}
+          </div>
+          {first === 10 && <p className="text-sm text-silver-300">{t("You’ll play 10 to 18, then 1 to 9. Games count the holes in that order.")}</p>}
+        </fieldset>
+      )}
       <label className="block space-y-1">
         <span className="eyebrow text-silver-300">{t("Date")}</span>
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
@@ -102,7 +116,7 @@ export default function StartRoundForm({ courses, people, today, handicap }: { c
       </fieldset>
       <button type="button" disabled={pending || !tee} className="btn-gold min-h-[56px] w-full disabled:opacity-50" onClick={() => start(async () => {
         const nine = (tee?.holes.length ?? 18) > 9 && which !== '18';
-        const r = await startRound({ teeId: tee!.id, playDate: date, holes: nine ? 9 : 18, startHole: which === 'back' ? 10 : 1, playerIds: ids, guests, practice });
+        const r = await startRound({ teeId: tee!.id, playDate: date, holes: nine ? 9 : 18, startHole: which === 'back' ? 10 : full18 ? first : 1, playerIds: ids, guests, practice });
         if (!r.ok) return setErr(r.error);
         router.push(whole || past ? `/rounds/${r.data.id}/card` : `/rounds/${r.data.id}`);
       })}>{whole || past ? t("Enter scores") : t("Tee off")}</button>

@@ -5,6 +5,7 @@ import { requireCommissioner, requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerClient } from '@/lib/supabase/server';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
+import { allRows } from '@/lib/allRows';
 import { getTeeInfo } from '@/lib/courses';
 import { assignCode } from '@/lib/groupCode';
 import { getMailer, type MailMessage } from '@/lib/mailer';
@@ -80,12 +81,11 @@ export async function closePlayIn(eventId: string, tiebreakWinners?: string[]): 
     const groupList = (groups ?? []) as { id: string; locked: boolean }[];
     if (groupList.length === 0) throw new ActionError(BR.noGroups, 'The play-in has no groups');
     const ids = groupList.map((g) => g.id);
-    const [{ data: members, error: mErr }, { data: scores, error: sErr }] = await Promise.all([
+    const [{ data: members, error: mErr }, scores] = await Promise.all([
       admin.from('group_players').select('group_id, player_id, playing_handicap, withdrawn').in('group_id', ids),
-      admin.from('scores').select('player_id, hole, gross').in('group_id', ids),
+      allRows((a, b) => admin.from('scores').select('player_id, hole, gross').in('group_id', ids).order('id').range(a, b)),
     ]);
     if (mErr) throw new Error(mErr.message);
-    if (sErr) throw new Error(sErr.message);
     const memberList = (members ?? []) as { group_id: string; player_id: string; playing_handicap: number | null; withdrawn: boolean | null }[];
 
     const unsigned = groupList.filter((g) => !g.locked && memberList.some((m) => m.group_id === g.id && !m.withdrawn)).length;
@@ -97,7 +97,7 @@ export async function closePlayIn(eventId: string, tiebreakWinners?: string[]): 
     if (regErr) throw new Error(regErr.message);
     const count = advanceCount((regs ?? []).length);
     const tee = await getTeeInfo(round.tee_id as string, admin);
-    const { board } = playInBoard(memberList, (scores ?? []) as { player_id: string; hole: number; gross: number | null }[], tee, ev.handicap_mode === 'net' ? 'net' : 'gross');
+    const { board } = playInBoard(memberList, scores as { player_id: string; hole: number; gross: number | null }[], tee, ev.handicap_mode === 'net' ? 'net' : 'gross');
     const cut = playInCut(board, count);
 
     let advanced = cut.advanced;

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { skinsResult, type PlayerCard, type SkinsResult, type TeeInfo } from '@hgt/scoring';
+import { allRows } from '@/lib/allRows';
 import { getTeeInfo } from '@/lib/courses';
 
 export type SkinsMode = 'off' | 'gross' | 'net' | 'both';
@@ -36,18 +37,17 @@ export async function sideGameRounds(admin: SupabaseClient, status: string, inGa
     const gs = (groups ?? []) as { id: string; locked: boolean }[];
     if (gs.length === 0) continue;
     const gIds = gs.map((g) => g.id);
-    const [{ data: gp, error: pErr }, { data: sc, error: sErr }] = await Promise.all([
+    const [{ data: gp, error: pErr }, sc] = await Promise.all([
       admin.from('group_players').select('group_id, player_id, playing_handicap, withdrawn').in('group_id', gIds),
-      admin.from('scores').select('player_id, hole, gross').in('group_id', gIds),
+      allRows((a, b) => admin.from('scores').select('player_id, hole, gross').in('group_id', gIds).order('id').range(a, b)),
     ]);
     if (pErr) throw new Error(pErr.message);
-    if (sErr) throw new Error(sErr.message);
     const members = ((gp ?? []) as { group_id: string; player_id: string; playing_handicap: number | null; withdrawn: boolean | null }[]).filter((m) => inGame.has(m.player_id) && !m.withdrawn);
     if (members.length < 2) continue;
     const counted = r.holes_counted && r.holes_counted.length ? new Set(r.holes_counted) : null;
     const cards: PlayerCard[] = members.map((m) => ({ playerId: m.player_id, playing: m.playing_handicap ?? 0, gross: Array<number | null>(18).fill(null) }));
     const cardOf = new Map(cards.map((c) => [c.playerId, c]));
-    for (const s of (sc ?? []) as { player_id: string; hole: number; gross: number | null }[]) {
+    for (const s of sc as { player_id: string; hole: number; gross: number | null }[]) {
       const c = cardOf.get(s.player_id);
       if (c && s.hole >= 1 && s.hole <= 18 && s.gross != null && (!counted || counted.has(s.hole))) c.gross[s.hole - 1] = s.gross;
     }

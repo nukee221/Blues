@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { roundHoles } from '@/lib/casualRound';
 import { STANDARD_STABLEFORD, stablefordBoard, stablefordPoints } from '@/lib/games/stableford';
 import { money, payments, settlePoints } from '@/lib/games/settle';
 import { settleSkins, skinsBoard } from '@/lib/games/skins';
@@ -285,5 +286,25 @@ describe('shamble', () => {
     const r = shambleBoard(holes, four, { ...sc, d: [5, null, 4] }, base);
     expect(r.lines[1]!.holes).toEqual([2, null, 4]);
     expect(shambleDrives(holes, { ...base, driveUsed: { 'A:1': 'a' } }, r.lines[0]!)).toEqual(['a', '', '']);
+  });
+});
+
+describe('teeing off on 10 (18 holes)', () => {
+  const played = roundHoles(Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: 4, strokeIndex: i + 1 })), 18, 10); // 10 to 18, then 1 to 9
+  const ab = [{ id: 'a' }, { id: 'b' }];
+  const on = (f: (hole: number) => number | null) => played.map((h) => f(h.number));
+  const strokes = { a: 0, b: 0 };
+  it('skins: decided from the first hole played, and carries follow the order played', () => {
+    const s = { counts: 'gross' as const, carryover: true, money: 'per_skin' as const, strokes };
+    const early = skinsBoard(played, ab, { a: on((h) => (h === 10 ? 3 : null)), b: on((h) => (h === 10 ? 4 : null)) }, s);
+    expect(early.won).toEqual({ a: 1, b: 0 });
+    // Tied on 10 to 18, then a alone wins hole 1: nine carried and its own.
+    const all = skinsBoard(played, ab, { a: on((h) => (h === 1 ? 3 : 4)), b: on(() => 4) }, s);
+    expect(all.won).toEqual({ a: 10, b: 0 });
+    expect(all.carried).toBe(8);
+  });
+  it('Nassau: the first bet is the back nine, named for the holes it covers', () => {
+    const [p] = nassauBoard(played, ab, { a: on((h) => (h >= 10 ? 3 : null)), b: on((h) => (h >= 10 ? 4 : null)) }, { format: 'match', counts: 'gross', presses: false, strokes });
+    expect(p!.bets.map((b) => [b.name, b.from, b.to, b.status, b.done])).toEqual([['Back', 10, 18, 9, true], ['Front', 1, 9, 0, false], ['Total', 10, 9, 9, false]]);
   });
 });

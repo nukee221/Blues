@@ -44,7 +44,7 @@ async function handicapFor(admin: Admin, r: Round, playerId: string | null, teeI
   const hi = (data as { handicap_index: number | string | null } | null)?.handicap_index;
   const idx = hi === null || hi === undefined ? null : Number(hi);
   const t = await courseTee(admin, r, teeId ?? r.tee_id);
-  return mixedTeeHandicap(idx, t.own, t.ownPar, t.groupPar, r.holes);
+  return mixedTeeHandicap(idx, { ...t.own, holeCount: t.own.holes.length }, t.ownPar, t.groupPar, r.holes);
 }
 
 const addSchema = z.object({

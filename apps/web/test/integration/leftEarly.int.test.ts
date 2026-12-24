@@ -288,6 +288,24 @@ describe('results, alerts and pace', () => {
     expect(result.done).toBe(true);
   });
 
+  it('weekly club game, teeing off on 10: left after 12 means holes 13 to 18 and 1 to 9 don’t count', async () => {
+    await admin.from('casual_rounds').update({ start_hole: 10 }).eq('id', round);
+    await Promise.all([fill(O, 1, 18), fill(S, 1, 18), fill(P, 10, 12)]);
+    const { data: tee } = await admin.from('tees').select('course_id').eq('id', teeId).single();
+    const { data: club, error } = await admin.from('clubs').insert({ name: `Made-up club ten ${stamp}`, status: 'active', created_by: people[0] }).select('id').single();
+    if (error) throw error;
+    const money = { payout: 'both' as const, places: [100], counts: 'gross' as const, percent: 100 };
+    const { data: g, error: e2 } = await admin.from('club_weekly_games').insert({ ...money, club_id: club!.id, created_by: people[0], name: 'Made-up', weekday: 2, course_id: tee!.course_id, buy_in_cents: 1000, skins_share: 50, off_low: false }).select('id').single();
+    if (e2) throw e2;
+    await admin.from('club_weekly_signups').insert(people.map((player_id) => ({ game_id: g!.id, play_date: centralToday(), player_id })));
+    const game: WeeklyGame = { ...money, id: g!.id, clubId: club!.id, createdBy: null, name: 'Made-up', weekday: 2, courseId: tee!.course_id, courseName: '', active: true, buyInCents: 1000, skinsShare: 50, offLow: false };
+    expect(said(await markLeftEarly(round, P, 12))).toBe('ok');
+    await save(1, P, 1, 1); // late: hole 1 is their tenth
+    const { result } = await weekView(admin as never, game, centralToday());
+    await admin.from('clubs').delete().eq('id', club!.id);
+    expect(result.lines.find((l) => l.id === people[1])).toMatchObject({ skins: 0, thru: 3 });
+  });
+
   it('other groups see the hole the players still playing are through', async () => {
     await Promise.all([fill(P, 1, 12), ...[O, S, G].map((rp) => fill(rp, 1, 14))]);
     const two = (await admin.from('casual_rounds').insert({ created_by: people[0], tee_id: teeId, play_date: centralToday(), holes: 18 }).select('id').single()).data!.id as string;

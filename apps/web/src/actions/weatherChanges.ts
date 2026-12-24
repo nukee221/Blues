@@ -8,6 +8,7 @@ import { formatRoundDate, formatTeeTime } from '@/lib/time';
 import { getTeeInfo } from '@/lib/courses';
 import { assignCode } from '@/lib/groupCode';
 import { audit, eventOf, reasonSchema, roundOf, tell, type Admin } from '@/lib/eventChangeCore';
+import { allRows } from '@/lib/allRows';
 import { holesLabel } from '@/lib/roundHoles';
 
 /**
@@ -55,13 +56,13 @@ export async function shortenRound(roundId: string, holes: number[] | null, reas
     const groups = await groupsOf(admin, r.id);
     if (list) {
       const gids = groups.map((g) => g.id);
-      const [{ data: gp }, { data: sc }] = gids.length
+      const [{ data: gp }, sc] = gids.length
         ? await Promise.all([
             admin.from('group_players').select('group_id, player_id, withdrawn').in('group_id', gids),
-            admin.from('scores').select('player_id, hole, gross').in('group_id', gids).lte('hole', 18),
+            allRows((a, b) => admin.from('scores').select('player_id, hole, gross').in('group_id', gids).lte('hole', 18).order('id').range(a, b)),
           ])
-        : [{ data: [] }, { data: [] }];
-      const has = new Set(((sc ?? []) as { player_id: string; hole: number; gross: number | null }[]).filter((s) => s.gross !== null).map((s) => `${s.player_id}:${s.hole}`));
+        : [{ data: [] }, []];
+      const has = new Set((sc as { player_id: string; hole: number; gross: number | null }[]).filter((s) => s.gross !== null).map((s) => `${s.player_id}:${s.hole}`));
       const short = ((gp ?? []) as { player_id: string; withdrawn: boolean }[]).filter((m) => !m.withdrawn && list!.some((h) => !has.has(`${m.player_id}:${h}`)));
       if (short.length) throw new ActionError(ACT.invalid, `${short.length} player${short.length === 1 ? ' is' : 's are'} missing a score on those holes: enter it on the score sheet, or pick fewer holes`);
     }

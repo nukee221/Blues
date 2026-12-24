@@ -48,7 +48,8 @@ background (it only redirects to login, and in the 127.0.0.1 test setup Next rew
 redirect to `localhost`, which the browser blocks as another site).
 
 Minor, can wait:
-- The round leaderboard's own scores query still has the 1000-row cap (Task 16 note; about 56 players).
+- Fixed after the December 2026 release: reads that stopped at 1000 scores (56 or more players in an event, or 56 or more
+  finished rounds for one player). See `docs/AFTER-DEC-RELEASE.md`.
 - Past champions are matched to players by name; a renamed player stops matching until
   `src/lib/champions.ts` is updated.
 - Pairing rules are best effort: a chain of "plays with" larger than one group cannot all be met;

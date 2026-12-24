@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { allRows } from '@/lib/allRows';
 import { formatRoundDate } from '@/lib/time';
 import { toParText } from '@/lib/casualRound';
 import { playerLeagueHandicap } from '@/lib/leagueHandicapServer';
@@ -22,11 +23,11 @@ export default async function RoundsPage() {
       const { data: mine } = await admin.from('casual_round_players').select('id, round_id').eq('player_id', player.id);
       const rows = (mine ?? []) as { id: string; round_id: string }[];
       if (!rows.length) return { rows, rounds: [], sc: [] };
-      const [{ data: rounds }, { data: sc }] = await Promise.all([
+      const [{ data: rounds }, sc] = await Promise.all([
         admin.from('casual_rounds').select('id, play_date, holes, finished_at, tees(name, holes(number, par), courses(name))').in('id', rows.map((r) => r.round_id)).order('play_date', { ascending: false }).order('created_at', { ascending: false }).limit(50),
-        admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', rows.map((r) => r.id)),
+        allRows((a, b) => admin.from('casual_scores').select('round_player_id, hole, gross').in('round_player_id', rows.map((r) => r.id)).order('round_player_id').order('hole').range(a, b)),
       ]);
-      return { rows, rounds: rounds ?? [], sc: sc ?? [] };
+      return { rows, rounds: rounds ?? [], sc };
     })(),
   ]);
   const diffOf = new Map((league?.differentials ?? []).flatMap((d) => d.keys.map((k) => [k, d] as const)));

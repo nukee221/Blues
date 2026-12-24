@@ -1,6 +1,7 @@
 /** Nassau (Batch 7 step 4): three bets between every pair of players (front nine, back nine, all 18), match play or
  * stroke play, net or gross. With presses on, a new bet starts on the next hole whenever someone goes 2 down in the
- * latest bet on a nine (to the end of that nine). Each bet is worth the stake; a halved bet pays nothing. 18 holes only. */
+ * latest bet on a nine (to the end of that nine). `holes` are in the order played, so off the 10th tee the back nine
+ * is the first bet. Each bet is worth the stake; a halved bet pays nothing. 18 holes only. */
 import type { HoleInfo } from '@hgt/scoring';
 import { rankIn, strokesOn } from '@/lib/casualRound';
 
@@ -40,7 +41,8 @@ export function nassauBoard(holes: HoleInfo[], players: { id: string }[], scores
       const a = players[x]!.id;
       const b = players[y]!.id;
       const mk = (name: NassauBet['name'], fromI: number, toI: number) => ({ name, fromI, toI, status: 0, thru: 0, pressed: false });
-      const nines = [[mk('Front', 0, 8)], [mk('Back', 9, 17)]];
+      const nineAt = (i: number) => (holes[i]!.number >= 10 ? 'Back' as const : 'Front' as const);
+      const nines = [[mk(nineAt(0), 0, 8)], [mk(nineAt(9), 9, 17)]];
       const total = mk('Total', 0, 17);
       for (let i = 0; i < 18; i++) {
         const sa = net(a, i);

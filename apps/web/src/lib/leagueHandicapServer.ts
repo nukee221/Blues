@@ -1,13 +1,12 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { chunks } from '@/lib/allRows';
 import type { HoleInfo, TeeInfo } from '@hgt/scoring';
 import { getTeeInfo } from '@/lib/courses';
 import { roundHoles } from '@/lib/casualRound';
 import { isPlaceholderRating, leagueHandicap, type HcpRound, type LeagueHandicap } from '@/lib/leagueHandicap';
 
 type Admin = SupabaseClient;
-const chunks = <T,>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
-
 /** The holes a player finished: all 18, else a full front or back 9; null if neither. */
 export function finishedHoles(tee: HoleInfo[], gross: Map<number, number>): HoleInfo[] | null {
   const all = [...tee].sort((a, b) => a.number - b.number);

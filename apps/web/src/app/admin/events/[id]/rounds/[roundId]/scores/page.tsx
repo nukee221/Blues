@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireCommissioner } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { allRows } from '@/lib/allRows';
 import { getTeeInfo } from '@/lib/courses';
 import { formatRoundDate, formatTeeTime } from '@/lib/time';
 import ScoreSheet, { type SheetGroup } from '@/components/ScoreSheet';
@@ -24,12 +25,12 @@ export default async function RoundScoresPage({ params }: { params: Promise<{ id
   ]);
   if (!event) notFound();
   const gids = (groups ?? []).map((g) => g.id as string);
-  const [{ data: members }, { data: scores }] = gids.length
+  const [{ data: members }, scores] = gids.length
     ? await Promise.all([
         admin.from('group_players').select('group_id, player_id, playing_handicap, withdrawn').in('group_id', gids),
-        admin.from('scores').select('group_id, player_id, hole, gross').in('group_id', gids).lte('hole', 18),
+        allRows<{ group_id: string; player_id: string; hole: number; gross: number | null }>((a, b) => admin.from('scores').select('group_id, player_id, hole, gross').in('group_id', gids).lte('hole', 18).order('id').range(a, b)),
       ])
-    : [{ data: [] }, { data: [] }];
+    : [{ data: [] }, []];
   const pids = [...new Set((members ?? []).map((m) => m.player_id as string))];
   const { data: people } = pids.length ? await admin.from('players').select('id, name').in('id', pids) : { data: [] };
   const nameOf = new Map((people ?? []).map((p) => [p.id as string, p.name as string]));

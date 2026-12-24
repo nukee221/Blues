@@ -14,7 +14,7 @@
  * Not done: soft/hard caps, exceptional-score reductions, playing conditions (PCC).
  */
 import type { HoleInfo } from '@hgt/scoring';
-import { casualCourseHandicap, rankIn, strokesOn } from '@/lib/casualRound';
+import { as18, casualCourseHandicap, rankIn, strokesOn } from '@/lib/casualRound';
 
 export const MIN_ROUNDS = 3;
 
@@ -39,16 +39,6 @@ export type LeagueHandicap = { value: number | null; differentials: Differential
 export const isPlaceholderRating = (t: { rating: number; slope: number }) => Number(t.rating) === 72 && t.slope === 113;
 
 const teeText = (t: HcpRound['tee']) => `${t.name ? `${t.name} ` : ''}${t.rating.toFixed(1)}/${t.slope}`;
-
-/**
- * A 9-hole-only course as an 18-hole tee (so the 9-hole rules apply). Its rating is a 9-hole one (about its par) unless it
- * is clearly an 18-hole number (over 1.5 × par), then kept; par doubles.
- */
-export function as18(t: HcpRound['tee']): HcpRound['tee'] {
-  if (t.holeCount > 9) return t;
-  const nineRating = t.rating <= t.par * 1.5;
-  return { ...t, rating: nineRating ? t.rating * 2 : t.rating, par: t.par * 2, holeCount: 18 };
-}
 
 const tenth = (x: number) => {
   const v = Math.round(x * 10) / 10;

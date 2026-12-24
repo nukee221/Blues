@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { chunks } from '@/lib/allRows';
 import type { HoleInfo } from '@hgt/scoring';
 import { getTeeInfo } from '@/lib/courses';
 import { roundHoles } from '@/lib/casualRound';
@@ -10,8 +11,6 @@ import type { ScrambleScores, ScrambleSettings } from '@/lib/games/scramble';
 
 /** Trophy room loaders (Batch 7 step 5). Service-role client. */
 type Admin = SupabaseClient;
-const chunks = <T,>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
-
 /** Every finished round that counts (as for the handicap), with the course, the handicap played off and putts. */
 export async function trophyRounds(admin: Admin, playerId: string): Promise<TrophyRound[]> {
   const rounds = await handicapRounds(admin, playerId);

@@ -1,9 +1,8 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { chunks } from '@/lib/allRows';
 import { handicapRounds } from '@/lib/leagueHandicapServer';
 import { STAT_COLS, STAT_COLS_77, STAT_COLS_88, golfStats, hasStats, statsFromRow, type HoleStats, type StatRow, type StatRound, type StatsSummary } from '@/lib/golfStats';
-
-const chunks = <T,>(xs: T[], n = 150) => Array.from({ length: Math.ceil(xs.length / n) }, (_, i) => xs.slice(i * n, i * n + n));
 
 /** A player's stats: every finished tour and everyday round (as for the league handicap), with everyday hole stats (0063). */
 export async function playerStats(admin: SupabaseClient, playerId: string): Promise<StatsSummary> {

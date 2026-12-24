@@ -14,6 +14,7 @@ import { eventBoard, type EventRow, type RoundRows } from '@/lib/eventBoard';
 import { bestRoundOnly } from '@/lib/pointsCore';
 import { bracketRoundIds } from '@/lib/bracketRounds';
 import { teamBoardRows, type TeamMemberView } from '@/lib/teamBoard';
+import { allRows } from '@/lib/allRows';
 import { countedScores, holesToFinish } from '@/lib/roundHoles';
 
 export type BoardRow = LeaderboardRow & {
@@ -111,7 +112,7 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
     const lockedGroups = new Set((groups ?? []).filter((g) => g.locked).map((g) => g.id as string));
     const flightsP = flightsOf(supabase, round.event_id as string);
 
-    const [{ data: event, error: eErr }, [gpRes, scRes], tee] = await Promise.all([
+    const [{ data: event, error: eErr }, [gpRes, scoreRows], tee] = await Promise.all([
       supabase
         .from('events')
         .select('id, name, format, status, handicap_mode, scoring, stableford_points, scores_per_hole')
@@ -120,20 +121,19 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
       groupIds.length
         ? Promise.all([
             supabase.from('group_players').select('group_id, player_id, playing_handicap, withdrawn').in('group_id', groupIds),
-            supabase.from('scores').select('group_id, player_id, hole, gross').in('group_id', groupIds),
+            allRows((a, b) => supabase.from('scores').select('group_id, player_id, hole, gross').in('group_id', groupIds).order('id').range(a, b)),
           ])
-        : Promise.resolve([{ data: [], error: null }, { data: [], error: null }] as const),
+        : Promise.resolve([{ data: [], error: null }, []] as const),
       getTeeInfo(round.tee_id, supabase),
     ]);
     if (eErr) throw new Error(eErr.message);
     if (!event || event.status === 'draft') throw notFound;
     const mode: 'gross' | 'net' = event.handicap_mode === 'net' ? 'net' : 'gross';
     if (gpRes.error) throw new Error(gpRes.error.message);
-    if (scRes.error) throw new Error(scRes.error.message);
     const members = (gpRes.data ?? []) as { group_id: string; player_id: string; playing_handicap: number | null; withdrawn?: boolean | null }[];
     const holesCounted = ((round as { holes_counted?: number[] | null }).holes_counted ?? null) || null;
     const suspended = !!(round as { suspended_at?: string | null }).suspended_at;
-    const scores = countedScores((scRes.data ?? []) as { player_id: string; hole: number; gross: number | null }[], holesCounted);
+    const scores = countedScores(scoreRows as { player_id: string; hole: number; gross: number | null }[], holesCounted);
 
     const playerIds = members.map((m) => m.player_id);
     const { data: names, error: nErr } = playerIds.length
