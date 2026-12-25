@@ -41,7 +41,7 @@ export type FourBallMatch = {
   played: number;
   /** Holes still to play. */
   left: number;
-  /** Once every hole is in (or the round is final): +1 team A won, -1 team B, 0 halved. Else null. */
+  /** Once every hole is in (or the round is final): +1 team A won, -1 team B, 0 halved. Else null, also when no hole was played. */
   result: 1 | -1 | 0 | null;
 };
 
@@ -85,7 +85,7 @@ export function fourBallMatch(teamA: PlayerCard[], teamB: PlayerCard[], tee: Tee
     played++;
   }
   const left = final ? 0 : holes.length - played;
-  return { up, played, left, result: left === 0 && holes.length > 0 ? ((Math.sign(up) as 1 | -1 | 0) || 0) : null };
+  return { up, played, left, result: left === 0 && played > 0 ? ((Math.sign(up) as 1 | -1 | 0) || 0) : null };
 }
 
 export type FlightRow = { teamId: string; points: number; won: number; halved: number; lost: number; margin: number; played: number };
@@ -153,5 +153,5 @@ export function oneBallMatch(
     played++;
   }
   const left = final ? 0 : holes.length - played;
-  return { up, played, left, result: left === 0 && holes.length > 0 ? ((Math.sign(up) as 1 | -1 | 0) || 0) : null };
+  return { up, played, left, result: left === 0 && played > 0 ? ((Math.sign(up) as 1 | -1 | 0) || 0) : null };
 }

@@ -4,6 +4,10 @@ import { pickCurrentSeason } from '@/lib/standings';
 import { buildEventRows, ribbonText } from '@/lib/eventCards';
 import { EventRowCard } from '@/components/EventRowCard';
 import SeasonSelect from '@/components/SeasonSelect';
+import { headers } from 'next/headers';
+import CalendarLinks from '@/components/CalendarLinks';
+import { calendarLinks, calendarPath } from '@/lib/calendarFeed';
+import { originFromHeaders } from '@/lib/publicOrigin';
 import { getT } from '@/lib/i18nServer';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +15,7 @@ export const dynamic = 'force-dynamic';
 /** A season's events in the poster layout (this season unless ?season= names another): coming up, then played. */
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ season?: string }> }) {
   const t = await getT();
-  await requireTourPlayer();
+  const { player } = await requireTourPlayer();
   const { season: wanted } = await searchParams;
   // User-scoped client: RLS hides draft events.
   const supabase = await createServerClient();
@@ -62,6 +66,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           {t("Dates & courses")} <span className="text-white">{t("announced soon")}</span>
         </p>
       )}
+
+      {!past && <CalendarLinks {...calendarLinks(originFromHeaders(await headers(), 'http://localhost:3000'), calendarPath(player.id, process.env.SUPABASE_SERVICE_ROLE_KEY!))} />}
 
       {completed.length > 0 && (
         <section aria-labelledby="played" className="space-y-3">

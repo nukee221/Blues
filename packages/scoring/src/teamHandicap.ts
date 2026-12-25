@@ -2,7 +2,7 @@ import { roundHalfUp } from './handicap';
 
 /**
  * A team's handicap for formats with one ball per team (scramble, alternate shot), from the players'
- * playing handicaps. Chosen per event by the commissioner:
+ * playing handicaps (unrounded where known: unroundedPlaying). Chosen per event by the commissioner:
  * - 'low_high': pct1 % of the lower handicap + pct2 % of the higher (scramble: 35 / 15)
  * - 'average':  the average × pct1 %
  * - 'combined': the sum × pct1 % (alternate shot: 50)

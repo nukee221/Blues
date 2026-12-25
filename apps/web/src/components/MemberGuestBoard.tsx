@@ -60,7 +60,7 @@ export default async function MemberGuestBoard({ view }: { view: MgView }) {
             {view.matches.filter((m) => m.round === rn).map((m) => {
               const lead = m.up > 0 ? nm(m.a) : m.up < 0 ? nm(m.b) : null;
               const state = m.result === null
-                ? (m.started ? `${lead ? `${lead} ${Math.abs(m.up)} up` : tr("All square")} · ${m.left} to play` : tr("Not started"))
+                ? (m.started ? `${lead ? `${lead} ${Math.abs(m.up)} up` : tr("All square")} · ${m.left} to play` : m.left === 0 ? tr("Not played") : tr("Not started"))
                 : m.result === 0 ? 'Halved' : `${lead} won ${Math.abs(m.up)} up`;
               return (
                 <li key={m.id} className="py-2 text-sm">

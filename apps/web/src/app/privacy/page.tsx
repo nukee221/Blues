@@ -14,7 +14,7 @@ export default async function PrivacyPage() {
     <article className="space-y-3 pb-10 leading-relaxed" data-testid="privacy">
       <p className="eyebrow">{APP_NAME}</p>
       <h1 className="display text-4xl">{t('Privacy')}</h1>
-      <p>{t('Updated December 22, 2026.')}</p>
+      <p>{t('Updated December 25, 2026.')}</p>
       <p>{t('Golf Format Club runs golf leagues and keeps your scores. We only keep what the app needs to do that. We don’t sell your information or show ads.')}</p>
 
       <H>{t('What we keep')}</H>
@@ -41,6 +41,7 @@ export default async function PrivacyPage() {
 
       <H>{t('Who can see it')}</H>
       <p>{t('Other players in the app can see your name, photo, scores, handicap and results. Chat is seen by the people in it. Your email is only seen by the commissioner. You can stop clubs finding you on Clubs.')}</p>
+      <p>{t('If you add the schedule to your phone’s calendar, your calendar app gets the event names, dates and courses from a private link. It gets no scores and nobody’s name.')}</p>
 
       <H>{t('Services we use')}</H>
       <ul className="list-disc space-y-1 pl-6">

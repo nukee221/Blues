@@ -1,14 +1,15 @@
 import type { MatchSide } from '@/lib/scorecardView';
 import { maxScoreOf, type MaxScore } from '@/lib/maxScore';
 import 'server-only';
-import { DEFAULT_QUOTA, DEFAULT_STABLEFORD, type StablefordTable, DEFAULT_TEAM_HCP, teamHandicap, type TeamHcpMethod, type TeamHcpRule, type RyderLineup } from '@hgt/scoring';
+import { type HandicapBasis, DEFAULT_QUOTA, DEFAULT_STABLEFORD, type StablefordTable, DEFAULT_TEAM_HCP, teamHandicap, type TeamHcpMethod, type TeamHcpRule, type RyderLineup } from '@hgt/scoring';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { HoleInfo } from '@hgt/scoring';
 import { getTeeInfo } from '@/lib/courses';
+import { teamPlaying } from '@/lib/teamPlaying';
 import { ActionError } from '@/lib/actionResult';
 import type { SignRole } from '@/lib/signingCodes';
 
-export type CardRound = { id: string; event_id: string; round_number: number; tee_id: string; kind: 'stroke' | 'match'; /** Rain-shortened (0043): the hole numbers that count; null = every hole. */ holes_counted: number[] | null };
+export type CardRound = { id: string; event_id: string; round_number: number; tee_id: string; kind: 'stroke' | 'match'; /** Rain-shortened (0043): the hole numbers that count; null = every hole. */ holes_counted: number[] | null; play_date: string | null; created_at: string };
 export type CardSignature = { role: SignRole; playerId: string; name: string; signedAt: string; /** 0051: handwritten signature, if any. */ ink?: string | null };
 
 export type CardData = {
@@ -37,7 +38,7 @@ async function signatureRows(admin: SupabaseClient, groupId: string) {
 export async function roundOf(admin: SupabaseClient, roundId: string): Promise<CardRound> {
   const { data: round, error } = await admin
     .from('rounds')
-    .select('id, event_id, round_number, tee_id, kind, holes_counted')
+    .select('id, event_id, round_number, tee_id, kind, holes_counted, play_date, created_at')
     .eq('id', roundId)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -98,8 +99,8 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
   const round = await roundOf(admin, group.round_id);
   const [{ data: event, error: eventError }, { data: members, error: memberError }, tee, { data: rows, error: scoreError }, { data: sigs, error: sigError }] =
     await Promise.all([
-      admin.from('events').select('name, format, handicap_mode, match_strokes, scoring, stableford_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, rc_first_pick, max_score_kind, max_score_value').eq('id', round.event_id).maybeSingle(),
-      admin.from('group_players').select('player_id, playing_handicap, withdrawn').eq('group_id', group.id),
+      admin.from('events').select('name, format, handicap_mode, match_strokes, scoring, stableford_points, club_limit, team_match, team_hcp_method, team_hcp_pct1, team_hcp_pct2, allowance_pct, handicap_basis, rc_first_pick, max_score_kind, max_score_value').eq('id', round.event_id).maybeSingle(),
+      admin.from('group_players').select('player_id, playing_handicap, index_snapshot, withdrawn').eq('group_id', group.id),
       getTeeInfo(round.tee_id, admin),
       admin.from('scores').select('player_id, hole, gross').eq('group_id', group.id),
       signatureRows(admin, group.id),
@@ -109,9 +110,9 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
   if (scoreError) throw new Error(scoreError.message);
   if (sigError) throw new Error(sigError.message);
   if (!event) throw new ActionError(NOT_FOUND, 'Event not found');
-  const ev = event as { name: string; format: string | null; handicap_mode: 'gross' | 'net' | null; match_strokes: 'full' | 'offLow'; scoring: string | null; stableford_points: StablefordTable | null; club_limit: number | null; team_match: string | null; team_hcp_method: TeamHcpMethod | null; team_hcp_pct1: number | null; team_hcp_pct2: number | null; rc_first_pick: string | null; max_score_kind?: string | null; max_score_value?: number | null };
+  const ev = event as { name: string; format: string | null; handicap_mode: 'gross' | 'net' | null; match_strokes: 'full' | 'offLow'; scoring: string | null; stableford_points: StablefordTable | null; club_limit: number | null; team_match: string | null; team_hcp_method: TeamHcpMethod | null; team_hcp_pct1: number | null; team_hcp_pct2: number | null; allowance_pct: number | null; handicap_basis: HandicapBasis | null; rc_first_pick: string | null; max_score_kind?: string | null; max_score_value?: number | null };
 
-  const memberList = (members ?? []) as { player_id: string; playing_handicap: number | null; withdrawn?: boolean | null }[];
+  const memberList = (members ?? []) as { player_id: string; playing_handicap: number | null; index_snapshot: number | string | null; withdrawn?: boolean | null }[];
   const sigList = (sigs ?? []) as { player_id: string; role: SignRole; signed_at: string }[];
   const ids = [...new Set([...memberList.map((m) => m.player_id), ...sigList.map((s) => s.player_id)])];
   const { data: people, error: peopleError } = ids.length
@@ -155,7 +156,7 @@ export async function loadCard(admin: SupabaseClient, group: { id: string; round
       const rule: TeamHcpRule = ev.team_hcp_method
         ? { method: ev.team_hcp_method, pct1: ev.team_hcp_pct1 ?? 0, pct2: ev.team_hcp_pct2 ?? 0 }
         : DEFAULT_TEAM_HCP[oneBallFormat];
-      const playingOf = new Map(players.map((p) => [p.id, p.playingHandicap]));
+      const playingOf = new Map(memberList.map((m) => [m.player_id, teamPlaying({ playing: m.playing_handicap ?? 0, index: m.index_snapshot }, round, ev, tee)]));
       for (const s of sides) s.teamHandicap = teamHandicap(rule, s.playerIds.map((id) => playingOf.get(id) ?? 0));
     }
   }

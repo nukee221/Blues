@@ -20,14 +20,28 @@ export function courseHandicapExact(index: number, tee: TeeInfo): number {
   return ((roundHalfUp(index * 5) / 10) * tee.slope) / 113 + (rating - tee.par);
 }
 
+function playingExact(index: number, tee: TeeInfo, allowancePct: number, basis: HandicapBasis): number {
+  const base = basis === 'course' ? courseHandicapExact(index, tee) : isNine(tee) ? index / 2 : index;
+  return (base * allowancePct) / 100;
+}
+
 export function playingHandicap(
   index: number,
   tee: TeeInfo,
   allowancePct: number,
   basis: HandicapBasis = 'index',
 ): number {
-  const base = basis === 'course' ? courseHandicapExact(index, tee) : isNine(tee) ? index / 2 : index;
-  return roundHalfUp((base * allowancePct) / 100);
+  return roundHalfUp(playingExact(index, tee, allowancePct, basis));
+}
+
+/**
+ * A locked-in playing handicap before it was rounded, for a team handicap (rounded once, at the end). Falls back to the
+ * locked-in number when the saved index does not give it: typed in, imported, or the event's settings changed since.
+ */
+export function unroundedPlaying(playing: number, index: number | null, tee: TeeInfo, allowancePct: number, basis: HandicapBasis = 'index'): number {
+  if (index === null) return playing;
+  const exact = playingExact(index, tee, allowancePct, basis);
+  return roundHalfUp(exact) === playing ? exact : playing;
 }
 
 export function strokesOnHole(playing: number, strokeIndex: number, holeCount = 18): number {

@@ -51,3 +51,22 @@ points row (`allRows`). 72 players and 14 events is past the limit.
 
 ## 10. Following, in the evening
 The next event is picked by today's date in Central time, not UTC, which is tomorrow from 6 or 7 PM.
+
+## 11. Team handicaps rounded once
+Scramble and alternate shot rounded each player and then the team, so 1 in 10 scramble teams and 1 in 4 alternate shot teams
+were a stroke off. The team is now rounded once, at the end (USGA Rule 6.2a, Appendix C), from the index saved with the card
+(`unroundedPlaying`, `lib/teamPlaying.ts`). A locked-in handicap that does not come from that index (typed in, imported) is
+used as it is. Team handicaps are worked out when a page opens, so rounds dated before January 1, 2027 keep the old way and
+no match already played changes. The everyday scramble game still uses the whole-number handicaps saved with the round.
+
+## 12. Member/guest
+- Set flights: as even as possible (10 teams in 4 flights: 3-3-2-2; it was 3-3-3-1, one team with nobody to play).
+- A match with no hole played, such as the back nine of a round cut to 9, has no result ("Not played"). It gave each team ½.
+- After a shotgun start a match shows from the first hole the card plays. The final result was already right.
+
+## 13. The schedule in the phone's calendar
+Events page: "Add the schedule to my calendar". `/calendar/<player id>.<signature>.ics` opens without signing in and lists
+this year's and later rounds that have a date: event name, date, course, any change note. Drafts are left out; moved and
+cancelled rounds update by themselves. It works only while the player is on the tour roster. The signature uses the
+server's service key, so nothing is stored; changing that key ends every link, and players add the schedule again.
+No database change. The privacy page says what a calendar app gets.

@@ -74,3 +74,13 @@ describe('oneBallMatch', () => {
     expect(oneBallMatch({ gross: pars({ 2: null }), handicap: 0 }, { gross: pars(), handicap: 0 }, tee, [1, 2, 3], 'gross', false)).toMatchObject({ played: 1, left: 2, result: null });
   });
 });
+
+describe('a match nobody played', () => {
+  const none = Array<number | null>(18).fill(null);
+  it('has no result once the round is final (the rain cut its holes): not a half each', () => {
+    const A = [card('p1', none), card('p2', none)];
+    const B = [card('p3', none), card('p4', none)];
+    expect(fourBallMatch(A, B, tee, [10, 11, 12], 'net', true)).toEqual({ up: 0, played: 0, left: 0, result: null });
+    expect(oneBallMatch({ gross: none, handicap: 3 }, { gross: none, handicap: 0 }, tee, [10, 11, 12], 'net', true).result).toBeNull();
+  });
+});
