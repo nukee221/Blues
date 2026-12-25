@@ -42,6 +42,7 @@ export default async function PrivacyPage() {
       <H>{t('Who can see it')}</H>
       <p>{t('Other players in the app can see your name, photo, scores, handicap and results. Chat is seen by the people in it. Your email is only seen by the commissioner. You can stop clubs finding you on Clubs.')}</p>
       <p>{t('If you add the schedule to your phone’s calendar, your calendar app gets the event names, dates and courses from a private link. It gets no scores and nobody’s name.')}</p>
+      <p>{t('An everyday round can be watched by link only if the player who started it turns that on. Anyone with the link can see the group’s names, scores and the hole they are on, never your location, bets or stats. Everyone in the group sees that it is on and can stop it. The link ends at midnight.')}</p>
 
       <H>{t('Services we use')}</H>
       <ul className="list-disc space-y-1 pl-6">

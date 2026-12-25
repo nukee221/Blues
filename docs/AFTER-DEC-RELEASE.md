@@ -70,3 +70,18 @@ this year's and later rounds that have a date: event name, date, course, any cha
 cancelled rounds update by themselves. It works only while the player is on the tour roster. The signature uses the
 server's service key, so nothing is stored; changing that key ends every link, and players add the schedule again.
 No database change. The privacy page says what a calendar app gets.
+
+## 14. Follow a live everyday round by link
+**Database update first:** `supabase/migrations/0121_round_links.sql` (one new table, `round_links`: round, link code, when;
+changes no existing rows; safe to run twice; before it runs the button is hidden and everything else works as before).
+- Round menu: the player who started the round turns it on, on the day of the round. Everyone in the round sees "Others can
+  follow this round by link" on their card and can stop it, also after the round is finished.
+- `/follow/<code>` opens without signing in: course, date, names, scores, the hole the group is on. No ids, handicaps, stats,
+  games, bets or places are sent (`FollowedRound` in `lib/roundFollow.ts` is all of it). It asks again every 30 seconds
+  while it is on screen. Search engines are told not to list it.
+- It ends at midnight Central after the round's day, when stopped, or when the round is deleted or its owner deletes their
+  account. A stopped link never works again; a new one has a new code. Codes more than two days old are deleted the next time anyone
+  makes a link.
+- A scramble shows its teams. A player who left early shows "Left after hole 12", and the group doesn't wait for them.
+- The privacy page says what a link shows.
+- Undo: `drop table public.round_links;` ends every link and hides the button.

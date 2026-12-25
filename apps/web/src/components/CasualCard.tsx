@@ -27,6 +27,7 @@ import RoundClock, { NudgeAlert, PaceLine, TeeOff, clockPlaying, useRoundClock }
 import EndRound from '@/components/EndRound';
 import { leftEarlyError } from '@/lib/leftEarlyText';
 import { byPlayer, pastLeft, roundCompletion, scrambleComplete } from '@/lib/roundCompletion';
+import RoundLink from '@/components/RoundLink';
 import RoundGroupEditor from '@/components/RoundGroupEditor';
 import ScoreBox from '@/components/ScoreBox';
 import { MoneyProvider, SettleUp } from '@/components/SettleUp';
@@ -293,6 +294,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
       <HoleStatsPanel title={tr('My stats · Hole {n}', { n: hole.number })} par={hole.par} gross={myGross} stats={stats[idx] ?? EMPTY_STATS} disabled={view.finished || myGross == null || !ready} locked={view.finished || iLeft} onChange={setStat} mode={view.scoreEntry} bag={view.bag} bagSet={view.bagSet} />
     </section>
   );
+  const followLink = view.followLink && <RoundLink roundId={view.id} link={view.followLink} onChange={(token) => setView((v) => ({ ...v, followLink: v.followLink && { ...v.followLink, token } }))} />;
   const practiceButton = (
     <button type="button" aria-pressed={practice} onClick={() => {
       // Flips at once and saves in the background; only the latest tap counts, and a failed save flips back.
@@ -333,6 +335,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
           <p className="text-silver-300">{tr('{tee} tees · {n} holes', { tee: view.teeName, n })}{tr(' · finished')}</p>
           <div className="mt-2">{practiceButton}</div>
           {practiceNote}
+          {followLink}
           {view.played && <p className="text-sm text-silver-300" data-testid="played-weather">{tr("Played in")} <span className="font-semibold text-white">{playedText(view.played)}</span></p>}
         </div>
       ) : (
@@ -346,6 +349,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
               {tr("Round menu")} <span aria-hidden>{menu ? '▴' : '▾'}</span>
             </button>
           </div>
+          {view.followLink?.token && <p className="text-sm font-semibold text-gold-400" data-testid="follow-on">{tr('Others can follow this round by link')}</p>}
           {menu && (
             <section id="round-menu" aria-label={tr("Round menu")} className="mt-2 space-y-2 rounded-xl border border-white/15 bg-navy-800 p-3">
               <p className="text-sm font-semibold text-gold-400">{tr('Everyday round')} · {formatRoundDate(view.playDate)}</p>
@@ -359,6 +363,7 @@ export default function CasualCard({ view: fromPage, me, groups = [], reactions 
               </div>
               {practiceNote}
               {editing && <RoundGroupEditor view={view} me={me} scores={grid} />}
+              {followLink}
             </section>
           )}
         </div>

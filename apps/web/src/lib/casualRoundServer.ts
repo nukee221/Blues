@@ -9,6 +9,7 @@ import { roundHoles } from '@/lib/casualRound';
 import { saveCasualRoundWeather, weatherNowAtTee } from '@/lib/weatherServer';
 import type { PlayedWeather } from '@/lib/weather';
 import { bagOf } from '@/lib/bag';
+import { roundLinkOf } from '@/lib/roundLinkServer';
 import { STAT_COLS, STAT_COLS_77, STAT_COLS_88, statsFromRow, type HoleStats, type StatRow } from '@/lib/golfStats';
 import type { StablefordSettings } from '@/lib/games/stableford';
 import type { SkinsSettings } from '@/lib/games/skins';
@@ -57,7 +58,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   const courseId = t?.course_id ?? null;
 
   // Everything below is asked at the same time, not one after another (Stephen, Dec 2026: "everything lags").
-  const [pplRows, sc, gamesRes, myStats, pr, se, bgRes, played, edit, ck, times, weather] = await Promise.all([
+  const [pplRows, sc, gamesRes, myStats, pr, se, bgRes, played, edit, ck, times, weather, followLink] = await Promise.all([
     // Venmo / Cash App names for Settle up (0091); none before that update is on the database.
     (async () => {
       if (!ids.length) return [];
@@ -125,6 +126,7 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
     admin.from('casual_rounds').select('clock_started_at, pace_minutes, nudged_at, nudged_by').eq('id', r.id).maybeSingle().then((x) => ({ data: x.data, error: x.error })),
     list.length ? admin.from('casual_scores').select('round_player_id, hole, client_ts, created_at').in('round_player_id', rowIds).then((x) => x.data) : Promise.resolve([]),
     r.finished_at ? Promise.resolve(null) : weatherNowAtTee(admin, r.tee_id),
+    roundLinkOf(admin, r, playerId),
   ]);
 
   const nameOf = new Map(pplRows.map((p) => [p.id, p.name]));
@@ -172,6 +174,8 @@ export async function casualRoundView(admin: Admin, r: NonNullable<Awaited<Retur
   return {
     id: r.id,
     playDate: r.play_date,
+    /** Follow by link (0121); null before that update is on the database. */
+    followLink,
     clock,
     finished: !!r.finished_at,
     createdBy: r.created_by,

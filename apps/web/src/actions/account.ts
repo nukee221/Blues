@@ -1,6 +1,7 @@
 'use server';
 import { z } from 'zod';
 import { requireUser } from '@/lib/auth';
+import { noLinksTable } from '@/lib/roundLinkServer';
 import { createServerClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
@@ -51,6 +52,11 @@ export async function deleteMyAccount(confirm: string): Promise<ActionResult<nul
       const { count } = await admin.from('casual_round_players').select('id', { head: true, count: 'exact' }).eq('round_id', r.id).not('player_id', 'is', null);
       if (!count) must(await admin.from('casual_rounds').delete().eq('id', r.id));
     }
+
+    // Links I turned on for others to follow a round (0121).
+    const { data: links, error: lErr } = await admin.from('round_links').select('round_id, casual_rounds!inner(created_by)').eq('casual_rounds.created_by', id);
+    if (lErr && !noLinksTable(lErr)) throw new Error(lErr.message);
+    if (links?.length) must(await admin.from('round_links').delete().in('round_id', links.map((x) => x.round_id as string)));
 
     const personal: [string, string][] = [
       ['player_photos', 'player_id'], ['follows', 'follower_id'], ['follows', 'followee_id'], ['spectator_follows', 'player_id'],
