@@ -4,6 +4,7 @@ import { pointsTable } from '@hgt/scoring';
 import { requireCommissioner } from '@/lib/auth';
 import { createServerClient } from '@/lib/supabase/server';
 import PointsAdmin, { type EventValue, type TableValue } from '@/components/PointsAdmin';
+import { allRows } from '@/lib/allRows';
 import { EVENT_TYPES } from '@/lib/eventStatus';
 
 export const dynamic = 'force-dynamic';
@@ -31,9 +32,9 @@ export default async function SeasonPointsPage({ params }: { params: Promise<{ i
     supabase.from('public_players').select('id, name').order('name'),
   ]);
   const eventList = (events ?? []) as { id: string; name: string; event_type: string; status: string }[];
-  const { data: awards } = eventList.length
-    ? await supabase.from('points_awards').select('event_id, player_id, points, override').in('event_id', eventList.map((e) => e.id))
-    : { data: [] };
+  const awards = eventList.length
+    ? await allRows((a, b) => supabase.from('points_awards').select('event_id, player_id, points, override').in('event_id', eventList.map((e) => e.id)).order('id').range(a, b))
+    : [];
   const people = (roster ?? []) as { id: string; name: string }[];
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
 
@@ -44,7 +45,7 @@ export default async function SeasonPointsPage({ params }: { params: Promise<{ i
       ? { eventType: type, label: TYPE_LABEL[type] ?? type, winnerPoints: Number(t.winner_points), values: t.table_values.map(Number), stored: true }
       : { eventType: type, label: TYPE_LABEL[type] ?? type, winnerPoints: 500, values: pointsTable(500), stored: false };
   });
-  const awardList = (awards ?? []) as { event_id: string; player_id: string; points: unknown; override: boolean }[];
+  const awardList = awards as { event_id: string; player_id: string; points: unknown; override: boolean }[];
   const eventValues: EventValue[] = eventList
     .filter((e) => e.status !== 'draft')
     .map((e) => ({

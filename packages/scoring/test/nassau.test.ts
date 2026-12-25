@@ -69,6 +69,36 @@ describe('nassauMatch', () => {
   });
 });
 
+describe('nassauMatch from another hole (shotgun start)', () => {
+  const none = Object.fromEntries(Array.from({ length: 18 }, (_, i) => [i + 1, null]));
+  const seg = (r: ReturnType<typeof nassauMatch>, s: string) => r.bets.filter((b) => b.segment === s).map((b) => [b.press, b.from, b.up, b.left, b.result]);
+
+  it('off 10: the back nine counts as soon as it is played', () => {
+    const back = (n: number) => ({ ...none, ...Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 10, n])) });
+    const r = nassauMatch(card('a', pars(back(3))), card('b', pars(back(4))), tee, 'gross', 500, false, null, 10);
+    expect(seg(r, 'back')[0]).toEqual([0, 10, 9, 0, 1]);
+    expect(seg(r, 'front')).toEqual([[0, 1, 0, 9, null]]);
+    expect(seg(r, 'overall')[0]).toEqual([0, 10, 9, 9, null]);
+  });
+  it('presses start on the next hole played, and the overall press runs on to hole 9', () => {
+    // b wins 17 and 18, a wins hole 1.
+    const r = nassauMatch(card('a', pars({ 17: 5, 18: 5, 1: 3 })), card('b', pars()), tee, 'gross', 500, true, null, 10);
+    expect(seg(r, 'back')).toEqual([[0, 10, -2, 0, -1]]); // 2 down on the last hole of the nine: no press
+    expect(seg(r, 'overall')).toEqual([[0, 10, -1, 0, -1], [1, 1, 1, 0, 1]]);
+    expect(seg(r, 'front')).toEqual([[0, 1, 1, 0, 1]]);
+    expect(r.units).toBe(0);
+  });
+  it('off 5: the front nine is 5-9 and then 1-4', () => {
+    // a wins 9 and 1: the front bet reaches 2 up on hole 1, so its press starts on 2.
+    const r = nassauMatch(card('a', pars({ 9: 3, 1: 3 })), card('b', pars()), tee, 'gross', 500, true, null, 5);
+    expect(seg(r, 'front')).toEqual([[0, 5, 2, 0, 1], [1, 2, 0, 0, 0]]);
+  });
+  it('waits at the first hole in playing order without a score', () => {
+    const r = nassauMatch(card('a', pars({ ...none, 10: 3, 12: 3 })), card('b', pars({ ...none, 10: 4, 12: 4 })), tee, 'gross', 500, false, null, 10);
+    expect(seg(r, 'back')).toEqual([[0, 10, 1, 8, null]]);
+  });
+});
+
 describe('nassauPool', () => {
   it('splits the pot three ways; ties split a share', () => {
     const cards = [

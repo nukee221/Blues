@@ -32,6 +32,7 @@ function ordinal(n: number): string {
   }
 }
 
+/** The match so far. `holes`: every hole of the course (9 or 18), in playing order; strokes are given by that many holes. */
 export function matchStatus(
   holes: HoleInfo[],
   aGross: (number | null)[],
@@ -57,8 +58,8 @@ export function matchStatus(
     const a = aGross[i];
     const b = bGross[i];
     if (!hole || a == null || b == null) break;
-    const aNet = a - strokesOnHole(aStrokes, hole.strokeIndex);
-    const bNet = b - strokesOnHole(bStrokes, hole.strokeIndex);
+    const aNet = a - strokesOnHole(aStrokes, hole.strokeIndex, regulation);
+    const bNet = b - strokesOnHole(bStrokes, hole.strokeIndex, regulation);
     if (aNet < bNet) up += 1;
     else if (bNet < aNet) up -= 1;
     thru = i + 1;

@@ -191,7 +191,7 @@ export async function strokePlacings(admin: SupabaseClient, ev: PointsEvent): Pr
       const cards = playInCards(ms.filter((m) => !m.withdrawn), scoresIn(gid));
       if (quota) {
         // Best result (points − quota) wins: negated for the lowest-first ranking.
-        for (const r of quotaLeaderboard(cards, tee, table)) {
+        for (const r of quotaLeaderboard(cards, tee, table, round.holes_counted)) {
           if (r.thru === need) complete.set(r.playerId, -r.result);
         }
       } else if (stableford) {

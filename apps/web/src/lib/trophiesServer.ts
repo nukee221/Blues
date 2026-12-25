@@ -1,6 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { chunks } from '@/lib/allRows';
+import { allRows, chunks } from '@/lib/allRows';
 import type { HoleInfo } from '@hgt/scoring';
 import { getTeeInfo } from '@/lib/courses';
 import { roundHoles } from '@/lib/casualRound';
@@ -61,8 +61,8 @@ export async function trophyExtras(admin: Admin, playerId: string): Promise<Extr
   const played = new Set(((mine ?? []) as { event_id: string }[]).map((x) => x.event_id));
   const places: TourPlace[] = [];
   for (const ids of chunks(events.filter((e) => played.has(e.id)).map((e) => e.id))) {
-    const { data: aw } = await admin.from('points_awards').select('event_id, player_id, points').in('event_id', ids);
-    const rows = (aw ?? []) as { event_id: string; player_id: string; points: number | string }[];
+    const aw = await allRows((a, b) => admin.from('points_awards').select('event_id, player_id, points').in('event_id', ids).order('id').range(a, b));
+    const rows = aw as { event_id: string; player_id: string; points: number | string }[];
     for (const id of ids) {
       const p = placesFromPoints(rows.filter((x) => x.event_id === id).map((x) => ({ player_id: x.player_id, points: Number(x.points) }))).get(playerId);
       const e = events.find((x) => x.id === id)!;

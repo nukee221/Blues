@@ -54,6 +54,25 @@ function drawSignature(name: string) {
 }
 
 describe('Scorecard', () => {
+  it('a quota round cut to nine holes: the quota and points are for the holes that count', async () => {
+    const quota = { kind: 'stroke' as const, quota: true, stableford: { albatross: 16, eagle: 8, birdie: 4, par: 2, bogey: 1, double: 0, worse: 0 } };
+    // 11 holes of par or bogey; Blake (2) gets a stroke on holes 1 and 2.
+    const a = holes.map((x, i) => (i < 11 ? x.par : null));
+    const b = holes.map((x, i) => (i < 11 ? x.par + (i < 2 ? 1 : 0) : null));
+    const cut = view({ ...quota, scores: { a, b }, holesCounted: [1, 2, 3, 4, 5, 6, 7, 8, 9] });
+    h.openGroup.mockResolvedValue(live(cut));
+    render(<Scorecard code="ABC234" initial={cut} />);
+    expect(await screen.findByText(/18 of 18 pts thru 9/)).toBeTruthy();
+    expect(screen.getByText(/16 of 16 pts thru 9/)).toBeTruthy();
+    cleanup();
+    localStorage.clear();
+    const full = view({ ...quota, scores: { a, b } });
+    h.openGroup.mockResolvedValue(live(full));
+    render(<Scorecard code="ABC234" initial={full} />);
+    expect(await screen.findByText(/22 of 36 pts thru 11/)).toBeTruthy();
+    expect(screen.getByText(/20 of 34 pts thru 11/)).toBeTruthy();
+  });
+
   it('first tap sets par, then +/- adjusts; entries queue, save, and the queue drains', async () => {
     h.openGroup.mockResolvedValue(live(view()));
     let release!: (v: unknown) => void;

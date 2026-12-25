@@ -29,7 +29,8 @@ export async function eventNassau(admin: SupabaseClient, ev: EventNassau, rounds
       const cards = [...r.cards].sort((a, b) => (names[a.playerId] ?? '').localeCompare(names[b.playerId] ?? ''));
       cards.forEach((a, i) => {
         for (const b of cards.slice(i + 1)) {
-          if (r.groupOf.get(a.playerId) === r.groupOf.get(b.playerId)) matches.push(nassauMatch(a, b, r.tee, mode, ev.nassau_cents, r.final, r.holesCounted));
+          const g = r.groupOf.get(a.playerId)!;
+          if (g === r.groupOf.get(b.playerId)) matches.push(nassauMatch(a, b, r.tee, mode, ev.nassau_cents, r.final, r.holesCounted, r.startOf.get(g)));
         }
       });
       return { mode, matches, pool: null };

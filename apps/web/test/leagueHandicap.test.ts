@@ -26,6 +26,13 @@ describe('league handicap', () => {
     expect(r.differentials[0]!.value).toBe(18); // 90 − 72
   });
 
+  it('an average that ends in exactly 5 hundredths rounds up', () => {
+    const rated = (date: string, rating: number, each: number) => ({ ...round(date, each), tee: { ...tee, rating } });
+    // Best two of eight: 20.9 and 18.2, average 19.55 (19.5499... to a computer).
+    const r = leagueHandicap([rated('2026-01-01', 69.1, 5), rated('2026-01-02', 71.8, 5), ...[3, 4, 5, 6, 7, 8].map((d) => round(`2026-01-0${d}`, 6))]);
+    expect(r.value).toBe(19.6);
+  });
+
   it('3 rounds: lowest minus 2', () => {
     const r = leagueHandicap([round('2026-01-01', 5), round('2026-01-02', 5), round('2026-01-03', 5)]);
     expect(r.value).toBe(16);

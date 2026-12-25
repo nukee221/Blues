@@ -6,6 +6,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
 import { getStandings } from '@/actions/points';
+import { centralToday } from '@/lib/home';
 import { pickCurrentSeason } from '@/lib/standings';
 import { REASON_TEXT, suggestPeople, type Reason } from '@/lib/suggestions';
 
@@ -113,7 +114,7 @@ export async function getMyFollows(): Promise<ActionResult<{ following: Followin
     ]);
     const rowOf = new Map((standings?.ok ? standings.data : []).map((r) => [r.playerId, r]));
     // Next event each followed player is registered for (published / closed / in progress, by first round date).
-    const today = new Date().toISOString().slice(0, 10);
+    const today = centralToday();
     const nextOf = new Map<string, { id: string; name: string; date: string }>();
     for (const r of (regs ?? []) as unknown as { player_id: string; events: { id: string; name: string; status: string; rounds: { play_date: string | null }[] } | null }[]) {
       const ev = r.events;

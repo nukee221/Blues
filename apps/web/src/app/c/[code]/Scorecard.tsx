@@ -12,6 +12,7 @@ import { claimScorer, openGroup, saveScores, type GroupView } from '@/actions/sc
 import { unwrap } from '@/lib/actionResult';
 import { SC } from '@/lib/scorecardCodes';
 import { createScoreQueue, type QueueState, type ScoreQueue } from '@/lib/scoreQueue';
+import { quotaFor } from '@hgt/scoring';
 import { extraScored, holeAt, holeStableford, liveMatch, netOnHole, nextExtraHole, playOrder, scoreRows } from '@/lib/scorecardView';
 import { cardCompletion } from '@/lib/cardCompletion';
 import { formatHandicap } from '@/lib/handicapFormat';
@@ -270,7 +271,7 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
     const ph = scoreRows(view).find((p) => p.id === pid)!.playingHandicap;
     view.holes.forEach((h, i) => {
       const g = grid[pid]?.[i];
-      if (g == null) return;
+      if (g == null || (quota && view.holesCounted?.length && !view.holesCounted.includes(h.number))) return;
       gross += g;
       nett += netOnHole(g, ph, h, view.holes.length).net!;
       if (sf) pts += holeStableford(g, ph, h, view.holes.length, ptsMode, sf) ?? 0;
@@ -443,12 +444,12 @@ export default function Scorecard({ code, initial }: { code: string; initial: Gr
                       {net || quota ? `${tr('HCP')} ${formatHandicap(p.playingHandicap)}${strokes && !quota ? ` · ${tr('{n} here', { n: `${strokes > 0 ? '+' : ''}${strokes}` })}` : ''} · ` : ''}
                       {t.n
                         ? (quota
-                            ? tr('{pts} of {quota} pts', { pts: t.pts, quota: 36 - p.playingHandicap })
+                            ? tr('{pts} of {quota} pts', { pts: t.pts, quota: quotaFor(p.playingHandicap, view, view.holesCounted) })
                             : sf
                               ? `${t.pts} ${tr('pts')} · ${t.gross}`
                               : `${t.gross}${net ? ` (${tr('net')} ${t.net})` : ''}`) + ` ${tr('thru')} ${t.n}`
                         : quota
-                          ? tr('Quota {n} pts', { n: 36 - p.playingHandicap })
+                          ? tr('Quota {n} pts', { n: quotaFor(p.playingHandicap, view, view.holesCounted) })
                           : tr("No scores yet")}
                     </p>
                   </div>

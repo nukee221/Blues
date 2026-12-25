@@ -167,3 +167,14 @@ describe('four-ball match strokes', () => {
     expect(fourBallStrokes([9, 14, 4, 20], 'offLow')).toEqual([5, 10, 0, 16]);
   });
 });
+
+describe('a course with 9 holes', () => {
+  it('gives strokes by the nine, as the card shows them', () => {
+    const nine = holes.slice(0, 9);
+    // 11 strokes over 9 holes: 2 on the hardest two holes, 1 on the rest.
+    const r = matchStatus(nine, [6, 6, 5], [4, 4, 4], 11, 0, { allowExtraHoles: false });
+    expect(r).toMatchObject({ up: 0, thru: 3 });
+    // A plus 1 gives a stroke back on the easiest of the nine.
+    expect(matchStatus(nine, Array(9).fill(4), Array(9).fill(4), -1, 0, { allowExtraHoles: false })).toMatchObject({ up: -1, finished: true });
+  });
+});

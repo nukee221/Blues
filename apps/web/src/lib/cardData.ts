@@ -8,7 +8,7 @@ import { getTeeInfo } from '@/lib/courses';
 import { ActionError } from '@/lib/actionResult';
 import type { SignRole } from '@/lib/signingCodes';
 
-export type CardRound = { id: string; event_id: string; round_number: number; tee_id: string; kind: 'stroke' | 'match' };
+export type CardRound = { id: string; event_id: string; round_number: number; tee_id: string; kind: 'stroke' | 'match'; /** Rain-shortened (0043): the hole numbers that count; null = every hole. */ holes_counted: number[] | null };
 export type CardSignature = { role: SignRole; playerId: string; name: string; signedAt: string; /** 0051: handwritten signature, if any. */ ink?: string | null };
 
 export type CardData = {
@@ -37,7 +37,7 @@ async function signatureRows(admin: SupabaseClient, groupId: string) {
 export async function roundOf(admin: SupabaseClient, roundId: string): Promise<CardRound> {
   const { data: round, error } = await admin
     .from('rounds')
-    .select('id, event_id, round_number, tee_id, kind')
+    .select('id, event_id, round_number, tee_id, kind, holes_counted')
     .eq('id', roundId)
     .maybeSingle();
   if (error) throw new Error(error.message);

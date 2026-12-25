@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireCommissioner } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { allRows } from '@/lib/allRows';
 import TeamsEditor from '@/components/TeamsEditor';
 
 export const dynamic = 'force-dynamic';
@@ -25,9 +26,9 @@ export default async function TeamsPage({ params }: { params: Promise<{ id: stri
   // "By season standings": each player's season points so far (final events of this season, this one left out).
   const { data: done } = await admin.from('events').select('id').eq('season_id', event.season_id as string).eq('status', 'final').neq('id', id);
   const doneIds = ((done ?? []) as { id: string }[]).map((e) => e.id);
-  const { data: aw } = doneIds.length && ids.length ? await admin.from('points_awards').select('player_id, points').in('event_id', doneIds).in('player_id', ids) : { data: [] };
+  const aw = doneIds.length && ids.length ? await allRows((a, b) => admin.from('points_awards').select('player_id, points').in('event_id', doneIds).in('player_id', ids).order('id').range(a, b)) : [];
   const seasonPts = new Map<string, number>();
-  for (const a of (aw ?? []) as { player_id: string; points: unknown }[]) seasonPts.set(a.player_id, Math.round(((seasonPts.get(a.player_id) ?? 0) + Number(a.points)) * 100) / 100);
+  for (const a of aw as { player_id: string; points: unknown }[]) seasonPts.set(a.player_id, Math.round(((seasonPts.get(a.player_id) ?? 0) + Number(a.points)) * 100) / 100);
   return (
     <div className="space-y-4">
       <Link href={`/admin/events/${id}`} className="inline-flex min-h-[44px] items-center text-green-800">

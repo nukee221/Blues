@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { seasonStandings } from '@hgt/scoring';
+import { allRows } from '@/lib/allRows';
 
 /** Spots in the Season Championship: the top 8 in season points, ties at 8th included. */
 export const CHAMPIONSHIP_SPOTS = 8;
@@ -14,10 +15,9 @@ export async function championshipQualifiers(admin: SupabaseClient, seasonId: st
   if (error) throw new Error(error.message);
   const ids = ((events ?? []) as { id: string }[]).map((e) => e.id);
   if (ids.length === 0) return new Set();
-  const { data: awards, error: aErr } = await admin.from('points_awards').select('event_id, player_id, points').in('event_id', ids);
-  if (aErr) throw new Error(aErr.message);
+  const awards = await allRows((a, b) => admin.from('points_awards').select('event_id, player_id, points').in('event_id', ids).order('id').range(a, b));
   const rows = seasonStandings(
-    ((awards ?? []) as { event_id: string; player_id: string; points: unknown }[]).map((a) => ({ eventId: a.event_id, playerId: a.player_id, points: Number(a.points) })),
+    (awards as { event_id: string; player_id: string; points: unknown }[]).map((a) => ({ eventId: a.event_id, playerId: a.player_id, points: Number(a.points) })),
     CHAMPIONSHIP_SPOTS,
   );
   return new Set(rows.filter((r) => r.qualified).map((r) => r.playerId));

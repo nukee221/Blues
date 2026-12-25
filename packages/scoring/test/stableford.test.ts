@@ -56,4 +56,17 @@ describe('quota', () => {
       ['b', 18, 18, 0, 2, true],
     ]);
   });
+  it('a round cut short: 2 a hole for the holes that count, less the strokes on those holes', () => {
+    const front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    // Stroke indexes 1-9 are on the front here: a 12 gets 9 strokes there, a 2 gets 2, a +2 gives none back.
+    expect([0, 2, 12, 20, -2].map((h) => quotaFor(h, tee, front))).toEqual([18, 16, 9, 7, 18]);
+    expect(quotaFor(12, tee, [])).toBe(24);
+    // Everyone plays the front nine exactly to handicap: a tie, not a win for the highest handicap.
+    const to = (h: number) => tee.holes.slice(0, 9).map((x) => x.par + Math.trunc(h / 18) + (x.strokeIndex <= h % 18 ? 1 : 0));
+    const rows = quotaLeaderboard([card('a', 2, to(2)), card('b', 6, to(6)), card('c', 12, to(12))], tee, DEFAULT_QUOTA, front);
+    expect(rows.map((r) => [r.result, r.position])).toEqual([[0, 1], [0, 1], [0, 1]]);
+  });
+  it('a course with 9 holes: 18 minus the playing handicap', () => {
+    expect(quotaFor(5, { holes: tee.holes.slice(0, 9) })).toBe(13);
+  });
 });

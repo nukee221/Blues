@@ -11,6 +11,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerClient } from '@/lib/supabase/server';
 import { ActionError, toResult, type ActionResult } from '@/lib/actionResult';
 import { ACT } from '@/lib/actionCodes';
+import { allRows } from '@/lib/allRows';
 import { EVENT_TYPES, type EventType } from '@/lib/eventStatus';
 import { transitionEventStatus } from '@/lib/eventTransition';
 import { forceLockCore } from '@/lib/forceLockServer';
@@ -242,12 +243,11 @@ async function standingsWith(supabase: Awaited<ReturnType<typeof createServerCli
     if (eventList.length === 0) return [];
     const ids = eventList.map((e) => e.id);
 
-    const [{ data: rounds, error: rErr }, { data: awards, error: aErr }] = await Promise.all([
+    const [{ data: rounds, error: rErr }, awards] = await Promise.all([
       supabase.from('rounds').select('event_id, play_date').in('event_id', ids),
-      supabase.from('points_awards').select('event_id, player_id, points').in('event_id', ids),
+      allRows((a, b) => supabase.from('points_awards').select('event_id, player_id, points').in('event_id', ids).order('id').range(a, b)),
     ]);
     if (rErr) throw new Error(rErr.message);
-    if (aErr) throw new Error(aErr.message);
     const firstDate = new Map<string, string>();
     for (const r of (rounds ?? []) as { event_id: string; play_date: string | null }[]) {
       if (r.play_date && (!firstDate.has(r.event_id) || r.play_date < firstDate.get(r.event_id)!)) firstDate.set(r.event_id, r.play_date);
@@ -257,7 +257,7 @@ async function standingsWith(supabase: Awaited<ReturnType<typeof createServerCli
     const rank = new Map(ordered.map((e, i) => [e.id, i]));
     const nameOfEvent = new Map(ordered.map((e) => [e.id, e.name]));
 
-    const list: Award[] = ((awards ?? []) as { event_id: string; player_id: string; points: unknown }[])
+    const list: Award[] = (awards as { event_id: string; player_id: string; points: unknown }[])
       .map((a) => ({ eventId: a.event_id, playerId: a.player_id, points: Number(a.points) }))
       .sort((a, b) => rank.get(a.eventId)! - rank.get(b.eventId)!);
     const rows = seasonStandings(list);

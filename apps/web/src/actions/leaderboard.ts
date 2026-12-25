@@ -197,10 +197,10 @@ async function roundBoard(supabase: Db, roundId: string, viewerId: string | null
       // Best result (points − quota) first; points come from gross scores.
       const table = (event.stableford_points as StablefordTable | null) ?? DEFAULT_QUOTA;
       parPoints = table.par;
-      const q = quotaLeaderboard(playInCards(members.filter((m) => !m.withdrawn), scores), tee, table);
+      const q = quotaLeaderboard(playInCards(members.filter((m) => !m.withdrawn), scores), tee, table, holesCounted);
       const byId = new Map(strokeBoard.map((r) => [r.playerId, r]));
       board = q.map((r) => ({ ...byId.get(r.playerId)!, position: r.position, tied: r.tied }));
-      for (const r of [...q, ...quotaLeaderboard(playInCards(members.filter((m) => m.withdrawn), scores), tee, table)]) {
+      for (const r of [...q, ...quotaLeaderboard(playInCards(members.filter((m) => m.withdrawn), scores), tee, table, holesCounted)]) {
         pointsOf.set(r.playerId, r.result);
         holesOf.set(r.playerId, r.holePoints);
         quotaOf.set(r.playerId, { quota: r.quota, points: r.points });

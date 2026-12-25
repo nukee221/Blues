@@ -74,9 +74,16 @@ export function stablefordLeaderboard(cards: PlayerCard[], tee: TeeInfo, mode: '
 /** Quota points (the design doc's default): bogey 1, par 2, birdie 4, eagle 8; albatross 16; double or worse 0. */
 export const DEFAULT_QUOTA: StablefordTable = { albatross: 16, eagle: 8, birdie: 4, par: 2, bogey: 1, double: 0, worse: 0 };
 
-/** A player's quota for 18 holes: 36 minus their playing handicap. */
-export function quotaFor(playing: number): number {
-  return 36 - playing;
+/**
+ * A player's quota: 2 points a hole minus their playing handicap (36 − handicap for 18 holes). A round cut short
+ * (`holesCounted`) keeps only the holes that count: 2 a hole, minus the strokes the player gets on those holes.
+ */
+export function quotaFor(playing: number, tee?: Pick<TeeInfo, 'holes'>, holesCounted?: number[] | null): number {
+  const holes = tee?.holes ?? [];
+  const n = holes.length || 18;
+  const counted = holesCounted?.length ? holes.filter((h) => holesCounted.includes(h.number)) : holes;
+  if (counted.length === holes.length) return 2 * n - playing;
+  return counted.reduce((q, h) => q + 2 - strokesOnHole(playing, h.strokeIndex, n), 0);
 }
 
 export type QuotaRow = {
@@ -94,14 +101,14 @@ export type QuotaRow = {
 };
 
 /**
- * Quota standings: points from gross scores, minus each player's quota (36 − playing handicap).
+ * Quota standings: points from gross scores, minus each player's quota (quotaFor).
  * Best result first, equal results tied, not started last.
  */
-export function quotaLeaderboard(cards: PlayerCard[], tee: TeeInfo, table: StablefordTable): QuotaRow[] {
+export function quotaLeaderboard(cards: PlayerCard[], tee: TeeInfo, table: StablefordTable, holesCounted?: number[] | null): QuotaRow[] {
   const playing = new Map(cards.map((c) => [c.playerId, c.playing]));
   const base = stablefordLeaderboard(cards, tee, 'gross', table);
   const rows: QuotaRow[] = base.map((r) => {
-    const quota = quotaFor(playing.get(r.playerId) ?? 0);
+    const quota = quotaFor(playing.get(r.playerId) ?? 0, tee, holesCounted);
     return { ...r, quota, result: r.points - quota, position: 0, tied: false };
   });
   const started = rows.filter((r) => r.thru > 0).sort((a, b) => b.result - a.result);

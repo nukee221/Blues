@@ -13,7 +13,7 @@ export type NassauBet = {
   segment: NassauSegment;
   /** 0 for the main bet; 1, 2… for presses within the segment, in the order they started. */
   press: number;
-  /** First hole of this bet (a press starts on the hole after the one that put a side 2 down). */
+  /** First hole played of this bet (a press starts on the hole after the one that put a side 2 down). */
   from: number;
   /** Holes the first player is up (negative: the second player is up). */
   up: number;
@@ -58,7 +58,8 @@ function holeScores(a: PlayerCard, b: PlayerCard, tee: TeeInfo, mode: 'gross' | 
  * bet starts on the next hole and runs to the end of the same segment (a press can be pressed in turn). Until the
  * round is final, scoring stops at the first hole either player has not scored; once final, unplayed holes are
  * skipped and every bet is settled where it stands. Rain-shortened rounds: only `holesCounted` count, and a segment
- * with none of them is dropped.
+ * with none of them is dropped. `startHole`: the hole the group teed off on (shotgun start). Holes, and so presses,
+ * are taken in the order played; front and back are still holes 1–9 and 10–18.
  */
 export function nassauMatch(
   a: PlayerCard,
@@ -68,26 +69,27 @@ export function nassauMatch(
   amountCents: number,
   final: boolean,
   holesCounted?: number[] | null,
+  startHole = 1,
 ): NassauMatch {
   const keep = holesCounted && holesCounted.length ? new Set(holesCounted) : null;
-  const has = new Set(tee.holes.map((h) => h.number));
-  const counts = (h: number) => has.has(h) && (!keep || keep.has(h));
+  const numbers = tee.holes.map((h) => h.number).sort((x, y) => x - y);
+  const first = Math.max(0, numbers.indexOf(startHole));
+  // The holes that count, in the order this group plays them.
+  const order = [...numbers.slice(first), ...numbers.slice(0, first)].filter((h) => !keep || keep.has(h));
+  const holesOf = (s: { from: number; to: number }) => order.filter((h) => h >= s.from && h <= s.to);
   const scores = holeScores(a, b, tee, mode);
-  type Live = NassauBet & { to: number; pressed: boolean; played: number };
+  type Live = NassauBet & { holes: number[]; pressed: boolean; played: number };
   const bets: Live[] = [];
-  const segs = SEGMENTS.filter((s) => {
-    for (let h = s.from; h <= s.to; h++) if (counts(h)) return true;
-    return false;
-  });
+  const segs = SEGMENTS.filter((s) => holesOf(s).length > 0);
   // A 9-hole tee: the "overall" bet would repeat the front, so keep only one bet.
   const nineOnly = !segs.some((s) => s.seg === 'back');
   for (const s of segs) {
     if (nineOnly && s.seg === 'overall') continue;
-    bets.push({ segment: s.seg, press: 0, from: s.from, to: s.to, up: 0, left: 0, result: null, pressed: false, played: 0 });
+    const holes = holesOf(s);
+    bets.push({ segment: s.seg, press: 0, from: holes[0]!, holes, up: 0, left: 0, result: null, pressed: false, played: 0 });
   }
   let stopped = false;
-  for (let h = 1; h <= 18; h++) {
-    if (!counts(h)) continue;
+  for (const h of order) {
     const [sa, sb] = scores.get(h) ?? [null, null];
     if (sa === null || sb === null) {
       if (!final) stopped = true;
@@ -96,25 +98,23 @@ export function nassauMatch(
     }
     const win = sa < sb ? 1 : sa > sb ? -1 : 0;
     for (const bet of [...bets]) {
-      if (h < bet.from || h > bet.to) continue;
+      const at = bet.holes.indexOf(h);
+      if (at < 0) continue;
       bet.up += win;
       bet.played++;
       if (!bet.pressed && Math.abs(bet.up) === 2) {
-        let next = h + 1;
-        while (next <= bet.to && !counts(next)) next++;
-        if (next <= bet.to) {
+        const holes = bet.holes.slice(at + 1);
+        if (holes.length > 0) {
           bet.pressed = true;
           const press = bets.filter((x) => x.segment === bet.segment).length;
-          bets.push({ segment: bet.segment, press, from: next, to: bet.to, up: 0, left: 0, result: null, pressed: false, played: 0 });
+          bets.push({ segment: bet.segment, press, from: holes[0]!, holes, up: 0, left: 0, result: null, pressed: false, played: 0 });
         }
       }
     }
   }
   let units = 0;
   const out: NassauBet[] = bets.map((bet) => {
-    let total = 0;
-    for (let h = bet.from; h <= bet.to; h++) if (counts(h)) total++;
-    const left = final ? 0 : total - bet.played;
+    const left = final ? 0 : bet.holes.length - bet.played;
     const done = final || left === 0;
     const result = done ? ((Math.sign(bet.up) as 1 | -1 | 0) || 0) : null;
     if (result) units += result;

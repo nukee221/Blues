@@ -54,8 +54,10 @@ export type GroupView = {
   matchStrokes: 'full' | 'offLow';
   /** Stableford events: the points table (null in stroke and match play). */
   stableford?: StablefordTable | null;
-  /** Quota event: points use gross scores, against 36 − playing handicap. */
+  /** Quota event: points use gross scores, against the player's quota (quotaFor). */
   quota?: boolean;
+  /** Rain-shortened round: the hole numbers that count (null: all). Missing in views cached before it. */
+  holesCounted?: number[] | null;
   /** 0046: the event's maximum score per hole (null = none). Missing in views cached before it. */
   maxScore?: MaxScore;
   /** Club-limit honor rule (e.g. 4) and the round's tees, for the header. */
@@ -188,6 +190,7 @@ export async function openGroup(code: string): Promise<ActionResult<GroupView>> 
       matchStrokes: card.event.matchStrokes,
       stableford: card.event.stableford,
       quota: card.event.quota,
+      holesCounted: card.round.holes_counted,
       clubLimit: card.event.clubLimit,
       maxScore: card.event.maxScore ?? null,
       teeLabel: card.event.teeLabel,

@@ -1,7 +1,7 @@
-# Three fixes built after the December 26, 2026 release version
+# Fixes built after the December 26, 2026 release version
 
-Found by simulation with made-up players on December 24, 2026. All three were in the app before that release. No database
-change. Branch `after-saturday`, on top of `f72d19f`.
+Found by simulation with made-up players on December 24 (1 to 3) and December 25 (4 to 10), 2026. All were in the app before
+that release. No database change. Branch `after-saturday`, on top of `f72d19f`.
 
 ## 1. Courses with only 9 holes: course handicap
 Everyday rounds halved (rating - par), but a 9-hole course's rating and par are already for nine holes. Now by USGA Rule
@@ -21,3 +21,33 @@ Supabase returns at most 1000 rows a request, with no error. That is 55 full car
 - One player with 56 or more finished rounds: league handicap, stats, trophies and My rounds.
 - A club weekly game with 56 or more players.
 These now read every row (`allRows`), or ask for at most 50 cards at a time (`chunks`).
+
+## 4. Nassau after a shotgun start
+A tour Nassau counted from hole 1 whatever hole the group teed off on, so a group off 10 saw nothing until hole 1, and
+presses started by hole number. `nassauMatch` takes the group's start hole and goes in the order played. Front and back are
+still holes 1 to 9 and 10 to 18. Skins still carry by hole number, because groups in one skins game start on different holes.
+
+## 5. Quota with fewer than 18 holes
+The quota was always 36 minus the handicap. `quotaFor` now gives 2 points for each hole that counts, minus the strokes the
+player gets on those holes (the same strokes net scoring uses). 18 holes are unchanged. The card shows the same quota, and
+the points on the holes that count.
+
+## 6. Tour events on a course with only 9 holes: half the handicap
+`playingHandicap` gave a player their full 18-hole handicap over 9 holes. It is now half: half the index, or by course
+handicap USGA Rule 6.1b, as everyday rounds do (section 1). This changes every net tour event on a 9-hole course, not
+only matches and quota. Handicaps already locked in for a round keep their value.
+
+## 7. Matches on a course with only 9 holes
+`matchStatus` gave strokes by an 18-hole card. It now uses the number of holes on the course, as the card's dots do.
+
+## 8. Season points past 1000 rows
+Season standings, Championship places, trophies, the commissioner's points page and teams by season standings now read every
+points row (`allRows`). 72 players and 14 events is past the limit.
+
+## 9. Rounding
+- League handicap: an average or a round ending in exactly 5 hundredths could come out 0.1 low. It now rounds up.
+- Tour playing handicaps and team handicaps: a half rounds up (USGA Rule 6.2a), so a plus 2.5 plays off plus 2, as in
+  everyday rounds. It was plus 3. Handicaps of 0 and higher are unchanged.
+
+## 10. Following, in the evening
+The next event is picked by today's date in Central time, not UTC, which is tomorrow from 6 or 7 PM.

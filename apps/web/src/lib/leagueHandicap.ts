@@ -40,8 +40,9 @@ export const isPlaceholderRating = (t: { rating: number; slope: number }) => Num
 
 const teeText = (t: HcpRound['tee']) => `${t.name ? `${t.name} ` : ''}${t.rating.toFixed(1)}/${t.slope}`;
 
+/** To one decimal, exactly 5 hundredths up: the nudge undoes a computer's 19.55 being a hair under 19.55. */
 const tenth = (x: number) => {
-  const v = Math.round(x * 10) / 10;
+  const v = Math.round(x * 10 + 1e-6) / 10;
   return v === 0 ? 0 : v;
 };
 

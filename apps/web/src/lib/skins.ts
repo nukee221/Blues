@@ -21,7 +21,7 @@ type EventSkins = { id: string; status: string; skins_mode: SkinsMode; skins_car
 type RoundRow = { id: string; round_number: number; tee_id: string | null; holes_counted?: number[] | null; cancelled_at?: string | null };
 
 /** One round of a side game: the players in it with their cards, their tee group, and whether the round is final. */
-export type GameRound = { round: number; final: boolean; tee: TeeInfo; holesCounted: number[] | null; cards: PlayerCard[]; groupOf: Map<string, string> };
+export type GameRound = { round: number; final: boolean; tee: TeeInfo; holesCounted: number[] | null; cards: PlayerCard[]; groupOf: Map<string, string>; /** The hole each tee group started on. */ startOf: Map<string, number> };
 
 /**
  * The cards of the players in a side game, round by round (service role: every group's scores and handicaps).
@@ -32,9 +32,9 @@ export async function sideGameRounds(admin: SupabaseClient, status: string, inGa
   const out: GameRound[] = [];
   for (const r of [...rounds].sort((a, b) => a.round_number - b.round_number)) {
     if (r.cancelled_at || !r.tee_id) continue;
-    const { data: groups, error: gErr } = await admin.from('groups').select('id, locked').eq('round_id', r.id);
+    const { data: groups, error: gErr } = await admin.from('groups').select('id, locked, start_hole').eq('round_id', r.id);
     if (gErr) throw new Error(gErr.message);
-    const gs = (groups ?? []) as { id: string; locked: boolean }[];
+    const gs = (groups ?? []) as { id: string; locked: boolean; start_hole: number }[];
     if (gs.length === 0) continue;
     const gIds = gs.map((g) => g.id);
     const [{ data: gp, error: pErr }, sc] = await Promise.all([
@@ -59,6 +59,7 @@ export async function sideGameRounds(admin: SupabaseClient, status: string, inGa
       holesCounted: r.holes_counted && r.holes_counted.length ? r.holes_counted : null,
       cards,
       groupOf: new Map(members.map((m) => [m.player_id, m.group_id])),
+      startOf: new Map(gs.map((g) => [g.id, g.start_hole])),
     });
   }
   return out;
