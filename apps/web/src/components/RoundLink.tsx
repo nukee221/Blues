@@ -26,8 +26,8 @@ export default function RoundLink({ roundId, link, onChange }: { roundId: string
     <div className="space-y-2 border-t border-white/15 pt-2" data-testid="round-link">
       <p className="text-sm text-silver-300">
         {link.token
-          ? t('Anyone with the link can see your names, scores and the hole you’re on. Never your location, bets or stats. It stops at midnight, or when anyone in the group stops it.')
-          : t('Send family or friends a link to watch this round. They see the group’s names, scores and the hole you’re on. Never your location, bets or stats.')}
+          ? t('Anyone with the link can see the course, the hole you’re on, and everyone’s names and scores, so they can tell where you are. Bets and stats are not shown. It stops at midnight, or when anyone in the group stops it.')
+          : t('Send family or friends a link to watch this round. Anyone with the link can see the course, the hole you’re on, and everyone’s names and scores, so they can tell where you are. Bets and stats are not shown.')}
       </p>
       <div className="flex flex-wrap gap-2">
         {link.token ? (

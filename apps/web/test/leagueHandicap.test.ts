@@ -102,4 +102,10 @@ describe('league handicap: bad tees (Jeff Wolstenholme −4)', () => {
     const r = leagueHandicap([round('2026-05-01', blowup)]);
     expect(r.differentials[0]!.detail).toEqual([{ gross: 80, adjusted: 77, tee: '72.0/113' }]);
   });
+  it('old rounds keep the number they had: the cap still rounds an exact half as before (its own yes is needed to change it)', () => {
+    // 12.7 at 71.8/113 is 12.5: 12 strokes here, 13 in a new round. The hole with stroke index 13 is capped at 6, not 7.
+    const gross = holes.map((h) => (h.strokeIndex === 13 ? 12 : h.par));
+    const r = { ...round('2026-01-01', 4), gross, tee: { rating: 71.8, slope: 113, par: 72, holeCount: 18 } };
+    expect(adjustedGross(r, 12.7)).toBe(72 + 2);
+  });
 });

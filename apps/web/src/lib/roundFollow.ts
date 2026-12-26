@@ -3,7 +3,7 @@ import type { HoleInfo } from '@hgt/scoring';
 import { totals } from '@/lib/casualRound';
 import { pastLeft, type RoundPlayerState } from '@/lib/roundCompletion';
 
-/** Everything a follower is sent. No ids, handicaps, stats, games or places. */
+/** Everything a follower is sent. The course and hole tell people where the group is. No ids, handicaps, stats or games. */
 export type FollowLine = { name: string; leftAfter: number | null; scores: (number | null)[]; gross: number; toPar: number; thru: number };
 export type FollowedRound = { course: string; date: string; finished: boolean; hole: number | null; holes: { number: number; par: number }[]; lines: FollowLine[] };
 

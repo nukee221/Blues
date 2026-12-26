@@ -1,5 +1,5 @@
 /** Everyday rounds: pure helpers (tested). */
-import type { HoleInfo } from '@hgt/scoring';
+import { roundHalfUp, type HoleInfo } from '@hgt/scoring';
 
 /** The holes in the order played: all 18 (from 10: 10 to 18, then 1 to 9), front 9 or back 9; a 9-hole tee plays its 9. */
 export function roundHoles(holes: HoleInfo[], count: 9 | 18, startHole: 1 | 10): HoleInfo[] {
@@ -22,20 +22,18 @@ export function as18<T extends RatedTee>(t: T): T {
 }
 
 /**
- * Course handicap locked in at the start: WHS index × slope / 113 + (rating − par), rounded; half (rounded) for 9 holes.
- * A course with only 9 holes has a 9-hole rating and par of its own, so those are not halved (USGA Rule 6.1b, with half
- * the index to a tenth). Null without an index (guests).
+ * Course handicap locked in at the start: WHS index × slope / 113 + (rating − par), rounded (an exact half goes up); half
+ * (rounded) for 9 holes. A course with only 9 holes has a 9-hole rating and par of its own, so those are not halved (USGA
+ * Rule 6.1b, with half the index to a tenth). Null without an index (guests). `round`: see adjustedGross.
  */
-export function casualCourseHandicap(index: number | null, tee: RatedTee, count: 9 | 18): number | null {
+export function casualCourseHandicap(index: number | null, tee: RatedTee, count: 9 | 18, round = roundHalfUp): number | null {
   if (index === null || !Number.isFinite(index)) return null;
   if (tee.holeCount <= 9) {
     const t = as18(tee);
-    const v = Math.round(((Math.round(index * 5) / 10) * t.slope) / 113 + (t.rating - t.par) / 2);
-    return v === 0 ? 0 : v;
+    return round(((roundHalfUp(index * 5) / 10) * t.slope) / 113 + (t.rating - t.par) / 2) || 0;
   }
   const full = (index * tee.slope) / 113 + (tee.rating - tee.par);
-  const v = Math.round(count === 9 ? full / 2 : full);
-  return v === 0 ? 0 : v;
+  return round(count === 9 ? full / 2 : full) || 0;
 }
 
 /**

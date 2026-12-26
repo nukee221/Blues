@@ -74,10 +74,13 @@ function fromDiffs(diffs: Differential[]): number | null {
   return Math.min(54, tenth(avg));
 }
 
-/** Adjusted gross: each hole capped at net double bogey (par + 5 without a handicap yet). */
+/**
+ * Adjusted gross: each hole capped at net double bogey (par + 5 without a handicap yet). Worked out again from every old
+ * round, so it keeps plain rounding (an exact half can land one low): correcting it would change handicaps already shown.
+ */
 export function adjustedGross(r: HcpRound, handicap: number | null): number {
   const nine = r.holes.length <= 9 && r.tee.holeCount > 9;
-  const ch = handicap === null ? null : casualCourseHandicap(handicap, r.tee, nine ? 9 : 18);
+  const ch = handicap === null ? null : casualCourseHandicap(handicap, r.tee, nine ? 9 : 18, Math.round);
   return r.holes.reduce((sum, h, i) => {
     const cap = ch === null ? h.par + 5 : h.par + 2 + strokesOn(ch, rankIn(r.holes, h.strokeIndex), r.holes.length);
     return sum + Math.min(r.gross[i] ?? 0, cap);

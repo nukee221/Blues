@@ -28,6 +28,30 @@ describe('everyday rounds', () => {
   it('a 9-hole course saved with an 18-hole rating gets the same strokes, not 18 more', () => {
     expect(casualCourseHandicap(18, { rating: 67, slope: 110, par: 36, holeCount: 9 }, 9)).toBe(6);
   });
+  // USGA Rule 6.2a: nearest whole number, an exact half up. Decimals can land a hair under the half (12.499999999999996).
+  it.each([
+    [12.6, 113, 71.8, 12], [12.7, 113, 71.8, 13], [12.8, 113, 71.8, 13], // 12.4, 12.5, 12.6
+    [11.2, 104, 67.1, 5], [11.3, 104, 67.1, 6], [11.4, 104, 67.1, 6], // 5.41, 5.5, 5.59
+    [33.8, 133, 67.6, 35], [33.9, 133, 67.6, 36], // 35.38, 35.5
+    [-4.9, 113, 67.3, -10], [-4.8, 113, 67.3, -9], [-4.7, 113, 67.3, -9], // plus handicaps: -9.6, -9.5, -9.4
+  ])('index %d, slope %d, rating %d (par 72) gets %d', (index, slope, rating, want) => {
+    expect(casualCourseHandicap(index, { rating, slope, par: 72, holeCount: 18 }, 18)).toBe(want);
+  });
+  it('an exact half goes up for 9 holes, on a course with only 9 holes, and from another tee', () => {
+    expect(casualCourseHandicap(11.3, { rating: 68.6, slope: 104, par: 72, holeCount: 18 }, 9)).toBe(4); // 3.5
+    expect(casualCourseHandicap(22.5, { rating: 30.9, slope: 56, par: 36, holeCount: 9 }, 9)).toBe(1); // 0.5
+    expect(mixedTeeHandicap(10.9, { rating: 67.6, slope: 113, par: 71, holeCount: 18 }, 71, 72, 18)).toBe(7); // 7.5 is 8, less 1 for par
+  });
+  it('every index and rating matches whole-number math (slopes 104, 113, 125 and 133)', () => {
+    const near = (n: number, d: number) => Math.floor((2 * n + d) / (2 * d)); // nearest, a half up; no decimals
+    let wrong = 0;
+    for (const slope of [104, 113, 125, 133]) for (let i = -50; i <= 540; i++) for (let d = -50; d <= 50; d++) {
+      const tee = { rating: (720 + d) / 10, slope, par: 72, holeCount: 18 };
+      if (casualCourseHandicap(i / 10, tee, 18) !== near(i * slope + 113 * d, 1130)) wrong++;
+      if (casualCourseHandicap(i / 10, tee, 9) !== near(i * slope + 113 * d, 2260)) wrong++;
+    }
+    expect(wrong).toBe(0);
+  });
   it('strokes by stroke index, plus handicaps give back', () => {
     expect(strokesOn(18, 5, 18)).toBe(1);
     expect(strokesOn(3, 3, 18)).toBe(1);

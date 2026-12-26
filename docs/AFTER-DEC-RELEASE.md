@@ -76,12 +76,21 @@ No database change. The privacy page says what a calendar app gets.
 changes no existing rows; safe to run twice; before it runs the button is hidden and everything else works as before).
 - Round menu: the player who started the round turns it on, on the day of the round. Everyone in the round sees "Others can
   follow this round by link" on their card and can stop it, also after the round is finished.
-- `/follow/<code>` opens without signing in: course, date, names, scores, the hole the group is on. No ids, handicaps, stats,
-  games, bets or places are sent (`FollowedRound` in `lib/roundFollow.ts` is all of it). It asks again every 30 seconds
+- `/follow/<code>` opens without signing in: course, date, names, scores, the hole the group is on, so anyone with the link
+  can tell where the group is. The phone's GPS, ids, handicaps, stats, games and bets are not sent (`FollowedRound` in `lib/roundFollow.ts` is all of it). It asks again every 30 seconds
   while it is on screen. Search engines are told not to list it.
 - It ends at midnight Central after the round's day, when stopped, or when the round is deleted or its owner deletes their
   account. A stopped link never works again; a new one has a new code. Codes more than two days old are deleted the next time anyone
   makes a link.
 - A scramble shows its teams. A player who left early shows "Left after hole 12", and the group doesn't wait for them.
-- The privacy page says what a link shows.
+- The round menu says all of this before the link is turned on, and the privacy page says it too.
 - Undo: `drop table public.round_links;` ends every link and hides the button.
+
+## 15. Everyday course handicap: an exact half goes up
+Index 12.7 at rating 71.8, slope 113, par 72 is exactly 12.5. The app gave 12; it now gives 13, like tour handicaps (USGA Rule
+6.2a). `casualCourseHandicap` in `lib/casualRound.ts`. No database change.
+- **Rounds already started or finished keep their saved strokes.** The new rounding is used when a round is started, a player is
+  added, or a player's tee is changed (in a finished round only after it is reopened).
+- **Left alone on purpose, each needs its own yes** because it would change results already shown: the league handicap for
+  players without GHIN (`adjustedGross` works it out again from old rounds) and the everyday scramble team handicap
+  (`lib/games/scramble.ts`, worked out each time a game is opened).

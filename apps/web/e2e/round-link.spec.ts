@@ -30,6 +30,9 @@ test('follow a live round by link: the owner turns it on, family watches signed 
   await p.goto(`/rounds/${round}`);
   await expect(p.getByTestId('follow-on')).toHaveCount(0);
   await p.getByRole('button', { name: 'Round menu' }).click();
+  // What it shows is said before it is turned on.
+  await expect(p.getByTestId('round-link')).toContainText('see the course, the hole you’re on, and everyone’s names and scores, so they can tell where you are');
+  if (shots) await p.screenshot({ path: `${shots}/follow-0-before.png` });
   await p.getByRole('button', { name: 'Let others follow this round' }).click();
   await expect(p.getByTestId('follow-on')).toBeVisible();
   const href = (await p.getByRole('link', { name: 'See what they see' }).getAttribute('href'))!;
